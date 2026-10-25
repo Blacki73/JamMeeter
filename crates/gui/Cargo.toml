@@ -1,0 +1,19 @@
+[package]
+name = "gui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Rust GUI for LinuxMeeter using iced"
+
+[dependencies]
+iced = { version = "0.10", features = ["tokio"] }
+lm-protocol = { path = "../lm-protocol" }
+lm-engine = { path = "../lm-engine" }
+serde.workspace = true
+tracing.workspace = true
+
+[features]
+default = []
+
+[lib]
+name = "gui"

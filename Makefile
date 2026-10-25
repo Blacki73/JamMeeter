@@ -15,7 +15,7 @@ DESTDIR ?=
 
 .PHONY: help install dev app check check-ui check-rust fmt fmt-check clippy \
         test test-rust test-ui test-audio test-all \
-        build install-app uninstall-app run graph spike clean clean-cache
+        build install-app uninstall-app run graph spike gui clean clean-cache
 
 help: ## List targets
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -82,6 +82,9 @@ fmt-check: ## Verify Rust formatting without writing
 
 build: ## Release binary at target/release/linuxmeeter
 	$(PNPM) tauri build --no-bundle
+
+gui: ## Build the Rust GUI (crates/gui)
+	$(CARGO) build --release -p gui
 
 install-app: build ## Install binary + desktop entry + icons into PREFIX (default ~/.local)
 	install -Dm755 target/release/linuxmeeter $(DESTDIR)$(PREFIX)/bin/linuxmeeter
