@@ -1,0 +1,13 @@
+Projektumwandlung in Rust – Protokoll
+Datum: 2026-10-24
+Status: Vorbereitungsphase abgeschlossen, Analyse der Abhängigkeiten erledigt.
+Aufgaben:
+1. Entfernen von JS/TS-Abhängigkeiten (package.json, pnpm-lock.yaml, vite.config.ts, tsconfig.json, svelte.config.js).
+2. Einrichtung des Rust‑GUI‑Frameworks iced (Abhängigkeits-Additions in Cargo.toml, Grundstruktur).
+3. Konvertierung der Svelte UI-Komponenten zu Rust‑UI.
+4. Integration der Engine und Protokoll‑Crate.
+5. Anpassung der Build‑Konfiguration (Makefile, CI). 
+6. Tests schreiben/konvertieren.
+7. Dokumentation aktualisieren.
+
+Nächster Schritt: Entfernen von JS/TS-Abhängigkeiten.

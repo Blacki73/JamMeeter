@@ -1,0 +1,16 @@
+Projektstatus – aktuelle Fortschritte (Stand 2026‑10‑24)
+
+1. **Workspace**
+   - `crates/lm-protocol`, `lm-engine` und neues `gui` Crate sind im Cargo‑Workspace enthalten.
+2. **GUI**
+   - Grundgerüst mit Iced Slider implementiert.
+   - Keine JS/TS Abhängigkeiten mehr vorhanden.
+3. **Engine**
+   - Noch nicht in GUI integriert; Engine läuft separat (Tauri‑Wrapper wurde entfernt).
+4. **Build**
+   - `cargo check -p gui` kompiliert erfolgreich.
+
+Nächste Schritte:
+* Engine in separaten Thread starten.
+* Events über kanal an Iced UI weiterleiten.
+* Slider‑Änderungen per Command an Engine schicken.
