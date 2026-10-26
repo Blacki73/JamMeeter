@@ -31,12 +31,9 @@
      _Plan_: In Act‑Modus entfernen, danach `cargo clean`.
 
 2. **UI in Rust**
-   - Wähle ein Desktop‑GUI‑Framework:
-     - **Druid** (cross‑platform, modern)
-     - **egui + eframe** (minimalistisches GUI, leichtgewichtig)
-     - **iced** (reactive UI, gute Dokumentation)
-   - Basierend auf Projektgröße und vorhandener Tauri‑Logik schlage ich **iced** vor:  
-     _Vorteile_: einfache Integration mit `src-tauri`, nutzt Rust‑Standardbibliotheken, keine JS‑Brücke.
+
+- Als Desktop‑GUI‑Framework nutze iced reactive UI für die Umsetzung
+  _Vorteile_: einfache Integration mit `src-tauri`, nutzt Rust‑Standardbibliotheken, keine JS‑Brücke.
 
 3. **Projektstruktur neu organisieren**
    - Erstelle einen neuen Crate `crates/gui` (oder benutze das bestehende `src-tauri` als GUI).
