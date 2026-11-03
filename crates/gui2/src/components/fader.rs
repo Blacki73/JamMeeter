@@ -1,0 +1,283 @@
+
+use std::time::{Duration, Instant};
+
+use iced::mouse;
+use iced::widget::canvas::{
+    self, Canvas, Frame, Geometry, Path, Stroke,
+};
+use iced::widget::container;
+use iced::{
+    Color, Element, Length, Point, Rectangle, Renderer, Size, Theme,
+};
+
+use crate::utils::db::{db_to_pos, pos_to_db, FADER_MAX_DB, FADER_MIN_DB};
+
+const FADER_WIDTH: f32 = 34.0;
+const HANDLE_HEIGHT: f32 = 14.0;
+const TRACK_WIDTH: f32 = 4.0;
+const DOUBLE_CLICK_TIME: Duration = Duration::from_millis(350);
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum FaderMessage {
+    /// Drag wurde begonnen. Der Wert ist die Position des ersten Klicks.
+    Start(f32),
+
+    /// Gain wurde verändert.
+    Changed(f32),
+
+    /// Drag wurde beendet.
+    End,
+}
+
+pub fn view(value: f32) -> Element<'static, FaderMessage> {
+    let canvas = Canvas::new(FaderCanvas { value })
+        .width(FADER_WIDTH)
+        .height(Length::Fill);
+
+    container(canvas)
+        .width(FADER_WIDTH)
+        .height(Length::Fill)
+        .into()
+}
+
+struct FaderCanvas {
+    value: f32,
+}
+
+#[derive(Default)]
+struct InteractionState {
+    dragging: bool,
+    last_click: Option<Instant>,
+}
+
+impl canvas::Program<FaderMessage> for FaderCanvas {
+    type State = InteractionState;
+
+    fn draw(
+        &self,
+        _state: &Self::State,
+        renderer: &Renderer,
+        _theme: &Theme,
+        bounds: Rectangle,
+        _cursor: mouse::Cursor,
+    ) -> Vec<Geometry> {
+        let mut frame = Frame::new(renderer, bounds.size());
+
+        draw_fader(&mut frame, bounds.size(), self.value);
+
+        vec![frame.into_geometry()]
+    }
+
+    fn update(
+        &self,
+        state: &mut Self::State,
+        event: &canvas::Event,
+        bounds: Rectangle,
+        cursor: mouse::Cursor,
+    ) -> (canvas::event::Status, Option<FaderMessage>) {
+        match event {
+            canvas::Event::Mouse(mouse::Event::ButtonPressed(
+                mouse::Button::Left,
+            )) => {
+                let Some(position) = cursor.position_in(bounds) else {
+                    return (canvas::event::Status::Ignored, None);
+                };
+
+                let now = Instant::now();
+
+                // Doppelklick: auf Unity Gain zurücksetzen.
+                if state
+                    .last_click
+                    .is_some_and(|last| now.duration_since(last) <= DOUBLE_CLICK_TIME)
+                {
+                    state.last_click = None;
+                    state.dragging = false;
+
+                    return (
+                        canvas::event::Status::Captured,
+                        Some(FaderMessage::Changed(0.0)),
+                    );
+                }
+
+                state.last_click = Some(now);
+                state.dragging = true;
+
+                let value = position_to_gain(position, bounds.size());
+
+                (
+                    canvas::event::Status::Captured,
+                    Some(FaderMessage::Start(value)),
+                )
+            }
+
+            canvas::Event::Mouse(mouse::Event::CursorMoved { .. })
+                if state.dragging =>
+            {
+                let Some(position) = cursor.position_in(bounds) else {
+                    return (canvas::event::Status::Captured, None);
+                };
+
+                let value = position_to_gain(position, bounds.size());
+
+                (
+                    canvas::event::Status::Captured,
+                    Some(FaderMessage::Changed(value)),
+                )
+            }
+
+            canvas::Event::Mouse(mouse::Event::ButtonReleased(
+                mouse::Button::Left,
+            )) if state.dragging => {
+                state.dragging = false;
+
+                (
+                    canvas::event::Status::Captured,
+                    Some(FaderMessage::End),
+                )
+            }
+
+            canvas::Event::Mouse(mouse::Event::ButtonPressed(
+                mouse::Button::Right,
+            )) => {
+                state.dragging = false;
+                state.last_click = None;
+
+                (
+                    canvas::event::Status::Captured,
+                    Some(FaderMessage::Changed(0.0)),
+                )
+            }
+
+            canvas::Event::Mouse(mouse::Event::WheelScrolled { delta }) => {
+                if cursor.position_in(bounds).is_none() {
+                    return (canvas::event::Status::Ignored, None);
+                }
+
+                let steps = match delta {
+                    mouse::ScrollDelta::Lines { y, .. } => *y,
+                    mouse::ScrollDelta::Pixels { y, .. } => {
+                        if *y > 0.0 {
+                            1.0
+                        } else if *y < 0.0 {
+                            -1.0
+                        } else {
+                            0.0
+                        }
+                    }
+                };
+
+                if steps == 0.0 {
+                    return (canvas::event::Status::Ignored, None);
+                }
+
+                let current = if self.value.is_finite() {
+                    self.value
+                } else {
+                    FADER_MIN_DB
+                };
+
+                let next = (current + steps * 0.5)
+                    .clamp(FADER_MIN_DB, FADER_MAX_DB);
+
+                (
+                    canvas::event::Status::Captured,
+                    Some(FaderMessage::Changed(next)),
+                )
+            }
+
+            _ => (canvas::event::Status::Ignored, None),
+        }
+    }
+
+    fn mouse_interaction(
+        &self,
+        state: &Self::State,
+        _bounds: Rectangle,
+        _cursor: mouse::Cursor,
+    ) -> mouse::Interaction {
+        if state.dragging {
+            mouse::Interaction::Grabbing
+        } else {
+            mouse::Interaction::ResizingVertically
+        }
+    }
+}
+
+fn position_to_gain(position: Point, size: Size) -> f32 {
+    if size.height <= 0.0 {
+        return f32::NEG_INFINITY;
+    }
+
+    let normalized = 1.0 - position.y / size.height;
+    pos_to_db(normalized.clamp(0.0, 1.0))
+}
+
+fn draw_fader(frame: &mut Frame, size: Size, value: f32) {
+    let bg_0 = Color::from_rgb(0.07, 0.08, 0.10);
+    let bg_3 = Color::from_rgb(0.14, 0.16, 0.19);
+    let bg_4 = Color::from_rgb(0.19, 0.21, 0.24);
+    let border = Color::from_rgb(0.29, 0.31, 0.34);
+    let highlight = Color::from_rgb(0.90, 0.91, 0.93);
+
+    // Track
+    let track_x = (size.width - TRACK_WIDTH) / 2.0;
+
+    let track = Path::rounded_rectangle(
+        Point::new(track_x, 0.0),
+        Size::new(TRACK_WIDTH, size.height),
+        TRACK_WIDTH / 2.0,
+    );
+
+    frame.fill(&track, bg_0);
+
+    // Unity-Gain-Markierung
+    let unity_y = (1.0 - db_to_pos(0.0)) * size.height;
+
+    let unity = Path::line(
+        Point::new(track_x - 3.0, unity_y),
+        Point::new(track_x + TRACK_WIDTH + 3.0, unity_y),
+    );
+
+    frame.stroke(
+        &unity,
+        Stroke::default()
+            .with_color(bg_4)
+            .with_width(1.0),
+    );
+
+    // Handle
+    let normalized = db_to_pos(value);
+
+    let handle_top = ((1.0 - normalized) * size.height
+        - HANDLE_HEIGHT / 2.0)
+        .clamp(0.0, (size.height - HANDLE_HEIGHT).max(0.0));
+
+    let handle = Path::rectangle(
+        Point::new(0.0, handle_top),
+        Size::new(FADER_WIDTH, HANDLE_HEIGHT),
+    );
+
+    frame.fill(&handle, bg_3);
+
+    frame.stroke(
+        &handle,
+        Stroke::default()
+            .with_color(border)
+            .with_width(1.0),
+    );
+
+    // Griffmarkierung
+    let line_y = handle_top + HANDLE_HEIGHT / 2.0;
+
+    let line = Path::line(
+        Point::new(4.0, line_y),
+        Point::new(FADER_WIDTH - 4.0, line_y),
+    );
+
+    frame.stroke(
+        &line,
+        Stroke::default()
+            .with_color(highlight)
+            .with_width(2.0),
+    );
+}

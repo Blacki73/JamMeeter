@@ -1,0 +1,345 @@
+
+use std::collections::HashMap;
+use std::time::Instant;
+
+const SILENT: f32 = -90.0;
+const EPSILON_DB: f32 = 0.1;
+const PEAK_FALL_DB_PER_SEC: f32 = 40.0;
+const RMS_SMOOTHING: f32 = 12.0;
+const HOLD_TIME_MS: u64 = 1_500;
+const HOLD_FALL_DB_PER_SEC: f32 = 12.0;
+const CLIP_THRESHOLD_DB: f32 = -0.3;
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum MeterKey {
+    Strip(u32),
+    Bus(String),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MeterValues {
+    pub peak: [f32; 2],
+    pub rms: [f32; 2],
+}
+
+impl MeterValues {
+    pub fn from_frame(values: &[f32]) -> Self {
+        Self {
+            peak: [
+                values.first().copied().unwrap_or(SILENT),
+                values.get(1).copied().unwrap_or(SILENT),
+            ],
+            rms: [
+                values.get(2).copied().unwrap_or(SILENT),
+                values.get(3).copied().unwrap_or(SILENT),
+            ],
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct MeterFrame {
+    pub strips: Vec<Vec<f32>>,
+    pub buses: Vec<Vec<f32>>,
+}
+
+#[derive(Debug, Clone)]
+pub struct MeterState {
+    pub target_peak: [f32; 2],
+    pub target_rms: [f32; 2],
+    pub peak: [f32; 2],
+    pub rms: [f32; 2],
+    pub hold: [f32; 2],
+    pub hold_at: [u64; 2],
+    pub clip: bool,
+    pub dirty: bool,
+}
+
+impl Default for MeterState {
+    fn default() -> Self {
+        Self {
+            target_peak: [SILENT; 2],
+            target_rms: [SILENT; 2],
+            peak: [SILENT; 2],
+            rms: [SILENT; 2],
+            hold: [SILENT; 2],
+            hold_at: [0; 2],
+            clip: false,
+            dirty: true,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MeterSnapshot {
+    pub rms: [f32; 2],
+    pub peak: [f32; 2],
+    pub hold: [f32; 2],
+    pub clip: bool,
+}
+
+impl From<&MeterState> for MeterSnapshot {
+    fn from(state: &MeterState) -> Self {
+        Self {
+            rms: state.rms,
+            peak: state.peak,
+            hold: state.hold,
+            clip: state.clip,
+        }
+    }
+}
+
+#[derive(Debug, Default)]
+pub struct MeterManager {
+    states: HashMap<MeterKey, MeterState>,
+    last_tick: Option<Instant>,
+    active: bool,
+}
+
+impl MeterManager {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn get(&mut self, key: MeterKey) -> MeterSnapshot {
+        let state = self.states.entry(key).or_default();
+        MeterSnapshot::from(&*state)
+    }
+
+    pub fn snapshot(&self, key: &MeterKey) -> MeterSnapshot {
+        self.states
+            .get(key)
+            .map(MeterSnapshot::from)
+            .unwrap_or_else(|| MeterSnapshot::from(&MeterState::default()))
+    }
+
+    pub fn ingest_frame(
+        &mut self,
+        frame: &MeterFrame,
+        strip_ids: &[u32],
+        bus_ids: &[String],
+    ) {
+        let mut moved = false;
+
+        for (index, values) in frame.strips.iter().enumerate() {
+            let Some(&id) = strip_ids.get(index) else {
+                continue;
+            };
+
+            let key = MeterKey::Strip(id);
+            let values = MeterValues::from_frame(values);
+
+            if apply_targets(
+                self.states.entry(key).or_default(),
+                values,
+            ) {
+                moved = true;
+            }
+        }
+
+        for (index, values) in frame.buses.iter().enumerate() {
+            let Some(id) = bus_ids.get(index) else {
+                continue;
+            };
+
+            let key = MeterKey::Bus(id.clone());
+            let values = MeterValues::from_frame(values);
+
+            if apply_targets(
+                self.states.entry(key).or_default(),
+                values,
+            ) {
+                moved = true;
+            }
+        }
+
+        if moved {
+            self.active = true;
+            self.last_tick = Some(Instant::now());
+        }
+    }
+
+    pub fn clear_clip(&mut self, key: &MeterKey) -> bool {
+        if let Some(state) = self.states.get_mut(key) {
+            if state.clip {
+                state.clip = false;
+                state.dirty = true;
+                self.active = true;
+                return true;
+            }
+        }
+
+        false
+    }
+
+    pub fn clear_all_clips(&mut self) -> bool {
+        let mut changed = false;
+
+        for state in self.states.values_mut() {
+            if state.clip {
+                state.clip = false;
+                state.dirty = true;
+                changed = true;
+            }
+        }
+
+        if changed {
+            self.active = true;
+        }
+
+        changed
+    }
+
+    /// Verarbeitet einen Animationsschritt.
+    ///
+    /// Rückgabe: true, wenn die GUI nach diesem Schritt neu zeichnen sollte.
+    pub fn tick(&mut self, now: Instant) -> bool {
+        let dt = self
+            .last_tick
+            .map(|last| now.duration_since(last).as_secs_f32())
+            .unwrap_or(1.0 / 30.0)
+            .clamp(0.0, 0.1);
+
+        self.last_tick = Some(now);
+
+        let mut redraw = false;
+        let mut moving = false;
+
+        for state in self.states.values_mut() {
+            if state.dirty {
+                redraw = true;
+                state.dirty = false;
+            }
+
+            if advance(state, dt, now) {
+                redraw = true;
+            }
+
+            if is_moving(state) {
+                moving = true;
+            }
+        }
+
+        self.active = moving;
+        redraw
+    }
+
+    /// Ob der App-Timer weitere Ticks benötigt.
+    pub fn is_active(&self) -> bool {
+        self.active
+    }
+
+    /// Wird nach Änderungen durch Backend oder Clip-Interaktionen aufgerufen.
+    pub fn wake(&mut self) {
+        self.active = true;
+        self.last_tick = Some(Instant::now());
+    }
+}
+
+fn apply_targets(
+    state: &mut MeterState,
+    values: MeterValues,
+) -> bool {
+    let mut moved = false;
+
+    for ch in 0..2 {
+        if (values.peak[ch] - state.target_peak[ch]).abs() >= EPSILON_DB
+            || (values.rms[ch] - state.target_rms[ch]).abs() >= EPSILON_DB
+        {
+            moved = true;
+        }
+
+        state.target_peak[ch] = values.peak[ch];
+        state.target_rms[ch] = values.rms[ch];
+    }
+
+    moved
+}
+
+
+fn advance(
+    state: &mut MeterState,
+    dt: f32,
+    now: Instant,
+) -> bool {
+    let mut moved = false;
+
+    for ch in 0..2 {
+        let target_peak = state.target_peak[ch];
+        let target_rms = state.target_rms[ch];
+
+        // Peak: sofortiger Attack, schneller Fall.
+        let peak = if target_peak >= state.peak[ch] {
+            target_peak
+        } else {
+            (state.peak[ch] - PEAK_FALL_DB_PER_SEC * dt).max(SILENT)
+        };
+
+        if (peak - state.peak[ch]).abs() >= EPSILON_DB {
+            moved = true;
+        }
+
+        state.peak[ch] = peak;
+
+        // RMS: geglättete Annäherung an den Zielwert.
+        if (target_rms - state.rms[ch]).abs() < EPSILON_DB {
+            state.rms[ch] = target_rms;
+        } else {
+            state.rms[ch] +=
+                (target_rms - state.rms[ch]) * (dt * RMS_SMOOTHING).min(1.0);
+            moved = true;
+        }
+
+        // Peak-Hold: 1,5 Sekunden halten, danach 12 dB/s Abfall.
+        if state.peak[ch] >= state.hold[ch] {
+            if state.peak[ch] - state.hold[ch] >= EPSILON_DB {
+                moved = true;
+            }
+
+            state.hold[ch] = state.peak[ch];
+            state.hold_at[ch] = Some(now);
+        } else if state.hold_at[ch].is_some_and(|at| {
+            now.duration_since(at).as_millis() > HOLD_TIME_MS as u128
+        }) {
+            let hold =
+                (state.hold[ch] - HOLD_FALL_DB_PER_SEC * dt).max(SILENT);
+
+            if (hold - state.hold[ch]).abs() >= EPSILON_DB {
+                moved = true;
+            }
+
+            state.hold[ch] = hold;
+        }
+
+        // Clip-Latch.
+        if state.peak[ch] >= CLIP_THRESHOLD_DB && !state.clip {
+            state.clip = true;
+            moved = true;
+        }
+    }
+
+    if moved {
+        state.dirty = true;
+    }
+
+    moved
+}
+
+
+fn is_moving(state: &MeterState) -> bool {
+    for ch in 0..2 {
+        if (state.target_peak[ch] - state.peak[ch]).abs() >= EPSILON_DB {
+            return true;
+        }
+
+        if (state.target_rms[ch] - state.rms[ch]).abs() >= EPSILON_DB {
+            return true;
+        }
+
+        if state.peak[ch] < state.hold[ch] {
+            return true;
+        }
+    }
+
+    false
+}
