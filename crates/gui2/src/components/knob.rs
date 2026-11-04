@@ -163,7 +163,7 @@ impl<Message: Clone + 'static> Knob<Message> {
         }
     }
 
-    pub fn view(&self) -> Element<'_, Message> {
+    pub fn view(&self) -> Element<'static, Message> {
         let bypassed = self.enabled == Some(false);
 
         let knob = canvas(KnobCanvas {
@@ -180,7 +180,9 @@ impl<Message: Clone + 'static> Knob<Message> {
         .width(Length::Fixed(KNOB_SIZE))
         .height(Length::Fixed(KNOB_SIZE));
 
-        let label = if let Some(onenabledchange) = self.onenabledchange {
+        let accent = self.colors.accent;
+
+        let label: Element<'static, Message> = if let Some(onenabledchange) = self.onenabledchange {
             let label_text = self.label.clone();
 
             button(text(label_text).size(10))
@@ -192,7 +194,7 @@ impl<Message: Clone + 'static> Knob<Message> {
                     let color = if bypassed {
                         palette.text
                     } else {
-                        self.colors.accent
+                        accent
                     };
 
                     let background = match status {
@@ -318,7 +320,7 @@ impl<Message: Clone> Program<Message> for KnobCanvas<Message> {
         event: &canvas::Event,
         bounds: Rectangle,
         cursor: mouse::Cursor,
-    ) -> (canvas::event::Status, Option<Message>) {
+    ) -> Option<canvas::Action<Message>> {
         let cursor_position = cursor.position_in(bounds);
 
         match event {
@@ -326,7 +328,7 @@ impl<Message: Clone> Program<Message> for KnobCanvas<Message> {
                 if cursor_position.is_some() =>
             {
                 let Some(position) = cursor_position else {
-                    return (canvas::event::Status::Ignored, None);
+                    return None;
                 };
 
                 let now = Instant::now();
@@ -339,14 +341,14 @@ impl<Message: Clone> Program<Message> for KnobCanvas<Message> {
                     state.last_click = None;
                     state.dragging = false;
 
-                    return (
-                        canvas::event::Status::Captured,
-                        Some((self.onchange)(from_t(
+                    return Some(
+                        canvas::Action::publish((self.onchange)(from_t(
                             self.default_t,
                             self.min,
                             self.max,
                             self.taper,
-                        ))),
+                        )))
+                        .and_capture(),
                     );
                 }
 
@@ -354,12 +356,12 @@ impl<Message: Clone> Program<Message> for KnobCanvas<Message> {
                 state.dragging = true;
                 state.last_y = position.y;
 
-                (canvas::event::Status::Captured, None)
+                Some(canvas::Action::capture())
             }
 
             canvas::Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
                 state.dragging = false;
-                (canvas::event::Status::Captured, None)
+                Some(canvas::Action::capture())
             }
 
             canvas::Event::Mouse(mouse::Event::CursorMoved { position }) if state.dragging => {
@@ -369,14 +371,14 @@ impl<Message: Clone> Program<Message> for KnobCanvas<Message> {
 
                 let next = (self.t + delta).clamp(0.0, 1.0);
 
-                (
-                    canvas::event::Status::Captured,
-                    Some((self.onchange)(from_t(
+                Some(
+                    canvas::Action::publish((self.onchange)(from_t(
                         next,
                         self.min,
                         self.max,
                         self.taper,
-                    ))),
+                    )))
+                    .and_capture(),
                 )
             }
 
@@ -390,14 +392,14 @@ impl<Message: Clone> Program<Message> for KnobCanvas<Message> {
 
                 let next = (self.t + amount * WHEEL_STEP).clamp(0.0, 1.0);
 
-                (
-                    canvas::event::Status::Captured,
-                    Some((self.onchange)(from_t(
+                Some(
+                    canvas::Action::publish((self.onchange)(from_t(
                         next,
                         self.min,
                         self.max,
                         self.taper,
-                    ))),
+                    )))
+                    .and_capture(),
                 )
             }
 
@@ -409,14 +411,14 @@ impl<Message: Clone> Program<Message> for KnobCanvas<Message> {
                 let step = if modifiers.shift() { 0.002 } else { 0.02 };
                 let next = (self.t + step).clamp(0.0, 1.0);
 
-                (
-                    canvas::event::Status::Captured,
-                    Some((self.onchange)(from_t(
+                Some(
+                    canvas::Action::publish((self.onchange)(from_t(
                         next,
                         self.min,
                         self.max,
                         self.taper,
-                    ))),
+                    )))
+                    .and_capture(),
                 )
             }
 
@@ -428,18 +430,18 @@ impl<Message: Clone> Program<Message> for KnobCanvas<Message> {
                 let step = if modifiers.shift() { 0.002 } else { 0.02 };
                 let next = (self.t - step).clamp(0.0, 1.0);
 
-                (
-                    canvas::event::Status::Captured,
-                    Some((self.onchange)(from_t(
+                Some(
+                    canvas::Action::publish((self.onchange)(from_t(
                         next,
                         self.min,
                         self.max,
                         self.taper,
-                    ))),
+                    )))
+                    .and_capture(),
                 )
             }
 
-            _ => (canvas::event::Status::Ignored, None),
+            _ => None,
         }
     }
 

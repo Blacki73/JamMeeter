@@ -1,8 +1,12 @@
 use iced::widget::{column, container, row, text};
 use iced::{Background, Element, Length, Padding, Theme};
 
+use std::collections::HashMap;
+
 use crate::components::bus_strip;
+use crate::components::color_pad;
 use crate::components::input_strip;
+use crate::components::meter;
 use crate::state::mixer::{BusState, Device, Strip};
 
 const WINDOW_HEIGHT: f32 = 800.0;
@@ -77,6 +81,9 @@ pub fn view<'a>(
     strips: &'a [Strip],
     buses: &'a [BusState],
     devices: &'a [Device],
+    bus_ids: &'a [String],
+    snapshots: &'a HashMap<String, meter::MeterSnapshot>,
+    pads: &'a HashMap<String, color_pad::ColorPadState>,
 ) -> Element<'a, RackMessage> {
     let hardware: Vec<&Strip> = strips
         .iter()
@@ -88,11 +95,11 @@ pub fn view<'a>(
         .filter(|strip| strip.kind == "virtual")
         .collect();
 
-    let hardware_group = input_group("Hardware", &hardware, devices);
+    let hardware_group = input_group("Hardware", &hardware, devices, bus_ids, snapshots, pads);
 
-    let virtual_group = input_group("Virtual", &virtual_strips, devices);
+    let virtual_group = input_group("Virtual", &virtual_strips, devices, bus_ids, snapshots, pads);
 
-    let bus_group = bus_group(buses, devices);
+    let bus_group = bus_group(buses, devices, snapshots);
 
     let content = row![hardware_group, virtual_group, bus_group,]
         .spacing(GROUP_GAP)
@@ -117,10 +124,23 @@ fn input_group<'a>(
     label: &'static str,
     strips: &[&'a Strip],
     devices: &'a [Device],
+    bus_ids: &'a [String],
+    snapshots: &'a HashMap<String, meter::MeterSnapshot>,
+    pads: &'a HashMap<String, color_pad::ColorPadState>,
 ) -> Element<'a, RackMessage> {
     let strip_elements = strips
         .iter()
-        .map(|strip| input_strip::view(strip, devices).map(RackMessage::InputStrip))
+        .map(|strip| {
+            let snapshot = snapshots.get(&strip.id).cloned().unwrap_or_default();
+
+            let pad = pads
+                .get(&strip.id)
+                .copied()
+                .unwrap_or(color_pad::ColorPadState { x: 0.0, y: 0.0 });
+
+            input_strip::view(strip, devices, bus_ids, snapshot, pad)
+                .map(RackMessage::InputStrip)
+        })
         .collect::<Vec<_>>();
 
     let strip_row = row(strip_elements)
@@ -137,10 +157,18 @@ fn input_group<'a>(
     .into()
 }
 
-fn bus_group<'a>(buses: &'a [BusState], devices: &'a [Device]) -> Element<'a, RackMessage> {
+fn bus_group<'a>(
+    buses: &'a [BusState],
+    devices: &'a [Device],
+    snapshots: &'a HashMap<String, meter::MeterSnapshot>,
+) -> Element<'a, RackMessage> {
     let bus_elements = buses
         .iter()
-        .map(|bus| bus_strip::view(bus, devices).map(RackMessage::BusStrip))
+        .map(|bus| {
+            let snapshot = snapshots.get(&bus.id).cloned().unwrap_or_default();
+
+            bus_strip::view(bus, devices, snapshot).map(RackMessage::BusStrip)
+        })
         .collect::<Vec<_>>();
 
     let strip_row = row(bus_elements)

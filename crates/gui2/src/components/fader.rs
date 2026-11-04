@@ -74,13 +74,13 @@ impl canvas::Program<FaderMessage> for FaderCanvas {
         event: &canvas::Event,
         bounds: Rectangle,
         cursor: mouse::Cursor,
-    ) -> (canvas::event::Status, Option<FaderMessage>) {
+    ) -> Option<canvas::Action<FaderMessage>> {
         match event {
             canvas::Event::Mouse(mouse::Event::ButtonPressed(
                 mouse::Button::Left,
             )) => {
                 let Some(position) = cursor.position_in(bounds) else {
-                    return (canvas::event::Status::Ignored, None);
+                    return None;
                 };
 
                 let now = Instant::now();
@@ -93,9 +93,9 @@ impl canvas::Program<FaderMessage> for FaderCanvas {
                     state.last_click = None;
                     state.dragging = false;
 
-                    return (
-                        canvas::event::Status::Captured,
-                        Some(FaderMessage::Changed(0.0)),
+                    return Some(
+                        canvas::Action::publish(FaderMessage::Changed(0.0))
+                            .and_capture(),
                     );
                 }
 
@@ -104,9 +104,9 @@ impl canvas::Program<FaderMessage> for FaderCanvas {
 
                 let value = position_to_gain(position, bounds.size());
 
-                (
-                    canvas::event::Status::Captured,
-                    Some(FaderMessage::Start(value)),
+                Some(
+                    canvas::Action::publish(FaderMessage::Start(value))
+                        .and_capture(),
                 )
             }
 
@@ -114,14 +114,14 @@ impl canvas::Program<FaderMessage> for FaderCanvas {
                 if state.dragging =>
             {
                 let Some(position) = cursor.position_in(bounds) else {
-                    return (canvas::event::Status::Captured, None);
+                    return Some(canvas::Action::capture());
                 };
 
                 let value = position_to_gain(position, bounds.size());
 
-                (
-                    canvas::event::Status::Captured,
-                    Some(FaderMessage::Changed(value)),
+                Some(
+                    canvas::Action::publish(FaderMessage::Changed(value))
+                        .and_capture(),
                 )
             }
 
@@ -130,9 +130,9 @@ impl canvas::Program<FaderMessage> for FaderCanvas {
             )) if state.dragging => {
                 state.dragging = false;
 
-                (
-                    canvas::event::Status::Captured,
-                    Some(FaderMessage::End),
+                Some(
+                    canvas::Action::publish(FaderMessage::End)
+                        .and_capture(),
                 )
             }
 
@@ -142,15 +142,15 @@ impl canvas::Program<FaderMessage> for FaderCanvas {
                 state.dragging = false;
                 state.last_click = None;
 
-                (
-                    canvas::event::Status::Captured,
-                    Some(FaderMessage::Changed(0.0)),
+                Some(
+                    canvas::Action::publish(FaderMessage::Changed(0.0))
+                        .and_capture(),
                 )
             }
 
             canvas::Event::Mouse(mouse::Event::WheelScrolled { delta }) => {
                 if cursor.position_in(bounds).is_none() {
-                    return (canvas::event::Status::Ignored, None);
+                    return None;
                 }
 
                 let steps = match delta {
@@ -167,7 +167,7 @@ impl canvas::Program<FaderMessage> for FaderCanvas {
                 };
 
                 if steps == 0.0 {
-                    return (canvas::event::Status::Ignored, None);
+                    return None;
                 }
 
                 let current = if self.value.is_finite() {
@@ -179,13 +179,13 @@ impl canvas::Program<FaderMessage> for FaderCanvas {
                 let next = (current + steps * 0.5)
                     .clamp(FADER_MIN_DB, FADER_MAX_DB);
 
-                (
-                    canvas::event::Status::Captured,
-                    Some(FaderMessage::Changed(next)),
+                Some(
+                    canvas::Action::publish(FaderMessage::Changed(next))
+                        .and_capture(),
                 )
             }
 
-            _ => (canvas::event::Status::Ignored, None),
+            _ => None,
         }
     }
 
@@ -225,7 +225,7 @@ fn draw_fader(frame: &mut Frame, size: Size, value: f32) {
     let track = Path::rounded_rectangle(
         Point::new(track_x, 0.0),
         Size::new(TRACK_WIDTH, size.height),
-        TRACK_WIDTH / 2.0,
+        iced::border::Radius::from(TRACK_WIDTH / 2.0),
     );
 
     frame.fill(&track, bg_0);

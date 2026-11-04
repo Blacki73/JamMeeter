@@ -125,9 +125,9 @@ where
         event: &canvas::Event,
         bounds: Rectangle,
         cursor: mouse::Cursor,
-    ) -> (canvas::event::Status, Option<Message>) {
+    ) -> Option<canvas::Action<Message>> {
         let Some(position) = cursor.position_in(bounds) else {
-            return (canvas::event::Status::Ignored, None);
+            return None;
         };
 
         match event {
@@ -138,9 +138,11 @@ where
 
                 let (x, y) = normalized_position(position, bounds.size());
 
-                (
-                    canvas::event::Status::Captured,
-                    Some(ColorPadMessage::Changed { x, y }.into()),
+                Some(
+                    canvas::Action::publish(
+                        ColorPadMessage::Changed { x, y }.into(),
+                    )
+                    .and_capture(),
                 )
             }
 
@@ -149,9 +151,11 @@ where
             {
                 let (x, y) = normalized_position(position, bounds.size());
 
-                (
-                    canvas::event::Status::Captured,
-                    Some(ColorPadMessage::Changed { x, y }.into()),
+                Some(
+                    canvas::Action::publish(
+                        ColorPadMessage::Changed { x, y }.into(),
+                    )
+                    .and_capture(),
                 )
             }
 
@@ -160,22 +164,22 @@ where
             )) => {
                 state.dragging = false;
 
-                (canvas::event::Status::Captured, None)
+                Some(canvas::Action::capture())
             }
 
             canvas::Event::Mouse(mouse::Event::ButtonPressed(
                 mouse::Button::Right,
             )) => {
-                (
-                    canvas::event::Status::Captured,
-                    Some(
+                Some(
+                    canvas::Action::publish(
                         ColorPadMessage::Changed { x: 0.0, y: 0.0 }
                             .into(),
-                    ),
+                    )
+                    .and_capture(),
                 )
             }
 
-            _ => (canvas::event::Status::Ignored, None),
+            _ => None,
         }
     }
 

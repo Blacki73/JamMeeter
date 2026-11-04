@@ -50,7 +50,7 @@ pub struct MeterState {
     pub peak: [f32; 2],
     pub rms: [f32; 2],
     pub hold: [f32; 2],
-    pub hold_at: [u64; 2],
+    pub hold_at: [Option<Instant>; 2],
     pub clip: bool,
     pub dirty: bool,
 }
@@ -63,7 +63,7 @@ impl Default for MeterState {
             peak: [SILENT; 2],
             rms: [SILENT; 2],
             hold: [SILENT; 2],
-            hold_at: [0; 2],
+            hold_at: [None; 2],
             clip: false,
             dirty: true,
         }

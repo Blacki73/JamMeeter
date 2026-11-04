@@ -16,28 +16,28 @@ use crate::components::strip_header;
 
 const STRIP_WIDTH: f32 = 120.0;
 const STRIP_PADDING: f32 = 8.0;
-const SECTION_GAP: u16 = 10;
+const SECTION_GAP: f32 = 10.0;
 
 mod palette {
     use iced::Color;
 
-    pub const BG_2: Color = Color::from_rgb(0x1E / 255.0, 0x21 / 255.0, 0x26 / 255.0);
+    pub const BG_2: Color = Color::from_rgb(0x1E as f32 / 255.0, 0x21 as f32 / 255.0, 0x26 as f32 / 255.0);
 
-    pub const BG_3: Color = Color::from_rgb(0x24 / 255.0, 0x27 / 255.0, 0x2C / 255.0);
+    pub const BG_3: Color = Color::from_rgb(0x24 as f32 / 255.0, 0x27 as f32 / 255.0, 0x2C as f32 / 255.0);
 
-    pub const BG_4: Color = Color::from_rgb(0x30 / 255.0, 0x34 / 255.0, 0x3A / 255.0);
+    pub const BG_4: Color = Color::from_rgb(0x30 as f32 / 255.0, 0x34 as f32 / 255.0, 0x3A as f32 / 255.0);
 
-    pub const BORDER: Color = Color::from_rgb(0x3A / 255.0, 0x3E / 255.0, 0x45 / 255.0);
+    pub const BORDER: Color = Color::from_rgb(0x3A as f32 / 255.0, 0x3E as f32 / 255.0, 0x45 as f32 / 255.0);
 
-    pub const TEXT_1: Color = Color::from_rgb(0xE5 / 255.0, 0xE7 / 255.0, 0xEB / 255.0);
+    pub const TEXT_1: Color = Color::from_rgb(0xE5 as f32 / 255.0, 0xE7 as f32 / 255.0, 0xEB as f32 / 255.0);
 
-    pub const TEXT_2: Color = Color::from_rgb(0xB0 / 255.0, 0xB5 / 255.0, 0xBE / 255.0);
+    pub const TEXT_2: Color = Color::from_rgb(0xB0 as f32 / 255.0, 0xB5 as f32 / 255.0, 0xBE as f32 / 255.0);
 
-    pub const TEXT_3: Color = Color::from_rgb(0x7D / 255.0, 0x84 / 255.0, 0x90 / 255.0);
+    pub const TEXT_3: Color = Color::from_rgb(0x7D as f32 / 255.0, 0x84 as f32 / 255.0, 0x90 as f32 / 255.0);
 
-    pub const ACCENT: Color = Color::from_rgb(0x71 / 255.0, 0xB8 / 255.0, 0xFF / 255.0);
+    pub const ACCENT: Color = Color::from_rgb(0x71 as f32 / 255.0, 0xB8 as f32 / 255.0, 0xFF as f32 / 255.0);
 
-    pub const ACCENT_GLOW: Color = Color::from_rgb(0x25 / 255.0, 0x34 / 255.0, 0x48 / 255.0);
+    pub const ACCENT_GLOW: Color = Color::from_rgb(0x25 as f32 / 255.0, 0x34 as f32 / 255.0, 0x48 as f32 / 255.0);
 }
 
 #[derive(Debug, Clone)]
@@ -104,18 +104,27 @@ pub enum InputStripMessage {
         solo: bool,
     },
 
-    Header(strip_header::StripHeaderMessage),
-    Meter(meter::MeterMessage),
-    Fader(fader::FaderMessage),
-    Knob(knob::KnobMessage),
-    Routing(routing_toggle_group::RoutingToggleMessage),
-    MuteSolo(mute_solo_buttons::MuteSoloMessage),
+    ColorChanged {
+        strip_id: String,
+        x: f32,
+        y: f32,
+    },
+
+    Header(String, strip_header::StripHeaderMessage),
+    Meter(String, meter::MeterMessage),
+    Knob(String, knob::KnobMessage),
 }
 
 /// Rendert einen einzelnen Input-Strip.
 ///
 /// Alle Backend-Aktionen werden über Nachrichten an die App gemeldet.
-pub fn view<'a>(strip: &'a Strip, devices: &'a [Device]) -> Element<'a, InputStripMessage> {
+pub fn view<'a>(
+    strip: &'a Strip,
+    devices: &'a [Device],
+    bus_ids: &'a [String],
+    snapshot: meter::MeterSnapshot,
+    pad: color_pad::ColorPadState,
+) -> Element<'a, InputStripMessage> {
     let is_hardware = strip.kind == "hardware";
 
     let device_display = if is_hardware {
@@ -129,11 +138,11 @@ pub fn view<'a>(strip: &'a Strip, devices: &'a [Device]) -> Element<'a, InputStr
         format!("lm.strip.{}", strip.id)
     };
 
-    let device_options: Vec<(String, String)> = if is_hardware {
+    let device_options: Vec<DeviceOption> = if is_hardware {
         devices
             .iter()
             .filter(|device| device.media_class == "Audio/Source")
-            .map(|device| (device.node_name.clone(), device.description.clone()))
+            .map(|device| DeviceOption::new(device.node_name.clone(), device.description.clone()))
             .collect()
     } else {
         Vec::new()
@@ -143,17 +152,29 @@ pub fn view<'a>(strip: &'a Strip, devices: &'a [Device]) -> Element<'a, InputStr
         &strip.label,
         None,
         strip.hw_key.as_deref(),
-        &device_display,
-        &device_options,
+        device_display,
+        device_options,
         !is_hardware,
     )
-    .map(InputStripMessage::Header);
+    .map(move |message| InputStripMessage::Header(strip.id.clone(), message));
 
-    let meter_widget = meter::view(&format!("s:{}", strip.id)).map(InputStripMessage::Meter);
+    let meter_widget = meter::view(snapshot, is_hardware)
+        .map(move |message| InputStripMessage::Meter(strip.id.clone(), message));
 
     let scale_widget = scale::Scale::view();
 
-    let fader_widget = fader::view(strip.gain_db).map(InputStripMessage::Fader);
+    let fader_widget = fader::view(strip.gain_db).map(move |message| match message {
+        fader::FaderMessage::Start(_) => InputStripMessage::GainDragStarted {
+            strip_id: strip.id.clone(),
+        },
+        fader::FaderMessage::Changed(gain_db) => InputStripMessage::GainChanged {
+            strip_id: strip.id.clone(),
+            gain_db,
+        },
+        fader::FaderMessage::End => InputStripMessage::GainDragEnded {
+            strip_id: strip.id.clone(),
+        },
+    });
 
     let meter_fader = row![meter_widget, scale_widget, fader_widget,]
         .spacing(5)
@@ -168,19 +189,42 @@ pub fn view<'a>(strip: &'a Strip, devices: &'a [Device]) -> Element<'a, InputStr
         0.0,
         strip.gate.threshold_db,
         -40.0,
-        strip.gate.enabled,
+        |value| knob::KnobMessage::ValueChanged {
+            id: knob::KnobId::Gate,
+            value,
+        },
     )
-    .map(InputStripMessage::Knob);
+    .bypass(
+        strip.gate.enabled,
+        |enabled| knob::KnobMessage::EnabledChanged {
+            id: knob::KnobId::Gate,
+            enabled,
+        },
+    )
+    .view()
+    .map(move |message| InputStripMessage::Knob(strip.id.clone(), message));
 
-    let compressor = knob::view(
+    let compressor = knob::Knob::new(
+        knob::KnobId::Compressor,
         "COMP",
         -60.0,
         0.0,
         strip.comp.threshold_db,
         -18.0,
-        strip.comp.enabled,
+        |value| knob::KnobMessage::ValueChanged {
+            id: knob::KnobId::Compressor,
+            value,
+        },
     )
-    .map(InputStripMessage::Knob);
+    .bypass(
+        strip.comp.enabled,
+        |enabled| knob::KnobMessage::EnabledChanged {
+            id: knob::KnobId::Compressor,
+            enabled,
+        },
+    )
+    .view()
+    .map(move |message| InputStripMessage::Knob(strip.id.clone(), message));
 
     let eq_button = panel_button(
         "EQ",
@@ -207,12 +251,36 @@ pub fn view<'a>(strip: &'a Strip, devices: &'a [Device]) -> Element<'a, InputStr
     .align_y(iced::Alignment::Start)
     .padding(Padding::from([0, 2]));
 
-    let color = color_pad::view(strip);
+    let color = color_pad::view(pad).map(move |message| match message {
+        color_pad::ColorPadMessage::Changed { x, y } => InputStripMessage::ColorChanged {
+            strip_id: strip.id.clone(),
+            x,
+            y,
+        },
+    });
 
-    let routing = routing_toggle_group::view(&strip.routes).map(InputStripMessage::Routing);
+    let routing = routing_toggle_group::view(&strip.routes, bus_ids)
+        .map(move |message| match message {
+            routing_toggle_group::RoutingToggleMessage::Toggle { bus_id, enabled } => {
+                InputStripMessage::RouteChanged {
+                    strip_id: strip.id.clone(),
+                    bus_id,
+                    enabled,
+                }
+            }
+        });
 
-    let mute_solo =
-        mute_solo_buttons::view(strip.mute, strip.solo).map(InputStripMessage::MuteSolo);
+    let mute_solo = mute_solo_buttons::view(strip.mute, strip.solo, true)
+        .map(move |message| match message {
+            mute_solo_buttons::MuteSoloMessage::MuteToggled => InputStripMessage::MuteChanged {
+                strip_id: strip.id.clone(),
+                muted: !strip.mute,
+            },
+            mute_solo_buttons::MuteSoloMessage::SoloToggled => InputStripMessage::SoloChanged {
+                strip_id: strip.id.clone(),
+                solo: !strip.solo,
+            },
+        });
 
     let content = column![
         header,
@@ -239,7 +307,7 @@ pub fn view<'a>(strip: &'a Strip, devices: &'a [Device]) -> Element<'a, InputStr
     container(content)
         .width(STRIP_WIDTH)
         .height(Length::Fill)
-        .padding(STRIP_PADDING as u16)
+        .padding(STRIP_PADDING)
         .style(move |_theme: &Theme| container::Style {
             background: Some(Background::Color(if strip.online {
                 palette::BG_2

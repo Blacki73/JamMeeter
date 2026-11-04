@@ -4,6 +4,7 @@ use iced::{Background, Border, Element, Length, Padding, Theme};
 use crate::state::mixer::{BusState, Device};
 
 use crate::components::db_readout;
+use crate::components::device_select::DeviceOption;
 use crate::components::fader;
 use crate::components::knob;
 use crate::components::meter;
@@ -13,7 +14,7 @@ use crate::components::strip_header;
 
 const STRIP_WIDTH: f32 = 120.0;
 const STRIP_PADDING: f32 = 8.0;
-const CONTENT_GAP: u16 = 10;
+const CONTENT_GAP: f32 = 10.0;
 
 mod palette {
     use iced::Color;
@@ -52,18 +53,20 @@ pub enum BusStripMessage {
 
     MuteChanged { bus_id: String, muted: bool },
 
-    Header(strip_header::StripHeaderMessage),
-    Meter(meter::MeterMessage),
-    Fader(fader::FaderMessage),
-    Knob(knob::KnobMessage),
-    MuteSolo(mute_solo_buttons::MuteSoloMessage),
+    Header(String, strip_header::StripHeaderMessage),
+    Meter(String, meter::MeterMessage),
+    Knob(String, knob::KnobMessage),
 }
 
 /// Baut einen Bus-Strip.
 ///
 /// `devices` enthält die aktuell verfügbaren Audiogeräte.
 /// Systemoperationen werden nicht direkt in dieser Funktion ausgeführt.
-pub fn view<'a>(bus: &'a BusState, devices: &'a [Device]) -> Element<'a, BusStripMessage> {
+pub fn view<'a>(
+    bus: &'a BusState,
+    devices: &'a [Device],
+    snapshot: meter::MeterSnapshot,
+) -> Element<'a, BusStripMessage> {
     let is_virtual = bus.target_hw_key.is_none();
 
     let device_display = if is_virtual {
@@ -77,25 +80,25 @@ pub fn view<'a>(bus: &'a BusState, devices: &'a [Device]) -> Element<'a, BusStri
             .unwrap_or_else(|| "—".to_owned())
     };
 
-    let device_options: Vec<(String, String)> = if is_virtual {
+    let device_options: Vec<DeviceOption> = if is_virtual {
         Vec::new()
     } else {
         devices
             .iter()
             .filter(|device| device.media_class == "Audio/Sink")
-            .map(|device| (device.node_name.clone(), device.description.clone()))
+            .map(|device| DeviceOption::new(device.node_name.clone(), device.description.clone()))
             .collect()
     };
 
     let header = strip_header::view(
         &bus.label,
-        &bus.id,
+        Some(bus.id.as_str()),
         bus.target_hw_key.as_deref(),
-        &device_display,
-        &device_options,
+        device_display,
+        device_options,
         is_virtual,
     )
-    .map(BusStripMessage::Header);
+    .map(move |message| BusStripMessage::Header(bus.id.clone(), message));
 
     let route_warning = if !is_virtual && bus.online && !bus.output_connected {
         Some(
@@ -112,7 +115,7 @@ pub fn view<'a>(bus: &'a BusState, devices: &'a [Device]) -> Element<'a, BusStri
                                 bus_id: bus.id.clone(),
                                 node_name,
                             }
-                        }),),
+                        })),
                 ]
                 .spacing(6),
             )
@@ -130,11 +133,23 @@ pub fn view<'a>(bus: &'a BusState, devices: &'a [Device]) -> Element<'a, BusStri
         None
     };
 
-    let meter_widget = meter::view(&bus.id).map(BusStripMessage::Meter);
+    let meter_widget = meter::view(snapshot, false)
+        .map(move |message| BusStripMessage::Meter(bus.id.clone(), message));
 
     let scale_widget = scale::Scale::view();
 
-    let fader_widget = fader::view(bus.gain_db).map(BusStripMessage::Fader);
+    let fader_widget = fader::view(bus.gain_db).map(move |message| match message {
+        fader::FaderMessage::Start(_) => BusStripMessage::GainDragStarted {
+            bus_id: bus.id.clone(),
+        },
+        fader::FaderMessage::Changed(gain_db) => BusStripMessage::GainChanged {
+            bus_id: bus.id.clone(),
+            gain_db,
+        },
+        fader::FaderMessage::End => BusStripMessage::GainDragEnded {
+            bus_id: bus.id.clone(),
+        },
+    });
 
     let meter_fader = row![meter_widget, scale_widget, fader_widget,]
         .spacing(5)
@@ -149,11 +164,29 @@ pub fn view<'a>(bus: &'a BusState, devices: &'a [Device]) -> Element<'a, BusStri
         0.0,
         bus.limiter.threshold_db,
         -1.0,
-        bus.limiter.enabled,
+        |value| knob::KnobMessage::ValueChanged {
+            id: knob::KnobId::Limiter,
+            value,
+        },
     )
-    .map(BusStripMessage::Knob);
+    .bypass(
+        bus.limiter.enabled,
+        |enabled| knob::KnobMessage::EnabledChanged {
+            id: knob::KnobId::Limiter,
+            enabled,
+        },
+    )
+    .view()
+    .map(move |message| BusStripMessage::Knob(bus.id.clone(), message));
 
-    let mute_solo = mute_solo_buttons::view(bus.mute, false).map(BusStripMessage::MuteSolo);
+    let mute_solo = mute_solo_buttons::view(bus.mute, false, false)
+        .map(move |message| match message {
+            mute_solo_buttons::MuteSoloMessage::MuteToggled
+            | mute_solo_buttons::MuteSoloMessage::SoloToggled => BusStripMessage::MuteChanged {
+                bus_id: bus.id.clone(),
+                muted: !bus.mute,
+            },
+        });
 
     let mut content = column![header,].spacing(CONTENT_GAP);
 
@@ -187,7 +220,7 @@ pub fn view<'a>(bus: &'a BusState, devices: &'a [Device]) -> Element<'a, BusStri
     container(content)
         .width(STRIP_WIDTH)
         .height(Length::Fill)
-        .padding(STRIP_PADDING as u16)
+        .padding(STRIP_PADDING)
         .style(move |_theme: &Theme| container::Style {
             background: Some(Background::Color(palette::BG_2)),
             border: Border {

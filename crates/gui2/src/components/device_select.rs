@@ -32,9 +32,9 @@ impl fmt::Display for DeviceOption {
 /// `display` ist der sichtbare Name, wenn kein passender Eintrag
 /// in der Optionsliste ausgewählt ist.
 pub fn view<'a, Message: Clone + 'a>(
-    value: Option<&str>,
-    display: &'a str,
-    options: &[DeviceOption],
+    value: Option<&'a str>,
+    display: String,
+    options: Vec<DeviceOption>,
     disabled: bool,
     on_change: impl Fn(String) -> Message + 'a,
 ) -> Element<'a, Message> {
@@ -57,7 +57,7 @@ pub fn view<'a, Message: Clone + 'a>(
     }
 
     pick_list(
-        options.to_vec(),
+        options,
         selected,
         move |option: DeviceOption| on_change(option.value),
     )

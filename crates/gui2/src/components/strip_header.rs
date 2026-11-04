@@ -3,11 +3,9 @@ use iced::widget::{column, container, row, text};
 use iced::{Element, Length, Padding, Theme};
 use crate::components::device_select::{self, DeviceOption};
 
-
 #[derive(Debug, Clone)]
 pub enum StripHeaderMessage {
     DeviceChanged(String),
-    DeviceSelect(device_select::DeviceSelectMessage),
 }
 
 /// Rendert den gemeinsamen Header für Input-Strips und Bus-Strips.
@@ -18,8 +16,8 @@ pub fn view<'a>(
     label: &'a str,
     bus_badge: Option<&'a str>,
     device_value: Option<&'a str>,
-    device_display: &'a str,
-    device_options: &'a [DeviceOption],
+    device_display: String,
+    device_options: Vec<DeviceOption>,
     device_disabled: bool,
 ) -> Element<'a, StripHeaderMessage> {
     let mut name_row = row![];

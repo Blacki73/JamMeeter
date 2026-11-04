@@ -4,7 +4,28 @@ use iced::widget::{
 };
 use iced::{Element, Length};
 
-use lm_protocol::AppState;
+/// Live-Umgebung der Einstellungsseite. Phase-1-Werte kommen aus der App;
+/// später wird dieses Modell aus dem Engine-Zustand befüllt.
+#[derive(Debug, Clone, Default)]
+pub struct AudioEnv {
+    pub sample_rate: Option<u32>,
+    pub quantum: Option<u32>,
+    pub allowed_rates: Vec<u32>,
+    pub default_rate: Option<u32>,
+    pub force_rate: u32,
+    pub force_quantum: u32,
+    pub apply_on_startup: bool,
+    pub settings_available: bool,
+    pub output_settings: Vec<OutputSetting>,
+    pub device_count: usize,
+}
+
+#[derive(Debug, Clone)]
+pub struct OutputSetting {
+    pub node_name: String,
+    pub rate: u32,
+    pub format: String,
+}
 
 #[derive(Debug, Clone)]
 pub enum Message {
@@ -68,14 +89,14 @@ pub struct AudioServicesStatus {
 }
 
 impl AudioSettings {
-    pub fn sync_from_state(&mut self, state: &AppState) {
+    pub fn sync_from_state(&mut self, env: &AudioEnv) {
         if !self.editing && !self.busy {
-            self.rate = state.audio.force_rate;
-            self.quantum = state.audio.force_quantum;
-            self.apply_on_startup = state.audio.apply_on_startup;
+            self.rate = env.force_rate;
+            self.quantum = env.force_quantum;
+            self.apply_on_startup = env.apply_on_startup;
         }
 
-        for output in &state.audio.output_settings {
+        for output in &env.output_settings {
             self.output_drafts
                 .entry(output.node_name.clone())
                 .or_insert_with(|| OutputDraft {
@@ -87,9 +108,9 @@ impl AudioSettings {
 
     pub fn view<'a>(
         &'a self,
-        state: &'a AppState,
+        env: &'a AudioEnv,
     ) -> Element<'a, Message> {
-        let audio = &state.audio;
+        let audio = env;
 
         let duration = match (audio.sample_rate, audio.quantum) {
             (Some(rate), Some(quantum)) if rate > 0 => {
@@ -186,11 +207,9 @@ impl AudioSettings {
                 Message::SetQuantum,
             ),
 
-            checkbox(
-                "Apply these overrides when LinuxMeeter starts",
-                self.apply_on_startup,
-            )
-            .on_toggle(Message::SetApplyOnStartup),
+            checkbox(self.apply_on_startup)
+                .label("Apply these overrides when LinuxMeeter starts")
+                .on_toggle(Message::SetApplyOnStartup),
 
             row![
                 button("Follow PipeWire")
@@ -213,7 +232,7 @@ impl AudioSettings {
             text("Device formats").size(15),
             text(format!(
                 "{} physical devices detected",
-                state.devices.len()
+                env.device_count
             )),
             text("Per-output quality").size(15),
             text(format!(

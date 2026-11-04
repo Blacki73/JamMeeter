@@ -8,7 +8,7 @@ description = "LinuxMeeter - Audio mixer for Linux"
 license = "MIT"
 
 [dependencies]
-iced = { version = "0.14", features = ["canvas"] }
+iced = { version = "0.14", features = ["canvas", "tokio"] }
 lm-protocol = { path = "../lm-protocol" }
 lm-engine = { path = "../lm-engine" }
 serde = { workspace = true }

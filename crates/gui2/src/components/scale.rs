@@ -72,8 +72,8 @@ impl<Message> Program<Message> for Scale {
                 },
                 size: TEXT_SIZE.into(),
                 font: Font::MONOSPACE,
-                horizontal_alignment: alignment::Horizontal::Right,
-                vertical_alignment: alignment::Vertical::Center,
+                align_x: iced::Alignment::End.into(),
+                align_y: alignment::Vertical::Center,
                 ..canvas::Text::default()
             });
 
@@ -90,12 +90,8 @@ impl<Message> Program<Message> for Scale {
             };
 
             frame.fill_rectangle(
-                Rectangle {
-                    x: SCALE_WIDTH - tick_width,
-                    y: (y - 0.5).max(0.0),
-                    width: tick_width,
-                    height: 1.0,
-                },
+                Point::new(SCALE_WIDTH - tick_width, (y - 0.5).max(0.0)),
+                Size::new(tick_width, 1.0),
                 tick_color,
             );
         }

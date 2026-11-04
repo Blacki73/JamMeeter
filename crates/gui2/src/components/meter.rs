@@ -1,4 +1,5 @@
 
+use iced::keyboard::{self, key};
 use iced::mouse;
 use iced::widget::canvas::{self, Canvas, Frame, Geometry, Path, Stroke};
 use iced::widget::container;
@@ -71,7 +72,10 @@ struct MeterCanvas {
 }
 
 #[derive(Default)]
-struct MeterInteraction;
+struct MeterInteraction {
+    /// Alt-Taste gedrückt: Klick löst ClearAllClips aus.
+    alt: bool,
+}
 
 impl canvas::Program<MeterMessage> for MeterCanvas {
     type State = MeterInteraction;
@@ -98,29 +102,43 @@ impl canvas::Program<MeterMessage> for MeterCanvas {
 
     fn update(
         &self,
-        _state: &mut Self::State,
+        state: &mut Self::State,
         event: &canvas::Event,
         bounds: Rectangle,
         cursor: mouse::Cursor,
-    ) -> Option<iced::widget::Action<MeterMessage> {
+    ) -> Option<canvas::Action<MeterMessage>> {
         match event {
-            canvas::Event::Mouse(mouse::Event::ButtonPressed {
-                button: mouse::Button::Left,
-                modifiers,
-            }) if cursor.is_over(bounds) => {
-                let message = if modifiers.alt() {
+            canvas::Event::Keyboard(keyboard::Event::KeyPressed {
+                key: key::Key::Named(key::Named::Alt),
+                ..
+            }) => {
+                state.alt = true;
+                None
+            }
+
+            canvas::Event::Keyboard(keyboard::Event::KeyReleased {
+                key: key::Key::Named(key::Named::Alt),
+                ..
+            }) => {
+                state.alt = false;
+                None
+            }
+
+            canvas::Event::Mouse(mouse::Event::ButtonPressed(
+                mouse::Button::Left,
+            )) if cursor.is_over(bounds) => {
+                let message = if state.alt {
                     MeterMessage::ClearAllClips
                 } else {
                     MeterMessage::ClearClip
                 };
 
-                (
-                    iced::event::Status::Captured,
-                    Some(message),
+                Some(
+                    canvas::Action::publish(message).and_capture(),
                 )
             }
 
-            _ => (iced::event::Status::Ignored, None),
+            _ => None,
         }
     }
 
@@ -228,7 +246,7 @@ fn draw_meter(
             }
         } else {
             // Gefüllte RMS-Anzeige mit drei Pegelzonen.
-            let zones = [
+            let zones: [(f32, f32, Color); 3] = [
                 (-60.0, -18.0, GREEN),
                 (-18.0, -6.0, AMBER),
                 (-6.0, 0.0, RED),
