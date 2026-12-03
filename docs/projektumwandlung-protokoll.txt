@@ -1545,3 +1545,56 @@ Verweis aus Phase 4 des Engine-Plans.
 Betroffene Komponenten: docs/PlanEigenePlugins.md, docs/PlanEngineEinzelnode.md.
 Tests: keine (nur Dokumentation). Die Angaben zu livi stammen aus dem Quelltext von livi 0.9.0
 (port.rs, state.rs, features/worker.rs). Was nicht geprüft ist, steht als [ungeprüft] im Plan.
+
+---
+
+Datum: 2026-12-03 – Phase A: eingebaute Effekte in Rust (crates/lm-dsp)
+Auftrag Nutzer: Gate, Limiter, Compressor und Equalizer sollen ohne Plugins als eingebaute
+Effekte funktionieren, damit der Mixer in der Grundausstattung voll funktionsfähig ist. Pro Kanal
+sollen sich weitere Effekt-Plugins ohne externe Software hinzufügen lassen.
+Entscheidungen:
+- Mixer-Engine wird Standard, filter-chain wird entfernt;
+- Gate bekommt einen Regler RANGE (Standard −24 dB);
+- eigene Plugins: erst LV2;
+- Position: nach dem EQ.
+Plan in vier Phasen (A lm-dsp, B Einbau in den Mixer, C filter-chain entfernen, D eigene
+LV2-Plugins).
+Ursache: Die Effekte waren LSP-LV2-Plugins vom System. Ohne lsp-plugins-lv2 wirkten Gate, Comp,
+EQ und Limiter nicht, ohne Hinweis. Bei LSP 1.2.5 fehlt die Gate-Haltezeit.
+Lösung (Phase A, noch nicht im Signalweg):
+- crates/lm-dsp (neu, nur lm-protocol als Abhängigkeit, im Dev-Build opt-level 3). Gemeinsames
+  Schema new/set_params/process/set_rate/reset, RT-sicher (set_params legt nichts an; der EQ
+  kopiert die Bänder in ein festes Array).
+  - gate.rs: Spitzenwert-Detektor (Stereo gekoppelt, 20 ms Abfall), öffnet an der Schwelle,
+    schließt 3 dB darunter nach Ablauf von Hold, Absenkung = range_db (−90 = Stille), Attack und
+    Release als Gleiten in dB; transfer() für die GUI.
+  - comp.rs: feed-forward, Stereo gekoppelt, harter Knick. Detektor greift Spitzen sofort und
+    fällt mit Release; Absenkung mit Attack geglättet, Hochregeln über 10 ms; Makeup auf allen
+    Pegeln; transfer() = Kennlinie des DYN-Fensters.
+  - eq.rs: 15 Bänder als Simper-SVF (trapezoidal), Formen wie RBJ-Kochbuch, Preamp,
+    Koeffizienten gleiten 5 ms. Aus = bitgenaues Durchreichen. Bänder mit 0 dB werden
+    übersprungen. response_db()/band_response_db() (RBJ) für die GUI.
+  - limiter.rs: 1,5 ms Vorausschau. Gleitendes Minimum der nötigen Absenkung (monotone
+    Warteschlange), darauf Rechteck-Mittelwert der Länge L, Release. Sicherheits-Clamp auf die
+    Decke. Latenz L ist immer da, auch aus.
+  - Denormals werden blockweise auf 0 gesetzt.
+- lm-protocol: GateParams.range_db (serde default −24, GATE_RANGE_DEFAULT_DB/MIN_DB);
+  types.ts rangeDb.
+- gui2: Kompressor- und Gate-Kennlinie (dynpanel) und EQ-Kurve (utils/eq.rs) rechnen mit lm-dsp.
+  GATE_REDUCTION_DB entfällt, die Stufe folgt range_db. Presets und GATE_DEFAULTS mit −24.
+Betroffene Komponenten: crates/lm-dsp/*, Cargo.toml, crates/lm-protocol/src/lib.rs,
+src/lib/types.ts, crates/gui2/{Cargo.toml, src/components/dynpanel/mod.rs, src/utils/eq.rs,
+src/utils/dyn_presets.rs}, crates/lm-engine/tests/audio.rs (Initialisierer).
+Tests: lm-dsp 27/27, gemessen mit Sinus und Rauschen:
+- Gate: Range −24/−60, −90 = Stille, Hold, Hysterese, Ausschalten ohne Knacken.
+- Comp: stationäre Töne 100 Hz/1 kHz/5 kHz auf der Kennlinie ±0,5 dB, Ratio 1 neutral, Makeup,
+  Attack, Ausschalten.
+- EQ: gemessener Frequenzgang = gezeichnete RBJ-Kurve ±0,3 dB für 6 Formen an 7 Frequenzen,
+  Preamp, aus = bitgenau, Gleiten ohne Sprünge, Stille → exakt 0.
+- Limiter: +12 dB Rauschen bei 44,1/48/96/192 kHz nie über der Decke, leise Signale
+  unverändert und um 72 Samples verzögert, Release.
+Außerdem lm-protocol 22/22 (neu: rangeDb-Default für alte Profile), gui2 31/31, lm-engine
+88/88, cargo check sauber. Last (Release): ein Kanal mit Gate, Comp, 15 aktiven EQ-Bändern und
+Limiter = 0,85 % eines Kerns.
+Nicht geprüft: clippy (im Container nicht installiert); Hörvergleich mit LSP (folgt nach
+Phase B).

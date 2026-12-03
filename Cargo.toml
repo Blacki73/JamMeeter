@@ -40,3 +40,7 @@ iced_winit = { path = "vendor/iced_winit" }
 
 [profile.dev.package.lm-host]
 opt-level = 3
+
+# Built-in effects run per sample on the RT thread.
+[profile.dev.package.lm-dsp]
+opt-level = 3

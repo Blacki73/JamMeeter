@@ -41,11 +41,32 @@ pub struct GateParams {
     pub attack_ms: f32,
     pub release_ms: f32,
     pub hold_ms: f32,
+    /// How far the closed gate lowers the signal (dB, ≤ 0).
+    /// [`GATE_RANGE_MIN_DB`] means closed = silent. `default` keeps older
+    /// profiles at the −24 dB the LSP gate used to apply.
+    #[serde(default = "default_gate_range")]
+    pub range_db: f32,
+}
+
+/// Gate range of profiles written before the range existed (LSP default `gr`).
+pub const GATE_RANGE_DEFAULT_DB: f32 = -24.0;
+/// Deepest gate range; at this setting the closed gate is treated as silent.
+pub const GATE_RANGE_MIN_DB: f32 = -90.0;
+
+fn default_gate_range() -> f32 {
+    GATE_RANGE_DEFAULT_DB
 }
 
 impl Default for GateParams {
     fn default() -> Self {
-        Self { enabled: false, threshold_db: -40.0, attack_ms: 20.0, release_ms: 100.0, hold_ms: 50.0 }
+        Self {
+            enabled: false,
+            threshold_db: -40.0,
+            attack_ms: 20.0,
+            release_ms: 100.0,
+            hold_ms: 50.0,
+            range_db: GATE_RANGE_DEFAULT_DB,
+        }
     }
 }
 
@@ -648,6 +669,17 @@ mod tests {
 
     /// These are LSP para_equalizer `ft_N` port values; a wrong number silently
     /// selects the wrong filter shape.
+    /// Profiles written before the gate range existed keep the −24 dB the
+    /// LSP gate applied; the field travels as `rangeDb`.
+    #[test]
+    fn gate_range_defaults_for_old_profiles() {
+        let old = r#"{"enabled":true,"thresholdDb":-40.0,"attackMs":20.0,"releaseMs":100.0,"holdMs":50.0}"#;
+        let g: GateParams = serde_json::from_str(old).unwrap();
+        assert_eq!(g.range_db, GATE_RANGE_DEFAULT_DB);
+        let v = serde_json::to_value(GateParams { range_db: -60.0, ..g }).unwrap();
+        assert_eq!(v["rangeDb"], -60.0);
+    }
+
     #[test]
     fn lsp_filter_types_are_the_documented_values() {
         assert_eq!(EqBandKind::Peak.lsp_filter_type(), 1.0);

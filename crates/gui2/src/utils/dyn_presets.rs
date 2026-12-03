@@ -26,7 +26,7 @@ pub enum DynPreset {
 
 /// Gate an: Schwelle, Attack, Release, Hold.
 const fn gate(threshold_db: f32, attack_ms: f32, release_ms: f32, hold_ms: f32) -> GateParams {
-    GateParams { enabled: true, threshold_db, attack_ms, release_ms, hold_ms }
+    GateParams { enabled: true, threshold_db, attack_ms, release_ms, hold_ms, range_db: lm_protocol::GATE_RANGE_DEFAULT_DB }
 }
 
 /// Compressor an: Schwelle, Ratio, Attack, Release, Makeup.

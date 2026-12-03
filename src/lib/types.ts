@@ -11,6 +11,8 @@ export interface GateParams {
   attackMs: number;
   releaseMs: number;
   holdMs: number;
+  /** How far the closed gate lowers the signal (dB, ≤ 0; −90 = silent). Default −24. */
+  rangeDb?: number;
 }
 
 export interface CompParams {

@@ -1175,6 +1175,7 @@ name = "gui2"
 version = "0.1.0"
 dependencies = [
  "iced",
+ "lm-dsp",
  "lm-engine",
  "lm-protocol",
  "pipewire",
@@ -1718,6 +1719,13 @@ dependencies = [
  "lv2-sys",
  "lv2_raw",
  "ringbuf",
+]
+
+[[package]]
+name = "lm-dsp"
+version = "0.1.0"
+dependencies = [
+ "lm-protocol",
 ]
 
 [[package]]

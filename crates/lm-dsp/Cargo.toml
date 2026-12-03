@@ -1,0 +1,9 @@
+[package]
+name = "lm-dsp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Built-in effects of the mixer (gate, compressor, EQ, limiter) in plain Rust; RT-safe, no PipeWire, no plugins."
+
+[dependencies]
+lm-protocol = { path = "../lm-protocol" }

@@ -40,7 +40,8 @@ pub const GATE_DEFAULTS: GateParams = GateParams {
     attack_ms: 20.0,
     release_ms: 100.0,
     hold_ms: 50.0,
-} ;
+    range_db: lm_protocol::GATE_RANGE_DEFAULT_DB,
+};
 
 /// Meldungen des Dyn-Panels an die Anwendung.
 #[derive(Debug, Clone, Copy)]
@@ -110,15 +111,10 @@ fn y_db(y: f32, h: f32) -> f32 {
     DB_MIN + (h - y) / h * (0.0 - DB_MIN)
 }
 
-/// Kennlinie des Compressors. Makeup wirkt auf jeden Pegel (auch unter der
-/// Schwelle) – so verhält sich das LSP-Plugin, vgl. Live-Punkt.
+/// Kennlinie des Compressors: dieselbe Rechnung wie der eingebaute
+/// Compressor (`lm_dsp::comp`), Makeup wirkt auf jeden Pegel.
 fn transfer(c: &CompParams, input: f32) -> f32 {
-    let compressed = if input <= c.threshold_db {
-        input
-    } else {
-        c.threshold_db + (input - c.threshold_db) / c.ratio.max(1.0)
-    };
-    compressed + c.makeup_db
+    lm_dsp::comp::transfer(c, input)
 }
 
 /// Pegel-Verlauf hinter den Kennlinien: so viele Meter-Ticks (30 Hz ≈ 5 s).
@@ -133,10 +129,6 @@ pub struct DynLevels {
     pub output: f32,
 }
 
-/// Absenkung des geschlossenen Gates. Die Engine stellt `gr` des LSP-Gates
-/// nicht ein; dessen Vorgabe ist 0,0631 = −24 dB (gemessen im Audiotest
-/// `mixer_dynamics_levels_frame_gate_and_compressor`).
-const GATE_REDUCTION_DB: f32 = -24.0;
 
 /// Spaltenraster der Regler: COMP und GATE teilen sich die Spalten, gleiche
 /// Parameter (THRESH, ATTACK, RELEASE) stehen bündig untereinander.
@@ -374,9 +366,10 @@ const HIST_IN: Color = Color { r: 0.62, g: 0.65, b: 0.70, a: 0.22 };
 const HIST_OUT: Color = Color { r: 0.17, g: 0.85, b: 0.42, a: 0.30 };
 const LIVE: Color = Color { r: 0.17, g: 0.85, b: 0.42, a: 1.0 };
 
-/// Kennlinie des Gates allein: unterhalb der Schwelle um GATE_REDUCTION_DB tiefer.
+/// Kennlinie des Gates allein: unterhalb der Schwelle um `range_db` tiefer
+/// (dieselbe Rechnung wie das eingebaute Gate, `lm_dsp::gate`).
 fn gate_transfer(g: &GateParams, input: f32) -> f32 {
-    if input < g.threshold_db { input + GATE_REDUCTION_DB } else { input }
+    lm_dsp::gate::transfer(g, input)
 }
 
 /// Gate-Griff: auf der Kennlinie an der Schwelle (Oberkante der Stufe, dort
@@ -488,7 +481,7 @@ impl canvas::Program<DynPanelMsg> for StageCanvas {
                 frame.stroke(&curve(&|x| x, t, 0.0), stroke);
                 // Senkrechte Stufe an der Schwelle.
                 let top = gate_handle(&g, w, h);
-                let bottom = Point::new(top.x, y_for((t + GATE_REDUCTION_DB).clamp(DB_MIN, 0.0), h));
+                let bottom = Point::new(top.x, y_for(gate_transfer(&g, t - 1e-3).clamp(DB_MIN, 0.0), h));
                 frame.stroke(&Path::line(bottom, top), Stroke::default().with_color(curve_color(g.enabled)).with_width(1.0));
 
                 // Griff: Quadrat an der Oberkante der Stufe
@@ -639,7 +632,7 @@ mod tests {
     fn gate_curve_drops_by_the_reduction_below_the_threshold() {
         let g = GateParams { threshold_db: -40.0, ..GATE_DEFAULTS };
         assert_eq!(gate_transfer(&g, -30.0), -30.0);
-        assert_eq!(gate_transfer(&g, -50.0), -50.0 + GATE_REDUCTION_DB);
+        assert_eq!(gate_transfer(&g, -50.0), -50.0 + g.range_db);
     }
 
     #[test]

@@ -10,6 +10,7 @@ license = "MIT"
 [dependencies]
 iced = { version = "0.14", features = ["canvas", "tokio"] }
 lm-protocol = { path = "../lm-protocol" }
+lm-dsp = { path = "../lm-dsp" }
 lm-engine = { path = "../lm-engine" }
 pipewire = "0.10"
 tokio = { version = "1", features = ["sync"] }

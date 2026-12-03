@@ -901,7 +901,7 @@ impl MixerRig {
 fn mixer_gate_closes_and_opens() {
     let mut m = MixerRig::new();
     m.play_into_system();
-    let closed = GateParams { enabled: true, threshold_db: -1.0, attack_ms: 1.0, release_ms: 10.0, hold_ms: 0.0 };
+    let closed = GateParams { enabled: true, threshold_db: -1.0, attack_ms: 1.0, release_ms: 10.0, hold_ms: 0.0, range_db: lm_protocol::GATE_RANGE_DEFAULT_DB };
     m.send(EngineCommand::SetGateParams { strip: SYSTEM, params: closed });
     // LSP's gate attenuates by its "gr" range (default −24 dB), it does not
     // mute — the filter-chain engine never set "gr" either.
@@ -1037,7 +1037,7 @@ fn mixer_dynamics_levels_frame_gate_and_compressor() {
     assert!(o < g - 10.0, "compressor at −30 dB / 10:1 must reduce: comp in {g:.2}, out {o:.2}");
 
     m.send(EngineCommand::SetCompParams { strip: SYSTEM, params: lm_protocol::CompParams::default() });
-    let gate = lm_protocol::GateParams { enabled: true, threshold_db: -3.0, attack_ms: 1.0, release_ms: 20.0, hold_ms: 1.0 };
+    let gate = lm_protocol::GateParams { enabled: true, threshold_db: -3.0, attack_ms: 1.0, release_ms: 20.0, hold_ms: 1.0, range_db: lm_protocol::GATE_RANGE_DEFAULT_DB };
     m.send(EngineCommand::SetGateParams { strip: SYSTEM, params: gate });
     m.pump(800);
     let (i, g, o) = last(&m);
