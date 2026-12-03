@@ -57,12 +57,11 @@ pub fn view<'a>(
     let mut name_row = row![];
 
     if let Some(bus_id) = bus_badge {
+        // Gleiche Größe wie der Kanalname (12), Farbe bleibt blau; rechts etwas
+        // Luft, damit Kürzel und Name nicht ineinanderlaufen („A1 Speakers“).
         name_row = name_row.push(
-            text(bus_id)
-                .size(10)
-                .color(iced::Color::from_rgb(
-                    0.44, 0.72, 1.0,
-                )),
+            container(text(bus_id).size(12).color(iced::Color::from_rgb(0.44, 0.72, 1.0)))
+                .padding(Padding { right: 4.0, ..Padding::ZERO }),
         );
     }
 

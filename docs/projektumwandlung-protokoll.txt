@@ -1168,3 +1168,181 @@ zeigt bus.a1 → card_b.
 Hinweis: Die Einträge der aufgeklappten Liste bleiben ebenfalls einzeilig und werden am
 Listenrand abgeschnitten (iced-Verhalten); die aktuelle Auswahl wird in der Liste nicht mehr
 hervorgehoben, weil das Dropdown intern keine Auswahl mehr kennt.
+
+---
+
+Datum: 2026-12-03 – Makefile auf die Rust-Ziele umgestellt; Fensterklasse gesetzt
+Auftrag Nutzer: Makefile aufräumen (nach Löschen der leeren package.json/pnpm-lock.yaml, die nie
+versioniert waren und nur ein npm-init-Gerüst enthielten).
+Ursache: Makefile rief für install/dev/app/test-ui/check-ui/build pnpm bzw. Tauri auf; das
+Svelte/Tauri-Frontend ist nicht mehr im Cargo-Workspace und hat kein package.json → diese Ziele
+konnten nicht laufen. `make gui` zeigte auf das gelöschte crates/gui.
+Lösung:
+- Makefile: pnpm-Ziele entfernt (install, dev, test-ui, check-ui, clean-cache), test-rust/
+  check-rust in test/check aufgegangen; app = cargo run -p gui2; build = cargo build --release
+  -p gui2; run startet target/release/gui2; install-app installiert gui2 als „linuxmeeter“ mit
+  Desktop-Eintrag und Icons (src-tauri/icons); test = cargo test --workspace. Umgebungsvariablen
+  von der Kommandozeile werden durchgereicht (make app LM_ENGINE=mixer LM_DIAG=1).
+- gui2 main.rs: application_id „linuxmeeter“ (vorher leeres WM_CLASS → Taskleiste konnte das
+  Fenster nicht dem Desktop-Eintrag mit StartupWMClass=linuxmeeter zuordnen; beim Prüfen von
+  install-app gefunden).
+- CLAUDE.md Commands/Testing angepasst.
+Betroffene Komponenten: Makefile, crates/gui2/src/main.rs, CLAUDE.md.
+Tests: make help (16 Ziele), make check, make test (alle grün), make install-app
+DESTDIR=<scratch> PREFIX=/usr/local (Release-Build 1:51, 5 Dateien installiert), make
+uninstall-app (0 Dateien übrig). xprop WM_CLASS vorher "", "" → nachher "linuxmeeter", "linuxmeeter".
+Offen: packaging/PKGBUILD baut noch per pnpm/tauri und ist damit ebenfalls veraltet (nicht geändert).
+
+---
+
+Datum: 2026-12-03 – Paketbau: .deb und AppImage beim Release-Build; PKGBUILD auf gui2
+Auftrag Nutzer: PKGBUILD anpassen; neue Paketbau-Logik, die beim Release-Build direkt ein
+AppImage und ein dpkg-Paket für Debian/Ubuntu baut; später weitere Varianten.
+Ursache: neue Funktion; PKGBUILD baute per pnpm/Tauri (seit Projektumwandlung nicht mehr baubar).
+Lösung:
+- packaging/stage.sh: einzige Dateiliste (bin/linuxmeeter, Desktop-Eintrag, Icons 32/128/512,
+  share/doc/linuxmeeter/copyright). Genutzt von make install-app, .deb, AppImage, PKGBUILD.
+- packaging/build-packages.sh FORMAT…: package_deb (dpkg-deb --root-owner-group, xz;
+  Depends = dpkg-shlibdeps-Ergebnis + pipewire, wireplumber, lsp-plugins-lv2, libxkbcommon0;
+  Recommends = pipewire-pulse, pulseaudio-utils, libvulkan1 | libegl1, X11/Wayland-Bibliotheken
+  (zur Laufzeit per dlopen geladen; ohne GPU rendert iced in Software → kein Depends);
+  Maintainer per MAINTAINER, neutraler Platzhalter), package_appimage (AppDir aus stage.sh,
+  lilv/serd/sord/sratom gebündelt, PipeWire/GPU/Display vom System; AppRun setzt
+  LD_LIBRARY_PATH und LV2_PATH (übliche Pfade aller Distributionen, falls nicht gesetzt);
+  appimagetool 1.9.1 + type2-runtime 20251108 per SHA-256 festgelegt, Cache in
+  ~/.cache/linuxmeeter-packaging, Extract-and-run ohne FUSE). Neue Formate: Funktion
+  package_<name> + Eintrag in FORMATS. Version aus crates/gui2/Cargo.toml (VERSION überschreibt).
+- Makefile: release (build + alle Formate nach dist/, PACKAGES=…), deb, appimage; install-app
+  über stage.sh (uninstall entfernt auch share/doc/linuxmeeter); clean löscht dist/.
+- PKGBUILD: cargo fetch --locked (prepare), cargo build --frozen --release -p gui2, check (lm-protocol
+  + lm-engine lib), package über stage.sh; depends ohne Tauri-Stack, mit wireplumber und lilv;
+  makedepends cargo/clang/pkgconf statt nodejs/pnpm; optdepends pipewire-pulse, libpulse,
+  vulkan-icd-loader. Quelle weiterhin das Original-Repo (url unverändert).
+- Containerfile: file, dpkg-dev ergänzt (file für appimagetool installiert).
+- packaging/README.md, CLAUDE.md.
+Betroffene Komponenten: packaging/{stage.sh, build-packages.sh, appimage/AppRun, PKGBUILD, README.md},
+Makefile, Containerfile, CLAUDE.md.
+Tests:
+- make release: linuxmeeter_0.1.0_amd64.deb (4,5 MB), LinuxMeeter-0.1.0-x86_64.AppImage (6,8 MB).
+- .deb: dpkg-deb -I/-c geprüft; apt install --no-install-recommends ./…deb ohne Zusatzpakete;
+  installierte /usr/bin/linuxmeeter unter Xvfb + Testdaemon (LM_ENGINE=mixer): Fenster,
+  WM_CLASS linuxmeeter, 6 lm.*-Knoten, „LV2 host ready“, „DSP built“; apt purge → keine Dateien
+  übrig. (Ein erster Versuch installierte versehentlich ein älteres .deb mit libegl1-Depends samt
+  libegl1/libegl-mesa0/libgbm1; diese wurden wieder entfernt.)
+- AppImage (APPIMAGE_EXTRACT_AND_RUN=1): Fenster, 6 lm.*-Knoten, LV2/DSP aufgebaut; LD_DEBUG zeigt
+  lilv/serd/sord/sratom aus dem Image, libpipewire vom System; Schließen per × → 0 lm.*-Knoten.
+  Hinweis: kill auf den AppImage-Starterprozess beendet die App nicht (Kindprozess läuft weiter).
+- PKGBUILD ohne makepkg simuliert (Funktionen mit srcdir/pkgdir): pkgver r35.316ed1c, prepare,
+  build, check (83 + 21 Tests), package → 6 Dateien. Nicht geprüft: echter makepkg-Lauf/namcap auf
+  Arch.
+- make install-app/uninstall-app (DESTDIR) über stage.sh: 6 Dateien, danach 0.
+Unbestätigt: AppImage/.deb auf anderen Distributionen (nur Debian 12 im Container geprüft).
+
+---
+
+Datum: 2026-12-03 – Zielplattform Ubuntu 26.04 LTS: Containerfile, PipeWire 1.4 im Container
+Auftrag Nutzer: Container-Versionen der nötigen Pakete aktualisieren (PipeWire im Container ≠ eigenes
+System) und Installationen ins Containerfile eintragen; Vorgabe: Ubuntu 26.04 LTS; Containerfile
+eigenständig „FROM ubuntu:26.04“; laufender Debian-12-Container mit Backports als Übergang behalten.
+Ursache: Container lief mit Debian 12 (PipeWire 0.3.65, WirePlumber 0.4.13), Zielsystem Ubuntu 26.04
+(PipeWire 1.6.2, WirePlumber 0.5.13, lsp-plugins 1.2.27, lilv 0.26.2, glibc 2.43; per Launchpad-API
+geprüft, alle Paketnamen in resolute vorhanden).
+Lösung:
+- Containerfile neu: FROM ubuntu:26.04, alle Bau-/Test-/Paketbau-Pakete mit Begründung, dbus-x11
+  (Session-Bus für WirePlumber ohne systemd), git, libspa-0.2-dev, Rust per rustup (stable,
+  rustfmt, clippy) unter /usr/local/{rustup,cargo}.
+- Laufender Container (Übergang): bookworm-backports, PipeWire 1.4.2 und WirePlumber 0.5.8 installiert
+  (gezielt, ohne systemd; dbus-x11 statt dbus-user-session).
+- Gefundener Fehler unter PipeWire ≥ 1.4: adapter.auto-port-config wirkt nur bei vollständig fest-
+  gelegtem Follower-Format. Ohne audio.format/rate/channels bleibt ein support.null-audio-sink im
+  convert-Modus mit einem Mono-Port playback_1 ohne Monitor (Daemon-Log: „passthrough mode 0“,
+  PortConfig mode convert; geprüft mit pw-cli create-node in Varianten). Folge: ohne Session-Manager
+  erreicht kein Signal die Engine (alle 15 Mixer-Audiotests rot). Betrifft nur den Pfad ohne
+  Session-Manager (own_device_ports(), Tests); mit WirePlumber konfiguriert dieser die Ports.
+  Behebung: virtual_device setzt bei configure_ports audio.format=F32P, audio.rate=48000,
+  audio.channels=2 (PipeWire-Standardtakt; andere Graph-Rate wird vom Adapter umgerechnet);
+  scripts/with-test-daemon.sh: dieselben Schlüssel für den Null-Sink des Testdaemons.
+- packaging/README.md, build-packages.sh-Kommentare, CLAUDE.md: Referenzplattform Ubuntu 26.04,
+  glibc-Untergrenze 2.43, .deb nur für die Bau-Distribution (t64-Paketnamen).
+Betroffene Komponenten: Containerfile, crates/lm-engine/src/mixer/node.rs, scripts/with-test-daemon.sh,
+packaging/README.md, packaging/build-packages.sh, CLAUDE.md.
+Tests (Debian-12-Container mit PipeWire 1.4.2/WirePlumber 0.5.8):
+- cargo test --workspace grün; Mixer-Audiotests vorher 0/15 (erst nach dem Upgrade), nachher 15/15.
+- Filter-Chain-Audiotests: 7/8 rot wie bereits unter 0.3.65 im Container (bekannt, unverändert).
+- gui2 (Release) unter dbus-run-session + PipeWire + WirePlumber 0.5 + pipewire-pulse: virtuelle
+  Geräte mit FL/FR- und Monitor-Ports (von WirePlumber konfiguriert), paplay → lm.strip.1 → lm.engine,
+  A1/A2 an Card A/B, nach Beenden 0 lm.*-Knoten.
+- make release: .deb und AppImage gebaut.
+Nicht geprüft (unbestätigt): Bau des Images aus dem neuen Containerfile (kein podman/docker im
+Container); Verhalten unter PipeWire 1.6 selbst; Programme verschieben per GUI unter WirePlumber 0.5.
+
+---
+
+Datum: 2026-12-03 – BUILD.md
+Auftrag Nutzer: BUILD.md mit Anleitungen zu Tests, Debug-Ausführung und Release-Build.
+Ursache: neue Dokumentation.
+Lösung: BUILD.md (deutsch) im Wurzelverzeichnis: Umgebung (Container / Ubuntu 26.04 direkt),
+Debug-Ausführung (make app, LM_ENGINE, LOG, LM_DIAG, graph/spike, pw-Werkzeuge), Tests (test,
+test-audio, test-all, check, clippy, fmt; einzelne Tests; Sicherung gegen --ignored ohne Daemon),
+Release (build, run, release/deb/appimage, VERSION/MAINTAINER, PKGBUILD, install-app), clean.
+Betroffene Komponenten: BUILD.md.
+Tests: alle genannten make-Ziele und Variablen gegen das Makefile abgeglichen; keine Codeänderung.
+
+---
+
+Datum: 2026-12-03 – Bus-Kürzel A1/A2/B1/B2 in Namensgröße
+Auftrag Nutzer: Textgröße von A1, A2, B1, B2 an den Bussen wie die der Kanalnamen; Farbe bleibt blau.
+Ursache: Kürzel in strip_header::view mit size(10), Kanalname mit size(12).
+Lösung: Kürzel auf size(12), Farbe unverändert (0.44, 0.72, 1.0); 4 px Abstand rechts (Container-Padding),
+damit Kürzel und Name in gleicher Größe nicht ineinanderlaufen. Kanal-Köpfe ohne Kürzel unverändert.
+Betroffene Komponenten: crates/gui2/src/components/strip_header.rs.
+Tests: Release-Build; Screenshot unter Xvfb + Testdaemon: „A1 Speakers“, „A2 Headphones“, „B1 …“ in
+gleicher Größe wie „System“/„Music“/„Chat“, Kürzel blau.
+
+---
+
+Datum: 2026-12-03 – Pegelanzeige zeigt Überpegel über 0 dBFS
+Auftrag Nutzer: Frage, warum die Pegelanzeige bei 0 endet, obwohl die Ausgabe lauter ist; Vorschlag
+(Meter bis +12 dBFS) bestätigt.
+Ursache: Die Engine misst in Gleitkomma und meldet Pegel > 0 dBFS (kein Begrenzen in meter.rs/dsp.rs),
+die GUI begrenzte in components/meter.rs (clamp_db) auf 0 dBFS; der Bereich +6/+12 der gemeinsamen
+Skala war reine Fader-Reserve und blieb leer (Entscheidung aus BUG-005). Über 0 meldete nur der Clip-
+Streifen (ab −0,3 dBFS).
+Lösung: clamp_db bis FADER_MAX_DB (+12); vierte Zone 0…+12 dB in Überpegel-Farbe (OVER = Clip-Rot),
+zone_color > 0 dB → OVER; y_for endet unter dem Clip-Streifen; segmentierte Meter zeichnen bis zur
+Oberkante; deutlichere Markierung bei 0 dBFS. Skalenmaßstab unverändert (Meter = Fader-Skala).
+Betroffene Komponenten: crates/gui2/src/components/meter.rs.
+Tests: Unit-Test meter_tops_out_at_the_zero_mark ersetzt durch meter_shows_overs_up_to_the_top_of_the_scale
+(+6 dBFS auf der +6-Marke, Begrenzung bei +12 unter dem Clip-Streifen, Zonenfarben); 3/3 Meter-Tests grün.
+Visuell (Xvfb, PipeWire + WirePlumber 0.5): Float-WAV mit Amplitude 2 (+6 dBFS) in Strip 1 → Peak-Hold
+auf +6, Überpegel-Bereich rot, Clip-Streifen an; A1 bleibt durch den Limiter bei ~0 dBFS.
+Beobachtung (unbestätigt, nicht untersucht): Der RMS-Balken lag im Screenshot ca. 8–11 dB unter der
+Spitze statt ~3 dB bei einem Sinus; die Engine-RMS ist durch die Audiotests (−9,03 dBFS) belegt, die
+Abweichung läge also in GUI-Glättung/Darstellung oder an der Testsignal-Zuspielung.
+
+---
+
+Datum: 2026-12-03 – Mouseover-Hinweis am EQ-Knopf
+Auftrag Nutzer: Am EQ-Knopf ein Hinweis, dass Klick an/aus schaltet und Rechtsklick die Detail-
+einstellungen öffnet.
+Ursache: neue Funktion (Bedienung per Rechtsklick war nicht erkennbar).
+Lösung: EQ-Knopf jedes Kanals in einen Tooltip gewickelt: „Klick: EQ an/aus / Rechtsklick:
+EQ-Einstellungen“, oberhalb, im Stil der vorhandenen Bus-Tooltips (neue Hilfsfunktion hint in
+input_strip.rs, wie bus_strip::hint).
+Betroffene Komponenten: crates/gui2/src/components/input_strip.rs.
+Tests: Release-Build; Xvfb + Testdaemon: Hover über EQ zeigt den zweizeiligen Hinweis; Linksklick
+schaltet EQ ein (Knopf hervorgehoben), Rechtsklick öffnet das EQ-Fenster – beides durch den Tooltip
+hindurch unverändert.
+
+---
+
+Datum: 2026-12-03 – Mouseover-Hinweis am DYN-Knopf
+Auftrag Nutzer: Gleicher Hinweis wie beim EQ für die DYN-Knöpfe, mit passender Beschreibung.
+Ursache: neue Funktion.
+Lösung: DYN-Knopf jedes Kanals mit hint(): „Klick: Gate + Kompressor an/aus / Rechtsklick:
+Dynamik-Einstellungen“.
+Betroffene Komponenten: crates/gui2/src/components/input_strip.rs.
+Tests: Release-Build; Xvfb + Testdaemon: Hover zeigt den Hinweis, Linksklick schaltet DYN ein,
+Rechtsklick öffnet das DYNAMICS-Fenster. Beobachtung: bleibt die Maus nach dem Rechtsklick auf dem
+Knopf, liegt der Hinweis über dem abgedunkelten Hintergrund neben dem Fenster (iced zeichnet Tooltips
+in der obersten Ebene); er verschwindet beim Wegbewegen.

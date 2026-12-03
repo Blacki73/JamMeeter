@@ -331,6 +331,14 @@ pub fn virtual_device(
         "state.restore-props" => "false",
     };
     if configure_ports {
+        // PipeWire ≥ 1.4 applies `position = preserve` only to a fully fixed
+        // follower format; with format/rate left open the adapter silently
+        // stays in convert mode with a single `playback_1` port and no monitor.
+        // 48 kHz is PipeWire's default clock; a graph at another rate is
+        // resampled by the adapter. Only this no-session-manager path is affected.
+        props.insert("audio.format", "F32P");
+        props.insert("audio.rate", "48000");
+        props.insert("audio.channels", "2");
         props.insert(
             "adapter.auto-port-config",
             "{ mode = dsp monitor = true control = false position = preserve }",

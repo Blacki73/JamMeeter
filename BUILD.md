@@ -1,0 +1,165 @@
+# LinuxMeeter bauen, testen und ausführen
+
+Einstiegspunkt ist immer das `Makefile`; `make` ohne Ziel listet alle Ziele.
+Referenzplattform ist **Ubuntu 26.04 LTS** (PipeWire 1.6, WirePlumber 0.5).
+
+## 1. Umgebung
+
+### Variante A: Container (empfohlen)
+
+Das `Containerfile` enthält alles für Bauen, Tests und Paketbau.
+
+```sh
+podman build -t linuxmeeter-dev -f Containerfile .
+podman run --rm -it -v "$PWD":/workspace:Z linuxmeeter-dev
+```
+
+Im Container kann die App gebaut und getestet werden. Zum Bedienen der GUI
+mit echtem Ton gehört sie aufs eigene System (Variante B).
+
+### Variante B: direkt auf Ubuntu 26.04
+
+```sh
+sudo apt install build-essential pkg-config clang libclang-dev \
+    libpipewire-0.3-dev libspa-0.2-dev libasound2-dev liblilv-dev \
+    libxkbcommon-dev libwayland-dev libfontconfig1-dev \
+    pipewire wireplumber pipewire-pulse lsp-plugins-lv2 pulseaudio-utils
+curl -sSf https://sh.rustup.rs | sh     # Rust (stable)
+```
+
+Andere Distributionen: dieselben Pakete unter ihren Namen. `pkg-config lilv-0`
+muss funktionieren (Arch: `lilv`, Fedora/openSUSE: `lilv-devel`).
+
+## 2. Debug-Ausführung
+
+```sh
+make app                          # GUI (Debug-Build) gegen den laufenden PipeWire-Graphen
+make app LM_ENGINE=mixer          # Einzelnode-Engine (App-Liste, 11-Band-EQ, Analyse, SYNC)
+make app LOG=debug                # ausführlicheres Logging (setzt RUST_LOG)
+make app LOG=lm_engine=debug      # nur die Engine ausführlich
+make app LM_ENGINE=mixer LM_DIAG=1
+```
+
+`LM_DIAG=1` schreibt zusätzlich `linuxmeeter-diag-<UTC>.log` ins aktuelle
+Verzeichnis. Die Datei enthält Engine-Logs und System-Schnappschüsse: pactl,
+pw-dump, pw-top, wpctl und das WirePlumber-Journal. Die Schnappschüsse kommen
+nach 5 s, nach 20 s und danach jede Minute. Diese Datei bitte an Fehlerberichte
+anhängen.
+
+`lm-engine`, `pipewire` und `libspa` werden auch im Debug-Profil optimiert
+gebaut. Sonst reißt der Ton ab.
+
+### Ohne GUI (Engine-REPLs mit echtem Audio)
+
+```sh
+make graph    # komplette Topologie: route a1 0|1, links, meters 1, q
+make spike    # ein Kanal, rohe Parameter: set comp:cr 8, setdb gate:gt -30, vol 0.5, q
+```
+
+### Werkzeuge zum Nachsehen
+
+```sh
+pw-dump | grep '"lm\.'          # nach dem Beenden müssen 0 lm.*-Knoten übrig sein
+pw-link -l                      # Verbindungen
+pw-top                          # Last, Quantum, Xruns
+pw-record --target lm.bus.b1 out.wav
+```
+
+## 3. Tests
+
+| Befehl | Was | Braucht |
+|---|---|---|
+| `make test` | Unit-Tests aller Crates | nichts außer `lsp-plugins-lv2` (für lm-host) |
+| `make test-audio` | Integrationstests mit echtem PipeWire und echten LSP-Plugins | `pipewire` installiert |
+| `make test-all` | beides | |
+| `make check` | `cargo check` über alles | |
+| `make clippy` | Lints | |
+| `make fmt-check` / `make fmt` | Formatierung prüfen / anwenden | |
+
+`make test-audio` startet über `scripts/with-test-daemon.sh` einen
+**privaten** PipeWire-Daemon mit:
+
+- eigenem Socket im Temp-Verzeichnis,
+- einem Null-Sink,
+- keinem Session-Manager,
+- umgeleitetem `XDG_CONFIG_HOME`.
+
+Die laufende Audiositzung und die Profile unter `~/.config/linuxmeeter` bleiben
+dadurch unberührt. Die Tests messen echte Pegel, zum Beispiel: 0,5-Sinus = −6,02 dBFS,
+−12 dB Gain = 12 dB weniger. Sie laufen nacheinander (`--test-threads=1`).
+
+Einzelne Tests oder Gruppen:
+
+```sh
+# nur die Einzelnode-Engine (mixer_*)
+./scripts/with-test-daemon.sh cargo test -p lm-engine --test audio -- --ignored --test-threads=1 mixer
+
+# ein Unit-Test
+cargo test -p lm-protocol eq_defaults
+```
+
+Ein bloßes `cargo test -- --ignored` bricht absichtlich sofort ab: ohne den
+privaten Daemon würden die Tests Geräte in der eigenen Audiositzung anlegen.
+
+Manuell bleibt alles, was Ohren und echte Hardware braucht: Klangqualität,
+Geräteerkennung und das Zusammenspiel mit WirePlumber.
+
+## 4. Release-Build
+
+```sh
+make build        # optimiertes Binary: target/release/gui2
+make run          # dieses Binary starten (LOG=… wie bei make app)
+```
+
+### Pakete
+
+```sh
+make release                    # Build + alle Pakete nach dist/
+make release PACKAGES=deb       # nur bestimmte Formate (deb, appimage)
+make deb                        # Kurzform
+make appimage                   # Kurzform
+make release VERSION=0.2.0 MAINTAINER="Name <mail@example.org>"
+```
+
+| Ergebnis | Läuft auf |
+|---|---|
+| `dist/linuxmeeter_<ver>_amd64.deb` | Ubuntu 26.04 LTS und neuer: `sudo apt install ./dist/linuxmeeter_*.deb` |
+| `dist/LinuxMeeter-<ver>-x86_64.AppImage` | x86_64-Distributionen mit glibc ≥ 2.43 |
+| `packaging/PKGBUILD` | Arch/Manjaro (`makepkg -si` im Verzeichnis `packaging/`) |
+
+Release-Pakete im Ubuntu-26.04-Container bauen. Die glibc und die
+Bibliotheksnamen des Bausystems landen in den Paketen:
+
+```sh
+podman run --rm -v "$PWD":/workspace:Z linuxmeeter-dev make release
+```
+
+Ohne die Variablen gilt:
+
+- **Version:** steht in `crates/gui2/Cargo.toml`.
+- **Maintainer im .deb:** ein neutraler Platzhalter.
+
+Beim ersten AppImage-Bau werden `appimagetool` und die Runtime nach
+`~/.cache/linuxmeeter-packaging` geladen und per SHA-256 geprüft. Mehr dazu
+und wie ein weiteres Paketformat dazukommt: `packaging/README.md`.
+
+### Ohne Paket installieren
+
+```sh
+make install-app                         # nach ~/.local (ohne root)
+sudo make install-app PREFIX=/usr/local  # systemweit
+make uninstall-app                       # mit demselben PREFIX
+```
+
+Installiert werden:
+
+- `linuxmeeter` (das Programm),
+- der Desktop-Eintrag,
+- die Icons,
+- die Lizenz.
+
+## 5. Aufräumen
+
+```sh
+make clean        # entfernt target/ und dist/
+```

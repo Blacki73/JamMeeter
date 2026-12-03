@@ -15,20 +15,22 @@ sinks, B1/B2 → virtual microphones). DSP is the LSP LV2 plugins hosted inside
 Use the Makefile; it is the canonical entry point. `make` with no target lists everything.
 
 ```sh
-make install      # frontend deps (pnpm install)
-make dev          # browser-only UI against the MOCK backend (design iteration)
-make app          # full app against the live PipeWire graph
-make test         # Rust + frontend unit tests (no audio system needed)
+make app          # native GUI (crates/gui2, debug) against the live PipeWire graph
+make test         # cargo test --workspace (no audio system; lm-host needs lsp-plugins-lv2)
 make test-audio   # integration tests against a private throwaway PipeWire daemon
-make check        # svelte-check + cargo check --workspace --all-targets
-make build        # release binary -> target/release/linuxmeeter
+make check        # cargo check --workspace --all-targets
+make build        # release binary -> target/release/gui2
+make install-app  # build + install as `linuxmeeter` with desktop entry/icons (PREFIX=~/.local)
+make release      # build + all packages into dist/: .deb and AppImage (packaging/README.md)
 make graph        # headless REPL: full topology — `route a1 0|1`, `links`, `meters 1`, `q`
 make spike        # headless REPL: one strip, raw param pokes — `set comp:cr 8`, `vol 0.5`, `q`
 ```
 
-Also available: `test-rust` / `test-ui` (the halves of `test`), `test-all`, `check-ui` /
-`check-rust`, `clippy`, `fmt`, `fmt-check`, `run` (already-built release binary), `clean`,
-and `clean-cache` (wipes the WebKitGTK cache — see gotchas below).
+Also available: `test-all`, `clippy`, `fmt`, `fmt-check`, `run` (already-built release
+binary), `uninstall-app`, `clean`. Environment variables pass through from the command line:
+`make app LM_ENGINE=mixer LM_DIAG=1`. The Makefile has no pnpm/Tauri targets any more: the
+Svelte/Tauri frontend (`src/`, `src-tauri/`) is legacy, outside the Cargo workspace and has no
+`package.json`; `src-tauri/icons` is still what `install-app` installs.
 
 `LM_DIAG=1` (gui2) additionally writes `linuxmeeter-diag-<UTC>.log` into the current
 directory: engine logs at debug (target `lm_diag`: `default.*` metadata, new streams,
@@ -37,8 +39,8 @@ pw-dump excerpt with port latencies, pw-top, wpctl, WirePlumber journal) at 5 s,
 then every minute. See `crates/gui2/src/diag.rs`.
 
 `LOG` sets `RUST_LOG` for `app`, `graph`, `spike`, and `run`; it defaults to `info`, so
-`make app LOG=debug` or `make graph LOG=lm_engine=debug` for tracing detail. `PNPM` and
-`CARGO` are overridable the same way.
+`make app LOG=debug` or `make graph LOG=lm_engine=debug` for tracing detail. `CARGO` is
+overridable the same way.
 
 ## Testing
 
@@ -46,7 +48,8 @@ Three layers, in ascending order of what they need:
 
 **`make test` — pure logic, no audio system.** Rust unit tests live in `#[cfg(test)]`
 modules beside the code (`params`, `links`, `filterchain`, `meter`, `persist`,
-`lm-protocol`); frontend tests are `src/**/*.test.ts` under vitest. Between them they
+`lm-protocol`, `lm-host`, gui2). The legacy `src/**/*.test.ts` vitest suite is no longer
+run by the Makefile. Between them they
 pin the things that are silently wrong rather than loudly broken: Props pod shapes,
 `match_ports` channel pairing, `state.restore-props` on every node, profile migration,
 meter dBFS arithmetic, the camelCase IPC contract with `types.ts`, the fader taper, and
@@ -240,7 +243,7 @@ plus on shutdown. `sanitize()` clears state that must not survive a restart (sol
   granting `core:window:allow-*`. Don't remove or trim that file.
 - WebKitGTK caches Vite modules across dev-server restarts and renders the UI unstyled;
   `beforeDevCommand` in `tauri.conf.json` wipes `~/.local/share/com.stacksloth.linuxmeeter/WebKitCache`
-  for that reason. `make clean-cache` does it by hand.
+  for that reason (legacy Tauri frontend only).
 - The Tauri dev watcher does not reliably restart after an external `cargo build` —
   restart `make app` after Rust changes when behavior looks stale.
 - `lm-engine`, `pipewire`, and `libspa` are built at `opt-level = 3` even in dev profiles;
@@ -248,6 +251,13 @@ plus on shutdown. `sanitize()` clears state that must not survive a restart (sol
 - Default-output takeover writes the `default.configured.audio.sink` metadata key. The
   metadata listener deliberately ignores values starting with `lm.` so the remembered
   hardware default (used for restore) survives while we are the default.
+- Reference platform is **Ubuntu 26.04 LTS** (PipeWire 1.6, WirePlumber 0.5); the
+  `Containerfile` builds that environment (`FROM ubuntu:26.04`) for development, tests
+  and `make release`.
+- Without a session manager (`make test-audio`, `own_device_ports()`), PipeWire ≥ 1.4
+  applies `adapter.auto-port-config` only to a fully fixed follower format: a null sink
+  without `audio.format`/`audio.rate`/`audio.channels` silently stays in convert mode
+  with one mono `playback_1` port and no monitor, and no audio reaches the engine.
 - Runtime deps that must exist on the machine: PipeWire ≥ 1.0 + WirePlumber,
   `lsp-plugins-lv2`, `webkit2gtk-4.1`, `gtk3`, `libayatana-appindicator`.
 - Build dep since the single-node engine (Phase 2): **lilv** development files

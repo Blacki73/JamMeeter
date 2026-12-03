@@ -1,20 +1,47 @@
-FROM localhost/claude-box
-# Build-Abhängigkeiten für gui2/lm-engine (pipewire-rs/libspa-sys braucht
-# libpipewire-dev + libclang für bindgen; iced braucht xkbcommon/wayland/fontconfig).
-# Zweiter Block: GUI-Test im Container (Xvfb + privater PipeWire-Daemon über
-# scripts/with-test-daemon.sh, Screenshots/Klicks mit imagemagick/xdotool,
-# Software-Vulkan für wgpu).
-# liblilv-dev: LV2-Host (livi/lilv-sys) für die neue Engine, Phase 0 ff.
-# wireplumber/pipewire-pulse/pulseaudio-utils/dbus: Default-Output-Diagnose (BUG-016)
-# mit Session-Manager; WirePlumber braucht dort dbus-run-session.
+# Entwicklungs-, Test- und Paketbau-Umgebung für LinuxMeeter.
+# Zielplattform (Vorgabe): Ubuntu 26.04 LTS – PipeWire 1.6, WirePlumber 0.5,
+# LSP-Plugins 1.2.27, lilv 0.26, glibc 2.43. Hier gebaute .deb/AppImages laufen
+# daher auf Ubuntu 26.04 und Systemen mit glibc ≥ 2.43.
+#
+#   podman build -t linuxmeeter-dev -f Containerfile .
+#   podman run --rm -it -v "$PWD":/workspace:Z linuxmeeter-dev
+FROM ubuntu:26.04
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    RUSTUP_HOME=/usr/local/rustup \
+    CARGO_HOME=/usr/local/cargo \
+    PATH=/usr/local/cargo/bin:$PATH
+
+# Pakete (--no-install-recommends hält das Image klein; alles Nötige steht hier):
+# - Bauen: pipewire-rs/libspa-sys (bindgen → libclang), lilv-sys (LV2-Host der
+#   Einzelnode-Engine), iced/winit (xkbcommon, wayland, fontconfig).
+# - Audio in Tests: privater Daemon (scripts/with-test-daemon.sh), LSP-DSP-Plugins;
+#   mit Session-Manager (Programme verschieben, Default-Output): WirePlumber +
+#   pipewire-pulse + pactl, gestartet in dbus-run-session. dbus-x11 erfüllt
+#   WirePlumbers Session-Bus-Abhängigkeit – sonst zieht apt dbus-user-session und
+#   damit systemd ins Image.
+# - GUI-Tests unter Xvfb: Klicks (xdotool), Screenshots (imagemagick), xprop
+#   (x11-utils), Software-Vulkan für wgpu, X11-Bibliotheken, die winit lädt.
+# - Paketbau (packaging/build-packages.sh): dpkg-deb/dpkg-shlibdeps (dpkg-dev) für
+#   das .deb, file für appimagetool.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      libasound2-dev pkg-config \
-      libpipewire-0.3-dev libclang-dev clang build-essential \
+      build-essential pkg-config clang libclang-dev \
+      libpipewire-0.3-dev libspa-0.2-dev libasound2-dev liblilv-dev \
       libxkbcommon-dev libwayland-dev libfontconfig1-dev \
-      ca-certificates curl \
-      xvfb pipewire pipewire-bin lsp-plugins-lv2 xdotool imagemagick \
+      ca-certificates curl git \
+      pipewire pipewire-bin lsp-plugins-lv2 \
+      wireplumber pipewire-pulse pulseaudio-utils dbus dbus-x11 \
+      xvfb xdotool imagemagick x11-utils fonts-dejavu-core \
       mesa-vulkan-drivers libvulkan1 libx11-xcb1 libxcursor1 libxi6 libxrandr2 \
-      libxkbcommon-x11-0 fonts-dejavu-core x11-utils \
-      liblilv-dev \
-      wireplumber pipewire-pulse pulseaudio-utils dbus \
+      libxkbcommon-x11-0 \
+      dpkg-dev file \
     && rm -rf /var/lib/apt/lists/*
+
+# Rust per rustup: die gepatchten winit/iced-Abhängigkeiten (vendor/) brauchen
+# ein aktuelles stabiles Rust; rustfmt/clippy für make fmt-check/clippy.
+RUN curl -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path --profile minimal \
+      --default-toolchain stable --component rustfmt,clippy \
+    && chmod -R a+w "$RUSTUP_HOME" "$CARGO_HOME" \
+    && rustc --version && cargo --version
+
+WORKDIR /workspace

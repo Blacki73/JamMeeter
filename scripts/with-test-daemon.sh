@@ -48,6 +48,11 @@ context.objects = [
         node.description = "linuxmeeter test sink"
         media.class      = Audio/Sink
         audio.position   = [ FL FR ]
+        # PipeWire >= 1.4: auto-port-config needs a fully fixed format,
+        # otherwise the sink stays in convert mode with one mono port.
+        audio.format     = F32P
+        audio.rate       = 48000
+        audio.channels   = 2
         object.linger    = true
         # No session manager here, so the adapter must configure its own ports.
         adapter.auto-port-config = {

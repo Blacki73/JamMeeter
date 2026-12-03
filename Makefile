@@ -1,39 +1,41 @@
-# linuxmeeter — see CLAUDE.md / README.md for what these do and why.
-# Every target is phony; the real build systems (pnpm, cargo) do the tracking.
+# linuxmeeter — see CLAUDE.md for what these do and why.
+# Every target is phony; cargo does the tracking.
+#
+# The app is the native Rust GUI (crates/gui2). Environment variables reach it
+# from the command line, e.g.
+#   make app LM_ENGINE=mixer          single-node engine (SYNC, app list, 11-band EQ)
+#   make app LM_ENGINE=mixer LM_DIAG=1   plus a diagnostic log in the current directory
 
-PNPM  ?= pnpm
 CARGO ?= cargo
-# Engine logging for `make app`, `make graph`, `make spike`.
+# Engine logging for `make app`, `make run`, `make graph`, `make spike`.
 LOG   ?= info
 # Where `install-app` puts the binary, desktop entry and icons. The default is
 # a user-local install that needs no root; for system-wide use
-# `sudo make install-app PREFIX=/usr/local`. Layout matches packaging/PKGBUILD.
+# `sudo make install-app PREFIX=/usr/local`.
 PREFIX  ?= $(HOME)/.local
 DESTDIR ?=
 
+# Built binary (installed as `linuxmeeter`).
+BIN ?= target/release/gui2
+# Package formats `make release` builds (see packaging/build-packages.sh).
+PACKAGES ?= all
+
 .DEFAULT_GOAL := help
 
-.PHONY: help install dev app check check-ui check-rust fmt fmt-check clippy \
-        test test-rust test-ui test-audio test-all \
-        build install-app uninstall-app run graph spike gui clean clean-cache
+.PHONY: help app run graph spike test test-audio test-all check clippy fmt fmt-check \
+        build release deb appimage install-app uninstall-app clean
 
 help: ## List targets
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
 		| awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[1m%-14s\033[0m %s\n", $$1, $$2}'
 
-install: ## Install frontend dependencies
-	$(PNPM) install
-
 # ---- running ---------------------------------------------------------------
 
-dev: ## Browser-only UI against the mock backend (design iteration)
-	$(PNPM) dev
+app: ## Run the GUI (debug build) against the live PipeWire graph
+	RUST_LOG=$(LOG) $(CARGO) run -p gui2
 
-app: ## Full app against the live PipeWire graph
-	RUST_LOG=$(LOG) $(PNPM) tauri dev
-
-run: ## Run the already-built release binary
-	RUST_LOG=$(LOG) ./target/release/linuxmeeter
+run: ## Run the already-built release binary (see `make build`)
+	RUST_LOG=$(LOG) ./$(BIN)
 
 # ---- headless engine REPLs (no UI; drive real audio) ------------------------
 
@@ -45,13 +47,8 @@ spike: ## Headless single strip: set comp:cr 8 | setdb gate:gt -30 | vol 0.5 | q
 
 # ---- tests -----------------------------------------------------------------
 
-test: test-rust test-ui ## Run all tests that need no audio system
-
-test-rust: ## Rust unit tests (audio integration tests are skipped)
-	$(CARGO) test -p lm-protocol -p lm-engine
-
-test-ui: ## Frontend unit tests (vitest)
-	$(PNPM) test
+test: ## All unit tests (no audio system; lm-host needs lsp-plugins-lv2 installed)
+	$(CARGO) test --workspace
 
 test-audio: ## Integration tests against a private throwaway PipeWire daemon
 	./scripts/with-test-daemon.sh \
@@ -61,12 +58,7 @@ test-all: test test-audio ## Everything, including the audio integration tests
 
 # ---- checks ----------------------------------------------------------------
 
-check: check-ui check-rust ## Type-check frontend and Rust workspace
-
-check-ui: ## svelte-check
-	$(PNPM) check
-
-check-rust: ## cargo check across the workspace
+check: ## cargo check across the workspace
 	$(CARGO) check --workspace --all-targets
 
 clippy: ## cargo clippy across the workspace
@@ -80,18 +72,20 @@ fmt-check: ## Verify Rust formatting without writing
 
 # ---- building --------------------------------------------------------------
 
-build: ## Release binary at target/release/linuxmeeter
-	$(PNPM) tauri build --no-bundle
+build: ## Release binary at target/release/gui2
+	$(CARGO) build --release -p gui2
 
-gui: ## Build the Rust GUI (crates/gui)
-	$(CARGO) build --release -p gui
+release: build ## Release build + packages in dist/ (PACKAGES=all | deb | appimage), see packaging/README.md
+	BIN=$(BIN) ./packaging/build-packages.sh $(PACKAGES)
 
-install-app: build ## Install binary + desktop entry + icons into PREFIX (default ~/.local)
-	install -Dm755 target/release/linuxmeeter $(DESTDIR)$(PREFIX)/bin/linuxmeeter
-	install -Dm644 packaging/linuxmeeter.desktop $(DESTDIR)$(PREFIX)/share/applications/linuxmeeter.desktop
-	install -Dm644 src-tauri/icons/icon.png $(DESTDIR)$(PREFIX)/share/icons/hicolor/512x512/apps/linuxmeeter.png
-	install -Dm644 src-tauri/icons/128x128.png $(DESTDIR)$(PREFIX)/share/icons/hicolor/128x128/apps/linuxmeeter.png
-	install -Dm644 src-tauri/icons/32x32.png $(DESTDIR)$(PREFIX)/share/icons/hicolor/32x32/apps/linuxmeeter.png
+deb: build ## Release build + Debian/Ubuntu package in dist/
+	BIN=$(BIN) ./packaging/build-packages.sh deb
+
+appimage: build ## Release build + AppImage in dist/
+	BIN=$(BIN) ./packaging/build-packages.sh appimage
+
+install-app: build ## Install binary (as linuxmeeter) + desktop entry + icons into PREFIX (default ~/.local)
+	./packaging/stage.sh "$(DESTDIR)" "$(PREFIX)" $(BIN)
 	@command -v update-desktop-database >/dev/null 2>&1 \
 		&& update-desktop-database -q "$(DESTDIR)$(PREFIX)/share/applications" || true
 	@command -v gtk-update-icon-cache >/dev/null 2>&1 \
@@ -104,6 +98,7 @@ install-app: build ## Install binary + desktop entry + icons into PREFIX (defaul
 
 uninstall-app: ## Remove what install-app placed under PREFIX
 	rm -f $(DESTDIR)$(PREFIX)/bin/linuxmeeter
+	rm -rf $(DESTDIR)$(PREFIX)/share/doc/linuxmeeter
 	rm -f $(DESTDIR)$(PREFIX)/share/applications/linuxmeeter.desktop
 	rm -f $(DESTDIR)$(PREFIX)/share/icons/hicolor/512x512/apps/linuxmeeter.png
 	rm -f $(DESTDIR)$(PREFIX)/share/icons/hicolor/128x128/apps/linuxmeeter.png
@@ -117,6 +112,3 @@ uninstall-app: ## Remove what install-app placed under PREFIX
 clean: ## Remove build artifacts (target/, dist/)
 	$(CARGO) clean
 	rm -rf dist
-
-clean-cache: ## Wipe the WebKitGTK module cache (unstyled-UI fix)
-	rm -rf ~/.local/share/com.stacksloth.linuxmeeter/WebKitCache

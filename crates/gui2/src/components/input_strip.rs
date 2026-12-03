@@ -284,6 +284,7 @@ pub fn view<'a>(
         strip_id: strip.id.clone(),
     })
     .interaction(iced::mouse::Interaction::Pointer);
+    let eq_button = hint(eq_button.into(), "Klick: EQ an/aus\nRechtsklick: EQ-Einstellungen");
 
     // Linksklick schaltet Gate + Kompressor, Rechtsklick öffnet das DYN-Fenster.
     let dynamics_button = mouse_area(panel_button(
@@ -297,6 +298,10 @@ pub fn view<'a>(
         strip_id: strip.id.clone(),
     })
     .interaction(iced::mouse::Interaction::Pointer);
+    let dynamics_button = hint(
+        dynamics_button.into(),
+        "Klick: Gate + Kompressor an/aus\nRechtsklick: Dynamik-Einstellungen",
+    );
 
     // EQ und DYN nebeneinander oberhalb der Regler GATE und COMP.
     let panel_buttons = row![eq_button, dynamics_button]
@@ -601,3 +606,16 @@ pub fn app_chip_style(_theme: &Theme) -> container::Style {
     }
 }
 
+/// Tooltip im Stil der Oberfläche (wie `bus_strip::hint`).
+fn hint<'a>(content: Element<'a, InputStripMessage>, tip: &'static str) -> Element<'a, InputStripMessage> {
+    iced::widget::tooltip(
+        content,
+        container(text(tip).size(10).color(palette::TEXT_1)).padding(6).style(|_t: &Theme| container::Style {
+            background: Some(iced::Background::Color(palette::BG_3)),
+            border: iced::Border { color: palette::BORDER, width: 1.0, radius: 3.0.into() },
+            ..container::Style::default()
+        }),
+        iced::widget::tooltip::Position::Top,
+    )
+    .into()
+}

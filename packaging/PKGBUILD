@@ -2,23 +2,29 @@
 pkgname=linuxmeeter-git
 pkgver=r10
 pkgrel=1
-pkgdesc="VoiceMeeter-style virtual audio mixer for PipeWire (Tauri + Svelte)"
+pkgdesc="VoiceMeeter-style virtual audio mixer for PipeWire (native Rust GUI)"
 arch=(x86_64)
 url="https://github.com/dslapelis/linuxmeeter"
 license=(GPL-3.0-or-later)
 depends=(
+  glibc
+  gcc-libs
   pipewire
-  lsp-plugins-lv2
-  webkit2gtk-4.1
-  gtk3
-  libayatana-appindicator
+  wireplumber      # moving applications between strips goes through the session manager
+  lsp-plugins-lv2  # gate, compressor, EQ, limiter
+  lilv             # LV2 host of the single-node engine
+  libxkbcommon
+  hicolor-icon-theme
+)
+optdepends=(
+  'pipewire-pulse: PulseAudio applications play into the virtual strips'
+  'libpulse: pactl for the diagnostic log (LM_DIAG=1)'
+  'vulkan-icd-loader: GPU rendering (falls back to EGL/GL, then software)'
 )
 makedepends=(
   git
-  rust
   cargo
-  nodejs
-  pnpm
+  clang    # bindgen for libspa-sys / lilv-sys
   pkgconf
 )
 provides=(linuxmeeter)
@@ -35,17 +41,27 @@ pkgver() {
   printf "r%s.%s" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
 }
 
+prepare() {
+  cd "$pkgname"
+  export RUSTUP_TOOLCHAIN=stable
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
 build() {
   cd "$pkgname"
-  pnpm install --frozen-lockfile
-  pnpm tauri build --no-bundle
+  export RUSTUP_TOOLCHAIN=stable
+  cargo build --frozen --release -p gui2
+}
+
+check() {
+  cd "$pkgname"
+  export RUSTUP_TOOLCHAIN=stable
+  # Pure-logic tests only; the audio integration tests need a PipeWire daemon.
+  cargo test --frozen -p lm-protocol -p lm-engine --lib
 }
 
 package() {
   cd "$pkgname"
-  install -Dm755 target/release/linuxmeeter "$pkgdir/usr/bin/linuxmeeter"
-  install -Dm644 packaging/linuxmeeter.desktop "$pkgdir/usr/share/applications/linuxmeeter.desktop"
-  install -Dm644 src-tauri/icons/icon.png "$pkgdir/usr/share/icons/hicolor/512x512/apps/linuxmeeter.png"
-  install -Dm644 src-tauri/icons/128x128.png "$pkgdir/usr/share/icons/hicolor/128x128/apps/linuxmeeter.png"
-  install -Dm644 src-tauri/icons/32x32.png "$pkgdir/usr/share/icons/hicolor/32x32/apps/linuxmeeter.png"
+  # Same file layout as `make install-app`, the .deb and the AppImage.
+  ./packaging/stage.sh "$pkgdir" /usr "${CARGO_TARGET_DIR:-target}/release/gui2"
 }

@@ -5,7 +5,7 @@ use iced::widget::canvas::{self, Canvas, Frame, Geometry, Path};
 use iced::widget::container;
 use iced::{Color, Element, Length, Point, Rectangle, Renderer, Size, Theme};
 
-use crate::utils::db::{db_to_pos, pos_to_db};
+use crate::utils::db::{db_to_pos, pos_to_db, FADER_MAX_DB};
 
 const METER_WIDTH: f32 = 10.0;
 const CLIP_HEIGHT: f32 = 4.0;
@@ -26,11 +26,18 @@ const NO_CLIP: Color = Color::from_rgba(1.0, 1.0, 1.0, 0.05);
 /// Deckkraft des Bereichs zwischen RMS und Peak (BUG-005).
 const PEAK_FILL_ALPHA: f32 = 0.35;
 
+/// Überpegel: über 0 dBFS. Die Engine rechnet in Gleitkomma und meldet solche
+/// Pegel; an einem Hardware-Ausgang werden sie hart abgeschnitten.
+const OVER: Color = CLIP;
+/// Markierung der Vollaussteuerung (0 dBFS) im Meter.
+const ZERO_MARK: Color = Color::from_rgba(1.0, 1.0, 1.0, 0.22);
+
 /// Pegelzonen (von dB, bis dB, Farbe) – gleiche Grenzen wie `zone_color`.
-const ZONES: [(f32, f32, Color); 3] = [
+const ZONES: [(f32, f32, Color); 4] = [
     (-60.0, -18.0, GREEN),
     (-18.0, -6.0, AMBER),
     (-6.0, 0.0, RED),
+    (0.0, FADER_MAX_DB, OVER),
 ];
 
 /// Momentaufnahme der Messwerte eines Stereo-Meters.
@@ -169,7 +176,9 @@ impl canvas::Program<MeterMessage> for MeterCanvas {
 }
 
 fn zone_color(db: f32) -> Color {
-    if db >= -6.0 {
+    if db > 0.0 {
+        OVER
+    } else if db >= -6.0 {
         RED
     } else if db >= -18.0 {
         AMBER
@@ -180,7 +189,7 @@ fn zone_color(db: f32) -> Color {
 
 fn clamp_db(db: f32) -> f32 {
     if db.is_finite() {
-        db.clamp(BAR_MIN_DB, 0.0)
+        db.clamp(BAR_MIN_DB, FADER_MAX_DB)
     } else {
         BAR_MIN_DB
     }
@@ -189,10 +198,10 @@ fn clamp_db(db: f32) -> f32 {
 /// y-Position eines Pegels. Nutzt denselben Maßstab wie die Fader-Skala
 /// (`scale.rs`: `(1 - db_to_pos(db)) * height` über die volle Höhe), damit das
 /// Meter an der danebenstehenden Skala abgelesen werden kann (BUG-005):
-/// 0 dBFS liegt auf der 0-Marke, der Bereich darüber (Fader-Reserve bis +12 dB)
-/// bleibt leer. Der Clip-Streifen oben liegt in diesem leeren Bereich.
+/// 0 dBFS liegt auf der 0-Marke. Pegel darüber (Überpegel) reichen bis zur
+/// +12-Marke; ganz oben endet der Balken unter dem Clip-Streifen.
 fn y_for(db: f32, height: f32) -> f32 {
-    (1.0 - db_to_pos(clamp_db(db))) * height
+    ((1.0 - db_to_pos(clamp_db(db))) * height).max(CLIP_HEIGHT + GAP)
 }
 
 fn draw_meter(
@@ -220,8 +229,9 @@ fn draw_meter(
         return;
     }
 
-    // Pegelmarkierungen bei -6, -18 und -40 dB.
-    for db in [-6.0, -18.0, -40.0] {
+    // Pegelmarkierungen bei -6, -18 und -40 dB; 0 dBFS deutlicher, weil
+    // darüber der Überpegel beginnt.
+    for (db, color) in [(0.0, ZERO_MARK), (-6.0, TICK), (-18.0, TICK), (-40.0, TICK)] {
         let y = y_for(db, height).round();
 
         let tick = Path::rectangle(
@@ -229,7 +239,7 @@ fn draw_meter(
             Size::new(width, 1.0),
         );
 
-        frame.fill(&tick, TICK);
+        frame.fill(&tick, color);
     }
 
     // Zwei Stereo-Kanäle mit je 4 px Breite und 2 px Abstand.
@@ -242,8 +252,8 @@ fn draw_meter(
         if segmented {
             let mut y = height - 4.0;
 
-            // Segmente nur bis 0 dBFS; darüber ist Fader-Reserve, kein Pegel.
-            let segments_top = y_for(0.0, height).max(bar_top);
+            // Segmente bis zur Skalenoberkante (+12 dB), unter dem Clip-Streifen.
+            let segments_top = bar_top;
 
             while y >= segments_top {
                 // Pegel an der Segmentunterkante, gleicher Maßstab wie y_for.
@@ -359,13 +369,19 @@ mod tests {
         }
     }
 
-    /// Mehr als 0 dBFS gibt es nicht: das Meter endet auf der 0-Marke,
-    /// der +12-dB-Bereich der Fader-Skala bleibt leer.
+    /// Überpegel wird angezeigt: +6 dBFS liegt auf der +6-Marke der Skala,
+    /// alles reicht höchstens bis unter den Clip-Streifen.
     #[test]
-    fn meter_tops_out_at_the_zero_mark() {
+    fn meter_shows_overs_up_to_the_top_of_the_scale() {
         let height = 600.0;
-        assert_eq!(y_for(6.0, height), y_for(0.0, height));
+        let scale_y = (1.0 - db_to_pos(6.0)) * height;
+        assert!((y_for(6.0, height) - scale_y).abs() < 1e-3);
+        assert!(y_for(6.0, height) < y_for(0.0, height));
         assert!(y_for(0.0, height) > CLIP_HEIGHT + GAP, "0 dBFS must sit below the clip strip");
+        assert_eq!(y_for(40.0, height), y_for(FADER_MAX_DB, height));
+        assert!(y_for(FADER_MAX_DB, height) >= CLIP_HEIGHT + GAP);
+        assert_eq!(zone_color(3.0), OVER);
+        assert_eq!(zone_color(0.0), RED);
     }
 
     #[test]

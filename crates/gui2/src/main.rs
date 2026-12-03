@@ -99,6 +99,13 @@ fn main() -> iced::Result {
             max_size: None,
             resizable: true,
             decorations: false,
+            // Wayland app_id / X11 WM_CLASS: muss zu packaging/linuxmeeter.desktop
+            // (StartupWMClass, Dateiname) passen, sonst ordnet die Taskleiste
+            // das Fenster nicht dem Starter-Icon zu.
+            platform_specific: iced::window::settings::PlatformSpecific {
+                application_id: "linuxmeeter".into(),
+                ..Default::default()
+            },
             ..Default::default()
         })
         .run();
