@@ -1,7 +1,9 @@
 //! Routing-matrix link reconciliation.
 //!
-//! Desired routes are pairs of *node names* (stable identity); the reconciler
-//! resolves them against the live [`GraphModel`], matches ports by
+//! Desired routes are pairs of *node names* (stable identity), optionally
+//! narrowed to a group of ports by `port.name` prefix (the single-node mixer
+//! carries every strip and bus on one node: `strip.2.FL`, `bus.a1.FR`, …).
+//! The reconciler resolves them against the live [`GraphModel`], matches ports by
 //! `audio.channel` (mono fans out to every input channel), creates missing
 //! links through `link-factory`, and destroys removed ones by dropping the
 //! proxies (our links don't linger, so proxy drop == link teardown).
@@ -14,7 +16,27 @@ use pipewire::properties::properties;
 
 use crate::registry::{GraphModel, PortDirection, PortInfo};
 
-type Route = (String, String);
+/// One end of a route: a node, optionally narrowed to ports whose `port.name`
+/// starts with `port_prefix` (empty = every port of that direction).
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Endpoint {
+    pub node: String,
+    pub port_prefix: String,
+}
+
+impl Endpoint {
+    pub fn node(node: &str) -> Self {
+        Self { node: node.to_string(), port_prefix: String::new() }
+    }
+    pub fn ports(node: &str, port_prefix: &str) -> Self {
+        Self { node: node.to_string(), port_prefix: port_prefix.to_string() }
+    }
+    fn matches(&self, port: &PortInfo) -> bool {
+        port.name.starts_with(&self.port_prefix)
+    }
+}
+
+type Route = (Endpoint, Endpoint);
 
 #[derive(Default)]
 pub struct LinkManager {
@@ -24,13 +46,29 @@ pub struct LinkManager {
 }
 
 impl LinkManager {
+    /// Node-to-node route (all ports).
     pub fn set_route(&mut self, output_node: &str, input_node: &str, enabled: bool) {
-        let route = (output_node.to_string(), input_node.to_string());
+        self.set_endpoint_route(Endpoint::node(output_node), Endpoint::node(input_node), enabled);
+    }
+
+    /// Route between port groups (see [`Endpoint`]).
+    pub fn set_endpoint_route(&mut self, output: Endpoint, input: Endpoint, enabled: bool) {
+        let route = (output, input);
         if enabled {
             self.desired.insert(route);
         } else {
             self.desired.remove(&route);
         }
+    }
+
+    /// Drop every desired route whose input is `input` (e.g. a strip's old device).
+    pub fn clear_routes_into(&mut self, input: &Endpoint) {
+        self.desired.retain(|(_, i)| i != input);
+    }
+
+    /// Drop every desired route whose output is `output` (e.g. an A bus's old target).
+    pub fn clear_routes_from(&mut self, output: &Endpoint) {
+        self.desired.retain(|(o, _)| o != output);
     }
 
     pub fn desired(&self) -> impl Iterator<Item = &Route> {
@@ -43,15 +81,24 @@ impl LinkManager {
     pub fn reconcile(&mut self, core: &CoreRc, model: &GraphModel) {
         // Compute the full wanted set of (route, out port, in port).
         let mut wanted: HashMap<(String, String, u32, u32), (u32, u32)> = HashMap::new();
-        for (out_name, in_name) in &self.desired {
-            let (Some(out_node), Some(in_node)) = (model.node_by_name(out_name), model.node_by_name(in_name)) else {
+        for (out_ep, in_ep) in &self.desired {
+            let (Some(out_node), Some(in_node)) = (model.node_by_name(&out_ep.node), model.node_by_name(&in_ep.node))
+            else {
                 continue; // node offline; retried on next reconcile
             };
-            let outs = model.node_ports(out_node.id, PortDirection::Out);
-            let ins = model.node_ports(in_node.id, PortDirection::In);
+            let outs: Vec<&PortInfo> = model
+                .node_ports(out_node.id, PortDirection::Out)
+                .into_iter()
+                .filter(|p| out_ep.matches(p))
+                .collect();
+            let ins: Vec<&PortInfo> = model
+                .node_ports(in_node.id, PortDirection::In)
+                .into_iter()
+                .filter(|p| in_ep.matches(p))
+                .collect();
             for (op, ip) in match_ports(&outs, &ins) {
                 wanted.insert(
-                    (out_name.clone(), in_name.clone(), op.id, ip.id),
+                    (out_ep.node.clone(), in_ep.node.clone(), op.id, ip.id),
                     (out_node.id, in_node.id),
                 );
             }
@@ -240,6 +287,40 @@ mod tests {
         assert_eq!(lm.desired().count(), 1);
         lm.set_route("a.out", "b.in", false);
         assert_eq!(lm.desired().count(), 0);
+    }
+
+    /// The single-node mixer has every strip's inputs on one node. A route into
+    /// `strip.2.*` must only touch those ports; channel matching across the
+    /// whole node would wire the device into every strip at once.
+    #[test]
+    fn port_prefix_narrows_a_route_to_one_port_group() {
+        let engine_in = [
+            PortInfo { id: 20, node_id: 2, direction: PortDirection::In, channel: "FL".into(), name: "strip.1.FL".into() },
+            PortInfo { id: 21, node_id: 2, direction: PortDirection::In, channel: "FR".into(), name: "strip.1.FR".into() },
+            PortInfo { id: 22, node_id: 2, direction: PortDirection::In, channel: "FL".into(), name: "strip.2.FL".into() },
+            PortInfo { id: 23, node_id: 2, direction: PortDirection::In, channel: "FR".into(), name: "strip.2.FR".into() },
+        ];
+        let ep = Endpoint::ports("lm.engine", "strip.2.");
+        let ins: Vec<&PortInfo> = engine_in.iter().filter(|p| ep.matches(p)).collect();
+        let outs = [out(10, "FL"), out(11, "FR")];
+        let o: Vec<&PortInfo> = outs.iter().collect();
+        let mut v: Vec<(u32, u32)> = match_ports(&o, &ins).into_iter().map(|(a, b)| (a.id, b.id)).collect();
+        v.sort_unstable();
+        assert_eq!(v, vec![(10, 22), (11, 23)]);
+        // "strip.1" must not swallow "strip.10.*": the prefix carries the dot.
+        let p10 = PortInfo { id: 30, node_id: 2, direction: PortDirection::In, channel: "FL".into(), name: "strip.10.FL".into() };
+        assert!(!Endpoint::ports("lm.engine", "strip.1.").matches(&p10));
+    }
+
+    #[test]
+    fn clearing_routes_into_an_endpoint_keeps_the_others() {
+        let mut lm = LinkManager::default();
+        let s2 = Endpoint::ports("lm.engine", "strip.2.");
+        lm.set_endpoint_route(Endpoint::node("alsa_input.old"), s2.clone(), true);
+        lm.set_endpoint_route(Endpoint::node("lm.strip.3"), Endpoint::ports("lm.engine", "strip.3."), true);
+        lm.clear_routes_into(&s2);
+        assert_eq!(lm.desired().count(), 1);
+        assert!(lm.desired().all(|(o, _)| o.node == "lm.strip.3"));
     }
 
     #[test]

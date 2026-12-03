@@ -1,5 +1,5 @@
 
-use iced::widget::{button, row, text};
+use iced::widget::{button, column, row, text};
 use iced::{Element, Length};
 
 /// Nachrichten des frei nutzbaren `view`-Helpers.
@@ -16,7 +16,26 @@ pub fn view(
     solo: bool,
     show_solo: bool,
 ) -> Element<'static, MuteSoloMessage> {
-    let mute_button = button(text("M").size(10))
+    build(mute, solo, show_solo, false)
+}
+
+/// Senkrechte Variante (M über S) für die Spalte rechts neben dem Fader
+/// im Input-Strip (BUG-004).
+pub fn view_column(
+    mute: bool,
+    solo: bool,
+    show_solo: bool,
+) -> Element<'static, MuteSoloMessage> {
+    build(mute, solo, show_solo, true)
+}
+
+fn build(
+    mute: bool,
+    solo: bool,
+    show_solo: bool,
+    vertical: bool,
+) -> Element<'static, MuteSoloMessage> {
+    let mute_button = button(text("M").size(10).width(Length::Fill).height(Length::Fill).center())
         .width(Length::Fill)
         .height(22)
         .padding(0)
@@ -51,12 +70,10 @@ pub fn view(
         })
         .on_press(MuteSoloMessage::MuteToggled);
 
-    let mut controls = row![mute_button]
-        .spacing(4)
-        .width(Length::Fill);
+    let mut buttons: Vec<Element<'static, MuteSoloMessage>> = vec![mute_button.into()];
 
     if show_solo {
-        let solo_button = button(text("S").size(10))
+        let solo_button = button(text("S").size(10).width(Length::Fill).height(Length::Fill).center())
             .width(Length::Fill)
             .height(22)
             .padding(0)
@@ -91,10 +108,14 @@ pub fn view(
             })
             .on_press(MuteSoloMessage::SoloToggled);
 
-        controls = controls.push(solo_button);
+        buttons.push(solo_button.into());
     }
 
-    controls.into()
+    if vertical {
+        column(buttons).spacing(4).width(Length::Fill).into()
+    } else {
+        row(buttons).spacing(4).width(Length::Fill).into()
+    }
 }
 
 /// Native equivalent of MuteSoloButtons.svelte.
@@ -142,6 +163,7 @@ impl<Message: Clone> MuteSoloButtons<Message> {
         let mute_button = button(
             text("M")
                 .size(10)
+                .width(Length::Fill).height(Length::Fill).center()
         )
         .width(Length::Fill)
         .height(22)
@@ -190,6 +212,7 @@ impl<Message: Clone> MuteSoloButtons<Message> {
                 let solo_button = button(
                     text("S")
                         .size(10)
+                        .width(Length::Fill).height(Length::Fill).center()
                 )
                 .width(Length::Fill)
                 .height(22)

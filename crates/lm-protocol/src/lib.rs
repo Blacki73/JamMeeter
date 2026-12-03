@@ -159,6 +159,14 @@ pub struct StripState {
     /// `default` so profiles written before the EQ existed still load.
     #[serde(default)]
     pub eq: EqParams,
+    /// Output sync: delay this strip's sends to the faster A buses so it
+    /// sounds at the same time on all of them (single-node engine).
+    #[serde(default)]
+    pub sync: bool,
+    /// Send delay the engine applies right now for output sync, per bus (ms,
+    /// only buses with a delay > 0). Runtime information, not a setting.
+    #[serde(default)]
+    pub sync_delay_ms: BTreeMap<BusId, f32>,
 }
 
 impl StripState {
@@ -192,6 +200,17 @@ pub struct BusState {
     pub gain_db: f32,
     pub mute: bool,
     pub limiter: LimiterParams,
+    /// Extra delay of this output (ms) for strips with output sync, on top of
+    /// the automatic alignment: "the speakers are still early → +30". May be
+    /// negative (less than automatic); the applied delay never drops below 0.
+    /// (Replaces `latencyOffsetMs`, which meant a device latency correction;
+    /// old values are deliberately dropped, their meaning was inverted.)
+    #[serde(default)]
+    pub extra_delay_ms: f32,
+    /// Latency the output device reports through PipeWire (ms). Runtime
+    /// information from the engine; not meaningful in a saved profile.
+    #[serde(default)]
+    pub device_latency_ms: Option<f32>,
 }
 
 impl BusState {
@@ -233,6 +252,10 @@ pub struct AppState {
     pub profile_name: String,
     /// True while linuxmeeter's System strip is the system default output.
     pub take_default_output: bool,
+    /// Whether [`EngineCommand::AddStrip`] / [`EngineCommand::RemoveStrip`] are
+    /// supported (single-node engine only; filter-chain engine: false).
+    #[serde(default)]
+    pub can_edit_strips: bool,
 }
 
 /// One batched meter update, ~30/s. Channel layout: [peakL, peakR, rmsL, rmsR]
@@ -268,6 +291,19 @@ pub enum EngineCommand {
     SetStripDevice { strip: StripId, hw_key: String },
     /// Point an A-bus at a different output device (module reload).
     SetBusTarget { bus: BusId, hw_key: String },
+    /// Append a new input strip of `kind`. Hardware strips start without a
+    /// capture device; virtual strips get their own virtual sink. Single-node
+    /// engine only (see `AppState::can_edit_strips`).
+    AddStrip { kind: StripKind },
+    /// Remove an input strip, its routes and (virtual) its sink.
+    RemoveStrip { strip: StripId },
+    /// Rename a strip. For a virtual strip the system device ("LM <label>")
+    /// follows immediately when nothing plays into it, otherwise at next start.
+    SetStripLabel { strip: StripId, label: String },
+    /// Output sync on/off for a strip (single-node engine).
+    SetStripSync { strip: StripId, on: bool },
+    /// Extra delay of a bus in ms for output-sync strips.
+    SetBusExtraDelay { bus: BusId, ms: f32 },
     /// Make the System strip the system-wide default output (VoiceMeeter
     /// style: all desktop audio flows through the mixer), or restore the
     /// previous hardware default.
@@ -305,6 +341,8 @@ mod tests {
             gate: GateParams::default(),
             comp: CompParams::default(),
             eq: EqParams::default(),
+            sync: false,
+            sync_delay_ms: Default::default(),
         }
     }
 
@@ -317,6 +355,8 @@ mod tests {
             gain_db: 0.0,
             mute: false,
             limiter: LimiterParams::default(),
+            extra_delay_ms: 0.0,
+            device_latency_ms: None,
         }
     }
 
@@ -397,6 +437,7 @@ mod tests {
             }],
             profile_name: "Default".into(),
             take_default_output: true,
+            can_edit_strips: false,
         })
         .expect("serialize");
 
@@ -516,5 +557,30 @@ mod tests {
     fn bus_ids_cover_two_hardware_and_two_virtual() {
         assert_eq!(BusId::ALL.len(), 4);
         assert_eq!(BusId::ALL, [BusId::A1, BusId::A2, BusId::B1, BusId::B2]);
+    }
+
+    #[test]
+    fn can_edit_strips_is_camel_case_and_optional() {
+        let st = AppState { can_edit_strips: true, ..Default::default() };
+        let json = serde_json::to_string(&st).unwrap();
+        assert!(json.contains("\"canEditStrips\":true"), "{json}");
+        // Older senders without the field still parse (defaults to false).
+        let old = r#"{"strips":[],"buses":[],"devices":[],"profileName":"x","takeDefaultOutput":false}"#;
+        assert!(!serde_json::from_str::<AppState>(old).unwrap().can_edit_strips);
+    }
+
+    #[test]
+    fn strip_edit_commands_round_trip() {
+        for cmd in [
+            EngineCommand::AddStrip { kind: StripKind::Hardware },
+            EngineCommand::RemoveStrip { strip: 7 },
+            EngineCommand::SetStripLabel { strip: 2, label: "Spiele".into() },
+            EngineCommand::SetStripSync { strip: 2, on: true },
+            EngineCommand::SetBusExtraDelay { bus: BusId::A2, ms: 120.0 },
+        ] {
+            let json = serde_json::to_string(&cmd).unwrap();
+            let back: EngineCommand = serde_json::from_str(&json).unwrap();
+            assert_eq!(format!("{cmd:?}"), format!("{back:?}"));
+        }
     }
 }

@@ -1,0 +1,835 @@
+# Bekannte Fehler und Probleme
+
+## BUG-001 - "EQ" Buttons auf kanälen funktionieren nicht.
+
+- Status: Fix angewendet, unter X11 (Xvfb) am laufenden Programm verifiziert (2026-12-02);
+  Bestätigung durch den Nutzer unter Wayland/KDE ausstehend.
+- Priorität: Hoch
+- Beschreibung:
+  die ursprüngliche funktionalität des "EQ" Buttons ist in der Potierung von svelte auf gui2 nicht vorhanden. Ein klick auf den Button öffnet kein Popup mit dem Equilizer.
+- Erwartetes Verhalten:
+  Das klicken auf den EQ button sollte ein popup öffnen mit den zugehörigen einstellungsmöglichkeiten.
+- Reproduktion:
+  1. Mixer Starten
+  2. Klick auf EQ Button eines Kanals (z.B. Virtual System)
+- Ursache (gemeinsam mit BUG-002, durch Codelesen gegen den iced-0.14.2-Quelltext belegt):
+  Nicht die Panel-Logik – `InputStripMessage::OpenEq/OpenDynamics` → `App.panel` → Scrim-Overlay
+  in `App::view()` war bereits vollständig verdrahtet. Der Klick erreichte den Button nie:
+  `KnobCanvas::update()` (crates/gui2/src/components/knob.rs) hat **jedes** linke
+  `ButtonReleased` im ganzen Fenster per `canvas::Action::capture()` eingefangen – ohne
+  Bounds-Prüfung und ohne laufenden Drag. In iced 0.14 löst `button` `on_press` erst beim
+  Loslassen aus und bricht vorher ab, wenn `shell.is_event_captured()` gilt
+  (iced_widget-0.14.2/src/button.rs, `update()`); `Row`/`Column` reichen das Event mit derselben
+  Shell nacheinander an alle Kinder weiter. Die GATE/COMP-Knobs stehen im Widget-Baum vor den
+  EQ/DYN-Buttons → deren Release war immer schon „captured“.
+- Lösung:
+  knob.rs: Release-Zweig nur noch `if state.dragging` (eigener Drag) behandeln/einfangen.
+  Gleiches Muster zusätzlich in den Canvas-Widgets der Popups selbst behoben
+  (eqpanel/mod.rs: `if state.dragging.is_some()`, dynpanel/mod.rs: `if state.drag.is_some()`),
+  sonst würden dort die Buttons hinter dem Canvas (z. B. EQ-Band-Chips) ebenfalls nicht reagieren.
+- Betroffene Komponenten:
+  crates/gui2/src/components/knob.rs, eqpanel/mod.rs, dynpanel/mod.rs.
+  Vermutung (nicht beobachtet, nur aus dem Code abgeleitet): Dieselbe Ursache dürfte auch alle
+  anderen iced-Buttons blockiert haben, die im Widget-Baum nach dem ersten Knob liegen
+  (A1/A2/B1/B2-Routing, M/S, Knob-Beschriftungs-Toggles GATE/COMP, Buttons in den Bus-Strips).
+  Das Zahnrad (BUG-006) liegt in der Top-Bar *vor* dem Rack und ist davon nicht betroffen.
+- Tests:
+  Keine automatisierten Tests vorhanden/ausgeführt. In der Analyse-Sandbox war weder Cargo noch
+  pkg-config/libpipewire-0.3-dev verfügbar → kein Compiler-Lauf. Verifiziert nur durch Lesen
+  von gui2-Code und iced_widget-0.14.2-Quelltext (button.rs, row.rs, canvas.rs).
+  Verifikation ausstehend: `make check` und am laufenden Mixer EQ- bzw. DYN-Button klicken.
+  Nachtrag 2026-12-02: `cargo build -p gui2` ok (35 Warnungen wie vorher), `cargo test -p gui2`
+  grün. Laufzeittest unter Xvfb (X11, ohne Fenstermanager) mit privatem PipeWire-Daemon
+  (scripts/with-test-daemon.sh), per Screenshot geprüft: EQ-Button „System“ öffnet das EQ-Popup,
+  Klick auf Band-Chip „PEAK 2.5k“ wählt das Band, X schließt; DYN-Button öffnet das
+  Dynamics-Popup, COMP OFF→ON schaltet (Kurve und Knob-Beschriftung aktiv), Esc schließt (nur
+  wenn das Fenster Tastaturfokus hat – ohne Fenstermanager per `xdotool windowfocus` gesetzt).
+  Die Vermutung zu Routing/M/S-Buttons ist durch die BUG-004-Tests (Klicks auf A2/M/S treffen)
+  mit abgedeckt.
+
+## BUG-002 - "DYN" Buttons auf Kanälen funktionieren nicht.
+
+- Status: Fix angewendet, unter X11 (Xvfb) verifiziert (siehe BUG-001, Nachtrag 2026-12-02);
+  Bestätigung durch den Nutzer ausstehend.
+- Priorität: Hoch
+- Beschreibung:
+  die ursprüngliche funktionalität des "DYN" Buttons ist in der Protierung von svelte auf gui2 nicht vorhanden. Ein klick auf den button öffnet kein Popup mit dem Dynamic Einstellungwen.
+- Erwartetes Verhalten:
+  Das klicken auf den DYN button sollte ein popup öffnen mit den zugehörigen Einstellungsmöglichkeiten.
+- Reproduktion:
+  1. Mixer Starten
+  2. Klick auf DYN Button eines Kanals (z.B. Virtual System)
+- Ursache / Lösung / Betroffene Komponenten / Tests:
+  Identisch mit BUG-001 (siehe dort) – gleiche Ursache, gemeinsamer Fix.
+
+## BUG-003 - Trackpad des Kanals hat keine funktion wie im original.
+
+- Status: Behoben, vom Nutzer am laufenden Programm verifiziert (2026-12-02): das Pad ändert
+  hörbar den Klang.
+- Priorität: Hoch
+- Beschreibung:
+  dass Bewegen des Pointers auf dem Trackpad eines Kanals ändert nichts an der audio ausgabe. in der original umsetzung in svelte ändert sich der klang beim bewegen des pointers.
+- Erwartetes Verhalten:
+  Das Bewegen des Pointers auf dem Trackpad sollte den klang des Kanals verändern.
+- Reproduktion:
+  1. Mixer Starten
+  2. Bewegen des pointers auf dem Track Pad.
+- Ursache:
+  Im Original (src/components/ColorPad.svelte, setPad()) wird bei jeder Pad-Bewegung
+  `enabled: true` fest mitgeschickt: `mixer.setEqParams(strip.id, { ...strip.eq, bands, enabled: true })`.
+  Im gui2-Port (crates/gui2/src/app.rs, InputStripMessage::ColorChanged) wurden nur die vier
+  Bänder 4..7 aktualisiert, `strip.eq.enabled` aber unverändert gelassen. Da
+  `EqParams::default()` `enabled: false` setzt (lm-protocol/src/lib.rs), bleibt das komplette
+  para_equalizer_x8_stereo-Plugin per Bypass-Flag "eq:enabled" aus, solange der Nutzer nicht
+  zuvor manuell den EQ-Button gedrückt hat – das Pad ändert die Bandgains dann zwar intern und
+  schickt sie an die Engine, aber hörbar passiert nichts.
+- Lösung:
+  crates/gui2/src/app.rs, ColorChanged-Handler: zusätzlich `strip.eq.enabled = true;` setzen,
+  bevor `EngineCommand::SetEqParams` gesendet wird (analog zum Original). Betrifft nur diese
+  eine Stelle; `apply_eq()` in crates/lm-engine/src/engine.rs war bereits korrekt.
+- Tests:
+  Keine automatisierten Tests vorhanden/ausgeführt. `cargo check -p gui2` scheitert in dieser
+  Sandbox weiterhin vor Erreichen von app.rs an `libspa-sys` (fehlendes pkg-config/libpipewire-dev,
+  kein root) – die Änderung selbst (ein Bool-Feld setzen, gleiches Muster wie die Nachbarzeile
+  `strip.eq.clone()`) wurde nur durch Lesen verifiziert, nicht durch einen Compiler-Lauf.
+  Verifikation ausstehend: `make app` / `cargo check -p gui2` auf einer Maschine mit PipeWire-Dev-
+  Libs, danach manuell Pad bewegen und auf Klangänderung prüfen.
+  Nachtrag 2026-12-02: kompiliert (`cargo build -p gui2` ok). GUI-Seite unter Xvfb geprüft:
+  Pad von „Music“ bewegt, danach EQ-Popup geöffnet → Status „ON“, Kurve zeigt die Farbbänder.
+  Hörbare Wirkung im Container nicht prüfbar: Strip-Module laden dort nicht (PipeWire 0.3.65,
+  `pw_context_load_module: Invalid argument`). Verifikation ausstehend: Klangänderung am echten
+  System anhören.
+
+## BUG-004 - Position der Anklickbaren Ausgänge bei Hardwareeingängen und Virtuellen Kanälen ist falsch.
+
+- Status: Fix angewendet, unter X11 (Xvfb) im Container geprüft; Verifikation durch den Nutzer ausstehend
+- Priorität: Hoch
+- Beschreibung:
+  Die aktivierebaren button A1, A2, B1, B2, M (Mute) und S (Solo) sollten rechts neben dem Lautstärkeregler positioniert sein.
+  Die Buttons sollten untereinander stehen.
+  Der Griff für den Lautstärkeregler darf dabei horizontal gerne etwas kleiner sein.
+- Erwartetes Verhalten:
+  Das verhalten bleibt wie es ist, es soll nur die position verändert werden.
+- Ursache:
+  Kein Fehler im engeren Sinn: Der gui2-Port übernahm das Layout des Svelte-Originals
+  (RoutingToggleGroup als 2×2-Raster und MuteSoloButtons als Zeile unterhalb des Color-Pads).
+  Gewünscht ist eine Abweichung vom Original.
+- Lösung:
+  - input_strip.rs: Spalte rechts neben dem Fader: A1, A2, B1, B2 untereinander, 10 px Abstand,
+    darunter M und S (oben bündig mit dem Fader-Bereich). Routing und M/S unten im Strip samt
+    Trennlinie entfernt; der Fader-Bereich wird dadurch höher. Fader im Input-Strip 24 px statt
+    34 px breit (`FADER_WIDTH`), damit die Spalte (≈ 32 px) in die 120-px-Strip-Breite passt.
+  - fader.rs: neue `view_with_width(value, width)`; Griff und Griffmarkierung richten sich nach
+    der tatsächlichen Breite statt nach der Konstante. Bus-Strips nutzen weiter `view` (34 px).
+  - routing_toggle_group.rs: `view_column` (ein Knopf pro Zeile); das nicht mehr genutzte
+    2×2-`view` entfernt.
+  - mute_solo_buttons.rs: `view_column` (M über S); `view` (Zeile, für Bus-Strips) unverändert,
+    beide über gemeinsame Funktion `build`, Stile unverändert.
+  Verhalten (Nachrichten, Toggle-Logik) unverändert.
+- Betroffene Komponenten:
+  crates/gui2/src/components/input_strip.rs, fader.rs, routing_toggle_group.rs,
+  mute_solo_buttons.rs. Bus-Strips nicht betroffen.
+- Tests:
+  `cargo build -p gui2`: ok, keine neuen Warnungen (35; eine zwischenzeitliche Warnung für das
+  ungenutzte 2×2-`view` durch dessen Entfernen behoben). `cargo test -p gui2 -p lm-protocol
+  -p lm-engine`: grün.
+  Laufzeittest unter Xvfb (X11) mit privatem PipeWire-Daemon, per Screenshot geprüft: Spalte
+  sitzt rechts neben dem Fader bei 1008 × 904 und 600 × 600; Klicks auf Music-A2, Chat-M und
+  Chat-S schalten den jeweiligen Knopf; Ziehen des schmaleren System-Faders ändert den Gain
+  (-23.9 dB).
+  Verifikation ausstehend: Sichtprüfung und Bedienung am laufenden Mixer durch den Nutzer.
+
+## BUG-005 - Pegelanzeige nicht korrekt.
+
+- Status: Behoben, vom Nutzer am laufenden Programm akzeptiert (2026-12-02): Darstellung
+  (Teil 1: RMS hell, Peak gedimmt; Teil 2: Maßstab der Fader-Skala) wird so beibehalten.
+  Erklärung der Anzeige für Nutzer: Manual/Pegelanzeige.md.
+- Priorität: Hoch
+- Beschreibung:
+  Die Pegelanzeige der Audiokanälr zeigt einen grünen bereich, darüber einenschwarzen bereich, darüber einen peak und darüber einen slow peak max, der pegel ausschlag sollte aber vermutlich bis zum peak gehen. Entweder fehlt hier ein stück oder die größen sind nicht korrekt gesetz.
+- Erwartetes Verhalten:
+  Korrekte Pegelanzeige bei allen Kanälen.
+- Ursache:
+  Kein Datenfehler. Geprüft (Codelesen): Engine `MeterAccum::drain` liefert
+  `[peak_l, peak_r, rms_l, rms_r]` in dBFS (Unit-Tests: Sinus 0,5 → −6,02 Peak / −9,03 RMS);
+  gui2 `MeterValues::from_frame` liest dieselbe Reihenfolge; Zuordnung Frame-Index → Strip/Bus
+  folgt der AppState-Reihenfolge; Ballistik (`state/meters.rs`) und Zeichnen
+  (`components/meter.rs`) entsprechen 1:1 dem Svelte-Original (`src/lib/state/meters.ts`,
+  `src/components/Meter.svelte`).
+  Die Anzeige ist so entworfen: gefüllter Balken = **RMS**, 2-px-Markierung = **Peak**,
+  weiße 1-px-Linie = **Peak-Hold** (1,5 s, dann 12 dB/s). Die schwarze Fläche zwischen Balken und
+  Peak-Markierung ist der Crest-Faktor des Signals (Sinus ≈ 3 dB, Musik/Sprache oft 10–20 dB)
+  und war im Original genauso vorhanden.
+  Nebenbefund (nicht Ursache, unbestätigt ob je aufgetreten): engine.rs `build_graph` überspringt
+  einen Strip/Bus, dessen MeterTap nicht erzeugt werden kann; danach wären die Meter aller
+  folgenden Strips/Busse um eins verschoben, weil gui2 nach Index zuordnet.
+- Lösung (gewünschte Abweichung vom Original):
+  components/meter.rs: Der Bereich zwischen RMS und Peak wird in den Zonenfarben mit 35 %
+  Deckkraft gefüllt (`PEAK_FILL_ALPHA`), darüber wie bisher der RMS-Balken (90 %). Der
+  Ausschlag reicht damit bis zur Peak-Markierung, der RMS-Anteil bleibt als hellerer Kern
+  erkennbar. Im segmentierten Modus werden Segmente zwischen RMS und Peak ebenso gedimmt
+  gefüllt. Zonen-Zeichnen in `fill_zones()`/`ZONES` zusammengefasst.
+  Nachtrag 2026-12-02 – eigentliche Ursache (Screenshot des Nutzers,
+  docs/Bildschirmfoto_20261202_170047.png): Die Skala neben dem Meter gehört zum **Fader**
+  (stückweise lineare Kennlinie `utils/db.rs`, +12 … −60 dB), das Meter zeichnete aber **linear
+  −60 … 0 dBFS** über die volle Höhe und hat keine eigene Beschriftung. Abgelesen an der Skala
+  wirkte ein Peak von ca. −7 dBFS wie +3 dB und ein RMS von ca. −32 dBFS wie −18 dB. Gleiche
+  Anordnung (und gleicher Ablesefehler) im Svelte-Original.
+  Lösung Teil 2: meter.rs `y_for(db, height) = (1 − db_to_pos(db)) · height` – exakt die
+  Abbildung von `scale.rs`. 0 dBFS liegt auf der 0-Marke, der Bereich darüber (Fader-Reserve
+  +12 dB) bleibt leer, der Clip-Streifen liegt darin. Segmentierter Modus: Segmentpegel per
+  `pos_to_db`, Segmente nur bis 0 dBFS. Leise Pegel erscheinen höher als vorher (die
+  Kennlinie staucht −72 … −30 dB).
+- Betroffene Komponenten:
+  crates/gui2/src/components/meter.rs (Input- und Bus-Strips).
+- Tests:
+  `cargo build -p gui2`: ok, 35 Warnungen wie vorher; `cargo test -p gui2`: grün.
+  Teil 2: drei neue Unit-Tests in meter.rs (Meter-Marken = Skalen-Marken für 0…−60 dB; Meter
+  endet bei 0 dBFS unterhalb des Clip-Streifens; Segmentpegel invertiert die Abbildung) – grün,
+  9/9. Screenshot unter Xvfb (ohne Signal): Meter-Striche −6/−18/−40 liegen auf bzw. zwischen
+  den passenden Skalenmarken.
+  Sichtprüfung mit Signal nicht möglich: Im Container laden die Strip-Module nicht, und die
+  Bus-Nodes haben ohne Session-Manager keine Ports (Versuch mit `pw-play` in `lm.bus.a1.in`
+  ergab keinen Link). Ohne Signal sieht die Anzeige unverändert aus (leer).
+  Verifikation ausstehend: Mixer am echten System mit Musik/Sprache → Balken reicht bis zur
+  Peak-Markierung, hellerer RMS-Kern sichtbar.
+
+## BUG-006 - Audio Settings funktionieren nicht
+
+- Status: Fix angewendet, unter X11 (Xvfb) mit privatem PipeWire-Daemon am laufenden Programm
+  verifiziert (2026-12-02); Bestätigung durch den Nutzer ausstehend.
+- Priorität: Hoch
+- Beschreibung:
+  Ein Klick auf das Zahnrad in der titelleiste öffent nicht den settings dialog.
+- Erwartetes Verhalten:
+  Klick auf Zahnrad öffnet den Settings Dialog.
+- Analyse (nur durch Codelesen, nicht am laufenden Programm geprüft):
+  - Im Svelte-Original hat das Zahnrad keine Funktion: `src/components/TopBar.svelte:56`
+    (`<button class="iconbtn" title="Settings">`) hat keinen Klick-Handler. Der gui2-Port
+    übernimmt das bewusst (crates/gui2/src/app.rs:495, `TopBarMessage::OpenSettings` mit
+    Kommentar „Gear-Button hat keine Funktion“). Es handelt sich damit eher um eine fehlende
+    Funktion als um einen Portierungsfehler.
+  - Im letzten Commit (HEAD) existierte bereits eine angefangene Komponente
+    `crates/gui2/src/components/audio_settings.rs` (Modell `AudioEnv` mit Sample-Rate, Quantum,
+    erlaubten Raten, Force-Rate/-Quantum, „apply on startup“, `OutputSetting` pro Ausgang),
+    eingebunden in `components/mod.rs` (`pub mod audio_settings;`). Die Datei ist im aktuellen
+    Arbeitsstand gelöscht (nicht gestaged), die Einbindung in mod.rs ebenfalls entfernt.
+  - Vermutung (unbestätigt): Die gelöschte `audio_settings.rs` war als Grundlage für den
+    Settings-Dialog gedacht und kann per `git show HEAD:crates/gui2/src/components/audio_settings.rs`
+    wiederhergestellt und als Ausgangspunkt genutzt werden. Ob sie absichtlich gelöscht wurde,
+    ist nicht geklärt.
+- Ursache:
+  Kein Portierungsfehler im engeren Sinn: Das Original hat keine Settings-Seite, der Handler
+  in app.rs war absichtlich leer; die angefangene Komponente audio_settings.rs war gelöscht.
+- Lösung:
+  - `components/audio_settings.rs` aus HEAD wiederhergestellt und überarbeitet: Overlay-Dialog
+    im Stil von EQ/DYN-Panel (Breite 420, gleiche Farben). Zeigt wirksame Sample-Rate,
+    Puffergröße, Pufferdauer, Anzahl Geräte und den Status von PipeWire/WirePlumber.
+    Overrides für Sample-Rate/Puffergröße per Auswahlliste („Follow PipeWire“ = 0),
+    Buttons APPLY, FOLLOW PIPEWIRE, REFRESH, X; Esc schließt.
+  - Entfernt gegenüber HEAD (kein Backend vorhanden): Per-Output-Formate/-Raten
+    (`OutputSetting`, `SetOutputRate/Format`, `ApplyOutput`) und „Restart audio services“
+    (ein Neustart von PipeWire würde der laufenden Engine die Verbindung nehmen).
+  - Neu `services/audio_settings.rs`: liest `pw-metadata -n settings` (clock.rate,
+    clock.quantum, clock.allowed-rates, clock.force-rate, clock.force-quantum), setzt
+    Overrides per `pw-metadata -n settings 0 clock.force-rate|clock.force-quantum <wert>`,
+    Dienststatus per `systemctl --user is-active`. „Apply at startup“ wird in
+    `~/.config/linuxmeeter/audio-settings.json` gespeichert und in main.rs vor dem
+    Engine-Start angewendet.
+  - app.rs: `Panel::Settings`, `TopBarMessage::OpenSettings` öffnet den Dialog und lädt die
+    Werte; Prozessaufrufe laufen als `Task::perform`.
+- Betroffene Komponenten:
+  crates/gui2/src/components/audio_settings.rs, components/mod.rs, services/mod.rs (neu),
+  services/audio_settings.rs, app.rs, main.rs.
+- Tests:
+  `cargo check -p gui2`: ok, keine neuen Warnungen (35 wie vorher).
+  `cargo test -p gui2`: 6 neue Unit-Tests grün (Parser für pw-metadata-Ausgabe inkl.
+  Overrides/leerer Ausgabe, JSON-Roundtrip, Anzeige der Auswahlwerte, Entwurf wird beim
+  Neuladen nicht überschrieben). `cargo test -p lm-protocol -p lm-engine`: grün.
+  Nicht geprüft: Laufzeit. Im Container gibt es weder PipeWire-Daemon noch `pw-metadata`
+  noch Display. Das Ausgabeformat von `pw-metadata` ist aus dem Gedächtnis nachgebildet
+  (unbestätigt). Verifikation ausstehend: Mixer starten, Zahnrad klicken → Dialog öffnet;
+  Werte mit `pw-metadata -n settings` vergleichen; Override setzen und mit
+  `pw-metadata -n settings` prüfen; „Follow PipeWire“ setzt beide auf 0.
+  Nachtrag 2026-12-02, Laufzeittest unter Xvfb mit privatem Daemon (PipeWire 0.3.65):
+  Zahnrad öffnet den Dialog; angezeigt 48 kHz / 1024 Frames / 21,33 ms (= Konfiguration des
+  Test-Daemons, d. h. das `pw-metadata`-Ausgabeformat wird korrekt gelesen). Puffergröße
+  „256 frames“ + APPLY → `pw-metadata -n settings` zeigt `clock.force-quantum = 256`, Dialog
+  „Overrides applied.“. FOLLOW PIPEWIRE → `clock.force-quantum = 0`, `clock.force-rate = 0`,
+  Auswahl wieder „Follow PipeWire“. Dienststatus zeigt „unbekannt (systemctl nicht verfügbar)“
+  – im Container gibt es kein systemd; am echten System ungeprüft.
+  Beobachtung (kein Fehler): Nach APPLY erscheint unten die Statuszeile, der Dialog wird höher
+  und die Buttons rücken nach oben (Dialog ist vertikal zentriert).
+
+## BUG-007 - Rechtsklick irgendwo im Fenster setzt alle Fader auf 0 dB
+
+- Status: Fix angewendet, unter X11 (Xvfb) am laufenden Programm verifiziert (2026-12-02).
+  Der ursprüngliche Fehler wurde nur durch Codelesen gefunden, nie beobachtet.
+- Priorität: Mittel
+- Beschreibung:
+  `FaderCanvas::update()` (crates/gui2/src/components/fader.rs) behandelte
+  `ButtonPressed(Right)` ohne Bounds-Prüfung und publizierte `FaderMessage::Changed(0.0)`.
+  Da jeder Canvas im Baum das Event erhält (iced canvas.rs ruft `program.update` unabhängig
+  von `is_event_captured` auf), setzt ein Rechtsklick an beliebiger Stelle die Gains aller
+  Input-Strips **und** Bus-Strips (fader::view wird in input_strip.rs und bus_strip.rs genutzt)
+  auf 0 dB und fängt das Event zudem ein.
+- Erwartetes Verhalten:
+  Rechtsklick setzt nur den Fader unter dem Mauszeiger auf 0 dB zurück.
+  Hinweis: Das Svelte-Original (src/lib/utils/vdrag.ts) kennt gar keinen Rechtsklick-Reset
+  (nur Doppelklick, `e.button !== 0` wird ignoriert); der Rechtsklick-Reset ist eine Ergänzung
+  des gui2-Ports und wurde beibehalten.
+- Reproduktion (zu prüfen):
+  1. Mixer starten, mehrere Fader verstellen.
+  2. Rechtsklick auf eine freie Fläche (nicht auf einen Fader).
+- Ursache:
+  Fehlender Guard `cursor.is_over(bounds)` im Rechtsklick-Zweig (der Linksklick-Zweig prüft
+  bereits per `cursor.position_in(bounds)`).
+- Lösung:
+  fader.rs: Match-Guard `if cursor.is_over(bounds)` am `ButtonPressed(Right)`-Zweig ergänzt.
+- Betroffene Komponenten:
+  crates/gui2/src/components/fader.rs (wirkt auf Input- und Bus-Strips).
+- Tests:
+  Keine automatisierten Tests; kein Compiler-Lauf möglich (Cargo/pkg-config/libpipewire-0.3-dev
+  fehlen in der Analyse-Sandbox). Nur durch Lesen geprüft (`cursor` und `bounds` sind in
+  `update()` bereits Parameter).
+  Verifikation ausstehend: `make check`; Fader verstellen, Rechtsklick neben einen Fader → nichts
+  ändert sich; Rechtsklick auf einen Fader → nur dieser springt auf 0 dB.
+  Nachtrag 2026-12-02 (Xvfb): Fader System −12,7, Music −19,1, Speakers −12,4 gezogen;
+  Rechtsklick auf freie Fläche → alle Werte unverändert; Rechtsklick auf System-Fader → nur
+  System 0,0; Rechtsklick auf Speakers-Fader → nur Speakers 0,0.
+
+## BUG-008 - Fenster lässt sich nicht skalieren.
+
+- Status: Behoben, vom Nutzer am laufenden Programm verifiziert (2026-12-02):
+  Fenster lässt sich skalieren, Mauszeiger trifft auch nach dem Skalieren.
+- Priorität: Offen (nicht angegeben)
+- Beschreibung:
+  Die Fenstergröße lässt sich vom Nutzer nicht verändern.
+- Erwartetes Verhalten:
+  Das Fenster lässt sich skalieren (in der Größe ändern).
+- Reproduktion:
+  1. Mixer starten
+  2. Versuchen, das Fenster am Rand/an einer Ecke größer oder kleiner zu ziehen.
+- Hinweise (nur durch Codelesen, nicht am laufenden Programm geprüft):
+  - crates/gui2/src/main.rs setzt `resizable: false`, `decorations: false` und
+    `min_size` = `max_size` = Inhaltsgröße. Das entspricht dem Svelte/Tauri-Original
+    (src-tauri/tauri.conf.json: `"resizable": false`). Es handelt sich damit um eine
+    gewünschte Abweichung vom Original, nicht um einen Portierungsfehler.
+  - `App::resize_window()` (crates/gui2/src/app.rs) setzt bei jedem Engine-State min und max
+    erneut auf die Inhaltsgröße und würde eine freie Größenänderung ebenfalls verhindern.
+  - Ohne Fensterdekoration gibt es keinen Rahmen zum Ziehen; ggf. muss ein eigener
+    Resize-Griff (iced `window::drag_resize`) ergänzt werden. Vermutung, ungeprüft.
+  - Zusammenhang mit BUG-009 möglich (gleicher Code-Pfad resize_window()).
+  - Nach Umsetzung von BUG-008 den Klickversatz-Teil von BUG-009 prüfen (Fenster ziehen, danach
+    rechts im Fenster klicken; `LM_POINTER_PROBE=1`).
+- Lösung:
+  - main.rs: `resizable: true`, `max_size: None`, `min_size: strip_rack::MIN_WINDOW_SIZE`
+    (400 × 600), Startgröße = Inhaltsgröße (`strip_rack::window_size`, ersetzt das doppelt
+    codierte `+ 104.0`).
+  - Neu components/resize_frame.rs: unsichtbare Zonen (5 px Kanten, 14 px Ecken) über dem
+    Fensterinhalt; Druck startet `iced::window::drag_resize` in die passende Richtung, mit
+    passendem Resize-Mauszeiger. Nötig, weil das Fenster ohne Systemdekoration läuft.
+  - app.rs: `Message::ResizeWindow(Direction)`; Rack in horizontalem `scrollable`, wenn das
+    Fenster schmaler als der Inhalt ist; Fläche neben dem Rack in Rack-Farbe; unten 6 px Abstand,
+    damit die Scrollleiste nicht unter der unteren Resize-Zone liegt. `window_size` merkt sich
+    die Größe aus `Resized`; `resize_window()` setzt bei geänderter Strip-/Bus-Anzahl nur die
+    Breite auf die Inhaltsbreite, die vom Nutzer gewählte Höhe bleibt, und keine Maximalgröße mehr.
+  - strip_rack.rs: Leere Gruppe (z. B. „Hardware“ ohne Strips) hat feste Breite
+    `EMPTY_GROUP_WIDTH` (64 px) im Layout **und** in `desired_size`. Vorher rechnete
+    `desired_size` sie mit 0 px, das Layout brauchte aber ~56 px für die Beschriftung → die
+    berechnete Fensterbreite war zu klein und der letzte Bus („Aux“) wurde rechts abgeschnitten
+    (im Screenshot vor dem Fix sichtbar; mit dem alten festen Fenster ebenfalls vorhanden).
+- Betroffene Komponenten:
+  crates/gui2/src/main.rs, app.rs, components/resize_frame.rs (neu), components/mod.rs,
+  components/strip_rack.rs.
+- Tests:
+  `cargo check`/`cargo build -p gui2`: ok, keine neuen Warnungen (35). `cargo test -p gui2
+  -p lm-protocol -p lm-engine`: grün.
+  Laufzeittest im Container: gui2 unter Xvfb (X11, ohne Fenstermanager) mit privatem PipeWire-
+  Daemon (scripts/with-test-daemon.sh), Fenstergröße per `xdotool windowsize` geändert,
+  Screenshots geprüft:
+  - Startgröße 1008 × 904: alle Strips/Busse vollständig, keine Scrollleiste.
+  - 600 × 600 / 600 × 700: Fader/Meter schrumpfen, alle festen Elemente sichtbar,
+    Scrollleiste erscheint und lässt sich ziehen; Klick auf „M“ von Aux im gescrollten Zustand
+    trifft.
+  - 1300 × 1000 / 1400 × 950: Fader/Meter wachsen, Hintergrund einheitlich; Klicks auf Chat-A2
+    und Aux-M nach der Größenänderung treffen genau.
+  Nicht geprüft: das Ziehen an Kanten/Ecken selbst (`drag_resize` braucht einen Fenstermanager
+  bzw. Wayland-Compositor, im Xvfb nicht vorhanden) und das Verhalten unter Wayland/KDE.
+  Beobachtung: Das Mausrad über einem Fader verstellt den Fader statt horizontal zu scrollen
+  (gewolltes Fader-Verhalten); Scrollen über die Leiste.
+  Verifikation ausstehend: Unter Wayland/KDE an Rändern und Ecken ziehen; danach den
+  Klickversatz-Teil von BUG-009 prüfen (siehe dort).
+
+## BUG-009 - Nach Auswahl einer Audioquelle ändert sich die Fenstergröße und Mausklicks sind versetzt.
+
+- Status: Behoben, vom Nutzer am laufenden Programm verifiziert (2026-12-02).
+  - Größenänderung nach Auswahl einer Audioquelle: tritt nicht mehr auf.
+  - Klickversatz: nach dem Skalieren des Fensters (BUG-008) liegt der Klick korrekt unter dem
+    Mauszeiger.
+- Priorität: Offen (nicht angegeben)
+- Beschreibung:
+  Bei Auswahl einer Audioquelle über das Dropdown ändert sich die Fenstergröße. Danach liegen
+  Mausklicks nicht mehr genau unter dem Mauszeiger; der Versatz wird größer, je weiter rechts
+  im Fenster geklickt wird.
+- Erwartetes Verhalten:
+  Die Fenstergröße bleibt bei Auswahl einer Audioquelle unverändert (bzw. passt sich korrekt an)
+  und Klicks treffen immer die Stelle unter dem Mauszeiger.
+- Reproduktion:
+  1. Mixer starten
+  2. Bei einem Kanal über das Dropdown eine Audioquelle auswählen.
+  3. Fenstergröße beobachten; danach Bedienelemente im rechten Fensterbereich anklicken.
+- Hinweise (nur durch Codelesen, nicht am laufenden Programm geprüft):
+  - Die Auswahl sendet `EngineCommand::SetStripDevice` (app.rs, `InputStripMessage::DeviceChanged`);
+    die Engine lädt das Modul neu und sendet einen neuen State. Jeder `EngineEvent::State` ruft
+    `App::resize_window()` auf, das per set_max_size/resize/set_min_size/resize die Fenstergröße
+    neu setzt. Vermutung: Fenster- und Layoutgröße laufen dabei auseinander (z. B. Wayland
+    ignoriert/klammert den Resize, iced layoutet mit anderer Größe als die Surface), was einen
+    nach rechts wachsenden, also proportionalen Klickversatz erklären würde. Unbestätigt.
+  - Für genau diese Art Fehler existiert bereits Debug-Werkzeug: `LM_POINTER_PROBE=1` zeigt mit
+    components/pointer_probe.rs, wo iced den Mauszeiger verortet, und vendor/winit ist laut
+    Cargo.toml eine instrumentierte Version („pointer probe ground truth“). Die Logs
+    „window scale factor“ / „window resized to“ / „resize target“ (RUST_LOG=info) sollten den
+    Ablauf zeigen.
+  - Zusammenhang mit BUG-008 möglich.
+- Ursache (durch Codelesen von winit 0.30.13 und iced_winit 0.14.1 belegt, nicht am
+  laufenden Programm beobachtet):
+  1. Klickversatz: `App::resize_window()` schickt `iced::window::resize`. iced_winit ruft
+     `winit::Window::request_inner_size()` auf und **verwirft den Rückgabewert**
+     (`let _ = …`, vendor/iced_winit/src/lib.rs, `window::Action::Resize`). Unter Wayland
+     übernimmt winit bei einem schwebenden Fenster die Größe sofort
+     (wayland/window/state.rs `request_inner_size` → `resize()`, setzt Surface-Viewport und
+     Geometrie) und gibt sie zurück; laut winit-Doku wird dann evtl. **kein**
+     `WindowEvent::Resized` erzeugt. iceds Viewport (`window::State::viewport`), Layout und
+     wgpu-Surface bleiben bei der alten Größe. Der Compositor skaliert das alte Bild auf die
+     neue Fläche → Inhalt horizontal gestreckt/gestaucht, Klickposition weicht proportional zur
+     x-Koordinate ab (wächst nach rechts).
+  2. Größenänderung: `resize_window()` lief bei **jedem** `EngineEvent::State`, auch wenn sich
+     die Strip-/Bus-Anzahl nicht ändert. `SetStripDevice` (Auswahl einer Audioquelle) ändert
+     nur `hw_key`/`online` und sendet einen State → erneute Resize-Anfrage. Dabei wird die Größe
+     mehrfach logisch↔physisch umgerechnet (iced: `to_physical::<f32>`, winit:
+     `to_logical::<u32>`, abgeschnitten); bei nicht ganzzahliger Skalierung kann das die Größe
+     verschieben. Dieser letzte Punkt ist eine Vermutung (Rundung nicht nachgemessen).
+  Hinweis: Der bereits vorhandene Patch in vendor/winit („resize-forced“ in configure) löst ein
+  `Resized` nur aus, wenn der Compositor ein configure schickt – das ist nach
+  `request_inner_size` bei einem schwebenden Fenster nicht garantiert.
+- Lösung:
+  - vendor/iced_winit/src/lib.rs, `window::Action::Resize`: Gibt `request_inner_size` eine
+    sofort angewendete Größe zurück, die von iceds Zustand abweicht, wird wie bei einem echten
+    `Resized` `window.state.update(…Resized…)` aufgerufen (Viewport + surface_version →
+    Relayout und `configure_surface` beim nächsten Redraw), das iced-Event weitergereicht und
+    ein Redraw angefordert.
+  - crates/gui2/src/app.rs: neues Feld `window_target`; `resize_window()` schickt nur noch
+    Resize-Anfragen, wenn sich die Zielgröße ändert. Kommt die Fenster-ID erst nach dem ersten
+    State, holt `Message::WindowId` die Anpassung nach.
+- Betroffene Komponenten:
+  vendor/iced_winit/src/lib.rs (lokaler Patch, wie vendor/winit über [patch.crates-io]),
+  crates/gui2/src/app.rs (`resize_window`, `Message::WindowId`, `App.window_target`).
+- Tests:
+  `cargo check -p gui2` und `cargo build -p gui2`: ok, keine neuen Warnungen (gui2 35,
+  iced_winit 2 wie vorher). `cargo test -p gui2 -p lm-protocol -p lm-engine`: grün.
+  Keine automatisierten Tests für das Fensterverhalten (bräuchte Wayland-Compositor). Am
+  laufenden Programm nicht geprüft (kein Display/PipeWire im Container).
+  Verifikation ausstehend: Mixer unter Wayland starten, Audioquelle per Dropdown wählen →
+  Fenstergröße bleibt gleich; Bedienelemente ganz rechts (Bus-Strips) anklicken → Treffer
+  unter dem Zeiger. Zusätzlich mit `LM_POINTER_PROBE=1` prüfen, dass das rote Fadenkreuz
+  unter dem Mauszeiger liegt. Die `WINIT …`-Ausgaben auf stderr zeigen den Ablauf.
+
+## BUG-010 - „Default Out“ stellt den Standard um, laufende Wiedergabe bleibt aber auf dem alten Ausgang
+
+- Status: Zurückgestellt (Entscheidung Nutzer, 2026-12-02). Ursache weitgehend geklärt – kein
+  LinuxMeeter-Fehler (Stream fest auf Weir-Sink gepinnt, Herkunft des Pins offen). Ohne laufendes
+  Weir funktioniert die Umstellung laut Nutzer auch über die KDE-Audioeinstellungen besser.
+  Offener Test bei Wiederaufnahme: Pin entfernen (`pw-metadata -n default <id> target.object ""`)
+  und beobachten, ob er neu geschrieben wird; `stream-properties` von WirePlumber prüfen. Offen: ob
+  LinuxMeeter festgelegte Streams aktiv umhängen bzw. darauf hinweisen soll (Entscheidung Nutzer).
+- Priorität: Offen (nicht angegeben)
+- Beschreibung (vom Nutzer gemeldet, 2026-12-02):
+  Nach Aktivieren von „DEFAULT OUT“ ist der Standard-Ausgang „LM-System“ (lm.strip.1), der
+  Browser spielt aber weiter auf den Weir-Mixer. Im LinuxMeeter-Mixer ist kein Pegel zu sehen.
+- Erwartetes Verhalten:
+  Laufende Wiedergaben, die dem Standard-Ausgang folgen, wechseln auf LM-System und erscheinen
+  im System-Strip (Pegel sichtbar).
+- Reproduktion:
+  1. Browser spielt Audio, Ausgabe läuft auf einem anderen Gerät (hier Weir).
+  2. LinuxMeeter starten, „DEFAULT OUT“ aktivieren.
+  3. Standard-Ausgang ist LM-System, der Browser-Stream bleibt am alten Ziel.
+- Analyse (nur Codelesen, am System des Nutzers nicht geprüft):
+  - `Engine::apply_default_output` (crates/lm-engine/src/engine.rs) setzt ausschließlich das
+    Metadatum `default.configured.audio.sink` auf `lm.strip.1`. Bereits laufende Streams werden
+    nicht aktiv verschoben; ob sie wechseln, entscheidet allein WirePlumber. Gleiches Verhalten
+    wie im Svelte/Tauri-Original (die Engine ist unverändert übernommen).
+  - Vermutung (unbestätigt): WirePlumber verschiebt nur Streams ohne eigenes Ziel. Hat der
+    Browser-Stream ein gemerktes/explizites Ziel (restore-stream, `target.object` im
+    `default`-Metadatum, z. B. weil er früher auf Weir umgestellt wurde), bleibt er dort.
+  - Vermutung (unbestätigt): Weir verwaltet eigene Links/Ziele und könnte den Stream halten.
+  - Nebenbefund (Codelesen): `build_graph` setzt beim ersten Start ohne Profil das A1-Ziel auf
+    `default_sink` **ohne** Filter auf `alsa_`/`bluez_` (nur A2 filtert auf `alsa_output`). War
+    dabei ein Weir-Sink Standard, zeigt A1 „Speakers“ auf Weir statt auf die Hardware. Ob das beim
+    Nutzer zutrifft, ist ungeprüft (A1-Dropdown ansehen).
+    Nutzer-Rückmeldung 2026-12-02: A1 = Arctis Nova 7, A2 = Starship/Matisse (Hardware) – beim
+    Nutzer **nicht** zutreffend, für BUG-010 nicht ursächlich. Weir läuft parallel.
+  - WirePlumber-Version beim Nutzer: 0.5.x (wpctl kennt `settings`; genaue Version unbekannt).
+- Diagnose vom System des Nutzers (2026-12-02, `pw-metadata -n default` bei aktivem Default Out):
+  - `default.configured.audio.sink` = `lm.strip.2` (von LinuxMeeter gesetzt, ok).
+  - `default.audio.sink` (der **tatsächlich wirksame** Standard, von WirePlumber berechnet) =
+    `alsa_output.usb-SteelSeries_Arctis_Nova_7-00.pro-output-0`. WirePlumber übernimmt
+    lm.strip.2 also **nicht** als Standard – auch neue Streams landen damit nicht in LinuxMeeter.
+    Grund noch unbekannt.
+  - Vier Streams (ids 87, 153, 164, 274) haben ein festes `target.object` = 12986 bzw. 12988
+    (object.serial, Zuordnung zu Weir-Nodes vermutet, nicht bestätigt). Streams mit festem Ziel
+    folgen keinem Standardwechsel – das erklärt, warum der Browser auf Weir bleibt.
+  Damit zwei getrennte Ursachen: (1) Standard wird nicht wirksam, (2) Streams sind festgepinnt.
+- Zweite Diagnose (2026-12-02, `wpctl status` / `pw-dump`):
+  - Weir läuft parallel. Die Firefox-Streams 153/164/274 hängen an „Default (Weir)“
+    (`weir.input.3`, serial 12986), speech-dispatcher an „Soundboard (Weir)“ (`weir.input.4`,
+    serial 12988) – damit bestätigt: die Pin-Ziele im `default`-Metadatum zeigen auf Weir-Sinks.
+    Wer sie gesetzt hat (Weir oder früheres manuelles Umstellen), ist nicht belegt.
+  - Zum Zeitpunkt der Abfrage existierte **kein einziger `lm.*`-Node** (keine LM-Sinks, keine
+    Filter, `lm.strip.2` nicht im pw-dump). Ein nicht vorhandener Node kann nicht Standard
+    werden → WirePlumber fällt auf Arctis Nova 7 zurück. Das erklärt Ursache (1), **falls**
+    LinuxMeeter zu dem Zeitpunkt lief (beim Nutzer erfragt). Der Nutzer sah vorher „LM System“
+    als Standard – der Node existierte also zumindest zeitweise.
+  - Container-Befund (nicht beim Nutzer): Strip-Module scheitern im Container mit
+    `can't load plugin http://lsp-plug.in/plugins/lv2/para_equalizer_x8_stereo` →
+    `can't load graph: Invalid argument`. Container hat lsp-plugins-lv2 1.2.5, das nur
+    para_equalizer_x16/x32 enthält. Frühere Protokolleinträge schrieben den Fehler PipeWire 0.3.65
+    zu – das war falsch. Ob die LSP-Version des Nutzers x8 enthält, ist ungeprüft.
+  - Nutzer-Rückmeldung: Bei der Abfrage lief LinuxMeeter **nicht** – das Fehlen der `lm.*`-Nodes
+    ist damit erklärt und kein Fehler; die Pegel-/LSP-Frage beim Nutzer ist damit hinfällig.
+  - Gegentest des Nutzers: Weir beendet → LinuxMeeter „Default Out“ → **Pegel sichtbar**.
+    Ursache liegt damit im Zusammenspiel mit dem parallel laufenden Weir (Streams auf
+    Weir-Sinks festgelegt). Offen: ob Weir zusätzlich den Standard oder umgehängte Streams aktiv
+    zurücksetzt (Test mit beiden Programmen angefragt).
+- Dritte Diagnose (2026-12-02, Weir und LinuxMeeter laufen, Default Out an):
+  - `default.audio.sink` = `lm.strip.2` → der Standard wird auch bei laufendem Weir **wirksam**.
+  - Firefox 153 und 274 sind mit „LM System“ verbunden. Ihr Pin `target.object = 12986` zeigt auf
+    die Seriennummer des Weir-Sinks *vor* dem Weir-Neustart; diesen Node gibt es nicht mehr, daher
+    folgen sie dem Standard.
+  - Firefox 176 (der aktiv spielende Stream) hat `target.object = 19054` und hängt an
+    „Default (Weir)“; speech-dispatcher 87 hat `target.object = 19056` → „Soundboard (Weir)“.
+    19054/19056 sind die *neuen* Seriennummern der Weir-Sinks nach dem Neustart. Die Pins wurden
+    also nach dem Weir-Start neu geschrieben. Wer sie geschrieben hat, ist **nicht belegt**.
+    Korrektur: Die zunächst gezogene Folgerung „Weir legt Streams aktiv fest“ ist widerrufen –
+    laut Nutzer bekommt Weir die Streams nur über die System-Standardausgabe (Standard = virtueller
+    Weir-Kanal „Default“). Kandidaten für die Pins: WirePlumber restore-stream
+    (`stream-properties`, nach früherem manuellem Umstellen), KDE/pavucontrol (setzen beim
+    Verschieben `target.object` als Spa:Id), Weir.
+  - Nutzer-Beobachtung: Auch Umstellen der Standardausgabe in KDE verschiebt den Firefox-Stream
+    nicht. Erklärbar durch den Pin (Streams mit `target.object` folgen keinem Standardwechsel).
+  - Neuladen des Tabs ändert nichts (Firefox behält Stream 176).
+- Ursache:
+  Kein Fehler in LinuxMeeter. „Default Out“ funktioniert (Standard wird wirksam, Streams ohne
+  gültigen Pin wechseln). Der aktive Firefox-Stream hat ein festes `target.object` auf den
+  Weir-Sink und folgt deshalb keinem Standardwechsel (weder LinuxMeeter noch KDE) – korrektes
+  WirePlumber-Verhalten. Herkunft des Pins unbestätigt (siehe oben). Ohne Weir verschwindet das
+  Pin-Ziel, der Stream folgt dem Standard (vom Nutzer geprüft).
+- Lösung:
+  Noch offen (Entscheidung Nutzer). Möglicher Ansatz: Beim Aktivieren die Streams, die gerade auf
+  dem bisherigen Standard-Ausgang laufen, per `target.object` im `default`-Metadatum auf
+  lm.strip.1 umhängen (wie pavucontrol/pipewire-pulse) und beim Deaktivieren zurück.
+- Betroffene Komponenten:
+  crates/lm-engine/src/engine.rs (`apply_default_output`, Metadaten-Listener).
+- Tests:
+  Keine (Erfassung).
+
+## BUG-011 - Pfeiltasten verstellen alle Drehregler gleichzeitig
+
+- Status: Fix angewendet, unter X11 (Xvfb) am laufenden Programm verifiziert (2026-12-02);
+  Bestätigung durch den Nutzer ausstehend. Gefunden beim Codelesen für das Handbuch, danach
+  am laufenden Programm reproduziert.
+- Priorität: Mittel
+- Beschreibung:
+  `KnobCanvas::update()` (crates/gui2/src/components/knob.rs) reagierte auf ArrowUp/ArrowDown
+  ohne jede Bedingung. iced reicht Tastaturereignisse an jeden Canvas weiter, daher verstellte
+  ein Tastendruck jeden Drehregler im Fenster (GATE/COMP aller Strips, LIM der Busse, Regler in
+  offenen Panels).
+- Erwartetes Verhalten:
+  Nur der gemeinte Regler ändert sich. Im Original (src/components/Knob.svelte) hat der Regler
+  `tabindex="0"` und reagiert nur mit Tastaturfokus.
+- Reproduktion:
+  1. Mixer starten, Fenster fokussieren, Maus in die Titelleiste.
+  2. Fünfmal Pfeil hoch.
+  3. DYN-Fenster von System und Chat öffnen: GATE −35,8 statt −40 dB, COMP −14,4 statt −18 dB
+     in beiden Strips (beobachtet unter Xvfb).
+- Ursache:
+  Fehlender Guard in den Keyboard-Zweigen; ein iced-Canvas hat keinen Tastaturfokus.
+- Lösung:
+  knob.rs: Keyboard-Zweige nur `if cursor_position.is_some()` – Pfeiltasten wirken auf den
+  Regler unter dem Mauszeiger (Ersatz für den Fokus des Originals).
+- Betroffene Komponenten:
+  crates/gui2/src/components/knob.rs (alle Drehregler: Strips, Busse, DYN-/EQ-Panel).
+- Tests:
+  `cargo build -p gui2` ok (35 Warnungen wie vorher), `cargo test -p gui2` 9/9 grün.
+  Xvfb: Maus in Titelleiste + 3× Pfeil hoch → keine Änderung; Maus über System-GATE + 5× Pfeil
+  hoch → nur System-GATE −35,8 dB, Chat-GATE bleibt −40 dB, COMP beider Strips bleibt −18 dB.
+
+## BUG-012 - DYN-Fenster: Kompressor-Regler RELEASE fehlt (abgeschnitten)
+
+- Status: Fix angewendet, unter X11 (Xvfb) verifiziert (2026-12-02); Bestätigung durch den
+  Nutzer ausstehend. Beim Erstellen des Handbuchs auf Screenshots bemerkt.
+- Priorität: Mittel
+- Beschreibung:
+  Im Dynamics-Fenster waren beim Kompressor nur vier Regler sichtbar (THRESH, RATIO, MAKEUP,
+  ATTACK). RELEASE war vorhanden, aber rechts abgeschnitten und damit nicht bedienbar.
+- Erwartetes Verhalten:
+  Alle fünf Kompressor-Regler sichtbar, wie im Original.
+- Ursache:
+  dynpanel/mod.rs legte die fünf Regler in eine Zeile; die Zeile ist breiter als das Panel
+  (feste Breite 340 px neben dem 150-px-Kennlinien-Canvas). Das Original (DynPanel.svelte)
+  nutzt ein Grid mit drei Spalten (3 + 2).
+- Lösung:
+  dynpanel/mod.rs: Kompressor-Regler in zwei Reihen (THRESH, RATIO, MAKEUP / ATTACK, RELEASE).
+- Betroffene Komponenten:
+  crates/gui2/src/components/dynpanel/mod.rs.
+- Tests:
+  `cargo build -p gui2` ok, `cargo test -p gui2` 9/9 grün. Xvfb-Screenshot: beide Reihen
+  sichtbar, RELEASE zeigt 100 ms.
+  Beobachtung (nicht als Bug erfasst; vom Nutzer 2026-12-02 zur Umsetzung freigegeben und
+  umgesetzt, siehe Protokoll „Regler-Beschriftung wie im Original“): Abweichung der Regler-Beschriftung
+  vom Original. Original (Knob.svelte): Beschriftung, beim Überfahren mit der Maus der Wert.
+  gui2 (knob.rs `view`): Regler ohne Bypass (DYN-/EQ-Panel) zeigen immer nur den Wert, nie den
+  Namen (THRESH, ATTACK …); Regler mit Bypass (GATE, COMP, LIM) zeigen immer nur den Namen, nie
+  den Wert.
+
+## BUG-013 - Änderungen in EQ-/DYN-Fenster werden im Kanal nicht angezeigt
+
+- Status: Behoben, vom Nutzer am laufenden Programm verifiziert (2026-12-02).
+- Priorität: Hoch
+- Beschreibung (vom Nutzer gemeldet):
+  DYN per Linksklick einschalten → GATE/COMP-Regler im Kanal blau. Im DYN-Fenster (Rechtsklick)
+  COMP oder GATE auf OFF schalten → der zugehörige Regler im Kanal bleibt blau.
+- Erwartetes Verhalten:
+  Jede Änderung im Fenster ist sofort im Kanal sichtbar (Regler grau/blau, EQ-/DYN-Knopf).
+- Reproduktion:
+  1. DYN-Knopf eines Kanals links klicken (Gate + Comp an).
+  2. DYN rechts klicken, im Fenster COMP auf OFF.
+  3. COMP-Regler im Kanal bleibt blau (unter Xvfb reproduziert).
+- Ursache:
+  app.rs hält für die Strips eine eigene Anzeige-Kopie (`view_strips`, `rebuild_view_data()`).
+  Sie wurde nur nach Rack-Nachrichten (Klicks im Kanal) und nach `EngineEvent::State` neu
+  aufgebaut. EQ-/DYN-Panel-Nachrichten änderten `self.strips`, aber nicht die Kopie; die Engine
+  sendet für Parameteränderungen keinen State. Gilt ebenso für ON/OFF im EQ-Fenster (EQ-Knopf im
+  Kanal) und für Schwellen-Änderungen von GATE/COMP im DYN-Fenster.
+  Das Audio war korrekt (Befehl ging an die Engine) – nur die Anzeige war veraltet.
+- Lösung:
+  app.rs `update`: nach `Message::EqPanel` und `Message::DynPanel` ebenfalls
+  `rebuild_view_data()`.
+- Betroffene Komponenten:
+  crates/gui2/src/app.rs.
+- Tests:
+  `cargo build -p gui2` ok (35 Warnungen wie vorher), `cargo test -p gui2` 9/9 grün.
+  Xvfb: DYN an → Fenster → COMP OFF → COMP-Regler im Kanal grau, GATE blau; Gate-Schwelle im
+  Fenster per Pfeiltaste geändert → Wert übernommen; im EQ-Fenster ON → EQ-Knopf im Kanal leuchtet.
+
+## BUG-014 - RESET im DYN-Fenster schaltet Gate/Kompressor aus
+
+- Status: Behoben, vom Nutzer am laufenden Programm verifiziert (2026-12-02).
+- Priorität: Mittel
+- Beschreibung (vom Nutzer gemeldet):
+  RESET bei GATE bzw. COMP setzt nicht nur die Werte zurück, sondern ändert auch, ob die
+  Funktion aktiv ist.
+- Erwartetes Verhalten:
+  RESET setzt nur die Werte zurück; an/aus bleibt unverändert (wie beim EQ-RESET und beim
+  Doppelklick in die Kompressor-Kennlinie).
+- Ursache:
+  app.rs `ResetComp`/`ResetGate` ersetzten die Parameter komplett durch
+  `dynpanel::COMP_DEFAULTS`/`GATE_DEFAULTS` – einschließlich deren `enabled`-Feld.
+- Lösung:
+  app.rs: `CompParams { enabled: strip.comp.enabled, ..COMP_DEFAULTS }`, analog für Gate.
+- Betroffene Komponenten:
+  crates/gui2/src/app.rs.
+- Tests:
+  Build/Tests wie BUG-013. Xvfb: Gate an, Schwelle auf −35,8 dB, RESET → −40,0 dB, GATE bleibt ON.
+
+## BUG-015 - Drehregler springt beim Ziehen zuerst auf das Minimum
+
+- Status: Behoben, vom Nutzer am laufenden Programm verifiziert (2026-12-02).
+- Priorität: Hoch
+- Beschreibung (vom Nutzer gemeldet):
+  Klick auf einen Drehregler und Maus nach oben bewegen → der Regler springt zuerst auf null
+  (Minimum) und bewegt sich erst dann.
+- Erwartetes Verhalten:
+  Änderung relativ zur Mausbewegung, ausgehend vom aktuellen Wert: hoch = mehr, runter = weniger
+  (wie Original, vdrag.ts mit 150 px für den vollen Regelweg).
+- Ursache:
+  knob.rs: Beim Drücken wurde `last_y` aus der **Canvas-relativen** Position gesetzt, die
+  folgenden `CursorMoved { position }` liefern aber **Fensterkoordinaten**. Die erste Bewegung
+  ergab daher einen Sprung um ca. die y-Position des Reglers im Fenster (hunderte Pixel nach
+  unten) → Wert auf das Minimum geklemmt. Danach lief es relativ korrekt weiter. Fehler stammt
+  aus der ursprünglichen Portierung. Zusätzlich rechnete jede Bewegung vom zuletzt *gerenderten*
+  Wert (`self.t`) aus; Bewegungen zwischen zwei Neuaufbauten konnten verloren gehen.
+- Lösung:
+  knob.rs: `last_y` beim Drücken aus `cursor.position()` (Fensterkoordinaten); neuer
+  `KnobState::drag_t`, beim Drücken = aktueller Wert, bei jeder Bewegung fortgeschrieben.
+- Betroffene Komponenten:
+  crates/gui2/src/components/knob.rs (alle Drehregler: Strips, Busse, DYN-Fenster).
+- Tests:
+  `cargo build -p gui2` ok (35 Warnungen wie vorher), `cargo test -p gui2` 9/9 grün.
+  Xvfb (1-px-Schritte): GATE −40 dB, 2 px hoch → −39,1 dB (kein Sprung); 30 px hoch → −26,0 dB;
+  danach 60 px runter → −54,0 dB (= 70 dB · 30/150 bzw. · 60/150, exakt).
+
+## BUG-016 - Standardausgabe: Quellen landen nicht im virtuellen Gerät, KDE-Auswahl wechselt nicht
+
+- Status: Beobachtung – beim erneuten Test des Nutzers (2026-12-02) mit beiden Engines nicht
+  mehr aufgetreten. Ursache unbekannt; offen bis zur Entscheidung des Nutzers (schließen oder
+  bei erneutem Auftreten mit Diagnoseausgabe weiterverfolgen). Mögliche, unbestätigte
+  Erklärung: einmaliger Zustand von WirePlumber/Session (z. B. Reste eines vorherigen Laufs).
+- Priorität: Hoch
+- Beschreibung (vom Nutzer gemeldet):
+  „der aktuelle build scheint die audio quellen nicht mehr zu übernehmen in eines der virtuellen
+  geräte als default ausgabe. auch scheint es jetzt so zu sein wenn ich in KDE die Standard
+  ausgabe wechsel dass alle angeklickten als aktiv gezeigt werden und nicht wechseln.“
+- Erwartetes Verhalten:
+  Default Out stellt ein LM-Gerät als Standard ein und laufende/neue Wiedergabe landet dort;
+  ein Wechsel der Standardausgabe in KDE wird übernommen, genau ein Gerät ist aktiv.
+- Ursache: unbekannt. Offen: welche Engine lief (LM_ENGINE=mixer oder Standard filter-chain),
+  ob Weir lief, Zustand von WirePlumber und der „default“-Metadaten.
+  Abgrenzung: Die Default-Output-Logik (apply_default_output, Metadaten-Listener) wurde in
+  Phase 1/2 nicht geändert. Neu sind in LM_ENGINE=mixer die virtuellen Geräte als
+  null-sink-Adapter (statt filter-chain-Capture-Nodes). Zusammenhang unbestätigt.
+  Vgl. BUG-010 (Streams per target.object auf Weir gepinnt) – ähnliches Symptom, ob gleiche
+  Ursache: unbestätigt.
+- Nutzerangaben (2026-12-02): gestartet mit `LM_ENGINE=mixer cargo run -p gui2`, Weir aus;
+  ohne laufendes LinuxMeeter tritt das Hängen in KDE nicht auf; erst seit der letzten Anpassung
+  (Phase 1/2). Ob es mit der alten Engine (ohne LM_ENGINE) auftritt: noch nicht geprüft.
+- Nachstellversuch im Container (PipeWire 0.3.65, WirePlumber 0.4.13, pipewire-pulse, zwei
+  Null-Sinks als „Hardware“, LM_ENGINE=mixer, mit laufendem Stream): **nicht reproduzierbar.**
+  pactl set-default-sink wechselt korrekt zwischen Hardware und lm.strip.N, der Stream zieht
+  jeweils mit; Default Out an → Standard = lm.strip.1, vorhandener und neuer Stream landen dort.
+  Keine Link-Schleife (pw-mon: keine added/removed-Ereignisse im Leerlauf, 16 Links stabil).
+  Folgerung (unbestätigt): Unterschied liegt beim Nutzersystem, am wahrscheinlichsten
+  WirePlumber 0.5 (andere Policy/Default-Node-Logik als 0.4) oder KDE/plasma-pa.
+  Das Symptom (alle angeklickten Geräte „aktiv“) passt dazu, dass der Pulse-Server den neuen
+  Standard nie bestätigt, also WirePlumber die Änderung nicht verarbeitet – Vermutung.
+- Diagnose Nutzersystem im funktionierenden Zustand (2026-12-02, LM_ENGINE=mixer):
+  WirePlumber 0.5.13, PipeWire 1.6.2, alle Dienste aktiv, keine CPU-Last. Metadaten
+  default.configured.audio.sink = default.audio.sink = lm.strip.2 („LM System“), pactl
+  bestätigt; alle Streams (Firefox, Rhythmbox, speech-dispatcher) an LM System:playback_*.
+  WirePlumber-Log: zwei Meldungen „link failed: some node was destroyed before the link was
+  created“ (19:19:06, 19:19:39) – vermutlich Neustarts der App während WirePlumber Streams
+  verlinkt (unbestätigt, harmlos). Daneben läuft eine eigene Instanz
+  `pipewire -c filter-chain.conf` (nicht von LinuxMeeter; Zusammenhang unbestätigt).
+  Der Fehlerzustand selbst wurde nicht erfasst.
+- Diagnose-Logs (LM_DIAG, 5 Starts, 2026-12-02): In allen Starts setzt die Engine
+  default.configured.audio.sink = lm.strip.2. In 2 Starts übernimmt WirePlumber das binnen
+  0,1–0,3 s als default.audio.sink; in 3 Starts **nie** – auch nicht nach mehrfachem
+  Aus/Ein von Default Out. In diesen Starts hängen die Streams nicht an lm.strip.2.
+  WirePlumber 0.5.13 (default-nodes/rescan.lua, Quelltext gelesen) zählt nur Knoten mit
+  aktiviertem Session-Item („linkable“) und vorhandenen Eingangsports als Kandidaten; ohne
+  Item auch keine Stream-Verlinkung. Passt zu beiden Symptomen.
+- Ursache (Vermutung, unbestätigt): Die virtuellen Geräte setzten adapter.auto-port-config
+  (Port-Konfiguration durch uns) und WirePlumber konfiguriert die Ports beim Aktivieren des
+  Session-Items ebenfalls → Wettlauf, Aktivierung scheitert je nach Reihenfolge.
+- Lösung (angewendet 2026-12-02, Verifikation durch Nutzer ausstehend): auto-port-config nur
+  noch ohne Session-Manager (keine „default“-Metadaten = Testdaemon); mit WirePlumber
+  konfiguriert es die Ports allein, wie bei jedem module-null-sink. Log-Zeile
+  „virtual device ports configured by …“ (lm_diag).
+- Betroffene Komponenten: crates/lm-engine/src/mixer/node.rs (virtual_device: configure_ports),
+  crates/lm-engine/src/engine.rs (build_mixer).
+- Tests (Container): WirePlumber 0.4 ohne auto-port-config: lm.strip.N hat playback_*/monitor_*,
+  lm.bus.b1 input_*/capture_*; alle Links stehen; Ton über System→A1 (Spitze 0,5) und
+  Chat→B1 (virtuelles Mikro, Spitze 0,5). Ohne Session-Manager: 9 Mixer-Audio-Tests grün.
+  Nutzer: mehrere Starts mit LM_DIAG=1; jeder muss „metadata default.audio.sink = lm.strip.2“
+  zeigen und die Streams dort.
+- Betroffene Komponenten (alt): vermutlich lm-engine (mixer/node.rs: virtual_device, lm.engine-Filter)
+  im Zusammenspiel mit WirePlumber 0.5 – unbestätigt.
+- Tests: Nachstellskripte im Scratchpad (privater PipeWire+WirePlumber+pipewire-pulse unter
+  dbus-run-session); Diagnoseausgabe vom Nutzersystem ausstehend.
+
+## BUG-017 - Fenster beim Start zu schmal (Strips rechts abgeschnitten)
+
+- Status: Fix angewendet (2026-12-02), Verifikation auf dem Nutzersystem (KDE/Wayland) ausstehend.
+- Priorität: Mittel
+- Beschreibung (Nutzer): Mit 4 Strips ist das Fenster abgeschnitten; man kann über eine
+  Scrollbar am unteren Rand nach rechts scrollen oder das Fenster vergrößern.
+- Ursache (aus dem Nutzer-Log, Ablauf belegt; Rolle von KWin vermutet):
+  main.rs berechnete die Startgröße aus App::demo_data() (936 px). Die Engine lieferte 4
+  Strips → resize_window fordert 1064 px an; KWin meldet kurz 1064, dann wieder 936
+  (verspätete Bestätigung der Ausgangsgröße, von winit per „resize-forced“-Patch übernommen –
+  vermutet). gui2 übernimmt Resized als vom Nutzer gewählte Größe (BUG-008) und fordert nicht
+  erneut an, weil sich die Zielgröße nicht geändert hat.
+- Lösung: Startgröße aus dem zuletzt benutzten Profil (persist::load_config/load_profile,
+  Kanalzahlen) statt aus Demo-Daten; App::window_target startet mit dieser Größe
+  (STARTUP_WINDOW), sodass bei passendem Engine-State gar kein Resize gesendet wird.
+  Message::WindowId ruft resize_window jetzt immer auf (es tut nichts, wenn die Größe passt),
+  damit eine abweichende Engine-Größe nicht verloren geht.
+  Grenze: Beim allerersten Start ohne Profil bleibt es bei Demo-Daten + einem Resize.
+- Betroffene Komponenten: crates/gui2/src/main.rs (startup_window_size),
+  crates/gui2/src/app.rs (STARTUP_WINDOW, init, Message::WindowId),
+  crates/gui2/src/components/strip_rack.rs (size_for_counts, window_size_for_counts).
+- Tests: strip_rack-Tests (Größe aus Kanalzahlen = Größe aus Strips; vierter Strip verbreitert).
+  Xvfb + privater Daemon, Profil mit 4 Strips: Startziel 1136 px, Engine 4 Strips, kein
+  „resize to“ im Log. Nutzer: Start mit 4 Strips unter KDE, Fenster nicht abgeschnitten.
+
+## BUG-018 - Gelegentliche Aussetzer, Ton nicht synchron zum Browser-Video (neue Engine)
+
+- Status (2026-12-03), zwei Teile:
+  - **Versatz zum Video:** „Zu beobachten“ (2026-12-03) – Nutzer kann ihn derzeit nicht
+    nachvollziehen; evtl. nur bei Twitch-Streams und unabhängig vom Mixer (Nutzer-Vermutung,
+    unbestätigt). Der technische Befund bleibt gültig: virtuelle Strips (null-audio-sink)
+    melden Apps keine nachgelagerte Latenz (s. u., Plan §11). Ob er hörbar ist, offen.
+    Bei erneutem Auftreten: gleicher Stream einmal mit, einmal ohne LM_ENGINE=mixer.
+  - **Aussetzer:** „Zu beobachten“ – Nutzer kann sie derzeit mit keiner Engine
+    nachvollziehen (2026-12-03). Ursache unbekannt; nicht in lm.engine (keine verlorenen/
+    langsamen Zyklen in den Logs). Bei erneutem Auftreten: Lauf mit LM_DIAG=1, Uhrzeit
+    notieren, pw-top-Abschnitt im Log prüfen.
+- Priorität: Hoch
+- Beschreibung (Nutzer): „es scheint gelegentlich kleine audio aussetzer zu geben und der ton
+  ist nicht mehr synchron zum stream im browser.“ (Nutzer unsicher, ob Zusammenhang mit
+  BUG-017-Fix; vermutlich LM_ENGINE=mixer – unbestätigt.)
+- Befunde im Container (PipeWire 0.3.65, WirePlumber 0.4.13):
+  - Ports von lm.engine haben keinen Latency-Parameter (pw-dump: leer), virtuelles Gerät und
+    Ersatz-Hardware dagegen schon (dort alle 0). pw_filter (0.3.65 und 1.6.2, Quelltext
+    geprüft) reicht Latenz per Standardalgorithmus nur weiter, wenn ein Nachbar einen
+    Latency-Wert setzt; bei durchweg 0 im Container nicht zu unterscheiden, ob es beim Nutzer
+    greift. Echte Werte konnten im Container nicht erzeugt werden (ProcessLatency auf dem
+    Null-Sink ohne Wirkung).
+  - Alle virtuellen Geräte (lm.strip.N, lm.bus.bN) sind node.driver=true ohne
+    priority.driver; ALSA-Geräte haben normalerweise eine höhere Priorität und sollten Taktgeber
+    bleiben – beim Nutzer ungeprüft.
+  - livi::Instance::run reserviert keinen Speicher (Quelltext geprüft).
+  - lm.engine meldet die Limiter-Lookahead-Latenz (5 ms) nicht als ProcessLatency – Fakt,
+    Auswirkung gering.
+- Hypothesen (unbestätigt):
+  1. Sync: Latenz der Hardware kommt nicht bis „LM System“ durch → Firefox gleicht zu wenig aus.
+  2. Aussetzer: xruns (Callback zu langsam oder Taktgeber-Wechsel).
+- Lösung: –
+- Betroffene Komponenten: vermutlich crates/lm-engine/src/mixer/node.rs – unbestätigt.
+- Nutzer (2026-12-02): nach mehreren Neustarts tritt je Start mal das eine, mal das andere auf:
+  Ausgaben/Default werden nicht übernommen (vgl. BUG-016), Stotterer, Verzögerung.
+- Diagnosemodus eingebaut (LM_DIAG=1, crates/gui2/src/diag.rs): Logdatei im aktuellen Ordner
+  mit RT-Statistik von lm.engine (Taktgeber, Quantum, Rate, ausgelassene/langsame Zyklen),
+  default.*-Metadaten, neuen Streams und Schnappschüssen inkl. Port-Latenzen.
+  Container-Beobachtung beim Probelauf: Quantum springt beim Start eines Streams von 1024 auf
+  2048 (pw-play fordert 100 ms an) – normales PipeWire-Verhalten; Bezug zum Fehler offen.
+- Auswertung der Logs (2026-12-02, 5 Starts):
+  - **Keine** verlorenen oder langsamen Zyklen in lm.engine (außer 1 Lücke beim Start);
+    max. ~2 ms Rechenzeit = ~5 % des Budgets. Die Stotterer entstehen nicht in unserer
+    Verarbeitung. Wo sonst: offen.
+  - Taktgeber ist das Arctis-Mikrofon (alsa_input…Arctis…pro-input-0, priority.driver 2600),
+    da Strip 1 davon aufnimmt. A1 geht an die Onboard-Karte (analog-surround-41), A2 ans
+    Arctis → zwei Soundkarten mit getrennten Quarzen im selben Graphen; die Onboard-Karte
+    läuft als Folger mit Nachregelung. Ob das die Aussetzer verursacht: unbestätigt (die alte
+    Engine hatte dieselbe Topologie – unbestätigt).
+  - Quantum je Start unterschiedlich: 2048 (42,7 ms) oder 1024 (21,3 ms).
+  - **Latenz (Fakt):** lm.engine reicht Latenz durch (strip.N-Eingänge Input q0–1), aber das
+    virtuelle Gerät lm.strip.2 gibt sie nicht vom monitor-Port an playback_* weiter
+    (playback Input q0–0). Firefox sieht 0 Latenz statt ≥1 Quantum + Gerätepuffer →
+    passt zum A/V-Versatz. Ob sich das mit der WirePlumber-Port-Konfiguration (BUG-016-Fix)
+    ändert: im nächsten Log prüfen (Port-Latenzen von lm.strip.2:playback_*).
+- Log 2026-12-02 18:59:50 (nach BUG-016-Fix, Nutzer: wieder Aussetzer und Versatz): Default
+  übernommen; lm.strip.2:playback_* weiterhin Input q0–0 → Port-Konfiguration durch
+  WirePlumber ändert die Latenz nicht. Wieder keine verlorenen/langsamen Zyklen in lm.engine.
+- **Ursache Versatz (belegt durch PipeWire-1.6.2-Quelltext):** audioconvert.c
+  recalc_latencies() überspringt Monitor-Ports absichtlich (`if (port->is_monitor) …
+  continue;`). Ein null-audio-sink kann nachgelagerte Latenz daher nie an seine
+  playback-Ports weitergeben. Ersatzweise ProcessLatency setzen geht nicht: audioadapter
+  reicht es an den Follower weiter, null-audio-sink.c kennt keine Latenz-Parameter.
+  Die alte Engine (filter-chain: Capture-Stream als Audio/Sink + Playback-Stream) meldete die
+  Latenz über pw_stream korrekt. → Architekturfrage für die neue Engine (Plan §11).
+- Diagnose-Fehler behoben: pactl-Ausgabe war lokalisiert („Latenz:“) → Kommandos laufen mit
+  LC_ALL=C; pw-top-Auswertung trennte an Knotenzeilen mit Zustand „S“ → trennt jetzt an der
+  Kopfzeile (Test last_pw_top_keeps_the_whole_last_measurement).
+- Aussetzer: weiter ungeklärt; pw-top-Daten (jetzt korrekt erfasst) ausstehend.
+- Tests: nächste Logdateien vom Nutzersystem ausstehend.

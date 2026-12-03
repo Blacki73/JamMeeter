@@ -77,6 +77,7 @@ pub fn save_profile(name: &str, profile: &Profile) -> io::Result<()> {
 fn sanitize(p: &mut Profile) {
     for s in &mut p.strips {
         s.solo = false;
+        s.sync_delay_ms.clear(); // runtime value, recomputed by the engine
         // `online` is recomputed against the live registry at build time.
         s.online = s.kind == StripKind::Virtual;
         // Migrate pre-color-pad profiles (4 bands) to 8 bands.
@@ -87,6 +88,8 @@ fn sanitize(p: &mut Profile) {
     }
     for b in &mut p.buses {
         b.online = true;
+        // Runtime value from the engine, re-measured every start.
+        b.device_latency_ms = None;
     }
 }
 
@@ -123,6 +126,8 @@ mod tests {
             gate: GateParams::default(),
             comp: Default::default(),
             eq: EqParams::default(),
+            sync: false,
+            sync_delay_ms: Default::default(),
         }
     }
 
@@ -138,6 +143,8 @@ mod tests {
                 gain_db: 0.0,
                 mute: false,
                 limiter: LimiterParams::default(),
+                extra_delay_ms: 0.0,
+                device_latency_ms: None,
             }],
         }
     }

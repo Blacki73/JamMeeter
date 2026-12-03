@@ -11,3 +11,975 @@ Aufgaben:
 7. Dokumentation aktualisieren.
 
 Nächster Schritt: Entfernen von JS/TS-Abhängigkeiten.
+
+---
+
+Datum: 2026-11-04 / 2026-11-05 (Stand anhand Dateidaten, keine Protokoll-Einträge zwischenzeitlich)
+Status: `crates/gui` (iced 0.14, Knob/Meter/Strip-Widgets) verworfen; `crates/gui2` ist jetzt die
+alleinige aktive GUI und einziges GUI-Mitglied im Cargo-Workspace (members = ["crates/*"]).
+Änderungen seit dem letzten Protokolleintrag:
+- `crates/gui2` deutlich ausgebaut, u. a. neue Komponenten, die über den letzten bekannten
+  Stand hinausgehen: top_bar.rs, pointer_probe.rs, dynpanel/, eqpanel/, routing_toggle_group.rs,
+  window_controls.rs, mixer_strip.rs, strip_rack.rs, strip_header.rs, services/ (audio_settings,
+  autostart), state/ (audio_settings, meters, mixer, ui).
+- Lokaler Patch von `winit`/`iced_winit` unter `vendor/` eingebunden (`[patch.crates-io]` in
+  Cargo.toml) – instrumentierte Version "pointer probe ground truth" zur Fehlersuche bei
+  Pointer-/Drag-Events (siehe BUG-003 unten).
+- `src-tauri/` und die Svelte-Quellen (`src/`, `package.json`, `pnpm-lock.yaml`,
+  `vitest.config.ts`) liegen weiterhin auf der Platte, sind aber **nicht mehr** Teil des
+  Cargo-Workspace – Entfernen steht noch aus (Schritt 1 des Plans ist technisch noch offen).
+Nächster Schritt: offene Svelte/Tauri-Reste entfernen; Engine-Integration in gui2 fortsetzen.
+
+---
+
+Datum: 2026-11-06
+Status: Erste funktionsfähige gui2-Version steht, wird manuell getestet – dabei mehrere
+Regressionen gegenüber der ursprünglichen Svelte-UI festgestellt und in `BUGS.md` erfasst
+(neu angelegt, sechs offene Bugs, Priorität hoch):
+- BUG-001: EQ-Button öffnet kein Popup (Funktionalität bei Portierung verloren).
+- BUG-002: DYN-Button öffnet kein Popup (dito).
+- BUG-003: Trackpad/Knob-Bewegung hat keine Auswirkung auf den Audio-Ausgang (vermutlich
+  Ursache für den winit/iced_winit-Patch in vendor/, s. o.).
+- BUG-004: Positionierung der Routing-/Mute-/Solo-Buttons (A1/A2/B1/B2/M/S) falsch – sollen
+  rechts neben dem Fader, untereinander, stehen.
+- BUG-005: Pegelanzeige fehlerhaft (Peak/Slow-Peak-Bereiche stimmen nicht).
+- BUG-006: Zahnrad in der Titelleiste öffnet den Audio-Settings-Dialog nicht.
+AGENT.md um Abschnitt "Umgang mit bekannten Fehlern" ergänzt: vor jeder Fehlerbehebung bzw.
+größeren Codeänderung ist BUGS.md zu prüfen; neue Fehler sind dort zu ergänzen, behobene erst
+nach Verifikation zu entfernen; Ursache/Lösung/betroffene Komponenten/Tests sind je Änderung
+zu dokumentieren.
+`docs/ZukunftsplanNetzwerkAudio.md` angelegt – separater, nachgelagerter Entwicklungsplan
+("Variante C": bestehende Mixer-GUI bleibt, zusätzliches Konfigurationsfenster für erweiterte
+Audio-Routing- und Netzwerk-Audio-Funktionen). Nicht Teil der eigentlichen Rust-Umwandlung,
+sondern ein Folgeprojekt auf deren Basis.
+Nächster Schritt: BUG-001 bis BUG-006 beheben; `docs/projektumwandlung-status.txt` ist seit
+2026-10-24 nicht mehr aktualisiert worden und spiegelt den aktuellen Stand nicht mehr wider.
+
+---
+
+Datum: 2026-12-02
+Hinweis zur Protokollführung: Dieses Protokoll wurde zwischen 2026-10-25 und 2026-12-02 nicht
+fortgeschrieben, obwohl laut AGENT.md Punkt 7 jede Anpassung hier zu dokumentieren ist. Die
+obigen Einträge für den Zeitraum 11-04 bis 11-06 wurden nachträglich anhand von Datei-Zeitstempeln
+und Verzeichnisinhalten (nicht anhand von Einzel-Commits, da dieses Verzeichnis kein eigenes
+Git-Repository ist) rekonstruiert und können lückenhaft sein. Zusätzlich existiert eine ältere,
+getrennte Kopie des Projekts unter dem äußeren Git-Repository (`/workspace`, Branch `native_rust`,
+HEAD `7343b67`), deren Stand bei `crates/gui2`/"temporary gui" endet und hinter diesem
+Verzeichnis zurückliegt; dort wurde keine weitere Protokolldatei gepflegt.
+Nächster Schritt: Protokoll laufend nach jeder Änderung fortschreiben (nicht erst nachträglich
+rekonstruieren); `docs/projektumwandlung-status.txt` auf den aktuellen Stand bringen.
+
+---
+
+Datum: 2026-12-02 (Fortsetzung)
+Status: Build-Verifikation von `gui2` durchgeführt (Analyse-Sandbox, nicht die Zielmaschine).
+Diese Sandbox hatte weder Rust/Cargo noch einen C-Compiler, pkg-config oder root/apt-Zugriff.
+Vorgehen:
+- Rust stable 1.100.1 über `rustup-init` (x86_64-unknown-linux-gnu) installiert, da `curl`/`wget`
+  fehlten (Download per Node.js-`https`-Modul).
+- Kein C-Compiler vorhanden und ohne root nicht per apt installierbar → `zig` 0.17.1 (statisches
+  Binärpaket, kein root nötig) heruntergeladen und `zig cc` / `zig ar` als `cc`/`gcc`/`ar` ins
+  PATH gelegt. Das `.tar.xz`-Archiv von Zig konnte mangels `xz`/`unxz` im System nicht mit `tar`
+  entpackt werden; stattdessen per `npm install xz-decompress` (reines JS/WASM, kein natives
+  Compilieren nötig) entpackt.
+Ergebnisse:
+- `cargo check -p lm-protocol`: **erfolgreich** (nur eine harmlose Warnung: ungenutzte
+  `serde_json`-Abhängigkeit in crates/lm-protocol/Cargo.toml).
+- `cargo check -p gui2`: kommt mit dem zig-cc-Workaround durch die gesamte reine
+  Rust-Abhängigkeitskette (iced 0.14, iced_wgpu, wgpu, cosmic-text, smithay-client-toolkit usw. –
+  alles baut). Scheitert zuletzt am Build-Skript von `libspa-sys v0.10.1`: `pkg-config` ist nicht
+  installiert, und selbst damit fehlt die eigentliche Systembibliothek `libpipewire-0.3`
+  (Dev-Header). Das ist keine Toolchain-Lücke mehr, sondern eine echte Laufzeit-/Build-Abhängigkeit
+  gemäß CLAUDE.md ("Runtime deps that must exist on the machine: PipeWire ≥ 1.0 + WirePlumber,
+  lsp-plugins-lv2, webkit2gtk-4.1, gtk3, libayatana-appindicator") – ohne root/apt in dieser
+  Sandbox nicht herstellbar.
+Schlussfolgerung: Der reine Rust-/UI-Code-Anteil von gui2 ist syntaktisch und typmäßig gültig
+(baut vollständig bis zur PipeWire-FFI-Grenze). Ein vollständiger `cargo check`/`build`, der auch
+`libspa-sys`/`lm-engine` abdeckt, erfordert eine Maschine mit installiertem `libpipewire-0.3-dev`
+und `pkg-config` und konnte in dieser Sandbox nicht erbracht werden.
+Nächster Schritt: `cargo check -p gui2` (bzw. `make check`) auf einer Maschine mit den in
+CLAUDE.md gelisteten Laufzeitabhängigkeiten ausführen, um die PipeWire-Anbindung tatsächlich zu
+verifizieren.
+
+---
+
+Datum: 2026-12-02 (Fortsetzung) – BUG-003 behoben
+Status: Ursache für BUG-003 (Trackpad/Color-Pad ohne Audio-Wirkung) gefunden und Fix angewendet.
+Analyse: Vergleich mit dem Original `src/components/ColorPad.svelte` zeigte, dass `setPad()` bei
+jeder Pad-Bewegung `enabled: true` mitschickt. Der gui2-Port
+(`crates/gui2/src/app.rs`, `InputStripMessage::ColorChanged`) aktualisierte nur die Bänder 4..7,
+ließ `strip.eq.enabled` aber unverändert – da `EqParams::default()` (`crates/lm-protocol/src/lib.rs`)
+`enabled: false` setzt, blieb das EQ-Plugin per Bypass aus, solange der EQ-Button nicht separat
+gedrückt wurde. `apply_eq()` in `crates/lm-engine/src/engine.rs` war bereits korrekt (inkl. korrekter
+dB→linear-Konvertierung der Bandgains gemäß CLAUDE.md).
+Fix: in `crates/gui2/src/app.rs` im `ColorChanged`-Handler zusätzlich `strip.eq.enabled = true;`
+gesetzt, bevor `EngineCommand::SetEqParams` gesendet wird.
+BUGS.md BUG-003 entsprechend mit Ursache/Lösung ergänzt, Status auf "Fix angewendet, Verifikation
+ausstehend" gesetzt (noch nicht auf "behoben" gesetzt, siehe AGENT.md Regel 5).
+Verifikation NICHT möglich in dieser Sandbox: `cargo check -p gui2` erreicht wegen fehlendem
+`pkg-config`/`libpipewire-0.3-dev` (kein root) weiterhin nicht einmal die Kompilierung von
+`app.rs` selbst (Fehler tritt schon bei der nativen `libspa-sys`-Abhängigkeit auf, die vor
+`gui2` im Build-Graph steht). Die Änderung wurde nur durch Codelesen geprüft (einzeiliger
+Bool-Feld-Set, gleiches Muster wie die direkt danebenstehende Zeile `strip.eq.clone()`).
+Nächster Schritt: Fix auf einer Maschine mit installierten PipeWire-Dev-Libs bauen und am
+laufenden Mixer verifizieren (Pad bewegen → Klangänderung hörbar?). Danach BUG-003 in BUGS.md
+auf "Behoben" setzen und in der TODO.md abhaken.
+
+---
+
+Datum: 2026-12-02 (Fortsetzung) – BUG-001 / BUG-002 (EQ-/DYN-Popup öffnet nicht)
+Vorab gelesen: AGENT.md, BUGS.md, dieses Protokoll.
+Analyse: Die Panel-Logik war bereits vollständig vorhanden (input_strip.rs panel_button →
+InputStripMessage::OpenEq/OpenDynamics → App::update_input setzt App.panel → App::view legt
+eqpanel/dynpanel als Scrim-Overlay per stack! über das Rack; Strip-IDs konsistent).
+Ursache war die Event-Weitergabe: KnobCanvas::update() hat jedes linke ButtonReleased im
+Fenster eingefangen (ohne Bounds-Prüfung, ohne Drag). iced 0.14 button löst on_press erst beim
+Loslassen aus und bricht bei bereits eingefangenem Event ab; Row/Column geben das Event mit
+derselben Shell an alle Kinder in Baum-Reihenfolge weiter. Die Knobs liegen vor den EQ/DYN-
+Buttons → Klick kam nie an. Gegen iced_widget-0.14.2-Quelltext geprüft (button.rs, row.rs,
+canvas.rs; Crate in Scratchpad heruntergeladen, nicht ins Projekt übernommen).
+Fix:
+- crates/gui2/src/components/knob.rs: Release-Zweig nur noch bei laufendem Drag (state.dragging).
+- crates/gui2/src/components/eqpanel/mod.rs und dynpanel/mod.rs: gleiches Muster im Panel-Canvas
+  (nur bei laufendem Drag einfangen), damit Buttons hinter dem Canvas (z. B. Band-Chips) reagieren.
+BUGS.md: BUG-001/002 mit Ursache/Lösung/Komponenten/Tests ergänzt, Status "Fix angewendet,
+Verifikation ausstehend". Neu: BUG-007 (Rechtsklick setzt vermutlich alle Fader auf 0 dB,
+fader.rs – unbestätigt, nicht behoben).
+Tests: Keine. In dieser Umgebung fehlen Cargo, pkg-config und libpipewire-0.3-dev → kein
+Compiler-Lauf, keine Laufzeitprüfung. Änderungen sind reine Match-Guards (gleiches Muster wie
+der bestehende Release-Zweig in fader.rs) und nur durch Lesen geprüft.
+Nächster Schritt: `make check` auf Maschine mit PipeWire-Dev-Libs; am Mixer EQ/DYN klicken,
+Popup-Bedienung (Band-Chips, ON/OFF, RESET, X, Esc) testen; dabei prüfen, ob Routing-/M/S-
+Buttons vorher ebenfalls betroffen waren. Danach BUG-001/002 auf "Behoben" setzen.
+
+---
+
+Datum: 2026-12-02 (Fortsetzung) – BUG-007 (Rechtsklick setzt alle Fader auf 0 dB)
+Vorab gelesen: BUGS.md (BUG-007, selbst bei BUG-001/002 per Codelesen gefunden), Original
+src/components/Fader.svelte + src/lib/utils/vdrag.ts zum Vergleich.
+Ursache: fader.rs, ButtonPressed(Right) ohne Bounds-Prüfung → jeder Fader-Canvas (Input- und
+Bus-Strips) publiziert Changed(0.0).
+Fix: crates/gui2/src/components/fader.rs – Guard `if cursor.is_over(bounds)` ergänzt.
+Hinweis: Das Original kennt keinen Rechtsklick-Reset (nur Doppelklick); die Port-Ergänzung
+wurde beibehalten, nur auf den Fader unter dem Zeiger beschränkt.
+BUGS.md: BUG-007 mit Ursache/Lösung/Komponenten/Tests ergänzt, Status "Fix angewendet,
+Verifikation ausstehend".
+Tests: Keine; kein Compiler-Lauf möglich (siehe vorige Einträge). Nur durch Lesen geprüft.
+Nächster Schritt: zusammen mit BUG-001/002 auf Maschine mit PipeWire-Dev-Libs bauen und testen.
+
+---
+
+Datum: 2026-12-02 (Fortsetzung) – Projektdateien verschoben, BUG-006 analysiert
+Vorab gelesen: AGENT.md, BUGS.md, dieses Protokoll.
+Projektordner: Der Projektinhalt lag versehentlich in /workspace/workspace/ (Repo-Root /workspace),
+wodurch git alle Dateien als gelöscht anzeigte. Inhalt nach /workspace verschoben (vorher auf
+Namenskonflikte geprüft – keine). Danach zeigt git status nur noch die echten Änderungen.
+BUG-006 (Zahnrad öffnet keine Einstellungen), nur Analyse, kein Code geändert:
+- Original src/components/TopBar.svelte:56: Zahnrad ohne Klick-Handler; gui2 app.rs:495 übernimmt das.
+- crates/gui2/src/components/audio_settings.rs (AudioEnv/OutputSetting) existiert in HEAD, ist im
+  Arbeitsstand gelöscht, ebenso `pub mod audio_settings;` in components/mod.rs.
+- Vermutung (unbestätigt): Datei war Grundlage für den Settings-Dialog, wiederherstellbar aus HEAD.
+BUGS.md BUG-006 um Analyse und Lösungsvorschlag ergänzt, Status bleibt "Offen".
+Tests: Keine (reine Dokumentation). Cargo/pkg-config fehlen in dieser Umgebung weiterhin.
+Nächster Schritt: Entscheidung, ob audio_settings.rs wiederhergestellt und ein Settings-Overlay
+umgesetzt werden soll.
+
+---
+
+Datum: 2026-12-02 (Fortsetzung) – BUG-006 umgesetzt (Audio-Settings-Dialog)
+Vorab gelesen: AGENT.md, BUGS.md (BUG-006), dieses Protokoll.
+Build-Umgebung: Im Container installiert: libpipewire-0.3-dev, libclang-dev, clang,
+build-essential, pkg-config, libasound2-dev, libxkbcommon-dev, libwayland-dev,
+libfontconfig1-dev, ca-certificates, curl (in Containerfile eingetragen). Rust per rustup
+(stable 1.100.1, Profil minimal) nach /root/.cargo – nicht im Containerfile.
+Damit erstmals Compiler-Lauf möglich: Ausgangsstand `cargo check -p gui2` ok (35 Warnungen,
+keine Fehler) → die Fixes für BUG-001/002/003/007 kompilieren; Laufzeit weiter ungeprüft.
+Umsetzung BUG-006:
+- components/audio_settings.rs aus HEAD wiederhergestellt und überarbeitet (Overlay im
+  EQ/DYN-Stil; Per-Output-Teil und Dienste-Neustart entfernt, da ohne Backend bzw. riskant).
+- services/mod.rs + services/audio_settings.rs: pw-metadata lesen/setzen, systemctl --user
+  is-active, Speicherung ~/.config/linuxmeeter/audio-settings.json, Anwenden beim Start.
+- app.rs: Panel::Settings, Messages AudioSettings/AudioEnvLoaded/AudioServicesLoaded/
+  AudioApplied, update_audio_settings(), Hilfsfunktionen load_audio_env/load_audio_services/
+  apply_audio; main.rs: mod services, apply_saved_on_startup() vor dem Start.
+Tests: cargo check -p gui2 ok (keine neuen Warnungen); cargo test -p gui2: 6/6 neue Tests grün;
+cargo test -p lm-protocol -p lm-engine grün. Nicht getestet: Laufzeit (kein PipeWire-Daemon,
+kein pw-metadata, kein Display im Container); pw-metadata-Ausgabeformat unbestätigt.
+BUGS.md BUG-006: Status "Fix angewendet, Verifikation am laufenden Programm ausstehend".
+Nächster Schritt: Auf dem Host Mixer starten, Zahnrad → Dialog, Werte und Overrides mit
+`pw-metadata -n settings` gegenprüfen.
+
+---
+
+Datum: 2026-12-02 (Fortsetzung) – BUG-008 / BUG-009 erfasst
+Vom Nutzer gemeldet, in BUGS.md eingetragen: BUG-008 (Fenster nicht skalierbar), BUG-009
+(nach Auswahl einer Audioquelle ändert sich die Fenstergröße, Klicks nach rechts zunehmend
+versetzt). Nur Codelesen, keine Änderung am Code: main.rs `resizable: false` wie im Original
+(tauri.conf.json), App::resize_window() wird bei jedem Engine-State aufgerufen – als
+unbestätigte Vermutung zu beiden Bugs vermerkt. Tests: keine (reine Dokumentation).
+
+---
+
+Datum: 2026-12-02 (Fortsetzung) – BUG-009 behoben (Fenstergröße/Klickversatz nach Quellenauswahl)
+Vorab gelesen: AGENT.md, BUGS.md (BUG-008/009), dieses Protokoll.
+Analyse: vendor/iced_winit = unverändertes iced_winit 0.14.1; vendor/winit = winit 0.30.13 mit
+Debug-eprintln! und einem Verhaltens-Patch („resize-forced“ bei configure) – per Diff gegen die
+crates.io-Originale (im Scratchpad, nicht ins Projekt übernommen) festgestellt.
+Ursache 1: iced_winit verwirft den Rückgabewert von request_inner_size; winit/Wayland wendet die
+Größe sofort an und sendet ggf. kein Resized → iced-Viewport alt, Compositor skaliert → Klick-
+versatz wächst nach rechts. Ursache 2: resize_window() bei jedem Engine-State, auch bei
+SetStripDevice (Strip-Anzahl unverändert).
+Fix: vendor/iced_winit/src/lib.rs (Action::Resize: Zustand bei sofort angewendeter Größe wie bei
+Resized aktualisieren, Event weiterreichen, Redraw); crates/gui2/src/app.rs (window_target,
+resize nur bei geänderter Zielgröße, Nachholen bei Message::WindowId).
+Tests: cargo check/build -p gui2 ok, keine neuen Warnungen; cargo test gui2/lm-protocol/lm-engine
+grün. Laufzeit ungeprüft (kein Wayland/PipeWire im Container).
+BUGS.md BUG-009: Status "Fix angewendet, Verifikation am laufenden Programm ausstehend".
+Hinweis: vendor/winit enthält weiterhin Debug-Ausgaben (eprintln!) auf stderr; vor einem Release
+entfernen bzw. den [patch.crates-io]-Eintrag prüfen.
+Nächster Schritt: Unter Wayland testen (siehe BUGS.md BUG-009, Verifikation).
+
+---
+
+Datum: 2026-12-02 (Fortsetzung) – BUG-009 Rückmeldung Nutzer
+Nutzer hat am laufenden Programm bestätigt: Fenstergröße ändert sich nach Auswahl einer
+Audioquelle nicht mehr. Klickversatz nach Größenänderung ist noch nicht prüfbar, da sich die
+Fenstergröße nicht mehr ändert – Verifikation erst nach BUG-008 (Fenster skalierbar).
+BUGS.md: BUG-009 Status "Teilweise verifiziert", bleibt in der Liste (AGENT.md Regel 5);
+Hinweis in BUG-008 ergänzt.
+
+---
+
+Datum: 2026-12-02 (Fortsetzung) – BUG-008 umgesetzt (Fenster skalierbar)
+Vorab gelesen: AGENT.md, BUGS.md (BUG-008/009), dieses Protokoll.
+Umsetzung: main.rs resizable/min 400×600/keine max-Größe; neue Komponente
+components/resize_frame.rs (Kanten-/Eckzonen → window::drag_resize, da decorations: false);
+app.rs: Message::ResizeWindow, Rack horizontal scrollbar, einheitlicher Hintergrund, Abstand für
+Scrollleiste, window_size-Tracking, resize_window() passt nur noch die Breite an, behält die Höhe;
+strip_rack.rs: window_size()/MIN_WINDOW_SIZE zentral, feste Breite für leere Gruppen (behebt
+zu kleine berechnete Fensterbreite, Aux war abgeschnitten).
+Test-Umgebung: Xvfb, pipewire, pipewire-bin, lsp-plugins-lv2, xdotool, imagemagick,
+mesa-vulkan-drivers u. a. installiert und in Containerfile eingetragen. Wichtig: target/ stammt
+vom Host (neuere glibc) – Binärdateien daraus laufen im Container nicht; für Laufzeittests im
+Container mit CARGO_TARGET_DIR im Scratchpad bauen. Hinweis: Im Container scheitern die
+Strip-Module beim Laden (pw_context_load_module: Invalid argument) – PipeWire 0.3.65 statt
+≥ 1.0 laut CLAUDE.md; für Layout-Tests unerheblich, nicht als Bug erfasst.
+Tests: cargo check/build/test ok, keine neuen Warnungen; Laufzeit unter Xvfb bei 1008×904,
+600×600, 600×700, 1300×1000, 1400×950 per Screenshot geprüft; Klicks nach Größenänderung und
+im gescrollten Zustand treffen (X11). Erster Versuch: Scrollleiste lag unter der unteren
+Resize-Zone und ließ sich nicht ziehen → 6 px Abstand ergänzt, danach ok.
+Nicht geprüft: Ziehen an den Rändern (braucht Fenstermanager/Compositor), Wayland/KDE.
+BUGS.md BUG-008: Status "Fix angewendet, unter X11 geprüft; Wayland-Verifikation ausstehend".
+Nächster Schritt: Nutzer testet unter Wayland/KDE Ziehen an Rändern/Ecken und anschließend den
+Klickversatz-Teil von BUG-009.
+
+---
+
+Datum: 2026-12-02 (Fortsetzung) – BUG-008 / BUG-009 verifiziert
+Nutzer hat am laufenden Programm bestätigt: Fenster lässt sich skalieren, der
+Mauszeiger trifft auch nach dem Skalieren. Damit sind BUG-008 und BUG-009 (beide Teile)
+verifiziert. BUGS.md: Status beider Einträge auf "Behoben, verifiziert" gesetzt; Einträge
+vorerst nicht gelöscht (Entscheidung beim Nutzer, AGENT.md Regel 5 erlaubt das Entfernen jetzt).
+
+---
+
+Datum: 2026-12-02 (Fortsetzung) – BUG-004 umgesetzt (Routing/M/S rechts neben dem Fader)
+Vorab gelesen: AGENT.md, BUGS.md (BUG-004), dieses Protokoll.
+Umsetzung: input_strip.rs (Spalte A1/A2/B1/B2 + M/S rechts neben dem 24-px-Fader, unten
+entfernt), fader.rs (view_with_width, Griff aus tatsächlicher Breite), routing_toggle_group.rs
+(view_column, 2×2-view entfernt), mute_solo_buttons.rs (view_column über gemeinsames build).
+Tests: cargo build ok (35 Warnungen wie vorher), cargo test grün; unter Xvfb Screenshots bei
+1008×904 und 600×600, Klicks auf A2/M/S und Fader-Drag funktionieren.
+BUGS.md BUG-004: Status "Fix angewendet, unter X11 geprüft; Verifikation durch Nutzer ausstehend".
+
+---
+
+Datum: 2026-12-02 (Fortsetzung) – Plan neue Engine (ein Mixer-Node, Plugin-Host LV2 + CLAP)
+Vorab gelesen: AGENT.md, BUGS.md, dieses Protokoll.
+Anlass: Nutzerwunsch, die Nodes in qpwgraph übersichtlicher zu machen, ähnlich wie Weir
+(https://github.com/Mourty/Weir: ein pw_filter-Node, Mixing im Callback, virtuelle Geräte als
+null-sink-Adapter). Heute: ca. 3 Nodes je Strip/Bus (filter-chain capture/playback + Meter-Tap).
+Entscheidung des Nutzers: Variante B – eigener Plugin-Host im Mixer-Node, Formate LV2 und CLAP
+(frei zuweisbare Plugins je Strip/Bus). Klärung: Zusammenlegen der Nodes verhindert keine
+Plugins je Kanal; die Ketten laufen je Strip getrennt im Callback.
+Ergebnis: docs/PlanEngineEinzelnode.md (Zielarchitektur, neues Crate lm-host, portgenauer
+LinkManager, Protokoll-Erweiterung, Phasen 0–7, Tests, Risiken). Crate-Verfügbarkeit per
+`cargo search` geprüft (livi 0.9.0, lilv 0.3.1, clack-host 0.2.0, clap-sys 0.6.0); Reife und
+RT-Tauglichkeit ungeprüft → Phase 0. Weirs Code für Adapter-/Link-Erzeugung nicht gelesen.
+Code nicht geändert. docs/TODO.md um Abschnitt ergänzt.
+Tests: keine (reine Planung).
+Nächster Schritt: Phase 0 (Spikes) – möglichst nach Abschluss der offenen Bug-Verifikationen.
+
+---
+
+Datum: 2026-12-02 (Fortsetzung) – Offene Bugs vor Phase 0 bearbeitet (BUG-005 Fix, Laufzeittests)
+Vorab gelesen: AGENT.md, BUGS.md, dieses Protokoll.
+BUG-005 (Pegelanzeige): Datenweg Engine → gui2 und Ballistik/Zeichnen gegen das Svelte-Original
+geprüft – identisch, kein Datenfehler. Die schwarze Fläche zwischen RMS-Balken und Peak-Markierung
+ist der Crest-Faktor und war im Original genauso. Gewünschte Abweichung umgesetzt:
+crates/gui2/src/components/meter.rs füllt den Bereich RMS→Peak gedimmt (35 %) in Zonenfarben,
+auch im segmentierten Modus; Zonen-Zeichnen in fill_zones()/ZONES zusammengefasst.
+Nebenbefund (nur Codelesen, unbestätigt): fehlgeschlagener MeterTap verschiebt die
+Meter-Zuordnung aller folgenden Strips/Busse (gui2 ordnet nach Index zu) – in BUG-005 vermerkt;
+entfällt mit der neuen Engine (Meter im Callback).
+Laufzeittests unter Xvfb mit privatem PipeWire-Daemon (target/debug/gui2 im Container gebaut):
+- BUG-001/002: EQ- und DYN-Popup öffnen, Band-Chip, COMP ON, X, Esc (mit Fensterfokus) ok.
+- BUG-003: GUI-Seite ok (Pad bewegen → EQ „ON“, Farbbänder in der Kurve); hörbar ungeprüft.
+- BUG-006: Dialog, Werte aus pw-metadata, Override 256 Frames (clock.force-quantum = 256),
+  FOLLOW PIPEWIRE (beide 0) ok; systemctl im Container nicht vorhanden.
+- BUG-007: Rechtsklick ins Leere ändert nichts, Rechtsklick auf Fader setzt nur diesen zurück.
+- BUG-005: Sichtprüfung mit Signal nicht möglich (Strip-Module laden nicht, Bus-Nodes ohne
+  Session-Manager ohne Ports).
+Tests: cargo build -p gui2 ok (35 Warnungen wie vorher), cargo test -p gui2 grün.
+BUGS.md: Status/Tests von BUG-001, 002, 003, 005, 006, 007 aktualisiert; fehlende Leerzeilen vor
+BUG-005/BUG-009 ergänzt. Keine Einträge entfernt (Bestätigung durch Nutzer steht aus).
+Nächster Schritt: Nutzer prüft am echten System BUG-003 (hörbar), BUG-005 (Anzeige mit Signal),
+optional BUG-001/002/004/006/007 unter Wayland/KDE; danach Phase 0 (docs/PlanEngineEinzelnode.md).
+
+---
+
+Datum: 2026-12-02 (Fortsetzung) – BUG-010 erfasst und eingegrenzt („Default Out“ ohne Wirkung)
+Vorab gelesen: BUGS.md (kein vorhandener Eintrag zu Default Out).
+Nutzer meldet: Default Out stellt auf LM-System, Browser spielt weiter auf Weir, kein Pegel.
+Codelesen: apply_default_output setzt nur default.configured.audio.sink (wie Original).
+Diagnose am System des Nutzers: Firefox-Streams per target.object im default-Metadatum auf
+Weir-Sinks festgelegt (weir.input.3/4). Gegentest: ohne Weir funktioniert Default Out (Pegel
+sichtbar) → Zusammenspiel mit Weir. Test mit beiden Programmen angefragt, davon hängt der Fix ab
+(Streams aktiv umhängen vs. Hinweis/Weir-Konfiguration).
+Korrektur: Strip-Module scheitern im Container nicht an PipeWire 0.3.65 (frühere Einträge),
+sondern an fehlendem LV2-Plugin para_equalizer_x8_stereo in lsp-plugins-lv2 1.2.5 (nur x16/x32).
+Code nicht geändert. Tests: keine.
+Nachtrag BUG-010: Test mit Weir + LinuxMeeter: default.audio.sink = lm.strip.2 (wirksam); Firefox-
+Streams mit veraltetem Pin (alte Weir-Serial 12986) folgen LM System; aktiver Firefox-Stream und
+speech-dispatcher sind auf die NEUEN Weir-Serials (19054/19056) gepinnt → Weir pinnt aktiv.
+Ergebnis: kein LinuxMeeter-Fehler. Offen: Umhängen/Hinweis in LinuxMeeter (Entscheidung Nutzer).
+Korrektur BUG-010: Folgerung „Weir pinnt Streams“ widerrufen (Nutzer: Weir erhält Streams nur über
+die Standardausgabe; KDE-Umstellung verschiebt den Stream ebenfalls nicht). Pin-Herkunft offen
+(WirePlumber restore-stream, KDE/pavucontrol oder Weir); Test zum Entfernen des Pins angefragt.
+BUG-010 zurückgestellt (Nutzer): ohne laufendes Weir funktioniert die Umstellung auch über KDE
+besser. Pin-Herkunft bleibt offen; Testschritte in BUGS.md vermerkt.
+Nutzer-Rückmeldung 2026-12-02: BUG-003 verifiziert (Pad ändert hörbar den Klang) → Status
+„Behoben, verifiziert“. BUG-005: Anzeige „sieht schon besser aus“, Bestätigung ausstehend.
+
+---
+
+Datum: 2026-12-02 (Fortsetzung) – BUG-005 Teil 2: Meter auf Maßstab der Fader-Skala
+Vorab gelesen: BUGS.md (BUG-005), Screenshot des Nutzers docs/Bildschirmfoto_20261202_170047.png.
+Ursache: Skala neben dem Meter ist die Fader-Skala (Kennlinie utils/db.rs, +12…−60), das Meter war
+linear −60…0 dBFS → falsches Ablesen (Peak −7 dBFS sah aus wie +3 dB). Wie im Original.
+Fix: components/meter.rs nutzt db_to_pos/pos_to_db wie scale.rs; Segmente nur bis 0 dBFS.
+Tests: cargo build -p gui2 ok (35 Warnungen), cargo test -p gui2 9/9 grün (3 neue Tests zur
+Ausrichtung); Xvfb-Screenshot ohne Signal: Meter-Striche liegen auf den Skalenmarken.
+Nächster Schritt: Nutzer prüft mit Signal; danach BUG-005 auf „Behoben, verifiziert“.
+
+---
+
+Datum: 2026-12-02 (Fortsetzung) – Handbuch Pegelanzeige, BUG-005 abgeschlossen
+Nutzer: Darstellung der Pegelanzeige „so lassen wie jetzt“. BUGS.md BUG-005 → „Behoben, vom
+Nutzer akzeptiert“.
+Neu: Ordner Manual/ mit README.md (Inhaltsverzeichnis) und Pegelanzeige.md (Aufbau, RMS vs.
+Peak, Farben, Ablesen an der Skala, Clip-Anzeige, Messpunkte, Segmentanzeige, Praxis, technische
+Werte aus state/meters.rs und components/meter.rs). Messpunkte laut lm-protocol (Bus: nach
+Limiter) und CLAUDE.md (Strip-Meter folgt dem Gain).
+Code nicht geändert. Tests: keine.
+
+---
+
+Datum: 2026-12-02 (Fortsetzung) – EQ-Button: Linksklick schaltet, Rechtsklick öffnet Fenster
+Vorab gelesen: BUGS.md (BUG-001: EQ-Button-Klickweg über KnobCanvas-Capture beachtet).
+Nutzerwunsch (Abweichung vom Original, dort öffnet Klick das Fenster):
+- components/input_strip.rs: neue Message ToggleEq; EQ-Button in mouse_area gewickelt –
+  on_press → ToggleEq, on_right_press → OpenEq. Gilt für alle Input-Strips (virtuell + Hardware).
+- app.rs: ToggleEq kehrt strip.eq.enabled um und sendet SetEqParams (wie EqPanelMsg::ToggleEnabled).
+DYN-Button unverändert (Klick öffnet weiterhin das Dynamics-Fenster).
+Geprüft und verworfen: Verdacht, das Color-Pad fange Rechtsklicks fensterweit ab – update()
+prüft cursor.position_in(bounds) für alle Ereignisse, kein Fehler.
+Tests: cargo build -p gui2 ok (35 Warnungen wie vorher), cargo test -p gui2 9/9 grün. Xvfb:
+Linksklick auf Music-EQ schaltet an/aus/an ohne Fenster; Rechtsklick auf Chat-EQ öffnet das
+EQ-Fenster, Chat-EQ bleibt OFF.
+
+---
+
+Datum: 2026-12-02 (Fortsetzung) – DYN-Button wie EQ; EQ/DYN oberhalb von GATE/COMP
+Nutzerwunsch (Abweichung vom Original):
+- components/input_strip.rs: neue Message ToggleDynamics; DYN-Button in mouse_area –
+  Linksklick → ToggleDynamics, Rechtsklick → OpenDynamics. EQ und DYN stehen jetzt nebeneinander
+  in einer eigenen Zeile über den Reglern GATE/COMP (vorher untereinander rechts daneben);
+  panel_button füllt die halbe Breite, Text zentriert.
+- app.rs: ToggleDynamics – ist Gate ODER Kompressor an, schaltet der Klick beide aus, sonst beide
+  ein (passend zur Button-Anzeige „an, wenn eines aktiv ist“); sendet SetGateParams und
+  SetCompParams.
+Tests: cargo build -p gui2 ok (35 Warnungen wie vorher), cargo test -p gui2 9/9 grün. Xvfb:
+Layout per Screenshot geprüft; DYN-Linksklick schaltet Gate+Comp an/aus, EQ-Linksklick
+unabhängig davon, DYN-Rechtsklick öffnet das Dynamics-Fenster ohne umzuschalten.
+
+---
+
+Datum: 2026-12-02 (Fortsetzung) – BUG-011/012 beim Handbuch-Schreiben gefunden und behoben
+Vorab gelesen: BUGS.md.
+Beim Zusammentragen der Bedienfunktionen (Codelesen) zwei Verdachtsfälle, beide unter Xvfb
+reproduziert:
+- BUG-011: Pfeiltasten verstellten alle Drehregler (knob.rs, Keyboard ohne Guard). Fix: nur Regler
+  unter dem Mauszeiger.
+- BUG-012: DYN-Fenster, Kompressor-RELEASE abgeschnitten (5 Regler in einer Zeile > 340 px).
+  Fix: zwei Reihen wie im Original.
+Beobachtung (Nutzer-Entscheidung): Regler-Beschriftung weicht vom Original ab (Name/Wert beim
+Überfahren), in BUG-012 notiert.
+Hinweis Build: target/debug/gui2 wurde inzwischen auf dem Host gebaut (glibc 2.43) und läuft im
+Container nicht → für Container-Tests CARGO_TARGET_DIR=<scratchpad>/target.
+Tests: cargo build/test -p gui2 ok (35 Warnungen, 9/9 grün); Xvfb-Gegentests siehe BUGS.md.
+Handbuch: Manual/Kanalbedienung.md neu (Eingangskanal, Gerät, Fader, A1–B2, M/S inkl. Solo-Logik
+aus engine.rs, EQ/DYN-Knöpfe, GATE/COMP, Color-Pad (Achsen/Werte aus app.rs und ColorPad.svelte),
+EQ-Fenster, DYN-Fenster, Buses mit LIM, Tastenkürzel); Manual/README.md ergänzt. Alle Angaben aus
+dem Code abgeleitet; Pfeiltasten-/DYN-Angaben gelten mit den Fixes BUG-011/012.
+
+---
+
+Datum: 2026-12-02 (Fortsetzung) – BUG-013 (Panel-Änderungen nicht im Kanal sichtbar), BUG-014 (RESET)
+Vorab gelesen: BUGS.md.
+Vom Nutzer gemeldet, unter Xvfb reproduziert. Ursache BUG-013: Anzeige-Kopie view_strips wurde
+nach EQ-/DYN-Panel-Nachrichten nicht neu aufgebaut. Fix: rebuild_view_data() nach EqPanel/DynPanel.
+Ursache BUG-014: ResetComp/ResetGate übernahmen enabled aus den Defaults. Fix: enabled beibehalten.
+Tests: cargo build/test -p gui2 ok (35 Warnungen, 9/9 grün); Xvfb-Gegentest siehe BUGS.md.
+
+---
+
+Datum: 2026-12-02 (Fortsetzung) – Regler-Beschriftung wie im Original (Name, beim Überfahren Wert)
+Nutzer bestätigt BUG-013/014 am laufenden Programm → BUGS.md „Behoben, verifiziert“.
+Umsetzung (Nutzerwunsch, gleiches Verhalten wie src/components/Knob.svelte):
+- components/knob.rs: Regler + Beschriftung in einem Canvas (46 × 44 px statt Canvas 28 px +
+  iced-Button/Text, 34 px breit), damit die Beschriftung den Hover-Zustand kennt.
+  KnobState: hovered, label_hovered (Neuzeichnen per Action::request_redraw bei Änderung).
+  Beschriftung: Name (Akzentfarbe, wenn Funktion an); Maus über dem Regler oder Ziehen → Wert in
+  Monospace. Klick auf die Beschriftungszeile bei Reglern mit Bypass (GATE, COMP, LIM) → an/aus
+  (ersetzt den bisherigen iced-Button), mit Hover-Hintergrund; Mauszeiger: Hand über der
+  Beschriftung, senkrechte Pfeile über dem Regler (wie ns-resize im Original).
+  Update-Logik in KnobCanvas::handle() ausgelagert; Verhalten (Drag, Doppelklick, Rad, Pfeiltasten
+  nur unter dem Mauszeiger – BUG-011) unverändert.
+- Breite 46 px, weil Werte wie „-18.0 dB“ in 34 px umbrachen.
+Handbuch Manual/Kanalbedienung.md: Hover-Wert ergänzt, DYN-Tabellen mit Reglernamen und
+Standardwerten.
+Tests: cargo build -p gui2 ok (35 Warnungen wie vorher), cargo test -p gui2 9/9 grün. Xvfb:
+Ruhe „GATE/COMP/LIM“; Hover GATE → „-40.0 dB“, LIM → „-1.0 dB“; Hover Beschriftung → grauer
+Hintergrund; Klick → Gate an (blau); DYN-Fenster zeigt THRESH/RATIO/MAKEUP/ATTACK/RELEASE bzw.
+THRESH/ATTACK/RELEASE/HOLD, Hover RATIO → „4.0:1“.
+
+---
+
+Datum: 2026-12-02 (Fortsetzung) – BUG-015 Drehregler springt beim Ziehen auf das Minimum
+Vom Nutzer gemeldet. Ursache: Koordinatensysteme gemischt (Druck canvas-relativ, CursorMoved
+Fensterkoordinaten). Fix knob.rs: last_y aus cursor.position(), drag_t im State. Aus der
+ursprünglichen Portierung, nicht aus dem Beschriftungs-Umbau.
+Tests: build/test ok; Xvfb: −40 → +30 px → −26,0 dB → −60 px → −54,0 dB, kein Sprung.
+Nutzer bestätigt BUG-015 (Drehregler) und die Regler-Beschriftung am laufenden Programm → BUGS.md „Behoben, verifiziert“.
+
+---
+
+Datum: 2026-12-02 (Fortsetzung) – Neue Engine, Phase 0 (Spikes)
+Nutzer bestätigt BUG-015 → BUGS.md „Behoben, verifiziert“. Auftrag: Phase 0 laut
+docs/PlanEngineEinzelnode.md.
+Umsetzung:
+- spikes/ (eigener Cargo-Workspace, NICHT im Haupt-Workspace, damit make check/test keine
+  zusätzlichen Systempakete brauchen; Root-Cargo.toml unverändert gegenüber vorher):
+  - spikes/lm-spike/src/bin/filter.rs – (a) pw_filter per FFI (pipewire::sys), (b) null-sink-
+    Adapter Sink + Audio/Source/Virtual; Laufzeit-Hinzufügen von Ports nach 3 s.
+  - spikes/lm-spike/src/bin/lv2.rs – (c) livi 0.9 + LSP gate/compressor/limiter_stereo.
+  - spikes/lm-spike/src/bin/clap.rs + spikes/lm-spike-clap – (d) clack-host 0.2 gegen eigenes
+    Test-CLAP (clack-plugin 0.2, Gain mit Parameter 0).
+  - spikes/run-filter-spike.sh – reproduzierbarer Test (a)+(b) unter scripts/with-test-daemon.sh.
+- Containerfile: liblilv-dev ergänzt (im Container installiert).
+Ergebnisse (alle Go, Details Plan Abschnitt 8):
+- (a)/(b): App → lm.spike.sink → Monitor → pw_filter (−6 dB) → lm.spike.mic → pw-record:
+  −12,04 dBFS bei 0,5-Sinus, nach Zuschalten von strip.2 −6,02 dBFS, exakt; Port-Add ohne Lücke;
+  nach Exit 0 lm.*-Nodes. Befund: Adapter brauchen adapter.auto-port-config mit monitor = true
+  (Sink: Monitor für die Engine; Source/Virtual: sonst keine capture_*-Ausgänge).
+- (c): Gate zu = −60 dB Reduktion, 6–15 µs je 256er-Block; livi::run allokiert nicht (Code gelesen).
+- (d): Parameter-Event 0,25 → −12,04 dB exakt.
+Beobachtung (unbestätigt, kein Bug erfasst): LSP-Limiter-Defaults alr=an, boost=an, 5 ms
+Lookahead; Ausgang weicht dadurch von der eingestellten Decke ab. Gilt für alte Engine genauso
+(setzt nur th/rt/enabled). Vor Phase 2 entscheiden.
+Fehler unterwegs: eigener Host-Spike setzte das Event nie (24000 kein Vielfaches von 256) →
+korrigiert; Mikro zunächst mit monitor = false → keine Ausgänge → korrigiert.
+Tests: Haupt-Workspace cargo check --workspace --all-targets ok (keine livi/clack-Einträge in
+Cargo.lock); Spikes einzeln gebaut und ausgeführt, Ausgaben siehe Plan Abschnitt 8.
+
+---
+
+Datum: 2026-12-02 (Fortsetzung) – Limiter: alr und boost fest aus (Nutzerentscheidung)
+Ursache: LSP limiter_stereo hat ab Werk alr (automatische Pegelregelung) und boost (Gain boost)
+an; die Engine setzte nur th/rt/enabled. Dadurch entsprach der Ausgang nicht der Decke
+(Phase-0-Messung: Decke −12 dB → −7,85 dBFS). Mit Standard-Decke −1 dB wurde ein Signal unter
+der Decke durch boost angehoben (unbestätigt am echten System, aus dem Plugin-Verhalten
+abgeleitet).
+Lösung: crates/lm-engine/src/filterchain.rs, Limiter-Knoten im Bus-Graphen mit
+"control": { "alr": 0.0, "boost": 0.0 } (fest beim Laden). Neue Engine (Phase 2) übernimmt das.
+Betroffene Komponenten: lm-engine (Bus-Filter-Chain), alle Busse A1/A2/B1/B2.
+Tests:
+- Unit: bus_dsp_is_a_limiter prüft control.alr/boost = 0 → lm-engine --lib 49/49 grün.
+- Neu tests/audio.rs limiter_holds_the_signal_at_the_ceiling (nur Bus, −6-dBFS-Ton, Decke −12 dB,
+  erwartet −12 ± 1 dBFS). Im Container NICHT lauffähig: Dort besteht die Audio-Suite schon vorher
+  nur 1/7 (Strips: LSP-EQ x8 fehlt; Bus-Nodes und Meter-Tap ohne Ports unter PipeWire 0.3.65).
+  Neuer Test scheitert dort genauso (−90 dBFS, keine Links) – auch ohne die Änderung (gegengeprüft).
+  → Muss auf dem Nutzersystem mit make test-audio laufen.
+- Plugin-Wirkung über spikes lv2 gemessen (gleiche LSP-Binärdatei): alr=0 boost=0, Decke −12 dB →
+  −12,00 dBFS Peak; Decke −1 dB → −6,02 dBFS (unverändert).
+Handbuch Kanalbedienung: LIM hebt nichts an.
+
+---
+
+Datum: 2026-12-02 (Fortsetzung) – Neue Engine, Phase 1 (Kern, LM_ENGINE=mixer)
+Auftrag Nutzer: „mach mit Phase 1 weiter“.
+Umsetzung (Details docs/PlanEngineEinzelnode.md Abschnitt 9):
+- neu crates/lm-engine/src/mixer/{mod,dsp,node}.rs: MixCore (Matrix, Gains, Mute/Solo,
+  10-ms-Rampen, Meter), MixerNode (pw_filter lm.engine), virtual_device (null-sink-Adapter).
+- links.rs: Endpoint { node, port_prefix }, set_endpoint_route, clear_routes_into/from;
+  set_route bleibt (Node ↔ Node) für die alte Engine.
+- engine.rs: Auswahl über LM_ENGINE=mixer; build_mixer, mixer_sync, mixer_relink_*; Meter-Frame
+  aus MixControls; Shutdown baut den Mixer vor ml.quit() ab. Alte Engine unverändert.
+- meter.rs: MeterAccum::accumulate pub(crate) (vom RT-Callback genutzt).
+- tests/audio.rs: MixerRig (echte Engine über spawn(), Ton per Rig) + 5 Tests mixer_*.
+Fehler unterwegs:
+- Erster Lauf: 4 von 5 Mixer-Tests rot. Ursache 1: Testannahme falsch (A1 und A2 zeigen im
+  Test-Daemon beide auf den einzigen Sink → 4 Links, nicht 2). Ursache 2 (Folgefehler): der
+  abgebrochene Test beendete seine Engine nicht, deren lm.strip.1 lebte weiter und fing den Ton
+  der nächsten Tests. Belegt durch Aufnahme (Audio am A1-Ausgang −6,02 dBFS korrekt) und
+  Meter-Ausgabe (Einzeltest grün). Lösung: Erwartung 4; MixerRig beendet die Engine im Drop und
+  wartet vor jedem Test auf einen Graphen ohne lm.*-Nodes.
+Tests:
+- cargo test --workspace: alle grün (lm-engine lib 62, davon neu dsp 10, links 2, node 1).
+- make test-audio, Filter mixer: 5/5 grün, 3× wiederholt. (Alte filter-chain-Audio-Tests im
+  Container weiterhin 1/7 wie zuvor – LSP-EQ x8 fehlt, Bus-Nodes ohne Ports.)
+- cargo clippy -p lm-engine: keine Meldungen in den geänderten Dateien.
+- gui2 unter Xvfb + privatem Daemon mit LM_ENGINE=mixer: Ton in „System“ → Strip und A1 zeigen
+  Pegel; Fader −17 dB senkt beide; M schaltet stumm; nach Exit 0 lm.*-Nodes.
+Offen: Test auf dem Nutzersystem (PipeWire ≥ 1.0 + WirePlumber).
+
+---
+
+Datum: 2026-12-02 (Fortsetzung) – Neue Engine, Phase 2 (eingebaute LSP-Kette über eigenen LV2-Host)
+Auftrag Nutzer: „ok, fahre fort“.
+Umsetzung (Details docs/PlanEngineEinzelnode.md Abschnitt 10):
+- neu crates/lm-host (livi 0.9): Host::lsp/full_scan/eq_uri/instantiate, Plugin::run, Params,
+  Chain; Tests in src/tests.rs (9, mit echten LSP-Plugins, überspringen bei fehlendem Plugin).
+- mixer/dsp.rs: Dsp, DspMailbox (AtomicPtr incoming/retired), Ketten in MixCore (Strip vor dem
+  Fader, Bus-Limiter nach dem Fader), MixControls.rate (vom RT gemeldet). 3 neue Unit-Tests.
+- engine.rs: LV2-Host im Thread „lm-lv2-load“, mixer_dsp_tick im 30-Hz-Timer, build_dsp,
+  apply_gate/comp/eq/limiter verzweigen (Mixer: Params; filter-chain: Props wie bisher),
+  fehlende LV2-Ports nur einmal gewarnt.
+- params.rs: gate_/comp_/limiter_/eq_controls + LIMITER_FIXED, von beiden Engines genutzt
+  (filter-chain-Pfad sendet dieselben Schlüssel wie vorher, Test lsp_control_symbols_are_stable).
+- Cargo.toml: Workspace-Mitglied lm-host (opt-level 3 im Dev-Profil); lm-engine hängt an
+  lm-host. CLAUDE.md: Build-Abhängigkeit lilv, LM_ENGINE=mixer.
+Fehler / Befunde unterwegs:
+- Gate-Test erwartete Stille; gemessen −30 dBFS: LSP-Gate senkt ab Werk um 24 dB (gr), alte
+  Engine identisch → Testerwartung angepasst, Verhalten unverändert, Entscheidung beim Nutzer.
+- Pegeltest RMS −14,4 statt −9,03: eine kurze Lücke beim Einhängen der Kette drückt den
+  dB-Mittelwert. Aufnahme am A1-Ausgang: genau eine Lücke von 6 ms (Limiter-Lookahead 5 ms).
+  Test misst jetzt Median-RMS; Lücke als bekannte Einschränkung dokumentiert (Phase 7).
+- gui2-Log: „LV2 control hold not found“ – LSP 1.2.5 gate_stereo hat keinen Port hold (Portliste
+  geprüft). Alte Engine sendet gate:hold ebenso. Ob die Haltezeit beim Nutzer (andere LSP-
+  Version) wirkt: unbestätigt, nicht als Bug erfasst.
+Tests:
+- cargo test --workspace: grün (lm-engine 66, lm-host 9, gui2 9, lm-protocol 18 …).
+- make test-audio, Filter mixer: 9/9 grün, 2× wiederholt.
+- clippy lm-engine/lm-host: keine Meldungen im neuen Code.
+- gui2 unter Xvfb, LM_ENGINE=mixer: „LV2 host ready“, „DSP built at 48000 Hz“; COMP über die
+  Beschriftung: Pegel −6 → ca. −11 dBFS, aus → −6 dBFS.
+Offen: Hörvergleich alte/neue Engine und Test auf dem Nutzersystem; Entscheidung Gate-Reduktion.
+
+---
+
+Datum: 2026-12-02 (Fortsetzung) – make test-audio beim Nutzer: lilv-0 fehlt
+Nutzer-Ausgabe: Build bricht in lilv v0.3.1 build.rs ab, „Package 'lilv-0' not found“
+(pkg-config). Ursache: neue Build-Abhängigkeit seit Phase 2 (lm-host → livi → lilv-sys),
+Entwicklungsdateien auf dem Nutzersystem nicht installiert. Kein Code-Fehler.
+Lösung: lilv-Entwicklungspaket installieren. CLAUDE.md korrigiert: Fedora/openSUSE heißt das
+Paket lilv-devel (vorher fälschlich „lilv“ für Fedora angegeben); Prüfbefehl pkg-config lilv-0.
+Nebenbei in der Ausgabe: Warnung „profiles for the non root package will be ignored“ für
+crates/gui2/Cargo.toml – bestand vor diesen Änderungen, nicht Teil dieses Fehlers.
+
+---
+
+Datum: 2026-12-02 (Fortsetzung) – Debug-Ausgaben der Cursor-/Zeiger-Diagnose entfernt
+Auftrag Nutzer: „bevor wir weiteres testen sollten wie die debugausgaben für die kursor funktion entfernen.“
+Ursache: Diagnosewerkzeuge aus BUG-008/009 waren noch aktiv: 11 eprintln!("WINIT …") im
+lokal gepatchten vendor/winit (Wayland: window/mod.rs 3, window/state.rs 7,
+seat/pointer/mod.rs 1, Ausgabe bei jeder Mausbewegung), das Overlay LM_POINTER_PROBE
+(components/pointer_probe.rs) und tracing::info!/debug! bei jedem Fader-Klick.
+Lösung: eprintln!-Zeilen entfernt (Verhaltens-Patch „resize-forced“ in vendor/winit und der
+iced_winit-Fix aus BUG-009 bleiben unverändert); eine dadurch unbenutzte Variable `converted`
+in state.rs::request_inner_size entfernt. pointer_probe.rs gelöscht, Feld App::probe,
+Overlay in view() und mod-Eintrag entfernt. Fader-Logzeilen beim Klick entfernt.
+Bleibt: info-Logs „window resized“/„resize to“ (einmal pro Größenänderung, nicht pro Mausereignis).
+Betroffene Komponenten: vendor/winit/src/platform_impl/linux/wayland/{window/mod.rs,
+window/state.rs, seat/pointer/mod.rs}; crates/gui2/src/{app.rs, components/mod.rs,
+components/fader.rs}; components/pointer_probe.rs gelöscht.
+Tests: cargo build -p gui2 ohne neue Warnungen aus vendor/winit; cargo test -p gui2: 9 grün.
+Hinweis: BUGS.md erwähnt LM_POINTER_PROBE in BUG-008/009 als damaliges Diagnosewerkzeug
+(historisch, nicht geändert).
+
+---
+
+Datum: 2026-12-02 (Fortsetzung) – BUG-016 gemeldet, Nachstellversuch
+Siehe BUGS.md BUG-016. Container um wireplumber, pipewire-pulse, pulseaudio-utils, dbus
+erweitert (nur für die Diagnose; Containerfile ergänzt). WirePlumber 0.4 braucht im Container
+eine D-Bus-Session (dbus-run-session) und abgeschaltetes Bluetooth (logind fehlt).
+Ergebnis: nicht reproduzierbar mit WirePlumber 0.4.13; Diagnosedaten vom Nutzer angefordert.
+LV2-Warnung „hold“ wird jetzt nur einmal pro fehlendem Port geloggt (engine.rs, missing_controls).
+
+---
+
+Datum: 2026-12-02 (Fortsetzung) – BUG-016: beim Nutzer nicht mehr reproduzierbar
+Nutzer: „ich habe nun beide varianten ausprobiert, jetzt gehen anscheinend beide.“
+Kein Code geändert. BUGS.md BUG-016 auf „Beobachtung“ gesetzt; Ursache weiter unbekannt.
+
+---
+
+Datum: 2026-12-02 (Fortsetzung) – Startausgabe des Nutzers mit LM_ENGINE=mixer ausgewertet
+Befunde aus dem Log (Nutzersystem):
+- „LV2 host ready“ (≈2,6 s nach Start), „DSP built at 48000 Hz“ → Phase-2-Kette läuft beim Nutzer.
+- Keine Warnung „LV2 control hold not found“ → die installierte LSP-Version hat den Gate-Port
+  hold; die Haltezeit wirkt dort (Plan §10: [ungeprüft] damit für das Nutzersystem geklärt).
+- para_equalizer_x8_stereo vorhanden → kein x16-Rückfall beim Nutzer.
+- Default Out zweimal aus/an geschaltet: „restored to …Arctis_Nova_7…“ / „-> lm.strip.2“ – erwartet.
+- ~170 Zeilen „livi: Found plugin …“ auf info.
+Änderung: crates/gui2/src/main.rs – Standard-Logfilter „info,livi=warn“ (nur wenn RUST_LOG nicht
+gesetzt). Ursache: livi loggt jedes Plugin beim Laden des Bundles auf info.
+Tests: cargo build -p gui2 ok.
+Beobachtung (nicht als Bug erfasst): Start mit Demo-Ziel 936 px (3 Strips), Engine liefert 4
+Strips → resize auf 1064 px, danach meldet der Compositor wieder 936 px. Ob der vierte Strip
+abgeschnitten ist: beim Nutzer zu prüfen.
+
+---
+
+Datum: 2026-12-02 (Fortsetzung) – BUG-016: Diagnoseausgabe vom Nutzersystem (funktionierender Zustand)
+WP 0.5.13 / PW 1.6.2, Default = lm.strip.2, alle Streams dort; Details in BUGS.md BUG-016.
+Kein Code geändert. Status bleibt „Beobachtung“.
+
+---
+
+Datum: 2026-12-02 (Fortsetzung) – Phase 2 abgenommen; BUG-017 (Fenster beim Start zu schmal)
+Nutzer: „make test-audio ist durchgelaufen.“ → Phase-2-Abnahme auf dem Nutzersystem erfolgt
+(docs/TODO.md aktualisiert).
+Nutzer: Fenster mit 4 Strips abgeschnitten (Scrollbar). Ursache/Lösung/Komponenten/Tests:
+BUGS.md BUG-017. Kurz: Startgröße aus dem Profil statt Demo-Daten, window_target mit der
+Startgröße vorbelegt → kein Resize direkt nach dem Start, das KWin überschreiben könnte.
+Tests: cargo test -p gui2 (11 grün, 2 neu); Xvfb-Lauf mit 4-Strip-Profil ohne Resize.
+
+---
+
+Datum: 2026-12-02 (Fortsetzung) – BUG-018 gemeldet (Aussetzer, A/V-Versatz)
+Befunde und Hypothesen in BUGS.md BUG-018. Kein Code geändert. Diagnosedaten angefordert.
+
+---
+
+Datum: 2026-12-02 (Fortsetzung) – Diagnosemodus LM_DIAG (für BUG-016/BUG-018)
+Auftrag Nutzer: „Kann du in die anwendung nicht etwas einbauen dass eine logdatei im aktuellen
+ordner schreibt welche dir hilft die probleme zu identifizieren?“
+Ursache: Fehlerbilder treten nur bei manchen Starts auf; einzelne Momentaufnahmen reichen nicht.
+Lösung:
+- crates/lm-engine/src/mixer/dsp.rs: RtStats/RtReport (Atomics: Zyklen, max. Dauer, Last in ‰
+  des Budgets, langsame Zyklen >50 %, Positionslücken, Taktgeber-ID, Quantum); MixCore::controls().
+- crates/lm-engine/src/mixer/node.rs: on_process misst die eigene Dauer (Instant, vDSO, keine
+  Allokation) und Lücken in clock.position, schreibt RtStats.
+- crates/lm-engine/src/engine.rs: 1-s-Timer mixer_rt_report (target lm_diag: Taktgeber-/Quantum-
+  /Ratenwechsel und Probleme auf info, Heartbeat alle 10 s auf debug); Metadaten default.* und
+  neue Stream-Knoten (App, target.object, dont-reconnect) auf info, target lm_diag.
+- crates/gui2/src/diag.rs (neu) + main.rs (init_logging): LM_DIAG=1 → Datei
+  linuxmeeter-diag-<UTC>.log im aktuellen Ordner, fester Filter (unabhängig von RUST_LOG),
+  Kopf mit Versionen (PipeWire, WirePlumber, LSP, Kernel), Schnappschuss-Thread (5 s, 20 s,
+  dann jede Minute): pw-metadata, pactl (Sinks mit Latenz, Streams), pw-dump-Auszug (Knoten mit
+  Treiber-Eigenschaften, Port-Latenzen, Links mit lm.*), pw-top -b, wpctl status, WirePlumber-
+  Journal. Nur lesende Kommandos, mit 10-s-Zeitlimit.
+- CLAUDE.md: LM_DIAG beschrieben.
+Fehler unterwegs: run() las die Ausgabe erst nach Prozessende → pw-dump blockierte an der vollen
+Pipe (64 KB) und lief ins Zeitlimit („pw-dump nicht lesbar“). Behoben: stdout/stderr in
+eigenen Threads lesen.
+Tests: cargo test --workspace grün (neu: rt_stats_drain…, utc_stamp…, pw_dump_summary…);
+clippy ohne Meldungen im neuen Code; Probelauf im Container (WirePlumber 0.4, LM_ENGINE=mixer,
+LM_DIAG=1): Logdatei enthält Metadaten, Stream, Taktgeber, Heartbeat und vollständige
+Schnappschüsse (pw-top -b gibt es erst ab PipeWire 1.x).
+
+---
+
+Datum: 2026-12-02 (Fortsetzung) – Auswertung der Diagnose-Logs; BUG-016-Fix (Port-Konfiguration)
+Grundlage: 5 Logdateien vom Nutzer (linuxmeeter-diag-20261202-1850…1854.log im Projektordner).
+Befunde, Ursache (Vermutung), Lösung, Tests: BUGS.md BUG-016 und BUG-018.
+Änderung: mixer/node.rs virtual_device(…, configure_ports); engine.rs build_mixer setzt
+adapter.auto-port-config nur ohne Session-Manager. .gitignore: linuxmeeter-diag-*.log.
+Tests: 9 Mixer-Audio-Tests (ohne SM) grün; WirePlumber-0.4-Lauf im Container: Ports, Links,
+Ton A1 und B1 ok; cargo test --workspace grün.
+
+---
+
+Datum: 2026-12-02 (Fortsetzung) – Log 18:59:50: Versatz-Ursache belegt; Diagnose-Korrekturen
+BUGS.md BUG-018 (Ursache Versatz: Monitor-Ports tragen keine Latenz, PipeWire-Quelltext),
+Plan §11 (Optionen A/B/C). diag.rs: LC_ALL=C für Kommandos, pw-top-Auswertung korrigiert,
+Test ergänzt; cargo test -p gui2: 14 grün.
+
+---
+
+Datum: 2026-12-03 – BUG-018: Aussetzer auf „zu beobachten“
+Nutzer: „aktuell kann ich keine aussetzer nachvollziehen, auch nicht in der version mit
+LM_ENGINE vielleicht verschieben wir den bug vorerst oder setzen ihn auf "zu beobachten".“
+BUGS.md BUG-018 aufgeteilt: Aussetzer = zu beobachten; Versatz bleibt offen (Plan §11).
+Kein Code geändert.
+
+---
+
+Datum: 2026-12-03 – BUG-018: Versatz ebenfalls „zu beobachten“
+Nutzer: „auch den versatz kann ich gerade nicht nachvollziehen. es kann sein das das nur bei
+twitsch streams auftaucht und nichts mit dem mixer zu tun hat. auch das sollten wir vorerst
+beobachten“. BUGS.md BUG-018 und Plan §11 entsprechend aktualisiert (Befund bleibt dokumentiert,
+Option A zurückgestellt, vor Phase 3 erneut bewerten). Kein Code geändert.
+
+---
+
+Datum: 2026-12-03 – Kanäle hinzufügen/entfernen („+“ / „×“)
+Auftrag Nutzer: „neben den Bereichsüberschriften Hardware, Virtual und Busses jeweils ein "+"
+button der es ermöglich jeweils weitere kanäle hinzuzufügen.“
+Entscheidungen des Nutzers (Rückfrage): erst nur Eingänge (Busse später, Plan §12); mit
+Entfernen; nur neue Engine; neuer Hardware-Kanal ohne Gerät.
+Ursache/Ausgangslage: Weder Protokoll noch Engine konnten Strips hinzufügen/entfernen; Busse
+sind im ganzen Projekt fest A1/A2/B1/B2.
+Lösung:
+- lm-protocol: EngineCommand::AddStrip { kind }, RemoveStrip { strip }; AppState.can_edit_strips
+  (#[serde(default)]); src/lib/types.ts gespiegelt (canEditStrips?). Tests: camelCase/optional,
+  Round-Trip der Kommandos.
+- lm-engine/engine.rs: Mixer.devices als Map nach Node-Name; build_mixer aufgeteilt
+  (create_strip_device, mixer_install_node); mixer_add_strip (id = max+1, „Input N“ → B1,
+  „Virtual N“ → A1, Hardware ohne Gerät), mixer_remove_strip (Routen, Gerät, Default-Output an
+  nächsten virtuellen Strip bzw. Wiederherstellung). Alte Engine: Kommandos mit Warnung ignoriert;
+  can_edit_strips = use_mixer. Nebenbei: verrutschter Doku-Kommentar von mixer_dsp_tick korrigiert.
+- gui2: strip_rack (RackMessage::AddStrip, StripEdit, group_header mit „+“, feste
+  Überschriftenhöhe 18 px für alle Gruppen, EMPTY_GROUP_WIDTH 64 → 84), strip_header
+  (RemoveClicked, „×“ / „entfernen?“, Name ohne Umbruch), input_strip/bus_strip (Parameter),
+  app.rs (can_edit_strips, remove_armed, Zwei-Klick-Bestätigung, Kommandos).
+- Manual/Kanalbedienung.md: Abschnitt „Kanäle hinzufügen und entfernen“.
+Betroffene Komponenten: crates/lm-protocol/src/lib.rs, src/lib/types.ts,
+crates/lm-engine/src/engine.rs, crates/lm-engine/tests/audio.rs,
+crates/gui2/src/{app.rs, components/strip_rack.rs, strip_header.rs, input_strip.rs, bus_strip.rs},
+Manual, Plan §12, TODO.
+Tests: make test-audio (Filter mixer): 10/10 grün, neu mixer_strips_can_be_added_and_removed
+(neuer virtueller Strip hat eigenes Gerät, Ton −6,02 dBFS auf A1; nach Entfernen Gerät weg,
+System-Strip weiter −6,02 auf A1; Hardware-Strip ohne Gerät; keine lm.*-Knoten nach Ende).
+cargo test --workspace grün; clippy ohne Meldungen im neuen Code. gui2 unter Xvfb: „+“ Virtual →
+„Virtual 4“ + lm.strip.4, Fenster 1028 → 1156 px; „×“ → „entfernen?“, zweiter Klick → entfernt,
+Gerät weg, Fenster 1028 px; „+“ Hardware → „Input 4“ mit „—“.
+Nicht geprüft: alte Engine (ausgegraute Knöpfe) – läuft im Container nicht (LSP ohne x8);
+WirePlumber-Verhalten beim Entfernen eines Geräts, in das gerade gespielt wird.
+
+---
+
+Datum: 2026-12-03 – Virtuelle Kanäle per Doppelklick umbenennen
+Auftrag Nutzer: „Die namen der Virtuellen Kanäle sollen durch doppelklick bearbeitbar sein.“
+Ursache/Ausgangslage: Kein Kommando zum Umbenennen; Namen nur über Profil-TOML änderbar.
+node.description der virtuellen Geräte (Server-Objekt aus der adapter-Factory) ist zur Laufzeit
+nicht änderbar – nur durch Neuanlegen, was spielende Programme vom Gerät trennen würde.
+Lösung:
+- lm-protocol: EngineCommand::SetStripLabel { strip, label } (Round-Trip-Test erweitert).
+- lm-engine/engine.rs: rename_strip + clean_label (einzeilig, getrimmt, max. 32 Zeichen, leer =
+  ignoriert; Unit-Test). Neue Engine, virtueller Strip, keine Links ins Gerät → Gerät unter
+  gleichem node.name neu angelegt („LM <Name>“), Routen verbinden neu. Gerät in Benutzung →
+  nur Label, Systemname beim nächsten Start (Log-Hinweis). Alte Engine: nur Label.
+  Gewählt ohne Rückfrage, Abwägung im Bericht an den Nutzer genannt.
+- gui2: strip_header NameEdit (Fixed/Renamable/Editing), mouse_area.on_double_click,
+  text_input (RENAME_INPUT_ID, Enter = RenameSubmit), Stil mit Akzentrahmen; input_strip/strip_rack
+  reichen den Zustand durch; app.rs renaming-Zustand, Fokus + Alles-markieren per Task,
+  optimistische Übernahme, Esc bricht Umbenennen bzw. „entfernen?“ ab, bevor es Panels schließt.
+- Manual/Kanalbedienung.md: Abschnitt „Virtuelle Kanäle umbenennen“; TODO.
+Betroffene Komponenten: crates/lm-protocol/src/lib.rs, crates/lm-engine/src/engine.rs,
+crates/lm-engine/tests/audio.rs, crates/gui2/src/{app.rs, components/strip_header.rs,
+input_strip.rs, bus_strip.rs, strip_rack.rs}, Manual, TODO.
+Tests: make test-audio (Filter mixer) 11/11 grün, neu mixer_rename_updates_idle_device_and_spares_busy_one
+(freies Gerät → „LM Spiele“, Ton −6,02 dBFS auf A1; belegtes Gerät behält Systemnamen, Ton läuft
+ohne Unterbrechung weiter, Label „Musik“). cargo test --workspace grün; clippy ohne Meldungen im
+neuen Code. gui2 unter Xvfb: Doppelklick „Music“ → Feld mit markiertem Text, „Spiele“ + Enter →
+Kopf „Spiele“, pw-cli node.description „LM Spiele“, Profil label = "Spiele"; Doppelklick „Chat“,
+Tippen, Esc → bleibt „Chat“.
+Nicht geprüft: KDE-Anzeige des neuen Gerätenamens auf dem Nutzersystem; Verhalten, wenn
+Default-Output auf dem umbenannten Gerät liegt (WirePlumber sollte über default.configured.audio.sink
+wieder darauf wechseln – unbestätigt).
+
+---
+
+Datum: 2026-12-03 – Text in Knöpfen zentrieren
+Auftrag Nutzer: Text in A1/A2/B1/B2, M, S der Kanäle, in Profil/DEFAULT OUT/AUTOSTART der
+Titelleiste und im M der Busse vertikal und horizontal zentrieren.
+Ursache: Der Text-Inhalt der Knöpfe hatte Shrink-Größe; iced legt den Inhalt dann oben links in
+den Knopf mit fester Höhe (22/24 px) bzw. Breite Fill.
+Lösung: Text mit width/height Fill und .center() (Routing, M/S in build und in der zweiten
+view-Variante); Titelleiste: Toggle-Text height Fill + center, Profil-Zeile height Fill
+(align_y Center war schon gesetzt).
+Betroffene Komponenten: crates/gui2/src/components/{routing_toggle_group.rs,
+mute_solo_buttons.rs, top_bar.rs}. Hardware-Kanäle nutzen dieselben Komponenten.
+Tests: cargo test -p gui2 grün; Xvfb-Screenshot (3-fach vergrößert): alle genannten
+Beschriftungen mittig.
+
+---
+
+Datum: 2026-12-03 – SYNC: Ausgänge zeitlich angleichen (Bluetooth-Latenz)
+Auftrag Nutzer: Bluetooth-Box auf A2 läuft ~300 ms hinter den anderen Geräten; Latenzen
+automatisch angleichen, „button sync auf den virtuellen kanälen der alle aktivierten ausgänge
+synchronisiert“. Entscheidungen (Rückfrage): pro Kanal; automatisch + Feinjustage in ms.
+Ausgangslage: Keine Verzögerung im DSP, Engine las keine Latenzen.
+Lösung:
+- lm-protocol: StripState.sync, BusState.latency_offset_ms, BusState.device_latency_ms (alle
+  #[serde(default)]); EngineCommand::SetStripSync, SetBusLatencyOffset (Round-Trip-Test).
+  src/lib/types.ts gespiegelt (sync?, latencyOffsetMs?, deviceLatencyMs?).
+  persist::sanitize löscht device_latency_ms.
+- mixer/dsp.rs: StripControls.delay[BUSES]; MixCore Ringpuffer pro Kanal, verzögerte Sends,
+  Überblendung bei Änderung, Startwert aus den Controls (kein Überblenden nach Neuaufbau).
+  Tests: Verzögerung nur auf einem Bus (14 400 Samples über viele Blöcke), Begrenzung auf
+  MAX_DELAY_SAMPLES, Überblenden ohne Sprung.
+- mixer/node.rs: LatencyInfo, parse_latency_pod/latency_from_props (Test mit serialisiertem Pod).
+  Zwischenversuch param_changed am pw_filter verworfen (im Container nicht prüfbar).
+- engine.rs: Bus-Ports von lm.engine binden + Latency abonnieren (bus_ports/bus_latency, beim
+  Entfernen aufgeräumt); reported_bus_latency_ms, mixer_sync_delays (aus mixer_sync),
+  mixer_update_latency (1-s-Timer, State nur bei Änderung ≥ 0,5 ms, Log lm_diag),
+  sync_delays_ms (Tests: langsamer Bus, ohne SYNC/ungeroutet/B-Bus, negative Korrektur).
+  Korrektur auf −500…1500 ms begrenzt. Alte Engine: SetStripSync mit Warnung ignoriert.
+- gui2: SYNC-Knopf unter M/S der virtuellen Kanäle (Akzentfarbe, ausgegraut ohne neue Engine);
+  A-Busse: Zeile „<gemeldet> ms  + [Korrektur] ms“ (text_input, Enter übernimmt, Esc verwirft,
+  parse_offset tolerant, Test); B-Busse gleich hohe Lücke (Fader bündig).
+- Manual „Ausgänge synchronisieren (SYNC)“, Plan §13, TODO.
+Betroffene Komponenten: crates/lm-protocol/src/lib.rs, crates/lm-engine/src/{engine.rs,
+persist.rs, mixer/dsp.rs, mixer/node.rs}, crates/lm-engine/tests/audio.rs,
+crates/gui2/src/{app.rs, state/mixer.rs, components/input_strip.rs, bus_strip.rs, strip_rack.rs}.
+Tests: cargo test --workspace grün; make test-audio (Filter mixer) 12/12 grün, neu
+mixer_sync_delays_the_faster_bus (System auf A1+A2, SYNC, A2 +300 ms → A1 setzt ~300 ms nach A2
+ein, Pegel −6,02 dBFS; ohne SYNC gleichzeitig). gui2 unter Xvfb: SYNC an, A2-Korrektur 300 +
+Enter → Profil sync = true, latencyOffsetMs = 300.0. Die alten filter-chain-Audiotests scheitern
+im Container wie bisher (LSP-Plugins), unabhängig von dieser Änderung.
+Nicht geprüft / unbestätigt: gemeldete Latenz echter Geräte im Programm (Container meldet 0;
+Weg über Port-Parameter aus Nutzer-Diagnoselog abgeleitet); ob die Bluetooth-Box ihre ~300 ms
+meldet; Hörprobe.
+
+---
+
+Datum: 2026-12-03 – SYNC: Rückmeldung Nutzersystem
+Nutzer: „Unter A2 steht nun 264 ms +(0)ms unter A1 steht 21 ms +(0)ms. Dabei ist allerdings A2
+aktuell das bluetooth device.“
+Bewertung: Erwartetes Verhalten. A1 = ALSA-Gerät, 1 Quantum (1024 @ 48 kHz = 21,3 ms); A2 =
+Bluetooth, von bluez5 gemeldet 264 ms. Damit bestätigt: Latenz-Abo der bus.*-Ports liefert unter
+PipeWire 1.6.2 echte Werte (vorher nur aus Diagnose-Log abgeleitet). SYNC verzögert A1 um 243 ms.
+Keine Code-Änderung. Offen: Hörprobe, ob 264 ms reichen (Schätzung Nutzer ~300 ms) → ggf.
+Korrektur am A2-Bus. Plan §13 aktualisiert.
+
+---
+
+Datum: 2026-12-03 – SYNC: aktive Verzögerung sichtbar machen
+Nutzer: „aktuell höre ich keinen unterschied wenn ich den sync button aktiviere. A2 kommt immer
+noch verzögert. sehe ich auch die aktuell aktive verzögerung auf den kanälen oder nur die reale
+latenz?“
+Ursache (unbestätigt): Mit den gemeldeten Werten (A1 21 ms, A2 264 ms) müsste ein Kanal mit
+SYNC auf A1+A2 auf A1 um 243 ms verzögert werden (hörbar). Rechenweg und DSP sind im Audiotest
+korrekt. Vermutungen: Kanal nicht auf A1 und A2 geroutet, SYNC an einem anderen Kanal als dem
+spielenden, oder ein nur auf dem Nutzersystem auftretender Fehler. Bisher war die angewendete
+Verzögerung nirgends sichtbar → nicht unterscheidbar.
+Lösung:
+- lm-protocol: StripState.sync_delay_ms (BTreeMap<BusId, f32>, #[serde(default)], Laufzeitwert;
+  persist::sanitize leert ihn). src/lib/types.ts gespiegelt (syncDelayMs?).
+- engine.rs: compute_sync_delays (rein), mixer_sync_delays schreibt Atomics, refresh_sync_display
+  (in send_state) liest die Atomics des DSP zurück → Anzeige zeigt, was der DSP wirklich nutzt;
+  Log lm_diag „sync strip N (Label): sync= routes= bus latency= -> delays … ms (rate …)“ bei
+  jeder Änderung.
+- gui2: unter SYNC (an) „A1 +243“ bzw. „±0“ in Akzentfarbe.
+- Manual ergänzt.
+Betroffene Komponenten: crates/lm-protocol/src/lib.rs, src/lib/types.ts,
+crates/lm-engine/src/{engine.rs, persist.rs}, crates/lm-engine/tests/audio.rs,
+crates/gui2/src/{app.rs, state/mixer.rs, components/input_strip.rs}, Manual.
+Tests: cargo test --workspace grün; make test-audio (mixer) 12/12, mixer_sync_delays_the_faster_bus
+prüft zusätzlich sync_delay_ms {A1: 300}. Xvfb: Music A1+A2, SYNC → „±0“ (Container meldet 0 ms),
+A2 +300 → „A1 +300“; Diagnose-Log zeigt die Rechnung.
+Offen: Nutzer prüft Anzeige bzw. LM_DIAG-Log auf seinem System.
+
+---
+
+Datum: 2026-12-03 – SYNC: ms-Feld wird Zusatz-Verzögerung
+Nutzer: „wenn ich in das eingabefeld neben den 21ms 200 eingebe ändert sich anscheinend nichts.
+beim aktivieren des sync steht in der konsole: lm_diag: sync strip 2 (System): sync=true
+routes=[A1, A2] bus latency=[(A1, 265.33334), (A2, 264.0)] -> delays {A2: 1.3333334} ms“
+Ursache (aus dem Log, kein Rechenfehler): A1 = 21,33 ms gemeldet + 244 ms aus dem Feld. Das Feld
+war als Korrektur der Gerätelatenz gemeint („Gerät ist langsamer als gemeldet“); der Nutzer
+verstand es – naheliegend, Beschriftung „+ [ ] ms“ – als Verzögerung dieses Ausgangs und trug
+264 − 21 ≈ 244 ein. Damit galten beide Geräte als gleich langsam → keine Verzögerung. Ohne SYNC
+wirkt das Feld gar nicht (daher „200 ändert nichts“). Bus-Reihenfolge Engine/DSP geprüft: korrekt.
+Entscheidung Nutzer (Rückfrage): Feld = Zusatz-Verzögerung.
+Lösung:
+- lm-protocol: BusState.latency_offset_ms → extra_delay_ms (neue Bedeutung, neuer Profilschlüssel
+  extraDelayMs; alter Wert latencyOffsetMs wird verworfen, da invertierte Bedeutung);
+  EngineCommand::SetBusLatencyOffset → SetBusExtraDelay. types.ts gespiegelt.
+- engine.rs: SyncBus {bus, latency_ms, extra_ms}; sync_delays_ms: max(gemeldet) − gemeldet_b +
+  extra_b, ≥ 0. Log-Zeile zeigt beide Werte getrennt. Tests: Nutzerwerte 21,3/264 → A1 242,7;
+  +30 → 272,7; 244 → 486,7; negative Zusatzverzögerung → 0.
+- gui2: Umbenennung der Nachrichten (ExtraDelayInput/Submit); Tooltips an Latenzanzeige und Feld.
+- audio.rs: mixer_sync_delays_the_faster_bus nutzt A1 +300 (gleiches Ergebnis).
+- Manual, Plan §13.
+Betroffene Komponenten: crates/lm-protocol/src/lib.rs, src/lib/types.ts,
+crates/lm-engine/src/{engine.rs, persist.rs}, crates/lm-engine/tests/audio.rs,
+crates/gui2/src/{app.rs, state/mixer.rs, components/bus_strip.rs}, Manual, Plan.
+Tests: cargo test --workspace grün; make test-audio (mixer) 12/12. Xvfb: Music A1+A2, SYNC, A1-Feld
+300 + Enter → unter SYNC „A1 +300“, Tooltip sichtbar, Profil extraDelayMs = 300.0.
+Offen: Hörprobe des Nutzers (erwartet „A1 +243“ mit Feld 0).
+
+---
+
+Datum: 2026-12-03 – SYNC: Zusatz-Verzögerung wirkt sofort (ohne Enter)
+Nutzer: „wenn ich im bus A1 300 eintrage sollte unter dem snc button doch A1 +381 stehen oder?
+also die normale latenz von 21ms + die manuelle verzögerung von 300ms. Aktuell steht da immer
+A1 +243“
+Bewertung: Erwartet wäre A1 +543 (automatisch 264 − 21 = 243, plus 300); die 21 ms sind in den 243
+enthalten. Dass +243 blieb, heißt: Eingabe nie übernommen.
+Ursache (wahrscheinlich, nicht direkt bestätigt): Übernahme nur mit Enter (on_submit). Tippen
+und Wegklicken ließ „300“ im Feld stehen (Eingabepuffer latency_edit), ohne Kommando an die Engine
+– das Feld sah übernommen aus. iced 0.14 text_input hat kein on_blur.
+Lösung: gui2 app.rs – ExtraDelayInput übernimmt jede gültige Eingabe sofort (lokal +
+SetBusExtraDelay); ExtraDelaySubmit beendet nur die Bearbeitung. Zwischenwerte beim Tippen
+unkritisch (DSP überblendet). Tooltip/Doku angepasst („wirkt sofort“), Manual erklärt die
+angezeigte Gesamtverzögerung mit Beispiel.
+Betroffene Komponenten: crates/gui2/src/{app.rs, components/bus_strip.rs}, Manual.
+Tests: cargo test -p gui2 grün. Xvfb: A1-Feld „300“ tippen, ohne Enter woanders klicken → Log
+delays {A1: 3} → {A1: 30} → {A1: 300}, unter SYNC „A1 +300“, Profil extraDelayMs = 300.0.
+Offen: Nutzer prüft „A1 +543“ auf seinem System.
+
+---
+
+Datum: 2026-12-03 – SYNC: Abnahme durch den Nutzer
+Nutzer: „die ausgabe klingt synchroner wenn ich zusätzlich etwa 34 ms eintrage.“
+Ergebnis: SYNC wirkt auf dem Nutzersystem; automatischer Ausgleich 243 ms + 34 ms Zusatz auf A1
+= 277 ms. Hörbare Latenz der Bluetooth-Box damit ≈ 298 ms (gemeldet 264 ms; Schätzung Nutzer
+~300 ms). Keine Code-Änderung. Plan §13 und TODO aktualisiert (abgenommen).
+
+---
+
+Datum: 2026-12-03 – DELAY-Drehregler für die Zusatz-Verzögerung
+Auftrag Nutzer: Drehregler statt (zusätzlich zu) Texteingabe; 0 oben mittig, links negativ,
+rechts positiv; negativ rot, positiv grün außen (wie LIM-Bogen); neben LIM; Wert an der Stelle
+des Eingabefelds; Texteingabe bleibt; Feld und Regler aktualisieren sich gegenseitig.
+Lösung:
+- gui2 knob.rs: Taper::Bipolar (0 bei t = 0,5 = oben; jede Hälfte quadratisch, fein um 0:
+  bei 34 ms < 10 ms pro Drag-Pixel), Knob::bipolar(negativ, positiv) – Bogen von oben zum Wert in
+  Rot/Grün, KnobId::ExtraDelay; to_t/from_t als freie Funktionen zusammengeführt. Tests:
+  Umkehrbarkeit/Endpunkte, Feinheit um 0.
+- bus_strip.rs: Regler „DELAY“ neben LIM (nur A-Busse; B-Busse unverändert), Format „+34 ms“,
+  Farben palette::MUTE (rot) / DELAY_POSITIVE (grün); Bereichskonstanten EXTRA_DELAY_MIN/MAX
+  (−500/1500) gemeinsam für Feld, Regler und App; separates „+“ vor dem Feld entfernt, Feld zeigt
+  Vorzeichen (format_offset „+34“/„-214“/„0“, Tests).
+- app.rs: KnobId::ExtraDelay → auf ganze ms gerundet, SetBusExtraDelay, Bearbeitungspuffer des
+  Felds verworfen (Feld zeigt den Reglerwert). Texteingabe setzt den Zustand, aus dem der Regler
+  gezeichnet wird → beide Richtungen ohne Zusatzlogik.
+- Manual ergänzt.
+Betroffene Komponenten: crates/gui2/src/{app.rs, components/knob.rs, components/bus_strip.rs},
+Manual.
+Tests: cargo test -p gui2 17/17. Xvfb: „34“ im A1-Feld → A1-Regler kleiner grüner Bogen; A2-Regler
+hochziehen → +194, grün, Feld 194; runterziehen → −188/−214, rot, Feld zeigt Wert; Profil
+extraDelayMs = 34.0 / −214.0.
+Hinweis: Nach Tippen ohne Enter zeigt das Feld den getippten Text („34“) bis Enter oder
+Reglerbewegung, danach formatiert („+34“) – Wert ist in beiden Fällen übernommen.
+
+---
+
+Datum: 2026-12-03 – DELAY-Regler: Abnahme durch den Nutzer
+Nutzer: „der regler funktioniert, sync klingt jetzt gut“
+Ergebnis: DELAY-Regler und SYNC auf dem Nutzersystem abgenommen. Keine Code-Änderung.

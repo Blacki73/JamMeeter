@@ -56,6 +56,10 @@ export interface StripState {
   gate: GateParams;
   comp: CompParams;
   eq: EqParams;
+  /** Output sync (single-node engine). */
+  sync?: boolean;
+  /** Applied sync delay per bus, ms (runtime). */
+  syncDelayMs?: Partial<Record<BusId, number>>;
 }
 
 export interface BusState {
@@ -66,6 +70,10 @@ export interface BusState {
   gainDb: number;
   mute: boolean;
   limiter: LimiterParams;
+  /** Latency correction in ms (output sync). */
+  extraDelayMs?: number;
+  /** Latency the device reports, ms (runtime). */
+  deviceLatencyMs?: number | null;
 }
 
 export interface DeviceInfo {
@@ -83,6 +91,8 @@ export interface AppState {
   profileName: string;
   /** True while linuxmeeter's System strip is the system default output. */
   takeDefaultOutput: boolean;
+  /** Whether strips can be added/removed (single-node engine only). */
+  canEditStrips?: boolean;
 }
 
 /** One batched meter update, ~30/s. Channel layout: [peakL, peakR, rmsL, rmsR] in dBFS. */

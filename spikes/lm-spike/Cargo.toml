@@ -1,0 +1,13 @@
+[package]
+name = "lm-spike"
+version = "0.0.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+publish = false
+description = "Phase-0-Spikes der neuen Engine (pw_filter, Adapter, LV2, CLAP). Wird nach Phase 0 entfernt."
+
+[dependencies]
+livi = "0.9"
+clack-host = "0.2"
+pipewire = "0.10"
+libspa = "0.10"

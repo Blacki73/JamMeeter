@@ -1,12 +1,13 @@
-use iced::widget::{button, column, row, text};
+use iced::widget::{button, column, text};
 use iced::{Background, Border, Color, Element, Length, Theme};
 
 use crate::state::mixer::Route;
 
 /// Native Entsprechung von RoutingToggleGroup.svelte.
 ///
-/// Rendert die Routing-Matrix eines Strips: ein Knopf je Bus
+/// Rendert die Routing-Knöpfe eines Strips: ein Knopf je Bus
 /// (A1, A2, B1, B2), aktiv, wenn die Route dieses Busses enabled ist.
+/// Das 2×2-Raster des Originals wurde durch eine Spalte ersetzt (BUG-004).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RoutingToggleMessage {
     /// Die Route zu `bus_id` soll auf `enabled` gesetzt werden.
@@ -16,39 +17,29 @@ pub enum RoutingToggleMessage {
     },
 }
 
-/// `bus_ids` ist die Reihenfolge der Busse, hier in Zweiergruppen
-/// wie im Svelte-Grid (2 Spalten).
-pub fn view<'a>(
+/// Senkrechte Variante: ein Knopf pro Zeile (A1, A2, B1, B2 untereinander),
+/// für die Spalte rechts neben dem Fader (BUG-004).
+pub fn view_column<'a>(
     routes: &'a [Route],
     bus_ids: &'a [String],
 ) -> Element<'a, RoutingToggleMessage> {
-    let mut rows = Vec::new();
+    let mut matrix = column![].spacing(4);
 
-    for chunk in bus_ids.chunks(2) {
-        let mut r = row![].spacing(4);
-        for bus in chunk {
-            let active = routes
-                .iter()
-                .any(|route| route.bus_id == *bus && route.enabled);
-            r = r.push(route_button(
-                bus,
-                active,
-                RoutingToggleMessage::Toggle {
-                    bus_id: bus.clone(),
-                    enabled: !active,
-                },
-            ));
-        }
-        rows.push(r);
-    }
-
-    let mut matrix = column![];
-    for r in rows {
-        matrix = matrix.push(r);
+    for bus in bus_ids {
+        let active = routes
+            .iter()
+            .any(|route| route.bus_id == *bus && route.enabled);
+        matrix = matrix.push(route_button(
+            bus,
+            active,
+            RoutingToggleMessage::Toggle {
+                bus_id: bus.clone(),
+                enabled: !active,
+            },
+        ));
     }
 
     matrix
-        .spacing(4)
         .width(Length::Fill)
         .height(Length::Shrink)
         .into()
@@ -59,7 +50,7 @@ fn route_button<'a>(
     active: bool,
     message: RoutingToggleMessage,
 ) -> Element<'a, RoutingToggleMessage> {
-    button(text(bus).size(10))
+    button(text(bus).size(10).width(Length::Fill).height(Length::Fill).center())
         .width(Length::Fill)
         .height(22)
         .padding(0)

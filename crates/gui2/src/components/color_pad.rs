@@ -6,7 +6,7 @@ use iced::widget::canvas::{
 use iced::widget::{column, container, text};
 use iced::{
     Color, Element, Length, Point, Rectangle, Renderer,
-    Size, Theme, Vector,
+    Size, Theme,
 };
 
 const TILT_DB: f32 = 10.0;

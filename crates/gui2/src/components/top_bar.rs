@@ -1,5 +1,5 @@
 
-use iced::widget::{button, column, container, row, space, text};
+use iced::widget::{button, container, mouse_area, row, space, stack, text};
 use iced::{Background, Border, Element, Length, Padding, Theme};
 
 use crate::components::window_controls::{
@@ -32,6 +32,8 @@ pub enum TopBarMessage {
     ToggleDefaultOutput,
     ToggleAutostart,
     OpenSettings,
+    /// Klick auf freie Fläche der Leiste: Fenster anwühlen (drag).
+    DragStarted,
     Window(WindowControlMessage),
 }
 
@@ -104,6 +106,7 @@ pub fn view<'a>(
                 .color(palette::TEXT_3),
         ]
         .spacing(6)
+        .height(Length::Fill)
         .align_y(iced::Alignment::Center),
     )
     .height(24)
@@ -164,7 +167,11 @@ pub fn view<'a>(
     .height(36)
     .align_y(iced::Alignment::Center);
 
-    container(content)
+    // Maus-Fänger unter den Controls: freie Flächen der Leiste ziehen das Fenster.
+    let drag_layer = mouse_area(space().width(Length::Fill).height(Length::Fill))
+        .on_press(TopBarMessage::DragStarted);
+
+    container(stack![drag_layer, content])
         .width(Length::Fill)
         .height(36)
         .style(|_theme: &Theme| {
@@ -190,6 +197,8 @@ fn toggle_button(
     button(
         text(label)
             .size(10)
+            .height(Length::Fill)
+            .center()
             .color(if active {
                 palette::ACCENT
             } else {

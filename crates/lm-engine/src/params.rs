@@ -65,6 +65,60 @@ pub fn linear_to_db(linear: f32) -> f32 {
     if linear <= 0.0 { f32::NEG_INFINITY } else { 20.0 * linear.log10() }
 }
 
+
+// ---- LSP control maps -------------------------------------------------------
+//
+// One mapping from protocol params to LSP control symbols, used by both
+// engines: filter-chain prefixes them (`gate:gt`), the single-node engine
+// writes them straight into the plugin (`gt`). Thresholds/gains are LINEAR.
+
+pub fn gate_controls(g: &lm_protocol::GateParams) -> Vec<(String, f32)> {
+    vec![
+        ("enabled".into(), g.enabled as u32 as f32),
+        ("gt".into(), db_to_linear(g.threshold_db)),
+        ("at".into(), g.attack_ms),
+        ("rt".into(), g.release_ms),
+        ("hold".into(), g.hold_ms),
+    ]
+}
+
+pub fn comp_controls(c: &lm_protocol::CompParams) -> Vec<(String, f32)> {
+    vec![
+        ("enabled".into(), c.enabled as u32 as f32),
+        ("al".into(), db_to_linear(c.threshold_db)),
+        ("cr".into(), c.ratio),
+        ("at".into(), c.attack_ms),
+        ("rt".into(), c.release_ms),
+        ("mk".into(), db_to_linear(c.makeup_db)),
+    ]
+}
+
+pub fn limiter_controls(l: &lm_protocol::LimiterParams) -> Vec<(String, f32)> {
+    vec![
+        ("enabled".into(), l.enabled as u32 as f32),
+        ("th".into(), db_to_linear(l.threshold_db)),
+        ("rt".into(), l.release_ms),
+    ]
+}
+
+/// Fixed on every limiter (user decision 2026-12-02): automatic level
+/// regulation and gain boost off, so the output sits at the set ceiling.
+/// filter-chain sets the same values in its node `control` block.
+pub const LIMITER_FIXED: &[(&str, f32)] = &[("alr", 0.0), ("boost", 0.0)];
+
+/// Bands 0–7 only: x8 has no more, and on x16 bands 8–15 stay at their
+/// default "Off".
+pub fn eq_controls(e: &lm_protocol::EqParams) -> Vec<(String, f32)> {
+    let mut v = vec![("enabled".into(), e.enabled as u32 as f32)];
+    for (i, band) in e.bands.iter().enumerate().take(8) {
+        v.push((format!("ft_{i}"), band.kind.lsp_filter_type()));
+        v.push((format!("f_{i}"), band.freq_hz.clamp(10.0, 24000.0)));
+        v.push((format!("g_{i}"), db_to_linear(band.gain_db)));
+        v.push((format!("q_{i}"), band.q.clamp(0.0, 100.0)));
+    }
+    v
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -162,5 +216,27 @@ mod tests {
             only_property(&mute(false), libspa::sys::SPA_PROP_mute),
             Value::Bool(false)
         ));
+    }
+
+    /// Both engines use these maps; the symbols are the LSP control ports and
+    /// must not drift (filter-chain prefixes them as `gate:gt` etc.).
+    #[test]
+    fn lsp_control_symbols_are_stable() {
+        let keys = |v: Vec<(String, f32)>| v.into_iter().map(|(k, _)| k).collect::<Vec<_>>();
+        assert_eq!(keys(gate_controls(&Default::default())), ["enabled", "gt", "at", "rt", "hold"]);
+        assert_eq!(keys(comp_controls(&Default::default())), ["enabled", "al", "cr", "at", "rt", "mk"]);
+        assert_eq!(keys(limiter_controls(&Default::default())), ["enabled", "th", "rt"]);
+        let eq = keys(eq_controls(&Default::default()));
+        assert_eq!(eq.len(), 1 + 8 * 4, "enabled + 8 bands × (ft, f, g, q)");
+        assert_eq!(&eq[1..5], ["ft_0", "f_0", "g_0", "q_0"]);
+        assert_eq!(eq.last().map(String::as_str), Some("q_7"));
+    }
+
+    /// Thresholds and gains go to LSP as linear values, never dB.
+    #[test]
+    fn lsp_thresholds_are_linear() {
+        let g = lm_protocol::GateParams { threshold_db: -20.0, ..Default::default() };
+        let gt = gate_controls(&g).into_iter().find(|(k, _)| k == "gt").unwrap().1;
+        assert!((gt - 0.1).abs() < 1e-6);
     }
 }

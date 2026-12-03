@@ -54,6 +54,12 @@ pub struct Strip {
 
     pub mute: bool,
     pub solo: bool,
+
+    /// Ausgänge synchronisieren (SYNC, nur neue Engine).
+    pub sync: bool,
+
+    /// Aktive SYNC-Verzögerungen laut Engine, z. B. ["A1 +243"]; leer = keine.
+    pub sync_delays: Vec<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -76,6 +82,11 @@ pub struct BusState {
     pub gain_db: f32,
     pub limiter: Limiter,
     pub mute: bool,
+
+    /// Korrektur der Gerätelatenz in ms (für SYNC).
+    pub extra_delay_ms: f32,
+    /// Von PipeWire gemeldete Latenz des Ausgabegeräts in ms.
+    pub device_latency_ms: Option<f32>,
 }
 
 /// Kompatibilität mit den vorhandenen Komponenten.

@@ -6,8 +6,9 @@
 //! pods for volume/mute/DSP params, and the 30 Hz meter drain.
 
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
+use std::sync::Arc;
 use std::sync::mpsc;
 use std::time::Duration;
 
@@ -24,8 +25,12 @@ use pipewire::proxy::Listener as ProxyListener;
 use pipewire::types::ObjectType;
 
 use crate::filterchain::{bus_args, hardware_strip_args, virtual_strip_args, LoadedModule};
-use crate::links::LinkManager;
+use crate::links::{Endpoint, LinkManager};
 use crate::meter::MeterTap;
+use crate::mixer::dsp::{self, MixControls};
+use crate::mixer::node::{
+    bus_port_prefix, parse_latency_pod, strip_port_prefix, virtual_device, DeviceClass, LatencyInfo, MixerNode, ENGINE_NODE,
+};
 use crate::params;
 use crate::registry::{parse, GraphModel};
 
@@ -72,11 +77,140 @@ struct Engine {
     seq: u32,
     /// Whether the 30 Hz drain emits. Off while the window is hidden.
     meters_on: bool,
+    /// `LM_ENGINE=mixer`: single-node engine instead of filter-chain modules.
+    use_mixer: bool,
+    mixer: Option<Mixer>,
+    /// LV2 host, loaded on a background thread (≈2 s) so startup is not blocked.
+    host: Option<lm_host::Host>,
+    host_rx: Option<mpsc::Receiver<lm_host::Host>>,
+    /// Control symbols already reported missing (warn once).
+    missing_controls: RefCell<HashSet<String>>,
+    /// Previous RT report (detect driver/quantum changes) and its rate.
+    last_rt: crate::mixer::dsp::RtReport,
+    /// Output sync: bound `bus.*` ports of `lm.engine`, by global id, with
+    /// their Latency subscription.
+    bus_ports: HashMap<u32, (pipewire::port::Port, pipewire::port::PortListener)>,
+    /// Latency the linked devices report on those ports (direction INPUT).
+    bus_latency: Rc<RefCell<HashMap<u32, (BusId, LatencyInfo)>>>,
+    last_rt_rate: u32,
+    diag_ticks: u32,
+}
+
+/// Single-node engine state (see `crate::mixer`). Field order is drop order:
+/// the node goes first, then the virtual devices.
+struct Mixer {
+    node: Option<MixerNode>,
+    /// Virtual sinks/sources by node name. Kept across node rebuilds
+    /// (add/remove strip) so apps playing into other strips keep their sink.
+    devices: HashMap<String, Node>,
+    controls: Arc<MixControls>,
+    /// Handles to the plugins of the installed (or offered) DSP set.
+    params: Option<DspParams>,
+}
+
+/// Plugin parameter handles, parallel to `Dsp` (strips: app order; buses:
+/// `BusId::ALL` order). `None` = that plugin is not installed.
+struct DspParams {
+    rate: u32,
+    strips: Vec<StripParams>,
+    buses: Vec<Option<lm_host::Params>>,
+}
+
+struct StripParams {
+    gate: Option<lm_host::Params>,
+    comp: Option<lm_host::Params>,
+    eq: Option<lm_host::Params>,
+}
+
+/// Engine selection. Default stays filter-chain until Phase 3 of
+/// docs/PlanEngineEinzelnode.md.
+fn mixer_requested() -> bool {
+    std::env::var("LM_ENGINE").is_ok_and(|v| v == "mixer")
+}
+
+/// Instantiate every strip's gate → comp → EQ and every bus's limiter at
+/// `rate`. A plugin that fails is left out (logged) instead of failing the
+/// whole mixer.
+fn build_dsp(host: &lm_host::Host, rate: u32, strips: &[StripState]) -> (Box<dsp::Dsp>, DspParams) {
+    let make = |uri: &str| match host.instantiate(uri, rate as f64) {
+        Ok(pair) => Some(pair),
+        Err(e) => {
+            tracing::error!("{e}");
+            None
+        }
+    };
+    let eq_uri = host.eq_uri();
+    if eq_uri.is_none() {
+        tracing::error!("no LSP parametric EQ installed; strips run without EQ");
+    }
+
+    let mut chains = Vec::new();
+    let mut strip_params = Vec::new();
+    for _ in strips {
+        let mut plugins = Vec::new();
+        let mut take = |pair: Option<(lm_host::Plugin, lm_host::Params)>| {
+            pair.map(|(p, params)| {
+                plugins.push(p);
+                params
+            })
+        };
+        let gate = take(make(lm_host::LSP_GATE));
+        let comp = take(make(lm_host::LSP_COMP));
+        let eq = take(eq_uri.and_then(make));
+        chains.push(lm_host::Chain::new(plugins));
+        strip_params.push(StripParams { gate, comp, eq });
+    }
+
+    let mut bus_chains = Vec::new();
+    let mut bus_params = Vec::new();
+    for _ in BusId::ALL {
+        match make(lm_host::LSP_LIMITER) {
+            Some((p, params)) => {
+                for (k, v) in params::LIMITER_FIXED {
+                    params.set(k, *v);
+                }
+                bus_chains.push(lm_host::Chain::new(vec![p]));
+                bus_params.push(Some(params));
+            }
+            None => {
+                bus_chains.push(lm_host::Chain::new(Vec::new()));
+                bus_params.push(None);
+            }
+        }
+    }
+
+    (
+        Box::new(dsp::Dsp { rate, strips: chains, buses: bus_chains }),
+        DspParams { rate, strips: strip_params, buses: bus_params },
+    )
+}
+
+fn bus_index(id: BusId) -> usize {
+    BusId::ALL.iter().position(|b| *b == id).expect("BusId::ALL is complete")
+}
+
+/// Where a strip's audio comes from: its own virtual sink, or the hardware device.
+fn strip_source(strip: &StripState) -> Option<Endpoint> {
+    match (&strip.kind, &strip.hw_key) {
+        (StripKind::Hardware, Some(hw)) => Some(Endpoint::node(hw)),
+        (StripKind::Hardware, None) => None,
+        _ => Some(Endpoint::node(&strip.node_base())),
+    }
+}
+
+/// Where a bus's audio goes: the hardware target (A), or its virtual mic (B).
+fn bus_sink(bus: &BusState) -> Endpoint {
+    match &bus.target_hw_key {
+        Some(hw) => Endpoint::node(hw),
+        None => Endpoint::node(&bus.node_base()),
+    }
 }
 
 impl Engine {
     fn send_state(&mut self) {
         self.refresh_devices();
+        self.app.can_edit_strips = self.use_mixer;
+        self.refresh_sync_display();
         self.dirty = true;
         let _ = self.evt_tx.send(EngineEvent::State(self.app.clone()));
     }
@@ -177,6 +311,8 @@ impl Engine {
                 gate: GateParams::default(),
                 comp: CompParams::default(),
                 eq: EqParams::default(),
+                sync: false,
+                sync_delay_ms: Default::default(),
             });
             next_id += 1;
         }
@@ -194,6 +330,8 @@ impl Engine {
                 gate: GateParams::default(),
                 comp: CompParams::default(),
                 eq: EqParams::default(),
+                sync: false,
+                sync_delay_ms: Default::default(),
             });
             next_id += 1;
         }
@@ -211,6 +349,22 @@ impl Engine {
 
     /// Loads modules, routes, and taps for whatever `self.app` describes.
     fn finish_build(&mut self) {
+        if self.use_mixer {
+            self.build_mixer();
+            self.built = true;
+            self.reconcile();
+            if self.app.take_default_output {
+                self.apply_default_output(true);
+            }
+            self.send_state();
+            self.save_now();
+            tracing::info!(
+                "graph built (single-node mixer): {} strips, {} buses",
+                self.app.strips.len(),
+                self.app.buses.len()
+            );
+            return;
+        }
         // Load modules.
         for strip in self.app.strips.clone() {
             self.load_strip_module(&strip);
@@ -258,6 +412,446 @@ impl Engine {
         self.send_state();
         self.save_now(); // ensure the profile file exists from first launch
         tracing::info!("graph built: {} strips, {} buses", self.app.strips.len(), self.app.buses.len());
+    }
+
+    // ---- single-node mixer ----------------------------------------------------
+
+    fn build_mixer(&mut self) {
+        // With a session manager (its "default" metadata exists) WirePlumber
+        // configures the ports of our virtual devices, as for any null sink;
+        // configuring them ourselves as well races its session-item
+        // activation, and an inactive item is never chosen as default nor
+        // linked to streams (BUG-016, logs 2026-12-02). Without one (test
+        // daemon) nothing would configure them, so we do.
+        tracing::info!(
+            target: "lm_diag",
+            "virtual device ports configured by {}",
+            if self.own_device_ports() { "LinuxMeeter (no session manager)" } else { "the session manager" }
+        );
+        let mut devices = HashMap::new();
+        for s in self.app.strips.clone().iter().filter(|s| s.kind == StripKind::Virtual) {
+            if let Some(n) = self.create_strip_device(s) {
+                devices.insert(s.node_base(), n);
+            }
+        }
+        let own_ports = self.own_device_ports();
+        for b in self.app.buses.iter().filter(|b| b.target_hw_key.is_none()) {
+            match virtual_device(&self.core, &b.node_base(), &format!("LM {}", b.label), DeviceClass::Source, own_ports) {
+                Ok(n) => {
+                    devices.insert(b.node_base(), n);
+                }
+                Err(e) => tracing::error!("virtual mic for bus {:?} failed: {e}", b.id),
+            }
+        }
+        for s in &self.app.strips {
+            if let Some(src) = strip_source(s) {
+                self.links.set_endpoint_route(src, Endpoint::ports(ENGINE_NODE, &strip_port_prefix(s.id)), true);
+            }
+        }
+        for b in &self.app.buses {
+            self.links.set_endpoint_route(Endpoint::ports(ENGINE_NODE, &bus_port_prefix(b.id)), bus_sink(b), true);
+        }
+        self.mixer_install_node(devices);
+    }
+
+    fn own_device_ports(&self) -> bool {
+        self.metadata.is_none()
+    }
+
+    fn create_strip_device(&self, s: &StripState) -> Option<Node> {
+        match virtual_device(&self.core, &s.node_base(), &format!("LM {}", s.label), DeviceClass::Sink, self.own_device_ports()) {
+            Ok(n) => Some(n),
+            Err(e) => {
+                tracing::error!("virtual device for strip {} failed: {e}", s.label);
+                None
+            }
+        }
+    }
+
+    /// (Re)create `lm.engine` for the current strip list. The node's ports are
+    /// fixed at creation, so a changed strip list means a new node: the old
+    /// one is destroyed first (its links go with it), the LinkManager's routes
+    /// relink the new ports as they appear, and the DSP is rebuilt by
+    /// `mixer_dsp_tick` once the new node reports its rate. Audio pauses
+    /// briefly; the virtual devices stay.
+    fn mixer_install_node(&mut self, devices: HashMap<String, Node>) {
+        if let Some(mut old) = self.mixer.take() {
+            old.node = None; // destroy before creating the replacement
+        }
+        let ids: Vec<StripId> = self.app.strips.iter().map(|s| s.id).collect();
+        let controls = Arc::new(MixControls::new(ids.len()));
+        let node = match MixerNode::new(&self.core, &ids, controls.clone()) {
+            Ok(n) => Some(n),
+            Err(e) => {
+                tracing::error!("{ENGINE_NODE} failed: {e}");
+                None
+            }
+        };
+        self.mixer = Some(Mixer { node, devices, controls, params: None });
+        self.last_rt = Default::default();
+        self.mixer_sync();
+    }
+
+    /// `AddStrip` (single-node engine).
+    fn mixer_add_strip(&mut self, kind: StripKind) {
+        let id = self.app.strips.iter().map(|s| s.id).max().unwrap_or(0) + 1;
+        let (label, default_routes) = match kind {
+            StripKind::Hardware => (format!("Input {id}"), [BusId::B1]),
+            StripKind::Virtual => (format!("Virtual {id}"), [BusId::A1]),
+        };
+        let strip = StripState {
+            id,
+            kind,
+            label,
+            hw_key: None,
+            online: true,
+            gain_db: 0.0,
+            mute: false,
+            solo: false,
+            routes: BusId::ALL.iter().map(|b| (*b, default_routes.contains(b))).collect(),
+            gate: GateParams::default(),
+            comp: CompParams::default(),
+            eq: EqParams::default(),
+            sync: false,
+            sync_delay_ms: Default::default(),
+        };
+        tracing::info!("add strip {id} ({kind:?}, {:?})", strip.label);
+        let mut devices = self.mixer.as_mut().map(|m| std::mem::take(&mut m.devices)).unwrap_or_default();
+        if kind == StripKind::Virtual {
+            if let Some(n) = self.create_strip_device(&strip) {
+                devices.insert(strip.node_base(), n);
+            }
+        }
+        if let Some(src) = strip_source(&strip) {
+            self.links.set_endpoint_route(src, Endpoint::ports(ENGINE_NODE, &strip_port_prefix(id)), true);
+        }
+        self.app.strips.push(strip);
+        self.mixer_install_node(devices);
+        self.reconcile();
+    }
+
+    /// `SetStripLabel`. The label is ours alone; the system device of a
+    /// virtual strip carries it as "LM <label>" in `node.description`, which
+    /// cannot change on a live server-side node. So in the single-node engine
+    /// the device is recreated (same node name: routes and the default-output
+    /// metadata relink it) — but only while no app plays into it, because
+    /// recreating it would drop those streams onto another sink. Otherwise,
+    /// and in the filter-chain engine, the device name follows at next start.
+    fn rename_strip(&mut self, id: StripId, label: &str) {
+        let label = clean_label(label);
+        if label.is_empty() {
+            return;
+        }
+        let Some(strip) = self.app.strips.iter_mut().find(|s| s.id == id) else { return };
+        if strip.label == label {
+            return;
+        }
+        tracing::info!("rename strip {id}: {:?} -> {label:?}", strip.label);
+        strip.label = label;
+        let strip = strip.clone();
+        if !self.use_mixer || strip.kind != StripKind::Virtual {
+            return;
+        }
+        let name = strip.node_base();
+        let busy = self.model.node_by_name(&name).is_some_and(|n| {
+            let nid = n.id;
+            self.model.links.values().any(|l| l.input_node == nid)
+        });
+        if busy {
+            tracing::info!("device {name} is in use; its system name changes at next start");
+            return;
+        }
+        if let Some(m) = self.mixer.as_mut() {
+            m.devices.remove(&name); // destroy first, then recreate under the same name
+        }
+        if let Some(n) = self.create_strip_device(&strip) {
+            if let Some(m) = self.mixer.as_mut() {
+                m.devices.insert(name, n);
+            }
+        }
+    }
+
+    /// `RemoveStrip` (single-node engine).
+    fn mixer_remove_strip(&mut self, id: StripId) {
+        let Some(pos) = self.app.strips.iter().position(|s| s.id == id) else { return };
+        let strip = self.app.strips.remove(pos);
+        tracing::info!("remove strip {id} ({:?})", strip.label);
+        self.links.clear_routes_into(&Endpoint::ports(ENGINE_NODE, &strip_port_prefix(id)));
+        let mut devices = self.mixer.as_mut().map(|m| std::mem::take(&mut m.devices)).unwrap_or_default();
+        devices.remove(&strip.node_base()); // drops the virtual sink, if any
+        self.mixer_install_node(devices);
+        self.reconcile();
+        // The System strip (first virtual) may have been the default output:
+        // hand the role to the next virtual strip, or restore the hardware
+        // default when none is left.
+        if self.app.take_default_output {
+            let any_virtual = self.app.strips.iter().any(|s| s.kind == StripKind::Virtual);
+            self.apply_default_output(any_virtual);
+        }
+    }
+
+    /// Push every gain/mute/solo/route target into the RT controls. Cheap
+    /// (a few atomic stores), so every relevant command just calls this.
+    fn mixer_sync(&self) {
+        let Some(m) = &self.mixer else { return };
+        let any_solo = self.app.strips.iter().any(|s| s.solo);
+        for (s, ctl) in self.app.strips.iter().zip(&m.controls.strips) {
+            ctl.gain.store(dsp::strip_gain(s.gain_db, s.mute, s.solo, any_solo));
+            let bits = s
+                .routes
+                .iter()
+                .filter(|(_, on)| **on)
+                .fold(0u32, |acc, (b, _)| acc | 1 << bus_index(*b));
+            ctl.routes.store(bits, std::sync::atomic::Ordering::Relaxed);
+        }
+        for b in &self.app.buses {
+            m.controls.buses[bus_index(b.id)].gain.store(dsp::bus_gain(b.gain_db, b.mute));
+        }
+        self.mixer_sync_delays();
+    }
+
+    /// Reported device latency per bus in ms (max over the bus's ports), at
+    /// the graph's current quantum and rate.
+    fn reported_bus_latency_ms(&self) -> HashMap<BusId, f32> {
+        let Some(m) = &self.mixer else { return HashMap::new() };
+        let rate = m.controls.rate.load(std::sync::atomic::Ordering::Relaxed);
+        let quantum = self.last_rt.quantum;
+        let mut out: HashMap<BusId, f32> = HashMap::new();
+        for (bus, info) in self.bus_latency.borrow().values() {
+            let ms = (info.seconds(quantum, rate) * 1000.0) as f32;
+            let e = out.entry(*bus).or_insert(0.0);
+            *e = e.max(ms);
+        }
+        out
+    }
+
+    /// Output sync: delays (ms) per strip, in `app.strips` order, plus the
+    /// per-bus inputs (reported device latency, extra delay) they came from.
+    fn compute_sync_delays(&self) -> (Vec<HashMap<BusId, f32>>, Vec<SyncBus>) {
+        let reported = self.reported_bus_latency_ms();
+        let latency: Vec<SyncBus> = self
+            .app
+            .buses
+            .iter()
+            .filter(|b| b.target_hw_key.is_some())
+            .map(|b| SyncBus { bus: b.id, latency_ms: reported.get(&b.id).copied().unwrap_or(0.0), extra_ms: b.extra_delay_ms })
+            .collect();
+        (self.app.strips.iter().map(|s| sync_delays_ms(s, &latency)).collect(), latency)
+    }
+
+    /// Output sync: write every strip's per-bus send delay into the RT controls.
+    fn mixer_sync_delays(&self) {
+        let Some(m) = &self.mixer else { return };
+        let rate = m.controls.rate.load(std::sync::atomic::Ordering::Relaxed);
+        let (delays, _) = self.compute_sync_delays();
+        for (delays, ctl) in delays.iter().zip(&m.controls.strips) {
+            for (b, d) in BusId::ALL.iter().zip(&ctl.delay) {
+                let ms = delays.get(b).copied().unwrap_or(0.0);
+                d.store((ms * rate as f32 / 1000.0).round() as u32, std::sync::atomic::Ordering::Relaxed);
+            }
+        }
+    }
+
+    /// Mirror the applied delays into the strip state (shown under SYNC) and
+    /// log changes. Reads back the RT atomics, so the display shows what the
+    /// DSP really uses, not just what was computed.
+    fn refresh_sync_display(&mut self) {
+        let Some(m) = &self.mixer else { return };
+        let rate = m.controls.rate.load(std::sync::atomic::Ordering::Relaxed);
+        let applied: Vec<BTreeMap<BusId, f32>> = m
+            .controls
+            .strips
+            .iter()
+            .map(|ctl| {
+                BusId::ALL
+                    .iter()
+                    .zip(&ctl.delay)
+                    .map(|(b, d)| (*b, d.load(std::sync::atomic::Ordering::Relaxed)))
+                    .filter(|(_, n)| *n > 0 && rate > 0)
+                    .map(|(b, n)| (b, n as f32 * 1000.0 / rate as f32))
+                    .collect()
+            })
+            .collect();
+        let (_, latency) = self.compute_sync_delays();
+        for (s, shown) in self.app.strips.iter_mut().zip(applied) {
+            if s.sync_delay_ms != shown {
+                tracing::info!(
+                    target: "lm_diag",
+                    "sync strip {} ({}): sync={} routes={:?} buses={:?} -> delays {:?} ms (rate {rate})",
+                    s.id,
+                    s.label,
+                    s.sync,
+                    s.routes.iter().filter(|(_, on)| **on).map(|(b, _)| *b).collect::<Vec<_>>(),
+                    latency,
+                    shown
+                );
+                s.sync_delay_ms = shown;
+            }
+        }
+    }
+
+    /// Timer: pick up changed device latencies (device switched, Bluetooth
+    /// codec changed, quantum changed), show them, resync.
+    fn mixer_update_latency(&mut self) {
+        if self.mixer.is_none() {
+            return;
+        }
+        let reported = self.reported_bus_latency_ms();
+        let mut changed = false;
+        for b in &mut self.app.buses {
+            let new = if b.target_hw_key.is_some() { reported.get(&b.id).copied() } else { None };
+            let differs = match (b.device_latency_ms, new) {
+                (Some(a), Some(n)) => (a - n).abs() >= 0.5,
+                (a, n) => a.is_some() != n.is_some(),
+            };
+            if differs {
+                tracing::info!(target: "lm_diag", "bus {:?}: device latency {:?} ms -> {new:?} ms", b.id, b.device_latency_ms);
+                b.device_latency_ms = new;
+                changed = true;
+            }
+        }
+        if changed {
+            self.mixer_sync_delays();
+            self.send_state();
+        }
+    }
+
+    /// Bind a `bus.*` port of `lm.engine` and subscribe to its Latency param.
+    fn watch_bus_port(&mut self, registry: &pipewire::registry::RegistryRc, global: &pipewire::registry::GlobalObject<&pipewire::spa::utils::dict::DictRef>, bus: BusId) {
+        let Ok(port) = registry.bind::<pipewire::port::Port, _>(global) else { return };
+        let id = global.id;
+        let store = self.bus_latency.clone();
+        let listener = port
+            .add_listener_local()
+            .param(move |_seq, kind, _index, _next, pod| {
+                if kind != pipewire::spa::param::ParamType::Latency {
+                    return;
+                }
+                let Some(info) = pod.and_then(parse_latency_pod) else { return };
+                if info.direction == pipewire::spa::sys::SPA_DIRECTION_INPUT {
+                    tracing::debug!(target: "lm_diag", "latency on {bus:?} port {id}: {info:?}");
+                    store.borrow_mut().insert(id, (bus, info));
+                }
+            })
+            .register();
+        port.subscribe_params(&[pipewire::spa::param::ParamType::Latency]);
+        self.bus_ports.insert(id, (port, listener));
+    }
+
+    /// Once per second: drain the RT statistics of `lm.engine` and log what
+    /// matters for dropouts (BUG-018). Problems and changes go out on `info`,
+    /// a heartbeat every 10 s on `debug` (target `lm_diag`).
+    fn mixer_rt_report(&mut self) {
+        let Some(m) = &self.mixer else { return };
+        let r = m.controls.stats.drain();
+        self.diag_ticks = self.diag_ticks.wrapping_add(1);
+        let driver_name = |id: u32| {
+            self.model.nodes.get(&id).map(|n| n.name.clone()).unwrap_or_else(|| format!("#{id}"))
+        };
+        let rate = m.controls.rate.load(std::sync::atomic::Ordering::Relaxed);
+        let prev = self.last_rt;
+        if r.cycles > 0 && (r.driver != prev.driver || r.quantum != prev.quantum || rate != self.last_rt_rate) {
+            tracing::info!(
+                target: "lm_diag",
+                "engine clock: driver={} quantum={} rate={} ({:.1} ms/cycle)",
+                driver_name(r.driver),
+                r.quantum,
+                rate,
+                r.quantum as f64 * 1000.0 / rate.max(1) as f64
+            );
+        }
+        if r.cycles == 0 && prev.cycles > 0 {
+            tracing::info!(target: "lm_diag", "engine not running (no cycles in the last second)");
+        }
+        if r.gaps > 0 || r.slow > 0 {
+            tracing::info!(
+                target: "lm_diag",
+                "engine cycles: {} skipped/discontinuous, {} slow (>50% budget), max {:.2} ms = {:.0}% of budget, {} cycles",
+                r.gaps,
+                r.slow,
+                r.max_ns as f64 / 1e6,
+                r.max_load_permille as f64 / 10.0,
+                r.cycles
+            );
+        } else if self.diag_ticks % 10 == 0 && r.cycles > 0 {
+            tracing::debug!(
+                target: "lm_diag",
+                "engine ok: {} cycles/s, max {:.2} ms = {:.0}% of budget, driver={}",
+                r.cycles,
+                r.max_ns as f64 / 1e6,
+                r.max_load_permille as f64 / 10.0,
+                driver_name(r.driver)
+            );
+        }
+        self.last_rt = r;
+        self.last_rt_rate = rate;
+    }
+
+    /// Runs on the engine timer: free retired DSP sets, pick up the plugin host
+    /// once loaded, and (re)build the DSP when the graph rate is known or changed.
+    fn mixer_dsp_tick(&mut self) {
+        let Some(m) = &self.mixer else { return };
+        while let Some(old) = m.controls.dsp.collect() {
+            tracing::debug!("freeing retired DSP set ({} Hz)", old.rate);
+        }
+        if self.host.is_none() {
+            match self.host_rx.as_ref().map(|rx| rx.try_recv()) {
+                Some(Ok(h)) => {
+                    tracing::info!("LV2 host ready");
+                    self.host = Some(h);
+                }
+                Some(Err(mpsc::TryRecvError::Disconnected)) => {
+                    tracing::error!("LV2 host loader died; running without DSP");
+                    self.host_rx = None;
+                }
+                _ => {}
+            }
+        }
+        let (Some(host), Some(m)) = (&self.host, &self.mixer) else { return };
+        let rate = m.controls.rate.load(std::sync::atomic::Ordering::Relaxed);
+        let built_rate = m.params.as_ref().map(|p| p.rate);
+        if rate == 0 || built_rate == Some(rate) || m.controls.dsp.is_pending() {
+            return;
+        }
+        let (dsp, params) = build_dsp(host, rate, &self.app.strips);
+        match m.controls.dsp.offer(dsp) {
+            Ok(()) => {
+                tracing::info!("DSP built at {rate} Hz");
+                if let Some(m) = &mut self.mixer {
+                    m.params = Some(params);
+                }
+                // Values first reach the plugins on their first run, so pushing
+                // them now (after the offer) is still before any audio.
+                for s in self.app.strips.clone() {
+                    self.apply_gate(&s);
+                    self.apply_comp(&s);
+                    self.apply_eq(&s);
+                }
+                for b in self.app.buses.clone() {
+                    self.apply_limiter(&b);
+                }
+            }
+            Err(_) => tracing::debug!("DSP offer pending; retrying"),
+        }
+    }
+
+    /// Device change on the mixer is a relink, not a module reload.
+    fn mixer_relink_strip(&mut self, id: StripId) {
+        let Some(strip) = self.app.strips.iter().find(|s| s.id == id).cloned() else { return };
+        let input = Endpoint::ports(ENGINE_NODE, &strip_port_prefix(id));
+        self.links.clear_routes_into(&input);
+        if let Some(src) = strip_source(&strip) {
+            self.links.set_endpoint_route(src, input, true);
+        }
+        self.reconcile();
+    }
+
+    fn mixer_relink_bus(&mut self, id: BusId) {
+        let Some(b) = self.app.buses.iter().find(|b| b.id == id).cloned() else { return };
+        let output = Endpoint::ports(ENGINE_NODE, &bus_port_prefix(id));
+        self.links.clear_routes_from(&output);
+        self.links.set_endpoint_route(output, bus_sink(&b), true);
+        self.reconcile();
     }
 
     fn load_strip_module(&mut self, strip: &StripState) {
@@ -328,6 +922,9 @@ impl Engine {
     }
 
     fn apply_gain(&self, target: Target) {
+        if self.mixer.is_some() {
+            return self.mixer_sync();
+        }
         let (node, db) = match target {
             Target::Strip { strip } => match self.app.strips.iter().find(|s| s.id == strip) {
                 Some(s) => (s.control_node(), s.gain_db),
@@ -344,6 +941,9 @@ impl Engine {
 
     /// Mutes are solo-aware: any active solo silences every non-solo strip.
     fn apply_strip_mutes(&self) {
+        if self.mixer.is_some() {
+            return self.mixer_sync();
+        }
         let any_solo = self.app.strips.iter().any(|s| s.solo);
         for s in &self.app.strips {
             let effective = s.mute || (any_solo && !s.solo);
@@ -352,57 +952,74 @@ impl Engine {
     }
 
     fn apply_bus_mute(&self, bus: BusId) {
+        if self.mixer.is_some() {
+            return self.mixer_sync();
+        }
         if let Some(b) = self.app.buses.iter().find(|b| b.id == bus) {
             self.set_props(&b.in_node(), &params::mute(b.mute));
         }
     }
 
+    /// filter-chain addresses LSP controls as `"<node>:<symbol>"`.
+    fn set_filter_controls(&self, node: &str, prefix: &str, controls: &[(String, f32)]) {
+        let pairs: Vec<(String, f32)> = controls.iter().map(|(k, v)| (format!("{prefix}:{k}"), *v)).collect();
+        let borrowed: Vec<(&str, f32)> = pairs.iter().map(|(k, v)| (k.as_str(), *v)).collect();
+        self.set_props(node, &params::filter_params(&borrowed));
+    }
+
+    /// Single-node engine: write controls straight into the plugin's params.
+    fn mixer_set_controls(&self, target: Option<&lm_host::Params>, controls: &[(String, f32)]) {
+        let Some(p) = target else { return }; // plugin missing or DSP not built yet
+        for (k, v) in controls {
+            // e.g. the gate's "hold" exists only in newer LSP releases (absent
+            // in 1.2.5). Say so once, not on every parameter change.
+            if !p.set(k, *v) && self.missing_controls.borrow_mut().insert(k.clone()) {
+                tracing::warn!("LV2 control {k} not found in the installed plugin; ignored");
+            }
+        }
+    }
+
     fn apply_gate(&self, strip: &StripState) {
-        let g = &strip.gate;
-        let pairs: Vec<(&str, f32)> = vec![
-            ("gate:enabled", g.enabled as u32 as f32),
-            ("gate:gt", params::db_to_linear(g.threshold_db)),
-            ("gate:at", g.attack_ms),
-            ("gate:rt", g.release_ms),
-            ("gate:hold", g.hold_ms),
-        ];
-        self.set_props(&strip.control_node(), &params::filter_params(&pairs));
+        let c = params::gate_controls(&strip.gate);
+        match self.mixer_strip_params(strip.id) {
+            Some(p) => self.mixer_set_controls(p.gate.as_ref(), &c),
+            None => self.set_filter_controls(&strip.control_node(), "gate", &c),
+        }
     }
 
     fn apply_comp(&self, strip: &StripState) {
-        let c = &strip.comp;
-        let pairs: Vec<(&str, f32)> = vec![
-            ("comp:enabled", c.enabled as u32 as f32),
-            ("comp:al", params::db_to_linear(c.threshold_db)),
-            ("comp:cr", c.ratio),
-            ("comp:at", c.attack_ms),
-            ("comp:rt", c.release_ms),
-            ("comp:mk", params::db_to_linear(c.makeup_db)),
-        ];
-        self.set_props(&strip.control_node(), &params::filter_params(&pairs));
+        let c = params::comp_controls(&strip.comp);
+        match self.mixer_strip_params(strip.id) {
+            Some(p) => self.mixer_set_controls(p.comp.as_ref(), &c),
+            None => self.set_filter_controls(&strip.control_node(), "comp", &c),
+        }
     }
 
     fn apply_limiter(&self, bus: &BusState) {
-        let l = &bus.limiter;
-        let pairs: Vec<(&str, f32)> = vec![
-            ("lim:enabled", l.enabled as u32 as f32),
-            ("lim:th", params::db_to_linear(l.threshold_db)),
-            ("lim:rt", l.release_ms),
-        ];
-        self.set_props(&bus.in_node(), &params::filter_params(&pairs));
+        let c = params::limiter_controls(&bus.limiter);
+        if self.mixer.is_some() {
+            let p = self.mixer.as_ref().and_then(|m| m.params.as_ref()).and_then(|p| p.buses[bus_index(bus.id)].as_ref());
+            self.mixer_set_controls(p, &c);
+        } else {
+            self.set_filter_controls(&bus.in_node(), "lim", &c);
+        }
     }
 
     fn apply_eq(&self, strip: &StripState) {
-        let e = &strip.eq;
-        let mut pairs: Vec<(String, f32)> = vec![("eq:enabled".into(), e.enabled as u32 as f32)];
-        for (i, band) in e.bands.iter().enumerate().take(8) {
-            pairs.push((format!("eq:ft_{i}"), band.kind.lsp_filter_type()));
-            pairs.push((format!("eq:f_{i}"), band.freq_hz.clamp(10.0, 24000.0)));
-            pairs.push((format!("eq:g_{i}"), params::db_to_linear(band.gain_db)));
-            pairs.push((format!("eq:q_{i}"), band.q.clamp(0.0, 100.0)));
+        let c = params::eq_controls(&strip.eq);
+        match self.mixer_strip_params(strip.id) {
+            Some(p) => self.mixer_set_controls(p.eq.as_ref(), &c),
+            None => self.set_filter_controls(&strip.control_node(), "eq", &c),
         }
-        let borrowed: Vec<(&str, f32)> = pairs.iter().map(|(k, v)| (k.as_str(), *v)).collect();
-        self.set_props(&strip.control_node(), &params::filter_params(&borrowed));
+    }
+
+    /// `Some` in mixer mode, even before the DSP exists (then every plugin
+    /// handle is `None` and the values are applied when it is built).
+    fn mixer_strip_params(&self, id: StripId) -> Option<&StripParams> {
+        static NONE: StripParams = StripParams { gate: None, comp: None, eq: None };
+        let m = self.mixer.as_ref()?;
+        let idx = self.app.strips.iter().position(|s| s.id == id)?;
+        Some(m.params.as_ref().and_then(|p| p.strips.get(idx)).unwrap_or(&NONE))
     }
 
     /// Push the full parameter set for whichever strip/bus owns `node_name`.
@@ -478,7 +1095,10 @@ impl Engine {
                         s.out_node()
                     })
                     .zip(self.app.buses.iter().find(|b| b.id == bus).map(|b| b.in_node()));
-                if let Some((out, into)) = pair {
+                if self.mixer.is_some() {
+                    // Routing is the matrix inside lm.engine, not links.
+                    self.mixer_sync();
+                } else if let Some((out, into)) = pair {
                     self.links.set_route(&out, &into, on);
                     self.reconcile();
                 }
@@ -531,7 +1151,49 @@ impl Engine {
                     s.hw_key = Some(hw_key);
                     s.online = known;
                 }
-                self.reload_strip(strip);
+                if self.use_mixer {
+                    self.mixer_relink_strip(strip);
+                } else {
+                    self.reload_strip(strip);
+                }
+                self.send_state();
+            }
+            EngineCommand::SetStripLabel { strip, label } => {
+                self.rename_strip(strip, &label);
+                self.send_state();
+            }
+            EngineCommand::SetStripSync { strip, on } => {
+                if !self.use_mixer {
+                    tracing::warn!("output sync needs the single-node engine (LM_ENGINE=mixer)");
+                    return;
+                }
+                if let Some(s) = self.app.strips.iter_mut().find(|s| s.id == strip) {
+                    s.sync = on;
+                }
+                self.mixer_sync_delays();
+                self.send_state();
+            }
+            EngineCommand::SetBusExtraDelay { bus, ms } => {
+                if let Some(b) = self.app.buses.iter_mut().find(|b| b.id == bus) {
+                    b.extra_delay_ms = ms.clamp(-500.0, 1500.0);
+                }
+                self.mixer_sync_delays();
+                self.send_state();
+            }
+            EngineCommand::AddStrip { kind } => {
+                if !self.use_mixer {
+                    tracing::warn!("AddStrip needs the single-node engine (LM_ENGINE=mixer)");
+                    return;
+                }
+                self.mixer_add_strip(kind);
+                self.send_state();
+            }
+            EngineCommand::RemoveStrip { strip } => {
+                if !self.use_mixer {
+                    tracing::warn!("RemoveStrip needs the single-node engine (LM_ENGINE=mixer)");
+                    return;
+                }
+                self.mixer_remove_strip(strip);
                 self.send_state();
             }
             EngineCommand::SetBusTarget { bus, hw_key } => {
@@ -541,7 +1203,11 @@ impl Engine {
                     }
                     b.target_hw_key = Some(hw_key);
                 }
-                self.reload_bus(bus);
+                if self.use_mixer {
+                    self.mixer_relink_bus(bus);
+                } else {
+                    self.reload_bus(bus);
+                }
                 self.send_state();
             }
             EngineCommand::SetDefaultOutput { on } => {
@@ -604,6 +1270,14 @@ impl Engine {
 
     fn meter_frame(&mut self) -> lm_protocol::MeterFrame {
         self.seq = self.seq.wrapping_add(1);
+        if let Some(m) = &self.mixer {
+            // Same order as the filter-chain taps: app.strips, app.buses.
+            return lm_protocol::MeterFrame {
+                seq: self.seq,
+                strips: m.controls.strips.iter().map(|c| c.meter.drain()).collect(),
+                buses: self.app.buses.iter().map(|b| m.controls.buses[bus_index(b.id)].meter.drain()).collect(),
+            };
+        }
         lm_protocol::MeterFrame {
             seq: self.seq,
             strips: self.strip_taps.iter().map(|t| t.accum.drain()).collect(),
@@ -625,6 +1299,8 @@ fn bus(id: BusId, label: &str, target: Option<String>) -> BusState {
         gain_db: 0.0,
         mute: false,
         limiter: LimiterParams::default(),
+        extra_delay_ms: 0.0,
+        device_latency_ms: None,
     }
 }
 
@@ -658,7 +1334,28 @@ fn run(
         dirty: false,
         seq: 0,
         meters_on: true,
+        use_mixer: mixer_requested(),
+        mixer: None,
+        host: None,
+        host_rx: None,
+        missing_controls: RefCell::new(HashSet::new()),
+        last_rt: Default::default(),
+        bus_ports: HashMap::new(),
+        bus_latency: Rc::new(RefCell::new(HashMap::new())),
+        last_rt_rate: 0,
+        diag_ticks: 0,
     }));
+    if engine.borrow().use_mixer {
+        tracing::info!("LM_ENGINE=mixer: single-node engine ({ENGINE_NODE})");
+        let (tx, rx) = mpsc::channel();
+        std::thread::Builder::new()
+            .name("lm-lv2-load".into())
+            .spawn(move || {
+                let _ = tx.send(lm_host::Host::lsp());
+            })
+            .expect("spawn LV2 loader");
+        engine.borrow_mut().host_rx = Some(rx);
+    }
 
     // --- registry events -> model + binding + reconcile ---
     let _reg_listener = {
@@ -672,6 +1369,18 @@ fn run(
                 match global.type_ {
                     ObjectType::Node => {
                         let Some(props) = global.props else { return };
+                        if props.get("media.class").is_some_and(|c| c.starts_with("Stream/")) {
+                            tracing::info!(
+                                target: "lm_diag",
+                                "stream {} appeared: {} app={:?} name={:?} target.object={:?} dont-reconnect={:?}",
+                                global.id,
+                                props.get("media.class").unwrap_or(""),
+                                props.get("application.name"),
+                                props.get("node.name"),
+                                props.get("target.object"),
+                                props.get("node.dont-reconnect"),
+                            );
+                        }
                         let Some(n) = parse::node(global.id, props) else { return };
                         let name = n.name.clone();
                         let is_device = n.media_class == "Audio/Sink" || n.media_class == "Audio/Source";
@@ -699,6 +1408,13 @@ fn run(
                     ObjectType::Port => {
                         let Some(props) = global.props else { return };
                         if let Some(p) = parse::port(global.id, props) {
+                            let on_engine = e.model.nodes.get(&p.node_id).is_some_and(|n| n.name == ENGINE_NODE);
+                            if on_engine {
+                                let bus = BusId::ALL.into_iter().find(|b| p.name.starts_with(&bus_port_prefix(*b)));
+                                if let (Some(bus), Some(registry)) = (bus, registry_weak.upgrade()) {
+                                    e.watch_bus_port(&registry, global, bus);
+                                }
+                            }
                             e.model.ports.insert(global.id, p);
                             if e.built {
                                 e.reconcile();
@@ -723,6 +1439,9 @@ fn run(
                                 .add_listener_local()
                                 .property(move |_subject, key, _type, value| {
                                     let mut e = engine2.borrow_mut();
+                                    if key.is_some_and(|k| k.starts_with("default.")) {
+                                        tracing::info!(target: "lm_diag", "metadata {} = {:?}", key.unwrap_or(""), value);
+                                    }
                                     let name = value.and_then(parse_default_name);
                                     // Ignore our own nodes: while we ARE the
                                     // default, keep remembering the hardware
@@ -747,6 +1466,8 @@ fn run(
             .global_remove(move |id| {
                 let mut e = engine_rm.borrow_mut();
                 let removed_name = e.model.nodes.get(&id).map(|n| n.name.clone());
+                e.bus_ports.remove(&id);
+                e.bus_latency.borrow_mut().remove(&id);
                 e.model.remove_global(id);
                 {
                     let Engine { links, model, .. } = &mut *e;
@@ -791,7 +1512,12 @@ fn run(
         let ml = mainloop.clone();
         cmd_rx.attach(mainloop.loop_(), move |cmd| {
             if matches!(cmd, EngineCommand::Shutdown) {
-                engine.borrow_mut().save_now();
+                let mut e = engine.borrow_mut();
+                e.save_now();
+                // Tear the graph down while the core is still connected, so
+                // no lm.* node outlives us even briefly.
+                e.mixer = None;
+                drop(e);
                 ml.quit();
                 return;
             }
@@ -804,6 +1530,9 @@ fn run(
         let engine = engine.clone();
         mainloop.loop_().add_timer(move |_| {
             let mut e = engine.borrow_mut();
+            if e.built {
+                e.mixer_dsp_tick();
+            }
             if !e.built || !e.meters_on {
                 return;
             }
@@ -813,6 +1542,18 @@ fn run(
     };
     timer
         .update_timer(Some(Duration::from_millis(33)), Some(Duration::from_millis(33)))
+        .into_result()?;
+
+    // RT timing report for the diagnostic log (once per second).
+    let diag_timer = {
+        let engine = engine.clone();
+        mainloop.loop_().add_timer(move |_| {
+            engine.borrow_mut().mixer_rt_report();
+            engine.borrow_mut().mixer_update_latency();
+        })
+    };
+    diag_timer
+        .update_timer(Some(Duration::from_secs(1)), Some(Duration::from_secs(1)))
         .into_result()?;
 
     // Debounced profile auto-save.
@@ -843,3 +1584,122 @@ fn parse_default_name(value: &str) -> Option<String> {
         .as_str()
         .map(String::from)
 }
+
+/// Strip labels: single line, trimmed, at most 32 characters.
+fn clean_label(label: &str) -> String {
+    let one_line: String = label.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+    one_line.trim().chars().take(32).collect()
+}
+
+#[cfg(test)]
+mod label_tests {
+    use super::clean_label;
+
+    #[test]
+    fn labels_are_trimmed_single_line_and_bounded() {
+        assert_eq!(clean_label("  Spiele \n"), "Spiele");
+        assert_eq!(clean_label("a\tb"), "a b");
+        assert_eq!(clean_label("   "), "");
+        assert_eq!(clean_label(&"x".repeat(50)).chars().count(), 32);
+        assert_eq!(clean_label("Überspielung äöü"), "Überspielung äöü");
+    }
+}
+
+/// Per-bus input of the output-sync calculation.
+#[derive(Debug, Clone, Copy)]
+struct SyncBus {
+    bus: BusId,
+    /// Latency the device reports (ms).
+    latency_ms: f32,
+    /// User's extra delay for this output (ms).
+    extra_ms: f32,
+}
+
+/// Output sync for one strip: per A bus, how long its send must wait so that
+/// it sounds together with the slowest A bus the strip plays on (by reported
+/// latency), plus the user's extra delay of that bus. Strips without sync,
+/// B buses (virtual microphones: no device to align) and buses the strip does
+/// not feed get no delay.
+fn sync_delays_ms(strip: &StripState, buses: &[SyncBus]) -> HashMap<BusId, f32> {
+    let mut out = HashMap::new();
+    if !strip.sync {
+        return out;
+    }
+    let active: Vec<SyncBus> = buses
+        .iter()
+        .copied()
+        .filter(|b| matches!(b.bus, BusId::A1 | BusId::A2) && strip.routes.get(&b.bus).copied().unwrap_or(false))
+        .collect();
+    let Some(slowest) = active.iter().map(|b| b.latency_ms).reduce(f32::max) else { return out };
+    for b in active {
+        out.insert(b.bus, (slowest - b.latency_ms + b.extra_ms).max(0.0));
+    }
+    out
+}
+
+#[cfg(test)]
+mod sync_tests {
+    use super::*;
+
+    fn strip(sync: bool, routes: &[BusId]) -> StripState {
+        StripState {
+            id: 2,
+            kind: StripKind::Virtual,
+            label: "Music".into(),
+            hw_key: None,
+            online: true,
+            gain_db: 0.0,
+            mute: false,
+            solo: false,
+            routes: BusId::ALL.iter().map(|b| (*b, routes.contains(b))).collect(),
+            gate: GateParams::default(),
+            comp: CompParams::default(),
+            eq: EqParams::default(),
+            sync,
+            sync_delay_ms: Default::default(),
+        }
+    }
+
+    fn bus(bus: BusId, latency_ms: f32, extra_ms: f32) -> SyncBus {
+        SyncBus { bus, latency_ms, extra_ms }
+    }
+
+    #[test]
+    fn faster_bus_waits_for_the_slower_one() {
+        // User's system 2026-12-03: speakers 21.3 ms, Bluetooth box 264 ms.
+        let buses = [bus(BusId::A1, 21.3, 0.0), bus(BusId::A2, 264.0, 0.0)];
+        let d = sync_delays_ms(&strip(true, &[BusId::A1, BusId::A2]), &buses);
+        assert!((d[&BusId::A1] - 242.7).abs() < 1e-3);
+        assert_eq!(d[&BusId::A2], 0.0);
+    }
+
+    #[test]
+    fn extra_delay_adds_to_the_automatic_one() {
+        // "Speakers still early" → +30 on A1: 242.7 + 30.
+        let buses = [bus(BusId::A1, 21.3, 30.0), bus(BusId::A2, 264.0, 0.0)];
+        let d = sync_delays_ms(&strip(true, &[BusId::A1, BusId::A2]), &buses);
+        assert!((d[&BusId::A1] - 272.7).abs() < 1e-3);
+        // The user's first attempt (244 on A1) now delays A1 even more instead of cancelling.
+        let buses = [bus(BusId::A1, 21.3, 244.0), bus(BusId::A2, 264.0, 0.0)];
+        let d = sync_delays_ms(&strip(true, &[BusId::A1, BusId::A2]), &buses);
+        assert!((d[&BusId::A1] - 486.7).abs() < 1e-3);
+    }
+
+    #[test]
+    fn no_sync_no_delay_and_unrouted_buses_do_not_count() {
+        let buses = [bus(BusId::A1, 20.0, 0.0), bus(BusId::A2, 320.0, 0.0)];
+        assert!(sync_delays_ms(&strip(false, &[BusId::A1, BusId::A2]), &buses).is_empty());
+        // Only A1 active: the slow A2 must not delay it.
+        let d = sync_delays_ms(&strip(true, &[BusId::A1, BusId::B1]), &buses);
+        assert_eq!(d.get(&BusId::A1).copied(), Some(0.0));
+        assert!(!d.contains_key(&BusId::B1), "B buses are never delayed");
+    }
+
+    #[test]
+    fn negative_extra_delay_never_yields_negative_delay() {
+        let buses = [bus(BusId::A1, 20.0, -500.0), bus(BusId::A2, 120.0, 0.0)];
+        let d = sync_delays_ms(&strip(true, &[BusId::A1, BusId::A2]), &buses);
+        assert_eq!(d[&BusId::A1], 0.0);
+    }
+}
+

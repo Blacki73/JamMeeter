@@ -53,6 +53,12 @@ pub enum BusStripMessage {
 
     MuteChanged { bus_id: String, muted: bool },
 
+    /// Eingabe im Zusatz-Verzögerungsfeld (A-Busse); wirkt sofort.
+    ExtraDelayInput { bus_id: String, text: String },
+
+    /// Enter im Zusatz-Verzögerungsfeld (Eingabe abschließen).
+    ExtraDelaySubmit { bus_id: String },
+
     Header(String, strip_header::StripHeaderMessage),
     Meter(String, meter::MeterMessage),
     Knob(String, knob::KnobMessage),
@@ -66,6 +72,7 @@ pub fn view<'a>(
     bus: &'a BusState,
     devices: &'a [Device],
     snapshot: meter::MeterSnapshot,
+    latency_edit: Option<&'a str>,
 ) -> Element<'a, BusStripMessage> {
     let is_virtual = bus.target_hw_key.is_none();
 
@@ -97,6 +104,8 @@ pub fn view<'a>(
         device_display,
         device_options,
         is_virtual,
+        None,
+        strip_header::NameEdit::Fixed,
     )
     .map(move |message| BusStripMessage::Header(bus.id.clone(), message));
 
@@ -179,6 +188,24 @@ pub fn view<'a>(
     .view()
     .map(move |message| BusStripMessage::Knob(bus.id.clone(), message));
 
+    // Zusatz-Verzögerung (SYNC) als bipolarer Regler neben LIM, nur A-Busse.
+    // Gleicher Wert wie das Textfeld darüber; beide schreiben denselben Zustand.
+    let delay = (!is_virtual).then(|| {
+        knob::Knob::new(
+            knob::KnobId::ExtraDelay,
+            "DELAY",
+            EXTRA_DELAY_MIN,
+            EXTRA_DELAY_MAX,
+            bus.extra_delay_ms,
+            0.0,
+            |value| knob::KnobMessage::ValueChanged { id: knob::KnobId::ExtraDelay, value },
+        )
+        .bipolar(palette::MUTE, DELAY_POSITIVE)
+        .format(|v| format!("{:+.0} ms", v))
+        .view()
+        .map(move |message| BusStripMessage::Knob(bus.id.clone(), message))
+    });
+
     let mute_solo = mute_solo_buttons::view(bus.mute, false, false)
         .map(move |message| match message {
             mute_solo_buttons::MuteSoloMessage::MuteToggled
@@ -205,15 +232,24 @@ pub fn view<'a>(
                 })
                 .height(Length::Fill),
         )
-        .push(readout)
+        .push(readout);
+    // B-Busse bekommen eine gleich hohe Lücke, damit Meter und Fader aller
+    // Busse auf einer Höhe bleiben.
+    content = content.push(if is_virtual {
+        space().height(Length::Fixed(LATENCY_ROW_HEIGHT)).into()
+    } else {
+        latency_row(bus, latency_edit)
+    });
+    let content = content
         .push(separator())
         .push(
-            row![
-                space().width(Length::Fill),
-                limiter,
-                space().width(Length::Fill),
-            ]
-            .align_y(iced::Alignment::Center),
+            {
+                let mut knobs = row![space().width(Length::Fill), limiter];
+                if let Some(delay) = delay {
+                    knobs = knobs.push(delay);
+                }
+                knobs.push(space().width(Length::Fill)).align_y(iced::Alignment::Center)
+            },
         )
         .push(mute_solo);
 
@@ -265,3 +301,115 @@ fn warning_button_style(
         ..iced::widget::button::Style::default()
     }
 }
+
+/// Latenz des Ausgabegeräts (von PipeWire gemeldet) und Zusatz-Verzögerung
+/// dieses Ausgangs in ms – beides für SYNC an den virtuellen Kanälen.
+fn latency_row<'a>(bus: &'a BusState, edit: Option<&'a str>) -> Element<'a, BusStripMessage> {
+    let reported = match bus.device_latency_ms {
+        Some(ms) => format!("{ms:.0} ms"),
+        None => "– ms".to_owned(),
+    };
+    let value = edit.map(str::to_owned).unwrap_or_else(|| format_offset(bus.extra_delay_ms));
+    let id = bus.id.clone();
+    let id2 = bus.id.clone();
+    let field = iced::widget::text_input("0", &value)
+        .size(10)
+        .width(Length::Fixed(40.0))
+        .padding(Padding::from([1, 3]))
+        .align_x(iced::alignment::Horizontal::Right)
+        .on_input(move |text| BusStripMessage::ExtraDelayInput { bus_id: id.clone(), text })
+        .on_submit(BusStripMessage::ExtraDelaySubmit { bus_id: id2 })
+        .style(|_t: &Theme, status| {
+            let focused = matches!(status, iced::widget::text_input::Status::Focused { .. });
+            iced::widget::text_input::Style {
+                background: Background::Color(palette::BG_3),
+                border: Border {
+                    color: if focused { crate::theme::ACCENT } else { palette::BORDER },
+                    width: 1.0,
+                    radius: 3.0.into(),
+                },
+                icon: palette::TEXT_2,
+                placeholder: palette::TEXT_2,
+                value: palette::TEXT_1,
+                selection: iced::Color { a: 0.35, ..crate::theme::ACCENT },
+            }
+        });
+    let row = row![
+        hint(
+            text(reported).size(9).color(palette::TEXT_2).into(),
+            "Latenz, die das Gerät meldet.\nSYNC gleicht sie automatisch aus.",
+        ),
+        space().width(Length::Fill),
+        hint(
+            row![field, text("ms").size(9).color(palette::TEXT_2)]
+                .spacing(3)
+                .align_y(iced::Alignment::Center)
+                .into(),
+            "Zusätzliche Verzögerung dieses Ausgangs\nfür Kanäle mit SYNC, wirkt sofort.\nKommt dieses Gerät zu früh: Wert erhöhen.",
+        ),
+    ]
+    .spacing(3)
+    .align_y(iced::Alignment::Center);
+    container(row).height(Length::Fixed(LATENCY_ROW_HEIGHT)).align_y(iced::Alignment::Center).into()
+}
+
+/// Tooltip im Stil der Oberfläche.
+fn hint<'a>(content: Element<'a, BusStripMessage>, tip: &'static str) -> Element<'a, BusStripMessage> {
+    iced::widget::tooltip(
+        content,
+        container(text(tip).size(10).color(palette::TEXT_1)).padding(6).style(|_t: &Theme| container::Style {
+            background: Some(Background::Color(palette::BG_3)),
+            border: Border { color: palette::BORDER, width: 1.0, radius: 3.0.into() },
+            ..container::Style::default()
+        }),
+        iced::widget::tooltip::Position::Top,
+    )
+    .into()
+}
+
+/// Bereich der Zusatz-Verzögerung (ms), wie die Engine ihn begrenzt.
+pub const EXTRA_DELAY_MIN: f32 = -500.0;
+pub const EXTRA_DELAY_MAX: f32 = 1500.0;
+
+/// Grün für positive Zusatz-Verzögerung (negativ: Rot = palette::MUTE).
+const DELAY_POSITIVE: iced::Color = iced::Color::from_rgb(0x5C as f32 / 255.0, 0xC8 as f32 / 255.0, 0x7A as f32 / 255.0);
+
+/// Höhe der Latenzzeile (A-Busse) bzw. der Lücke (B-Busse).
+const LATENCY_ROW_HEIGHT: f32 = 18.0;
+
+/// Zusatz-Verzögerung als Text fürs Eingabefeld: ganze ms mit Vorzeichen
+/// („+34“, „-214“, „0“) – wie der Regler daneben.
+pub fn format_offset(ms: f32) -> String {
+    match ms.round() as i32 {
+        0 => "0".to_owned(),
+        v => format!("{v:+}"),
+    }
+}
+
+/// Eingabe → ms; leer = 0, Komma als Dezimaltrenner erlaubt, „ms“ optional.
+pub fn parse_offset(text: &str) -> Option<f32> {
+    let t = text.trim().trim_end_matches("ms").trim().replace(',', ".");
+    if t.is_empty() {
+        return Some(0.0);
+    }
+    t.parse::<f32>().ok().filter(|v| v.is_finite())
+}
+
+#[cfg(test)]
+mod latency_field_tests {
+    use super::*;
+
+    #[test]
+    fn offsets_parse_leniently() {
+        assert_eq!(parse_offset("300"), Some(300.0));
+        assert_eq!(parse_offset(" 12,5 ms"), Some(12.5));
+        assert_eq!(parse_offset("-40"), Some(-40.0));
+        assert_eq!(parse_offset(""), Some(0.0));
+        assert_eq!(parse_offset("abc"), None);
+        assert_eq!(format_offset(299.6), "+300");
+        assert_eq!(format_offset(-214.0), "-214");
+        assert_eq!(format_offset(0.2), "0");
+        assert_eq!(parse_offset("+34"), Some(34.0));
+    }
+}
+

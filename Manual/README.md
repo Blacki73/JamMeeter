@@ -1,0 +1,8 @@
+# LinuxMeeter – Handbuch
+
+Bedienungsanleitung für den Mixer. Die Kapitel beschreiben jeweils einen Teil der Oberfläche.
+
+| Kapitel | Inhalt |
+|---|---|
+| [Kanalbedienung](Kanalbedienung.md) | Eingangskanäle und Ausgänge: Fader, A1–B2, M/S, EQ, DYN, GATE/COMP, Color-Pad, EQ- und DYN-Fenster, LIM |
+| [Pegelanzeige](Pegelanzeige.md) | Was der Meter neben jedem Fader anzeigt und wie man ihn abliest |

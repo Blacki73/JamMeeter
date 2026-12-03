@@ -27,7 +27,7 @@ pub struct MeterAccum {
 }
 
 impl MeterAccum {
-    fn accumulate(&self, ch: usize, peak: f32, sum_sq: f64, n: u64) {
+    pub(crate) fn accumulate(&self, ch: usize, peak: f32, sum_sq: f64, n: u64) {
         // CAS-max on the peak.
         let _ = self.peak[ch].fetch_update(Ordering::Relaxed, Ordering::Relaxed, |cur| {
             (peak > f32::from_bits(cur)).then(|| peak.to_bits())
@@ -78,6 +78,7 @@ impl MeterTap {
             *pipewire::keys::MEDIA_TYPE => "Audio",
             *pipewire::keys::MEDIA_CATEGORY => "Capture",
             *pipewire::keys::NODE_NAME => node_name.as_str(),
+            "node.description" => format!("LM Meter {key}"),
             *pipewire::keys::NODE_AUTOCONNECT => "false",
             *pipewire::keys::NODE_PASSIVE => "true",
             "node.virtual" => "true",

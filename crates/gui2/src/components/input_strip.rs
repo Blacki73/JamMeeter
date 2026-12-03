@@ -1,4 +1,4 @@
-use iced::widget::{button, column, container, row, space, text};
+use iced::widget::{button, column, container, mouse_area, row, space, text};
 use iced::{Background, Border, Element, Length, Padding, Theme};
 
 use crate::state::mixer::{Device, Strip};
@@ -17,6 +17,11 @@ use crate::components::strip_header;
 const STRIP_WIDTH: f32 = 120.0;
 const STRIP_PADDING: f32 = 8.0;
 const SECTION_GAP: f32 = 10.0;
+/// Schmalerer Fader als im Bus-Strip (34 px), damit rechts daneben die
+/// Routing-/M/S-Spalte Platz hat (BUG-004).
+const FADER_WIDTH: f32 = 24.0;
+/// Abstand zwischen Routing-Knöpfen (A1..B2) und M/S in der Spalte.
+const BUTTON_GROUP_GAP: f32 = 10.0;
 
 mod palette {
     use iced::Color;
@@ -80,7 +85,18 @@ pub enum InputStripMessage {
         enabled: bool,
     },
 
+    /// Linksklick auf EQ: EQ ein-/ausschalten.
+    ToggleEq {
+        strip_id: String,
+    },
+
+    /// Rechtsklick auf EQ: Einstellungsfenster öffnen.
     OpenEq {
+        strip_id: String,
+    },
+
+    /// Linksklick auf DYN: Gate und Kompressor gemeinsam ein-/ausschalten.
+    ToggleDynamics {
         strip_id: String,
     },
 
@@ -104,6 +120,12 @@ pub enum InputStripMessage {
         solo: bool,
     },
 
+    /// SYNC: Ausgänge dieses Kanals zeitlich angleichen.
+    SyncChanged {
+        strip_id: String,
+        on: bool,
+    },
+
     ColorChanged {
         strip_id: String,
         x: f32,
@@ -124,6 +146,9 @@ pub fn view<'a>(
     bus_ids: &'a [String],
     snapshot: meter::MeterSnapshot,
     pad: color_pad::ColorPadState,
+    remove: Option<bool>,
+    rename: Option<&'a str>,
+    can_sync: bool,
 ) -> Element<'a, InputStripMessage> {
     let is_hardware = strip.kind == "hardware";
 
@@ -155,6 +180,12 @@ pub fn view<'a>(
         device_display,
         device_options,
         !is_hardware,
+        remove,
+        match (rename, is_hardware) {
+            (Some(value), _) => strip_header::NameEdit::Editing(value),
+            (None, false) => strip_header::NameEdit::Renamable,
+            (None, true) => strip_header::NameEdit::Fixed,
+        },
     )
     .map(move |message| InputStripMessage::Header(strip.id.clone(), message));
 
@@ -163,7 +194,7 @@ pub fn view<'a>(
 
     let scale_widget = scale::Scale::view();
 
-    let fader_widget = fader::view(strip.gain_db).map(move |message| match message {
+    let fader_widget = fader::view_with_width(strip.gain_db, FADER_WIDTH).map(move |message| match message {
         fader::FaderMessage::Start(_) => InputStripMessage::GainDragStarted {
             strip_id: strip.id.clone(),
         },
@@ -176,9 +207,6 @@ pub fn view<'a>(
         },
     });
 
-    let meter_fader = row![meter_widget, scale_widget, fader_widget,]
-        .spacing(5)
-        .align_y(iced::Alignment::Center);
 
     let readout = db_readout::view(strip.gain_db);
 
@@ -226,30 +254,41 @@ pub fn view<'a>(
     .view()
     .map(move |message| InputStripMessage::Knob(strip.id.clone(), message));
 
-    let eq_button = panel_button(
+    // Linksklick schaltet den EQ, Rechtsklick öffnet das EQ-Fenster.
+    let eq_button = mouse_area(panel_button(
         "EQ",
         strip.eq.enabled,
-        InputStripMessage::OpenEq {
+        InputStripMessage::ToggleEq {
             strip_id: strip.id.clone(),
         },
-    );
+    ))
+    .on_right_press(InputStripMessage::OpenEq {
+        strip_id: strip.id.clone(),
+    })
+    .interaction(iced::mouse::Interaction::Pointer);
 
-    let dynamics_button = panel_button(
+    // Linksklick schaltet Gate + Kompressor, Rechtsklick öffnet das DYN-Fenster.
+    let dynamics_button = mouse_area(panel_button(
         "DYN",
         strip.gate.enabled || strip.comp.enabled,
-        InputStripMessage::OpenDynamics {
+        InputStripMessage::ToggleDynamics {
             strip_id: strip.id.clone(),
         },
-    );
+    ))
+    .on_right_press(InputStripMessage::OpenDynamics {
+        strip_id: strip.id.clone(),
+    })
+    .interaction(iced::mouse::Interaction::Pointer);
 
-    let knobs = row![
-        gate,
-        compressor,
-        column![eq_button, dynamics_button,].spacing(3),
-    ]
-    .spacing(8)
-    .align_y(iced::Alignment::Start)
-    .padding(Padding::from([0, 2]));
+    // EQ und DYN nebeneinander oberhalb der Regler GATE und COMP.
+    let panel_buttons = row![eq_button, dynamics_button]
+        .spacing(8)
+        .padding(Padding::from([0, 2]));
+
+    let knobs = row![gate, compressor]
+        .spacing(8)
+        .align_y(iced::Alignment::Start)
+        .padding(Padding::from([0, 2]));
 
     let color = color_pad::view(pad).map(move |message| match message {
         color_pad::ColorPadMessage::Changed { x, y } => InputStripMessage::ColorChanged {
@@ -259,7 +298,7 @@ pub fn view<'a>(
         },
     });
 
-    let routing = routing_toggle_group::view(&strip.routes, bus_ids)
+    let routing = routing_toggle_group::view_column(&strip.routes, bus_ids)
         .map(move |message| match message {
             routing_toggle_group::RoutingToggleMessage::Toggle { bus_id, enabled } => {
                 InputStripMessage::RouteChanged {
@@ -270,7 +309,7 @@ pub fn view<'a>(
             }
         });
 
-    let mute_solo = mute_solo_buttons::view(strip.mute, strip.solo, true)
+    let mute_solo = mute_solo_buttons::view_column(strip.mute, strip.solo, true)
         .map(move |message| match message {
             mute_solo_buttons::MuteSoloMessage::MuteToggled => InputStripMessage::MuteChanged {
                 strip_id: strip.id.clone(),
@@ -281,6 +320,41 @@ pub fn view<'a>(
                 solo: !strip.solo,
             },
         });
+
+    // Routing (A1, A2, B1, B2) und M/S untereinander rechts neben dem Fader
+    // (BUG-004), oben bündig mit dem Fader-Bereich.
+    let mut buttons = column![routing, mute_solo]
+        .spacing(BUTTON_GROUP_GAP)
+        .width(Length::Fill);
+    // SYNC nur bei virtuellen Kanälen (Programme → mehrere Ausgabegeräte).
+    if !is_hardware {
+        let on = strip.sync;
+        buttons = buttons.push(
+            button(text("SYNC").size(8).width(Length::Fill).height(Length::Fill).center())
+                .width(Length::Fill)
+                .height(22)
+                .padding(0)
+                .style(move |_t: &Theme, status| sync_button_style(on, can_sync, status))
+                .on_press_maybe(can_sync.then(|| InputStripMessage::SyncChanged {
+                    strip_id: strip.id.clone(),
+                    on: !on,
+                })),
+        );
+        // Was SYNC gerade tut: verzögerter Ausgang und Zeit in ms.
+        if on && can_sync {
+            let lines: Vec<String> =
+                if strip.sync_delays.is_empty() { vec!["±0".to_owned()] } else { strip.sync_delays.clone() };
+            let mut info = column![].spacing(1).width(Length::Fill).align_x(iced::Alignment::Center);
+            for line in lines {
+                info = info.push(text(line).size(8).color(crate::theme::ACCENT));
+            }
+            buttons = buttons.push(info);
+        }
+    }
+
+    let meter_fader = row![meter_widget, scale_widget, fader_widget, buttons]
+        .spacing(5)
+        .align_y(iced::Alignment::Start);
 
     let content = column![
         header,
@@ -294,11 +368,9 @@ pub fn view<'a>(
             .height(Length::Fill),
         readout,
         separator(),
+        panel_buttons,
         knobs,
         color,
-        separator(),
-        routing,
-        mute_solo,
     ]
     .spacing(SECTION_GAP)
     .width(Length::Fill)
@@ -330,8 +402,8 @@ fn panel_button(
     active: bool,
     message: InputStripMessage,
 ) -> Element<'static, InputStripMessage> {
-    button(text(label).size(9))
-        .width(30)
+    button(text(label).size(9).center().width(Length::Fill))
+        .width(Length::Fill)
         .height(19)
         .padding(0)
         .style(move |_theme: &Theme, status| {
@@ -388,3 +460,30 @@ impl ColorWithOpacity {
         }
     }
 }
+
+/// SYNC wie die Routing-Knöpfe, aktiv in Akzentfarbe.
+fn sync_button_style(on: bool, enabled: bool, status: button::Status) -> button::Style {
+    let hovered = matches!(status, button::Status::Hovered);
+    let text_color = match (enabled, on) {
+        (false, _) => palette::TEXT_3,
+        (true, true) => crate::theme::ACCENT,
+        (true, false) => palette::TEXT_2,
+    };
+    button::Style {
+        background: Some(Background::Color(if on && enabled {
+            iced::Color { a: 0.18, ..crate::theme::ACCENT }
+        } else if hovered && enabled {
+            palette::BG_4
+        } else {
+            palette::BG_3
+        })),
+        text_color,
+        border: Border {
+            color: if on && enabled { crate::theme::ACCENT } else { palette::BORDER },
+            width: 1.0,
+            radius: 3.0.into(),
+        },
+        ..button::Style::default()
+    }
+}
+

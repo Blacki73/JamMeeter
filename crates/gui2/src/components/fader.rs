@@ -30,12 +30,19 @@ pub enum FaderMessage {
 }
 
 pub fn view(value: f32) -> Element<'static, FaderMessage> {
+    view_with_width(value, FADER_WIDTH)
+}
+
+/// Fader mit eigener Breite; der Griff füllt die Breite aus. Input-Strips nutzen
+/// einen schmaleren Fader, damit rechts daneben die Routing-/M/S-Spalte Platz
+/// hat (BUG-004).
+pub fn view_with_width(value: f32, width: f32) -> Element<'static, FaderMessage> {
     let canvas = Canvas::new(FaderCanvas { value })
-        .width(FADER_WIDTH)
+        .width(width)
         .height(Length::Fill);
 
     container(canvas)
-        .width(FADER_WIDTH)
+        .width(width)
         .height(Length::Fill)
         .into()
 }
@@ -136,9 +143,12 @@ impl canvas::Program<FaderMessage> for FaderCanvas {
                 )
             }
 
+            // Nur der Fader unter dem Mauszeiger: ohne Bounds-Prüfung bekäme
+            // jeder Fader-Canvas den Rechtsklick und alle sprängen auf 0 dB
+            // (BUG-007).
             canvas::Event::Mouse(mouse::Event::ButtonPressed(
                 mouse::Button::Right,
-            )) => {
+            )) if cursor.is_over(bounds) => {
                 state.dragging = false;
                 state.last_click = None;
 
@@ -192,13 +202,15 @@ impl canvas::Program<FaderMessage> for FaderCanvas {
     fn mouse_interaction(
         &self,
         state: &Self::State,
-        _bounds: Rectangle,
-        _cursor: mouse::Cursor,
+        bounds: Rectangle,
+        cursor: mouse::Cursor,
     ) -> mouse::Interaction {
         if state.dragging {
             mouse::Interaction::Grabbing
+        } else if cursor.is_over(bounds) {
+            mouse::Interaction::Pointer
         } else {
-            mouse::Interaction::ResizingVertically
+            mouse::Interaction::default()
         }
     }
 }
@@ -254,7 +266,7 @@ fn draw_fader(frame: &mut Frame, size: Size, value: f32) {
 
     let handle = Path::rectangle(
         Point::new(0.0, handle_top),
-        Size::new(FADER_WIDTH, HANDLE_HEIGHT),
+        Size::new(size.width, HANDLE_HEIGHT),
     );
 
     frame.fill(&handle, bg_3);
@@ -271,7 +283,7 @@ fn draw_fader(frame: &mut Frame, size: Size, value: f32) {
 
     let line = Path::line(
         Point::new(4.0, line_y),
-        Point::new(FADER_WIDTH - 4.0, line_y),
+        Point::new(size.width - 4.0, line_y),
     );
 
     frame.stroke(

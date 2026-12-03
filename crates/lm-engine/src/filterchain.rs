@@ -74,7 +74,7 @@ const LV2_LIMITER: &str = "http://lsp-plug.in/plugins/lv2/limiter_stereo";
 pub fn virtual_strip_args(sink_name: &str, label: &str, autoconnect_output: bool) -> String {
     let mut playback_props = json!({
         "node.name": format!("{sink_name}.out"),
-        "node.description": format!("{label} (out)"),
+        "node.description": format!("LM {label} (out)"),
         "media.class": "Stream/Output/Audio",
         "node.virtual": true,
             "state.restore-props": false,
@@ -84,7 +84,7 @@ pub fn virtual_strip_args(sink_name: &str, label: &str, autoconnect_output: bool
         playback_props["node.autoconnect"] = json!(false);
     }
     json!({
-        "node.description": label,
+        "node.description": format!("LM {label}"),
         "media.name": label,
         "filter.graph": {
             "nodes": [
@@ -103,7 +103,7 @@ pub fn virtual_strip_args(sink_name: &str, label: &str, autoconnect_output: bool
         },
         "capture.props": {
             "node.name": sink_name,
-            "node.description": label,
+            "node.description": format!("LM {label}"),
             "media.class": "Audio/Sink",
             "audio.position": [ "FL", "FR" ],
             "node.virtual": true,
@@ -119,7 +119,7 @@ pub fn virtual_strip_args(sink_name: &str, label: &str, autoconnect_output: bool
 /// gate → comp → EQ graph. Output appears as `<strip_name>.out`.
 pub fn hardware_strip_args(strip_name: &str, label: &str, hw_target: &str) -> String {
     json!({
-        "node.description": label,
+        "node.description": format!("LM {label}"),
         "media.name": label,
         "filter.graph": {
             "nodes": [
@@ -138,7 +138,7 @@ pub fn hardware_strip_args(strip_name: &str, label: &str, hw_target: &str) -> St
         },
         "capture.props": {
             "node.name": format!("{strip_name}.cap"),
-            "node.description": format!("{label} (capture)"),
+            "node.description": format!("LM {label} (capture)"),
             "target.object": hw_target,
             "stream.capture.sink": false,
             "node.dont-reconnect": true,
@@ -147,7 +147,7 @@ pub fn hardware_strip_args(strip_name: &str, label: &str, hw_target: &str) -> St
         },
         "playback.props": {
             "node.name": format!("{strip_name}.out"),
-            "node.description": format!("{label} (out)"),
+            "node.description": format!("LM {label} (out)"),
             "media.class": "Stream/Output/Audio",
             "node.autoconnect": false,
             "node.dont-reconnect": true,
@@ -167,7 +167,7 @@ pub fn bus_args(bus_name: &str, label: &str, hw_target: Option<&str>) -> String 
     let playback_props = match hw_target {
         Some(target) => json!({
             "node.name": format!("{bus_name}.out"),
-            "node.description": format!("{label} (out)"),
+            "node.description": format!("LM {label} (out)"),
             "target.object": target,
             "node.dont-reconnect": true,
             "node.virtual": true,
@@ -175,7 +175,7 @@ pub fn bus_args(bus_name: &str, label: &str, hw_target: Option<&str>) -> String 
         }),
         None => json!({
             "node.name": bus_name,
-            "node.description": label,
+            "node.description": format!("LM {label}"),
             "media.class": "Audio/Source",
             "audio.position": [ "FL", "FR" ],
             "node.virtual": true,
@@ -183,18 +183,24 @@ pub fn bus_args(bus_name: &str, label: &str, hw_target: Option<&str>) -> String 
         }),
     };
     json!({
-        "node.description": label,
+        "node.description": format!("LM {label}"),
         "media.name": label,
         "filter.graph": {
             "nodes": [
-                { "type": "lv2", "name": "lim", "plugin": LV2_LIMITER },
+                // alr (automatische Pegelregelung) und boost (Gain boost) sind ab Werk an;
+                // damit läge der Ausgang nicht auf der eingestellten Decke (Phase-0-Messung:
+                // Decke −12 dB → −7,85 dBFS). Fest aus, damit LIM = Decke.
+                {
+                    "type": "lv2", "name": "lim", "plugin": LV2_LIMITER,
+                    "control": { "alr": 0.0, "boost": 0.0 },
+                },
             ],
             "inputs":  [ "lim:in_l", "lim:in_r" ],
             "outputs": [ "lim:out_l", "lim:out_r" ],
         },
         "capture.props": {
             "node.name": format!("{bus_name}.in"),
-            "node.description": format!("{label} (in)"),
+            "node.description": format!("LM {label} (in)"),
             "media.class": "Stream/Input/Audio",
             "node.autoconnect": false,
             "node.dont-reconnect": true,
@@ -338,6 +344,9 @@ mod tests {
         let v = parse(&bus_args("lm.bus.a1", "Speakers", None));
         assert_eq!(v["filter.graph"]["nodes"][0]["name"], "lim");
         assert_eq!(v["filter.graph"]["inputs"][0], "lim:in_l");
+        // LIM muss der eingestellten Decke entsprechen: alr/boost fest aus.
+        assert_eq!(v["filter.graph"]["nodes"][0]["control"]["alr"], 0.0);
+        assert_eq!(v["filter.graph"]["nodes"][0]["control"]["boost"], 0.0);
     }
 
     #[test]

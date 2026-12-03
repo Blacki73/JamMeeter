@@ -30,6 +30,12 @@ Also available: `test-rust` / `test-ui` (the halves of `test`), `test-all`, `che
 `check-rust`, `clippy`, `fmt`, `fmt-check`, `run` (already-built release binary), `clean`,
 and `clean-cache` (wipes the WebKitGTK cache — see gotchas below).
 
+`LM_DIAG=1` (gui2) additionally writes `linuxmeeter-diag-<UTC>.log` into the current
+directory: engine logs at debug (target `lm_diag`: `default.*` metadata, new streams,
+`lm.engine` driver/quantum and skipped/slow cycles) plus system snapshots (pactl,
+pw-dump excerpt with port latencies, pw-top, wpctl, WirePlumber journal) at 5 s, 20 s,
+then every minute. See `crates/gui2/src/diag.rs`.
+
 `LOG` sets `RUST_LOG` for `app`, `graph`, `spike`, and `run`; it defaults to `info`, so
 `make app LOG=debug` or `make graph LOG=lm_engine=debug` for tracing detail. `PNPM` and
 `CARGO` are overridable the same way.
@@ -235,3 +241,8 @@ plus on shutdown. `sanitize()` clears state that must not survive a restart (sol
   hardware default (used for restore) survives while we are the default.
 - Runtime deps that must exist on the machine: PipeWire ≥ 1.0 + WirePlumber,
   `lsp-plugins-lv2`, `webkit2gtk-4.1`, `gtk3`, `libayatana-appindicator`.
+- Build dep since the single-node engine (Phase 2): **lilv** development files
+  (`pkg-config lilv-0` must succeed: `liblilv-dev` on Debian/Ubuntu, `lilv` on Arch,
+  `lilv-devel` on Fedora/openSUSE) — `crates/lm-host` hosts the
+  LSP plugins itself via `livi`. `LM_ENGINE=mixer` selects that engine; filter-chain
+  stays the default until Phase 3 of `docs/PlanEngineEinzelnode.md`.

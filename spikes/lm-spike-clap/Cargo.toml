@@ -1,0 +1,13 @@
+[package]
+name = "lm-spike-clap"
+version = "0.0.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+publish = false
+description = "Phase-0-Test-CLAP-Plugin (Verstärkung mit Parameter 0). Wird nach Phase 0 in lm-host-Tests überführt."
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+clack-plugin = "0.2"

@@ -1,4 +1,4 @@
-use iced::widget::{column, container, row, text};
+use iced::widget::{button, column, container, row, text};
 use iced::{Background, Element, Length, Padding, Theme};
 
 use std::collections::HashMap;
@@ -19,12 +19,40 @@ const INPUT_STRIP_WIDTH: f32 = 120.0;
 const BUS_STRIP_WIDTH: f32 = 120.0;
 
 const GROUP_LABEL_HEIGHT: f32 = 14.0;
+
+/// Breite einer Gruppe ohne Strips: nur die Überschrift („Hardware“ ≈ 56 px
+/// bei 11 px Schrift, dazu der „+“-Knopf ≈ 20 px). Wird im Layout *und* in
+/// `desired_size` verwendet, damit die berechnete Fensterbreite zum
+/// tatsächlichen Layout passt (BUG-008).
+const EMPTY_GROUP_WIDTH: f32 = 84.0;
+
+/// Hintergrundfarbe des Racks (auch für die Fläche neben dem Rack).
+pub const RACK_BACKGROUND: iced::Color = iced::Color {
+    r: 0x18 as f32 / 255.0,
+    g: 0x1A as f32 / 255.0,
+    b: 0x1E as f32 / 255.0,
+    a: 1.0,
+};
 const GROUP_LABEL_GAP: f32 = 8.0;
 
 #[derive(Debug, Clone)]
 pub enum RackMessage {
     InputStrip(input_strip::InputStripMessage),
     BusStrip(bus_strip::BusStripMessage),
+    /// „+“ neben „Hardware“ bzw. „Virtual“: `"hardware"` oder `"virtual"`.
+    AddStrip(&'static str),
+}
+
+/// Ob Kanäle hinzugefügt/entfernt werden können und welcher Kanal gerade
+/// auf die Bestätigung des Entfernens wartet.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct StripEdit<'a> {
+    pub enabled: bool,
+    pub remove_armed: Option<&'a str>,
+    /// Kanal, der gerade umbenannt wird, und der Text im Namensfeld.
+    pub renaming: Option<(&'a str, &'a str)>,
+    /// Bus und Text des Latenz-Korrekturfelds, das gerade bearbeitet wird.
+    pub latency_edit: Option<(&'a str, &'a str)>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -48,10 +76,15 @@ pub fn desired_size(strips: &[Strip], buses: &[BusState]) -> RackSize {
         .filter(|strip| strip.kind == "virtual")
         .count();
 
+    size_for_counts(hardware_count, virtual_count, buses.len())
+}
+
+/// Rack-Größe allein aus den Kanalzahlen (Hardware-, virtuelle Strips, Busse).
+pub fn size_for_counts(hardware_count: usize, virtual_count: usize, bus_count: usize) -> RackSize {
     let group_widths = [
         group_width(hardware_count, INPUT_STRIP_WIDTH),
         group_width(virtual_count, INPUT_STRIP_WIDTH),
-        group_width(buses.len(), BUS_STRIP_WIDTH),
+        group_width(bus_count, BUS_STRIP_WIDTH),
     ];
 
     // Entspricht dem horizontalen CSS-Layout:
@@ -64,9 +97,31 @@ pub fn desired_size(strips: &[Strip], buses: &[BusState]) -> RackSize {
     }
 }
 
+/// Zuschlag zur Rack-Höhe für Top-Bar und Rand (bisher fest in main.rs/app.rs).
+const WINDOW_EXTRA_HEIGHT: f32 = 104.0;
+
+/// Kleinste erlaubte Fenstergröße (BUG-008). Schmaler als der Inhalt wird der
+/// Rack horizontal scrollbar; die Höhe ist so gewählt, dass alle festen
+/// Elemente eines Strips sichtbar bleiben und nur der Fader-Bereich schrumpft.
+pub const MIN_WINDOW_SIZE: iced::Size = iced::Size::new(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT);
+const MIN_WINDOW_WIDTH: f32 = 400.0;
+const MIN_WINDOW_HEIGHT: f32 = 600.0;
+
+/// Fenstergröße, bei der der ganze Rack ohne Scrollen sichtbar ist.
+pub fn window_size(strips: &[Strip], buses: &[BusState]) -> iced::Size {
+    let rack = desired_size(strips, buses);
+    iced::Size::new(rack.width, rack.height + WINDOW_EXTRA_HEIGHT)
+}
+
+/// Fenstergröße aus den Kanalzahlen; Gegenstück zu [`window_size`].
+pub fn window_size_for_counts(hardware_count: usize, virtual_count: usize, bus_count: usize) -> iced::Size {
+    let rack = size_for_counts(hardware_count, virtual_count, bus_count);
+    iced::Size::new(rack.width, rack.height + WINDOW_EXTRA_HEIGHT)
+}
+
 fn group_width(count: usize, strip_width: f32) -> f32 {
     if count == 0 {
-        return 0.0;
+        return EMPTY_GROUP_WIDTH;
     }
 
     count as f32 * strip_width + count.saturating_sub(1) as f32 * STRIP_GAP
@@ -84,6 +139,7 @@ pub fn view<'a>(
     bus_ids: &'a [String],
     snapshots: &'a HashMap<String, meter::MeterSnapshot>,
     pads: &'a HashMap<String, color_pad::ColorPadState>,
+    edit: StripEdit<'a>,
 ) -> Element<'a, RackMessage> {
     let hardware: Vec<&Strip> = strips
         .iter()
@@ -95,11 +151,11 @@ pub fn view<'a>(
         .filter(|strip| strip.kind == "virtual")
         .collect();
 
-    let hardware_group = input_group("Hardware", &hardware, devices, bus_ids, snapshots, pads);
+    let hardware_group = input_group("Hardware", "hardware", &hardware, devices, bus_ids, snapshots, pads, edit);
 
-    let virtual_group = input_group("Virtual", &virtual_strips, devices, bus_ids, snapshots, pads);
+    let virtual_group = input_group("Virtual", "virtual", &virtual_strips, devices, bus_ids, snapshots, pads, edit);
 
-    let bus_group = bus_group(buses, devices, snapshots);
+    let bus_group = bus_group(buses, devices, snapshots, edit);
 
     let content = row![hardware_group, virtual_group, bus_group,]
         .spacing(GROUP_GAP)
@@ -110,23 +166,22 @@ pub fn view<'a>(
         .height(Length::Fill)
         .padding(Padding::from(RACK_PADDING as u16))
         .style(|_theme: &Theme| container::Style {
-            background: Some(Background::Color(iced::Color::from_rgb(
-                0x18 as f32 / 255.0,
-                0x1A as f32 / 255.0,
-                0x1E as f32 / 255.0,
-            ))),
+            background: Some(Background::Color(RACK_BACKGROUND)),
             ..container::Style::default()
         })
         .into()
 }
 
+#[allow(clippy::too_many_arguments)]
 fn input_group<'a>(
     label: &'static str,
+    kind: &'static str,
     strips: &[&'a Strip],
     devices: &'a [Device],
     bus_ids: &'a [String],
     snapshots: &'a HashMap<String, meter::MeterSnapshot>,
     pads: &'a HashMap<String, color_pad::ColorPadState>,
+    edit: StripEdit<'a>,
 ) -> Element<'a, RackMessage> {
     let strip_elements = strips
         .iter()
@@ -138,21 +193,29 @@ fn input_group<'a>(
                 .copied()
                 .unwrap_or(color_pad::ColorPadState { x: 0.0, y: 0.0 });
 
-            input_strip::view(strip, devices, bus_ids, snapshot, pad)
+            let remove = edit.enabled.then(|| edit.remove_armed == Some(strip.id.as_str()));
+            let rename = edit.renaming.filter(|(id, _)| *id == strip.id.as_str()).map(|(_, v)| v);
+            input_strip::view(strip, devices, bus_ids, snapshot, pad, remove, rename, edit.enabled)
                 .map(RackMessage::InputStrip)
         })
         .collect::<Vec<_>>();
+
+    let is_empty = strip_elements.is_empty();
 
     let strip_row = row(strip_elements)
         .spacing(STRIP_GAP)
         .align_y(iced::Alignment::Start);
 
     container(
-        column![group_label(label), strip_row]
+        column![group_header(label, kind, edit.enabled), strip_row]
             .spacing(GROUP_LABEL_GAP)
             .align_x(iced::Alignment::Start),
     )
-    .width(Length::Shrink)
+    .width(if is_empty {
+        Length::Fixed(EMPTY_GROUP_WIDTH)
+    } else {
+        Length::Shrink
+    })
     .height(Length::Fill)
     .into()
 }
@@ -161,13 +224,15 @@ fn bus_group<'a>(
     buses: &'a [BusState],
     devices: &'a [Device],
     snapshots: &'a HashMap<String, meter::MeterSnapshot>,
+    edit: StripEdit<'a>,
 ) -> Element<'a, RackMessage> {
     let bus_elements = buses
         .iter()
         .map(|bus| {
             let snapshot = snapshots.get(&bus.id).cloned().unwrap_or_default();
 
-            bus_strip::view(bus, devices, snapshot).map(RackMessage::BusStrip)
+            let latency = edit.latency_edit.filter(|(id, _)| *id == bus.id.as_str()).map(|(_, t)| t);
+            bus_strip::view(bus, devices, snapshot, latency).map(RackMessage::BusStrip)
         })
         .collect::<Vec<_>>();
 
@@ -176,13 +241,52 @@ fn bus_group<'a>(
         .align_y(iced::Alignment::Start);
 
     container(
-        column![group_label("Buses"), strip_row]
+        column![
+            container(group_label("Buses"))
+                .height(Length::Fixed(GROUP_HEADER_HEIGHT))
+                .align_y(iced::Alignment::Center),
+            strip_row
+        ]
             .spacing(GROUP_LABEL_GAP)
             .align_x(iced::Alignment::Start),
     )
     .width(Length::Shrink)
     .height(Length::Fill)
     .into()
+}
+
+/// Gruppenüberschrift mit „+“ zum Hinzufügen eines Kanals. Ohne Unterstützung
+/// der Engine (alte filter-chain-Engine) ist der Knopf deaktiviert.
+fn group_header(label: &'static str, kind: &'static str, enabled: bool) -> Element<'static, RackMessage> {
+    let plus_color = if enabled { HEADER_TEXT } else { HEADER_TEXT_DISABLED };
+    let plus = button(text("+").size(12).color(plus_color))
+        .padding(Padding::from([0, 5]))
+        .style(plus_button_style)
+        .on_press_maybe(enabled.then_some(RackMessage::AddStrip(kind)));
+    container(row![group_label(label), plus].spacing(4).align_y(iced::Alignment::Center))
+        .height(Length::Fixed(GROUP_HEADER_HEIGHT))
+        .align_y(iced::Alignment::Center)
+        .into()
+}
+
+/// Gleiche Höhe für alle Gruppenüberschriften (mit und ohne „+“), damit die
+/// Kanäle aller Gruppen auf einer Linie beginnen.
+const GROUP_HEADER_HEIGHT: f32 = 18.0;
+
+const HEADER_TEXT: iced::Color = iced::Color::from_rgb(0xB0 as f32 / 255.0, 0xB5 as f32 / 255.0, 0xBE as f32 / 255.0);
+const HEADER_TEXT_DISABLED: iced::Color = iced::Color::from_rgb(0x4A as f32 / 255.0, 0x4E as f32 / 255.0, 0x55 as f32 / 255.0);
+
+fn plus_button_style(_theme: &Theme, status: button::Status) -> button::Style {
+    let bg = match status {
+        button::Status::Hovered => Some(Background::Color(iced::Color::from_rgb(48.0 / 255.0, 52.0 / 255.0, 58.0 / 255.0))),
+        button::Status::Pressed => Some(Background::Color(iced::Color::from_rgb(58.0 / 255.0, 62.0 / 255.0, 69.0 / 255.0))),
+        _ => None,
+    };
+    button::Style {
+        background: bg,
+        border: iced::Border { color: iced::Color::TRANSPARENT, width: 0.0, radius: 3.0.into() },
+        ..button::Style::default()
+    }
 }
 
 fn group_label(label: &'static str) -> Element<'static, RackMessage> {
@@ -199,4 +303,26 @@ fn group_label(label: &'static str) -> Element<'static, RackMessage> {
     })
     .height(GROUP_LABEL_HEIGHT)
     .into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::App;
+
+    /// Die Startgröße aus dem Profil (nur Kanalzahlen) muss genau der Größe
+    /// entsprechen, die später aus den Engine-Daten berechnet wird – sonst
+    /// folgt direkt nach dem Start doch wieder ein Resize (BUG-017).
+    #[test]
+    fn size_from_counts_matches_size_from_strips() {
+        let (strips, buses, _) = App::demo_data();
+        let hw = strips.iter().filter(|s| s.kind == "hardware").count();
+        let virt = strips.iter().filter(|s| s.kind == "virtual").count();
+        assert_eq!(window_size(&strips, &buses), window_size_for_counts(hw, virt, buses.len()));
+    }
+
+    #[test]
+    fn a_fourth_strip_widens_the_window() {
+        assert!(window_size_for_counts(1, 3, 4).width > window_size_for_counts(1, 2, 4).width);
+    }
 }

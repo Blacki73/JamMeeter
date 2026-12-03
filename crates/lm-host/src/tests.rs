@@ -1,0 +1,173 @@
+//! Measured against the installed LSP plugins (`lsp-plugins-lv2`, a runtime
+//! dependency of the app anyway). A missing plugin skips its test with a note
+//! instead of failing, so `make test` still runs on a machine without them.
+
+use super::*;
+use std::sync::OnceLock;
+use std::time::Instant;
+
+const RATE: f64 = 48_000.0;
+const BLOCK: usize = 256;
+
+fn host() -> &'static Host {
+    // One world for all tests: loading is the slow part.
+    static HOST: OnceLock<HostCell> = OnceLock::new();
+    &HOST.get_or_init(|| HostCell(Host::lsp())).0
+}
+
+/// `Host` holds a lilv world that is not `Sync`; tests only use it to
+/// instantiate (lilv is safe for that from one thread at a time).
+struct HostCell(Host);
+unsafe impl Sync for HostCell {}
+unsafe impl Send for HostCell {}
+
+fn lin(db: f32) -> f32 {
+    10f32.powf(db / 20.0)
+}
+
+fn db(x: f32) -> f32 {
+    20.0 * x.max(1e-9).log10()
+}
+
+macro_rules! require {
+    ($uri:expr) => {
+        if !host().has($uri) {
+            eprintln!("SKIP: {} not installed", $uri);
+            return;
+        }
+    };
+}
+
+/// Feed `seconds` of a 1 kHz sine (amplitude `amp`) through `chain`; return the
+/// peak of the second half (after attack/release/lookahead settled).
+fn sine_through(chain: &mut Chain, amp: f32, seconds: f64) -> f32 {
+    let total = (RATE * seconds) as usize;
+    let mut l = vec![0.0f32; BLOCK];
+    let mut r = vec![0.0f32; BLOCK];
+    let mut peak = 0.0f32;
+    let mut pos = 0;
+    while pos < total {
+        for i in 0..BLOCK {
+            let s = amp * (2.0 * std::f64::consts::PI * 1000.0 * (pos + i) as f64 / RATE).sin() as f32;
+            l[i] = s;
+            r[i] = s;
+        }
+        chain.process([&mut l, &mut r], BLOCK);
+        if pos >= total / 2 {
+            peak = l.iter().chain(&r).fold(peak, |m, x| m.max(x.abs()));
+        }
+        pos += BLOCK;
+    }
+    peak
+}
+
+fn single(uri: &str) -> (Chain, Params) {
+    let (p, params) = host().instantiate(uri, RATE).expect("instantiate");
+    (Chain::new(vec![p]), params)
+}
+
+#[test]
+fn empty_chain_is_a_bit_exact_passthrough() {
+    let mut c = Chain::new(Vec::new());
+    let mut l = vec![0.25f32; 64];
+    let mut r = vec![-0.5f32; 64];
+    c.process([&mut l, &mut r], 64);
+    assert!(l.iter().all(|&x| x == 0.25) && r.iter().all(|&x| x == -0.5));
+}
+
+#[test]
+fn lsp_bundle_loads_quickly() {
+    require!(LSP_GATE);
+    let t = Instant::now();
+    let h = Host::lsp();
+    let ms = t.elapsed().as_millis();
+    assert!(h.has(LSP_COMP) && h.has(LSP_LIMITER));
+    assert!(h.eq_uri().is_some(), "neither x8 nor x16 parametric EQ installed");
+    eprintln!("Host::lsp() in {ms} ms");
+}
+
+#[test]
+fn gate_closes_above_the_signal_and_opens_below() {
+    require!(LSP_GATE);
+    let (mut c, p) = single(LSP_GATE);
+    assert!(p.set("enabled", 1.0) && p.set("gt", lin(-1.0)) && p.set("gr", lin(-60.0)));
+    let closed = db(sine_through(&mut c, 0.5, 1.0));
+    p.set("gt", lin(-60.0));
+    let open = db(sine_through(&mut c, 0.5, 1.0));
+    assert!((open - -6.02).abs() < 0.1, "open gate must pass unchanged: {open:.2}");
+    assert!(closed < -60.0, "closed gate let {closed:.2} dBFS through");
+}
+
+#[test]
+fn compressor_reduces_a_signal_above_threshold() {
+    require!(LSP_COMP);
+    let (mut c, p) = single(LSP_COMP);
+    p.set("enabled", 1.0);
+    p.set("al", lin(-30.0));
+    p.set("cr", 4.0);
+    let out = db(sine_through(&mut c, 0.5, 1.0));
+    assert!(out < -15.0, "−6 dBFS into a −30 dB / 4:1 compressor came out at {out:.2}");
+}
+
+#[test]
+fn limiter_holds_the_ceiling_with_alr_and_boost_off() {
+    require!(LSP_LIMITER);
+    let (mut c, p) = single(LSP_LIMITER);
+    for (k, v) in [("enabled", 1.0), ("th", lin(-12.0)), ("alr", 0.0), ("boost", 0.0)] {
+        assert!(p.set(k, v), "limiter has no control {k}");
+    }
+    let out = db(sine_through(&mut c, 0.5, 1.0));
+    assert!((out - -12.0).abs() < 0.2, "ceiling −12 dB, got {out:.2}");
+}
+
+#[test]
+fn eq_bell_band_raises_its_frequency() {
+    let Some(eq) = host().eq_uri() else {
+        eprintln!("SKIP: no LSP parametric EQ installed");
+        return;
+    };
+    let (mut c, p) = single(eq);
+    p.set("enabled", 1.0);
+    p.set("ft_0", 1.0); // Bell
+    p.set("f_0", 1000.0);
+    p.set("g_0", lin(6.0));
+    p.set("q_0", 1.0);
+    let out = db(sine_through(&mut c, 0.25, 0.5));
+    assert!((out - (-12.04 + 6.0)).abs() < 0.3, "+6 dB bell at 1 kHz: {out:.2} dBFS");
+}
+
+#[test]
+fn unknown_symbols_are_reported_not_ignored() {
+    require!(LSP_GATE);
+    let (_c, p) = single(LSP_GATE);
+    assert!(!p.set("no_such_port", 1.0));
+    assert!(p.set("gt", 0.5));
+    assert_eq!(p.get("gt"), Some(0.5));
+}
+
+#[test]
+fn chain_runs_plugins_in_series() {
+    require!(LSP_GATE);
+    require!(LSP_LIMITER);
+    let (g, gp) = host().instantiate(LSP_GATE, RATE).unwrap();
+    let (l, lp) = host().instantiate(LSP_LIMITER, RATE).unwrap();
+    gp.set("enabled", 0.0);
+    for (k, v) in [("enabled", 1.0), ("th", lin(-20.0)), ("alr", 0.0), ("boost", 0.0)] {
+        lp.set(k, v);
+    }
+    let mut c = Chain::new(vec![g, l]);
+    assert_eq!(c.len(), 2);
+    let out = db(sine_through(&mut c, 0.5, 1.0));
+    assert!((out - -20.0).abs() < 0.2, "bypassed gate → −20 dB limiter: {out:.2}");
+}
+
+#[test]
+fn non_stereo_plugins_are_rejected() {
+    const MONO: &str = "http://lsp-plug.in/plugins/lv2/gate_mono";
+    require!(MONO);
+    match host().instantiate(MONO, RATE) {
+        Err(HostError::NotStereo { inputs: 1, outputs: 1, .. }) => {}
+        Err(e) => panic!("wrong error: {e}"),
+        Ok(_) => panic!("a mono plugin must not be accepted into a stereo chain"),
+    }
+}

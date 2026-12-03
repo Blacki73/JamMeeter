@@ -217,6 +217,10 @@ impl Rig {
         self.state.borrow().model.node_by_name(name).map(|n| n.media_class.clone())
     }
 
+    fn node_description(&self, name: &str) -> Option<String> {
+        self.state.borrow().model.nodes.values().find(|n| n.name == name).map(|n| n.description.clone())
+    }
+
     fn node_names_starting_with(&self, prefix: &str) -> Vec<String> {
         let mut v: Vec<String> = self
             .state
@@ -350,6 +354,8 @@ fn strip(id: u32) -> StripState {
         gate: Default::default(),
         comp: Default::default(),
         eq: Default::default(),
+        sync: false,
+        sync_delay_ms: Default::default(),
     };
     s.gain_db = 0.0;
     s
@@ -364,6 +370,8 @@ fn bus_a1() -> BusState {
         gain_db: 0.0,
         mute: false,
         limiter: LimiterParams::default(),
+        extra_delay_ms: 0.0,
+        device_latency_ms: None,
     }
 }
 
@@ -453,6 +461,8 @@ fn b_bus_appears_as_a_microphone() {
         gain_db: 0.0,
         mute: false,
         limiter: LimiterParams::default(),
+        extra_delay_ms: 0.0,
+        device_latency_ms: None,
     };
 
     rig.load(&bus_args(&b.node_base(), &b.label, None));
@@ -594,3 +604,467 @@ fn gate_threshold_opens_and_closes_the_signal() {
     );
     assert!(open > -20.0, "gate never reopened (peak {open} dBFS)");
 }
+
+/// LIM must hold the signal at the ceiling the user set. The LSP limiter ships
+/// with automatic level regulation and gain boost on; with those the output sat
+/// at −7.85 dBFS for a −12 dB ceiling (Phase-0 measurement), so the bus config
+/// pins both off. Bus-only rig (no strip) so it does not depend on the EQ plugin.
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn limiter_holds_the_signal_at_the_ceiling() {
+    let mut rig = Rig::new();
+    let b = bus_a1();
+
+    rig.want_control(&b.in_node());
+    rig.load(&bus_args(&b.node_base(), &b.label, b.target_hw_key.as_deref()));
+    rig.settle(400);
+
+    rig.tone("lm.test.tone", 1000.0, 0.5); // −6 dBFS
+    rig.settle(200);
+    rig.route("lm.test.tone", &b.in_node(), true);
+    rig.route(&b.tap_node(), SINK, true);
+    let bus_meter = rig.tap("test-bus", &b.tap_node());
+    rig.settle(500);
+
+    rig.set_props(&b.in_node(), &params::channel_volumes(1.0));
+    rig.set_props(
+        &b.in_node(),
+        &params::filter_params(&[
+            ("lim:enabled", 1.0),
+            ("lim:th", params::db_to_linear(-12.0)),
+            ("lim:rt", 50.0),
+        ]),
+    );
+    rig.settle(800);
+
+    let peak = rig.measure(&bus_meter, 500)[0];
+    assert!(
+        (peak - -12.0).abs() < 1.0,
+        "limiter ceiling −12 dB, bus peak {peak:.2} dBFS; alr/boost not pinned off?"
+    );
+}
+
+// ---- single-node mixer (LM_ENGINE=mixer) -------------------------------------
+//
+// These drive the real engine thread (`engine::spawn`) instead of assembling
+// parts: commands in, `MeterFrame`s out, exactly as the GUI uses it. The rig
+// only supplies the tone and watches the graph. Phase-1 acceptance of
+// docs/PlanEngineEinzelnode.md.
+
+use lm_engine::engine::{spawn, EngineHandle};
+use lm_protocol::{BusId, EngineCommand, EngineEvent, Target};
+
+/// Default profile without a capture device: System, Music, Chat (ids 1–3);
+/// System → A1 (the test sink), Chat → A1 + B1.
+const SYSTEM: u32 = 1;
+
+struct MixerRig {
+    rig: Rig,
+    engine: EngineHandle,
+    stopped: bool,
+    /// `app.buses` order from the last State event, to index MeterFrame.buses.
+    bus_order: Vec<BusId>,
+    /// Last full State event.
+    state: Option<lm_protocol::AppState>,
+}
+
+impl MixerRig {
+    fn new() -> Self {
+        require_private_daemon();
+        // Fresh profile every test: the engine saves on shutdown, and a gain
+        // left at −12 dB by one test must not leak into the next.
+        if let Ok(cfg) = std::env::var("XDG_CONFIG_HOME") {
+            let _ = std::fs::remove_dir_all(std::path::Path::new(&cfg).join("linuxmeeter"));
+        }
+        std::env::set_var("LM_ENGINE", "mixer");
+        let rig = Rig::new();
+        // A previous test's engine must be gone, or its lm.strip.1 would
+        // capture our tone (name lookups find the stale node first).
+        for _ in 0..40 {
+            if engine_nodes(&rig).is_empty() {
+                break;
+            }
+            rig.settle(50);
+        }
+        assert_eq!(engine_nodes(&rig), Vec::<String>::new(), "graph not clean before the test");
+        let engine = spawn();
+        let mut m = Self { rig, engine, stopped: false, bus_order: Vec::new(), state: None };
+        m.pump(800);
+        assert!(!m.bus_order.is_empty(), "engine never reported its state (graph not built?)");
+        m
+    }
+
+    /// Run the rig loop for `ms`, collecting meter frames meanwhile.
+    fn pump(&mut self, ms: u64) -> Vec<lm_protocol::MeterFrame> {
+        let mut frames = Vec::new();
+        let steps = (ms / 50).max(1);
+        for _ in 0..steps {
+            self.rig.settle(50);
+            while let Ok(ev) = self.engine.evt_rx.try_recv() {
+                match ev {
+                    EngineEvent::Meters(f) => frames.push(f),
+                    EngineEvent::State(s) => {
+                        self.bus_order = s.buses.iter().map(|b| b.id).collect();
+                        self.state = Some(s);
+                    }
+                    _ => {}
+                }
+            }
+        }
+        frames
+    }
+
+    fn send(&self, cmd: EngineCommand) {
+        self.engine.cmd_tx.send(cmd).map_err(|_| "engine gone").unwrap();
+    }
+
+    /// [peak, rms] in dBFS (left channel) over a window: max peak, median rms.
+    /// Median, not mean: one silent frame (the DSP chain being swapped in
+    /// shortly after startup) would drag a dB mean down by several dB.
+    fn level(frames: &[lm_protocol::MeterFrame], pick: impl Fn(&lm_protocol::MeterFrame) -> [f32; 4]) -> [f32; 2] {
+        let vals: Vec<[f32; 4]> = frames.iter().skip(2).map(pick).collect();
+        assert!(!vals.is_empty(), "no meter frames arrived");
+        let peak = vals.iter().map(|v| v[0]).fold(f32::NEG_INFINITY, f32::max);
+        let mut rms: Vec<f32> = vals.iter().map(|v| v[2]).collect();
+        rms.sort_by(f32::total_cmp);
+        [peak, rms[rms.len() / 2]]
+    }
+
+    fn strip_level(&mut self, strip: u32, ms: u64) -> [f32; 2] {
+        let frames = self.pump(ms);
+        Self::level(&frames, |f| f.strips[(strip - 1) as usize])
+    }
+
+    fn bus_level(&mut self, bus: BusId, ms: u64) -> [f32; 2] {
+        let idx = self.bus_order.iter().position(|b| *b == bus).expect("bus in state");
+        let frames = self.pump(ms);
+        Self::level(&frames, |f| f.buses[idx])
+    }
+
+    /// Tone into the System strip's virtual sink.
+    fn play_into_system(&mut self) {
+        self.rig.tone("lm.test.tone", 1000.0, 0.5);
+        self.rig.settle(200);
+        self.rig.route("lm.test.tone", "lm.strip.1", true);
+        self.pump(600);
+    }
+
+    /// Shut the engine down and give the server time to drop its objects.
+    fn stop(&mut self) {
+        if !self.stopped {
+            self.stopped = true;
+            let _ = self.engine.cmd_tx.send(EngineCommand::Shutdown);
+            self.pump(800);
+        }
+    }
+
+}
+
+/// A failing assertion must still stop the engine; otherwise its lm.* nodes
+/// outlive the test and the next one links into them.
+impl Drop for MixerRig {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+
+fn engine_nodes(rig: &Rig) -> Vec<String> {
+    rig.node_names_starting_with("lm.")
+        .into_iter()
+        .filter(|n| !n.starts_with("lm.test.") && !n.starts_with("lm.meter."))
+        .collect()
+}
+
+/// The point of the single-node engine: three strips and four buses become
+/// one mixer node plus one device per virtual strip and per B bus — and all
+/// of it disappears on exit.
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn mixer_graph_is_one_node_plus_devices_and_vanishes_on_exit() {
+    let m = MixerRig::new();
+    assert_eq!(
+        engine_nodes(&m.rig),
+        vec!["lm.bus.b1", "lm.bus.b2", "lm.engine", "lm.strip.1", "lm.strip.2", "lm.strip.3"],
+        "expected the engine node, three strip sinks, two virtual mics"
+    );
+    assert_eq!(m.rig.node_media_class("lm.strip.1").as_deref(), Some("Audio/Sink"));
+    assert_eq!(m.rig.node_media_class("lm.bus.b1").as_deref(), Some("Audio/Source/Virtual"));
+    assert_eq!(m.rig.link_count("lm.strip.1", "lm.engine"), 2, "strip sink monitor → strip.1.FL/FR");
+    // The private daemon has one sink, so A1 and A2 both default to it: 2 × FL/FR.
+    assert_eq!(m.rig.link_count("lm.engine", SINK), 4, "A1 + A2 → test sink, FL/FR each");
+    assert_eq!(m.rig.link_count("lm.engine", "lm.bus.b1"), 2, "B1 → virtual mic");
+
+    let mut m = m;
+    m.stop();
+    assert_eq!(engine_nodes(&m.rig), Vec::<String>::new(), "exit must leave zero lm.* nodes");
+}
+
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn mixer_tone_arrives_at_strip_and_bus_at_the_expected_level() {
+    let mut m = MixerRig::new();
+    m.play_into_system();
+    let [sp, sr] = m.strip_level(SYSTEM, 600);
+    assert!((sp - -6.02).abs() < 0.5, "strip peak {sp} dBFS, expected −6.02");
+    assert!((sr - -9.03).abs() < 0.5, "strip rms {sr} dBFS, expected −9.03");
+    let [bp, br] = m.bus_level(BusId::A1, 600);
+    assert!((bp - -6.02).abs() < 0.5, "A1 peak {bp} dBFS, expected −6.02");
+    assert!((br - -9.03).abs() < 0.5, "A1 rms {br} dBFS, expected −9.03");
+    let [b1, _] = m.bus_level(BusId::B1, 400);
+    assert!(b1 < -60.0, "System is not routed to B1, but B1 meters {b1} dBFS");
+    m.stop();
+}
+
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn mixer_strip_gain_moves_the_meter_by_the_requested_db() {
+    let mut m = MixerRig::new();
+    m.play_into_system();
+    let before = m.strip_level(SYSTEM, 500)[0];
+    m.send(EngineCommand::SetGain { target: Target::Strip { strip: SYSTEM }, db: -12.0 });
+    m.pump(200);
+    let after = m.strip_level(SYSTEM, 500)[0];
+    assert!(((before - after) - 12.0).abs() < 0.5, "asked −12 dB, moved {:.2} dB", before - after);
+    m.stop();
+}
+
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn mixer_mute_and_route_silence_the_bus() {
+    let mut m = MixerRig::new();
+    m.play_into_system();
+    assert!(m.bus_level(BusId::A1, 400)[0] > -10.0, "no signal on A1 to begin with");
+
+    m.send(EngineCommand::SetMute { target: Target::Strip { strip: SYSTEM }, mute: true });
+    m.pump(200);
+    assert!(m.strip_level(SYSTEM, 400)[0] < -60.0, "muted strip still metering");
+    assert!(m.bus_level(BusId::A1, 400)[0] < -60.0, "muted strip still reaches A1");
+
+    m.send(EngineCommand::SetMute { target: Target::Strip { strip: SYSTEM }, mute: false });
+    m.send(EngineCommand::SetRoute { strip: SYSTEM, bus: BusId::A1, on: false });
+    m.send(EngineCommand::SetRoute { strip: SYSTEM, bus: BusId::B1, on: true });
+    m.pump(200);
+    assert!(m.bus_level(BusId::A1, 400)[0] < -60.0, "route off, but A1 still has signal");
+    let b1 = m.bus_level(BusId::B1, 400)[0];
+    assert!((b1 - -6.02).abs() < 0.5, "route on B1: {b1} dBFS, expected −6.02");
+
+    m.send(EngineCommand::SetMute { target: Target::Bus { bus: BusId::B1 }, mute: true });
+    m.pump(200);
+    assert!(m.bus_level(BusId::B1, 400)[0] < -60.0, "muted bus still metering");
+    m.stop();
+}
+
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn mixer_solo_silences_the_other_strips() {
+    let mut m = MixerRig::new();
+    m.play_into_system();
+    m.send(EngineCommand::SetSolo { strip: 3, solo: true }); // Chat
+    m.pump(200);
+    assert!(m.strip_level(SYSTEM, 400)[0] < -60.0, "System must fall silent while Chat is soloed");
+    m.send(EngineCommand::SetSolo { strip: 3, solo: false });
+    m.pump(200);
+    assert!(m.strip_level(SYSTEM, 400)[0] > -10.0, "unsolo must restore System");
+    m.stop();
+}
+
+// ---- single-node mixer: built-in LV2 chain (Phase 2) -------------------------
+
+use lm_protocol::{CompParams, EqBand, EqParams, GateParams};
+
+impl MixerRig {
+    /// The LV2 host loads in the background (~2 s), so DSP effects appear a
+    /// little after the graph. Poll until `ok` holds on the measured level.
+    fn wait_level(&mut self, what: &str, mut level: impl FnMut(&mut Self) -> f32, ok: impl Fn(f32) -> bool) -> f32 {
+        let mut last = f32::NAN;
+        for _ in 0..20 {
+            last = level(self);
+            if ok(last) {
+                return last;
+            }
+        }
+        panic!("{what}: condition never met, last level {last:.2} dBFS");
+    }
+}
+
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn mixer_gate_closes_and_opens() {
+    let mut m = MixerRig::new();
+    m.play_into_system();
+    let closed = GateParams { enabled: true, threshold_db: -1.0, attack_ms: 1.0, release_ms: 10.0, hold_ms: 0.0 };
+    m.send(EngineCommand::SetGateParams { strip: SYSTEM, params: closed });
+    // LSP's gate attenuates by its "gr" range (default −24 dB), it does not
+    // mute — the filter-chain engine never set "gr" either.
+    let shut = m.wait_level("gate above the signal", |m| m.strip_level(SYSTEM, 400)[0], |l| l < -20.0);
+    assert!((shut - (-6.02 - 24.0)).abs() < 1.0, "closed gate: {shut:.2} dBFS, expected −30");
+    m.send(EngineCommand::SetGateParams { strip: SYSTEM, params: GateParams { threshold_db: -60.0, ..closed } });
+    let open = m.wait_level("gate below the signal", |m| m.strip_level(SYSTEM, 400)[0], |l| l > -10.0);
+    assert!((open - -6.02).abs() < 0.5, "open gate must pass unchanged: {open:.2}");
+    m.stop();
+}
+
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn mixer_compressor_reduces_the_level() {
+    let mut m = MixerRig::new();
+    m.play_into_system();
+    let comp = CompParams { enabled: true, threshold_db: -30.0, ratio: 4.0, attack_ms: 1.0, release_ms: 50.0, makeup_db: 0.0 };
+    m.send(EngineCommand::SetCompParams { strip: SYSTEM, params: comp });
+    m.wait_level("compressor at −30 dB / 4:1", |m| m.strip_level(SYSTEM, 400)[0], |l| l < -15.0);
+    m.stop();
+}
+
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn mixer_eq_band_raises_the_level() {
+    let mut m = MixerRig::new();
+    m.play_into_system();
+    let mut eq = EqParams::default();
+    eq.enabled = true;
+    eq.bands[0] = EqBand { kind: lm_protocol::EqBandKind::Peak, freq_hz: 1000.0, gain_db: 6.0, q: 1.0 };
+    // The rig's tone is 1 kHz: a +6 dB bell there lifts −6 dBFS to about 0.
+    m.send(EngineCommand::SetEqParams { strip: SYSTEM, params: eq });
+    let l = m.wait_level("+6 dB EQ band at 1 kHz", |m| m.strip_level(SYSTEM, 400)[0], |l| l > -3.0);
+    assert!((l - -0.02).abs() < 1.0, "expected ≈0 dBFS, got {l:.2}");
+    m.stop();
+}
+
+/// The bus limiter runs post-fader and holds the ceiling exactly (alr/boost
+/// pinned off): a −6 dBFS tone under a −12 dB ceiling leaves A1 at −12.
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn mixer_limiter_holds_the_bus_ceiling() {
+    let mut m = MixerRig::new();
+    m.play_into_system();
+    let lim = lm_protocol::LimiterParams { enabled: true, threshold_db: -12.0, release_ms: 50.0 };
+    m.send(EngineCommand::SetLimiterParams { bus: BusId::A1, params: lim });
+    let l = m.wait_level("A1 limiter at −12 dB", |m| m.bus_level(BusId::A1, 400)[0], |l| l < -10.0);
+    assert!((l - -12.0).abs() < 0.5, "ceiling −12 dB, A1 peak {l:.2}");
+    assert!((m.strip_level(SYSTEM, 400)[0] - -6.02).abs() < 0.5, "the limiter must not touch the strip");
+    m.stop();
+}
+
+/// "+" / remove in the UI: a new virtual strip gets its own sink, its audio
+/// reaches A1 (default route); removing it takes the sink away while the
+/// other strips keep working. A new hardware strip starts without a device.
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn mixer_strips_can_be_added_and_removed() {
+    let mut m = MixerRig::new();
+    let before = m.state.clone().expect("initial state");
+    assert!(before.can_edit_strips, "single-node engine must allow editing strips");
+    let n_before = before.strips.len();
+
+    m.send(EngineCommand::AddStrip { kind: StripKind::Virtual });
+    m.pump(1500);
+    let st = m.state.clone().unwrap();
+    assert_eq!(st.strips.len(), n_before + 1);
+    let new = st.strips.last().unwrap().clone();
+    assert_eq!(new.kind, StripKind::Virtual);
+    assert!(engine_nodes(&m.rig).contains(&new.node_base()), "no sink {} after AddStrip", new.node_base());
+
+    m.rig.tone("lm.test.tone", 1000.0, 0.5);
+    m.rig.settle(200);
+    m.rig.route("lm.test.tone", &new.node_base(), true);
+    let a1 = m.wait_level("tone into the added strip on A1", |m| m.bus_level(BusId::A1, 400)[0], |l| (l + 6.02).abs() < 0.5);
+    assert!((a1 + 6.02).abs() < 0.5, "added strip on A1: {a1:.2}");
+    m.rig.route("lm.test.tone", &new.node_base(), false);
+
+    m.send(EngineCommand::RemoveStrip { strip: new.id });
+    m.pump(1500);
+    let st = m.state.clone().unwrap();
+    assert_eq!(st.strips.len(), n_before);
+    assert!(!st.strips.iter().any(|s| s.id == new.id));
+    assert!(!engine_nodes(&m.rig).contains(&new.node_base()), "sink {} survived RemoveStrip", new.node_base());
+
+    // The remaining strips still work after the engine node was rebuilt twice.
+    m.rig.route("lm.test.tone", "lm.strip.1", true);
+    let a1 = m.wait_level("System strip after remove", |m| m.bus_level(BusId::A1, 400)[0], |l| (l + 6.02).abs() < 0.5);
+    assert!((a1 + 6.02).abs() < 0.5, "System on A1 after remove: {a1:.2}");
+
+    m.send(EngineCommand::AddStrip { kind: StripKind::Hardware });
+    m.pump(800);
+    let hw = m.state.clone().unwrap().strips.last().unwrap().clone();
+    assert_eq!((hw.kind, hw.hw_key.as_deref()), (StripKind::Hardware, None));
+    m.stop();
+    assert!(engine_nodes(&m.rig).is_empty(), "lm.* nodes left after exit: {:?}", engine_nodes(&m.rig));
+}
+
+/// Double-click rename: an idle virtual strip's system device takes the new
+/// name at once and still carries audio; a device an app is playing into
+/// keeps its old system name (recreating it would drop the stream) while the
+/// strip label changes anyway.
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn mixer_rename_updates_idle_device_and_spares_busy_one() {
+    let mut m = MixerRig::new();
+    m.send(EngineCommand::SetStripLabel { strip: 2, label: "  Spiele ".into() });
+    m.pump(1200);
+    let st = m.state.clone().unwrap();
+    assert_eq!(st.strips.iter().find(|s| s.id == 2).unwrap().label, "Spiele");
+    assert_eq!(m.rig.node_description("lm.strip.2").as_deref(), Some("LM Spiele"));
+
+    m.rig.tone("lm.test.tone", 1000.0, 0.5);
+    m.rig.settle(200);
+    m.rig.route("lm.test.tone", "lm.strip.2", true);
+    let a1 = m.wait_level("renamed strip on A1", |m| m.bus_level(BusId::A1, 400)[0], |l| (l + 6.02).abs() < 0.5);
+    assert!((a1 + 6.02).abs() < 0.5, "renamed strip on A1: {a1:.2}");
+
+    // Busy: tone still linked into lm.strip.2.
+    m.send(EngineCommand::SetStripLabel { strip: 2, label: "Musik".into() });
+    m.pump(1200);
+    let st = m.state.clone().unwrap();
+    assert_eq!(st.strips.iter().find(|s| s.id == 2).unwrap().label, "Musik");
+    assert_eq!(m.rig.node_description("lm.strip.2").as_deref(), Some("LM Spiele"), "busy device must not be recreated");
+    let a1 = m.bus_level(BusId::A1, 600)[0];
+    assert!((a1 + 6.02).abs() < 0.5, "stream interrupted by rename: {a1:.2}");
+    m.stop();
+}
+
+/// Output sync: a strip on A1 and A2 with sync on, A1 with +300 ms extra
+/// delay (the test sinks report no latency; in real life the automatic part
+/// comes from a slow Bluetooth sink). A1 must start ~300 ms after A2 — at the
+/// same level — and without sync both start together.
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn mixer_sync_delays_the_faster_bus() {
+    fn onset(frames: &[lm_protocol::MeterFrame], idx: usize) -> Option<usize> {
+        frames.iter().position(|f| f.buses[idx][0] > -20.0)
+    }
+    let mut m = MixerRig::new();
+    m.send(EngineCommand::SetRoute { strip: 1, bus: BusId::A2, on: true });
+    m.send(EngineCommand::SetStripSync { strip: 1, on: true });
+    m.send(EngineCommand::SetBusExtraDelay { bus: BusId::A1, ms: 300.0 });
+    m.pump(1000);
+    let st = m.state.clone().unwrap();
+    assert!(st.strips[0].sync);
+    assert_eq!(st.buses.iter().find(|b| b.id == BusId::A1).unwrap().extra_delay_ms, 300.0);
+    // The state shows what the DSP really applies (read back from the RT controls).
+    let shown = &st.strips[0].sync_delay_ms;
+    assert!((shown.get(&BusId::A1).copied().unwrap_or(0.0) - 300.0).abs() < 1.0, "shown delays {shown:?}");
+    assert!(!shown.contains_key(&BusId::A2), "slowest bus is not delayed: {shown:?}");
+    let a1 = m.bus_order.iter().position(|b| *b == BusId::A1).unwrap();
+    let a2 = m.bus_order.iter().position(|b| *b == BusId::A2).unwrap();
+
+    m.rig.tone("lm.test.tone", 1000.0, 0.5);
+    m.rig.settle(200);
+    m.rig.route("lm.test.tone", "lm.strip.1", true);
+    let frames = m.pump(1500);
+    let (t1, t2) = (onset(&frames, a1).expect("A1 never sounded"), onset(&frames, a2).expect("A2 never sounded"));
+    let lag_ms = (t1 as f32 - t2 as f32) * 1000.0 / 30.0;
+    assert!((lag_ms - 300.0).abs() < 100.0, "A1 lags A2 by {lag_ms:.0} ms (frames {t1} vs {t2}), want ~300");
+    let lvl = MixerRig::level(&frames[t1 + 3..], |f| f.buses[a1]);
+    assert!((lvl[0] + 6.02).abs() < 0.5, "delayed A1 level {:.2}", lvl[0]);
+
+    // Sync off: both buses again start together.
+    m.rig.route("lm.test.tone", "lm.strip.1", false);
+    m.send(EngineCommand::SetStripSync { strip: 1, on: false });
+    m.pump(1000);
+    m.rig.route("lm.test.tone", "lm.strip.1", true);
+    let frames = m.pump(1000);
+    let (t1, t2) = (onset(&frames, a1).unwrap(), onset(&frames, a2).unwrap());
+    assert!(t1.abs_diff(t2) <= 1, "without sync A1/A2 differ by {} frames", t1.abs_diff(t2));
+    m.stop();
+}
+

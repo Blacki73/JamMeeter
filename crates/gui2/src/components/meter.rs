@@ -1,9 +1,11 @@
 
 use iced::keyboard::{self, key};
 use iced::mouse;
-use iced::widget::canvas::{self, Canvas, Frame, Geometry, Path, Stroke};
+use iced::widget::canvas::{self, Canvas, Frame, Geometry, Path};
 use iced::widget::container;
 use iced::{Color, Element, Length, Point, Rectangle, Renderer, Size, Theme};
+
+use crate::utils::db::{db_to_pos, pos_to_db};
 
 const METER_WIDTH: f32 = 10.0;
 const CLIP_HEIGHT: f32 = 4.0;
@@ -20,6 +22,16 @@ const CLIP: Color = Color::from_rgb(1.0, 0.18, 0.263);
 const EMPTY: Color = Color::from_rgba(1.0, 1.0, 1.0, 0.03);
 const TICK: Color = Color::from_rgba(1.0, 1.0, 1.0, 0.06);
 const NO_CLIP: Color = Color::from_rgba(1.0, 1.0, 1.0, 0.05);
+
+/// Deckkraft des Bereichs zwischen RMS und Peak (BUG-005).
+const PEAK_FILL_ALPHA: f32 = 0.35;
+
+/// Pegelzonen (von dB, bis dB, Farbe) – gleiche Grenzen wie `zone_color`.
+const ZONES: [(f32, f32, Color); 3] = [
+    (-60.0, -18.0, GREEN),
+    (-18.0, -6.0, AMBER),
+    (-6.0, 0.0, RED),
+];
 
 /// Momentaufnahme der Messwerte eines Stereo-Meters.
 ///
@@ -174,10 +186,13 @@ fn clamp_db(db: f32) -> f32 {
     }
 }
 
-fn y_for(db: f32, bar_top: f32, bar_height: f32) -> f32 {
-    let normalized = (clamp_db(db) - BAR_MIN_DB) / -BAR_MIN_DB;
-
-    bar_top + (1.0 - normalized) * bar_height
+/// y-Position eines Pegels. Nutzt denselben Maßstab wie die Fader-Skala
+/// (`scale.rs`: `(1 - db_to_pos(db)) * height` über die volle Höhe), damit das
+/// Meter an der danebenstehenden Skala abgelesen werden kann (BUG-005):
+/// 0 dBFS liegt auf der 0-Marke, der Bereich darüber (Fader-Reserve bis +12 dB)
+/// bleibt leer. Der Clip-Streifen oben liegt in diesem leeren Bereich.
+fn y_for(db: f32, height: f32) -> f32 {
+    (1.0 - db_to_pos(clamp_db(db))) * height
 }
 
 fn draw_meter(
@@ -196,17 +211,18 @@ fn draw_meter(
     );
     frame.fill(&background, TROUGH);
 
+    // Unterhalb dieser Linie wird gezeichnet; der Clip-Streifen liegt darüber.
+    // Pegel bis 0 dBFS liegen auf der Skala weit unterhalb davon.
     let bar_top = CLIP_HEIGHT + GAP;
-    let bar_height = (height - bar_top).max(0.0);
 
-    if bar_height <= 0.0 {
+    if height <= bar_top {
         draw_clip(frame, width, snapshot.clip);
         return;
     }
 
     // Pegelmarkierungen bei -6, -18 und -40 dB.
     for db in [-6.0, -18.0, -40.0] {
-        let y = y_for(db, bar_top, bar_height).round();
+        let y = y_for(db, height).round();
 
         let tick = Path::rectangle(
             Point::new(0.0, y),
@@ -226,12 +242,21 @@ fn draw_meter(
         if segmented {
             let mut y = height - 4.0;
 
-            while y >= bar_top {
-                let segment_db =
-                    -60.0 + (1.0 - (y + 3.0 - bar_top) / bar_height) * 60.0;
+            // Segmente nur bis 0 dBFS; darüber ist Fader-Reserve, kein Pegel.
+            let segments_top = y_for(0.0, height).max(bar_top);
+
+            while y >= segments_top {
+                // Pegel an der Segmentunterkante, gleicher Maßstab wie y_for.
+                let segment_db = pos_to_db(1.0 - (y + 3.0) / height);
 
                 let color = if rms >= segment_db {
                     zone_color(segment_db)
+                } else if peak >= segment_db {
+                    // BUG-005: Bereich zwischen RMS und Peak gedimmt füllen.
+                    Color {
+                        a: PEAK_FILL_ALPHA,
+                        ..zone_color(segment_db)
+                    }
                 } else {
                     EMPTY
                 };
@@ -245,38 +270,17 @@ fn draw_meter(
                 y -= 4.0;
             }
         } else {
+            // BUG-005: Peak-Bereich gedimmt hinter dem RMS-Balken, damit der
+            // Ausschlag bis zur Peak-Markierung reicht (im Original blieb
+            // zwischen RMS und Peak eine schwarze Lücke).
+            fill_zones(frame, x, peak, height, PEAK_FILL_ALPHA);
+
             // Gefüllte RMS-Anzeige mit drei Pegelzonen.
-            let zones: [(f32, f32, Color); 3] = [
-                (-60.0, -18.0, GREEN),
-                (-18.0, -6.0, AMBER),
-                (-6.0, 0.0, RED),
-            ];
-
-            for (low, high, color) in zones {
-                let top = high.min(rms);
-
-                if top > low {
-                    let y_top = y_for(top, bar_top, bar_height);
-                    let y_bottom = y_for(low, bar_top, bar_height);
-
-                    let zone = Path::rectangle(
-                        Point::new(x, y_top),
-                        Size::new(4.0, (y_bottom - y_top).max(0.0)),
-                    );
-
-                    frame.fill(
-                        &zone,
-                        Color {
-                            a: 0.9,
-                            ..color
-                        },
-                    );
-                }
-            }
+            fill_zones(frame, x, rms, height, 0.9);
 
             // Peak-Markierung.
             if peak > BAR_MIN_DB {
-                let y = y_for(peak, bar_top, bar_height).round() - 1.0;
+                let y = y_for(peak, height).round() - 1.0;
 
                 let marker = Path::rectangle(
                     Point::new(x, y),
@@ -289,7 +293,7 @@ fn draw_meter(
 
         // Peak-Hold bleibt unabhängig von der RMS-Anzeige sichtbar.
         if hold.is_finite() && hold > -59.0 {
-            let y = y_for(hold, bar_top, bar_height).round();
+            let y = y_for(hold, height).round();
 
             let marker = Path::rectangle(
                 Point::new(x, y),
@@ -303,6 +307,31 @@ fn draw_meter(
     draw_clip(frame, width, snapshot.clip);
 }
 
+/// Füllt den Balken eines Kanals von -60 dB bis `level` in den Zonenfarben.
+fn fill_zones(
+    frame: &mut Frame,
+    x: f32,
+    level: f32,
+    height: f32,
+    alpha: f32,
+) {
+    for (low, high, color) in ZONES {
+        let top = high.min(level);
+
+        if top > low {
+            let y_top = y_for(top, height);
+            let y_bottom = y_for(low, height);
+
+            let zone = Path::rectangle(
+                Point::new(x, y_top),
+                Size::new(4.0, (y_bottom - y_top).max(0.0)),
+            );
+
+            frame.fill(&zone, Color { a: alpha, ..color });
+        }
+    }
+}
+
 fn draw_clip(frame: &mut Frame, width: f32, clipped: bool) {
     let indicator = Path::rectangle(
         Point::ORIGIN,
@@ -313,4 +342,38 @@ fn draw_clip(frame: &mut Frame, width: f32, clipped: bool) {
         &indicator,
         if clipped { CLIP } else { NO_CLIP },
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Meter und Fader-Skala (scale.rs) müssen denselben Maßstab haben,
+    /// sonst liest man das Meter an der falschen Marke ab (BUG-005).
+    #[test]
+    fn meter_marks_line_up_with_the_fader_scale() {
+        let height = 600.0;
+        for db in [0.0_f32, -6.0, -12.0, -20.0, -30.0, -40.0, -60.0] {
+            let scale_y = (1.0 - db_to_pos(db)) * height;
+            assert!((y_for(db, height) - scale_y).abs() < 1e-3, "{db} dB");
+        }
+    }
+
+    /// Mehr als 0 dBFS gibt es nicht: das Meter endet auf der 0-Marke,
+    /// der +12-dB-Bereich der Fader-Skala bleibt leer.
+    #[test]
+    fn meter_tops_out_at_the_zero_mark() {
+        let height = 600.0;
+        assert_eq!(y_for(6.0, height), y_for(0.0, height));
+        assert!(y_for(0.0, height) > CLIP_HEIGHT + GAP, "0 dBFS must sit below the clip strip");
+    }
+
+    #[test]
+    fn segment_level_inverts_the_meter_mapping() {
+        let height = 600.0;
+        for db in [-3.0_f32, -18.0, -45.0] {
+            let y = y_for(db, height);
+            assert!((pos_to_db(1.0 - y / height) - db).abs() < 0.01, "{db} dB");
+        }
+    }
 }

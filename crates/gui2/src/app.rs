@@ -1,52 +1,87 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use iced::widget::{column, container, text};
+use iced::keyboard::{key, Key};
+use iced::widget::{column, container, scrollable, stack};
 use iced::window::Id;
-use iced::{Element, Length, Subscription, Task, Theme};
+use iced::{Alignment, Color, Element, Length, Size, Subscription, Task, Theme};
 
-use crate::components::audio_settings::{
-    self, AudioEnv, AudioServicesStatus, AudioSettings, OutputDraft,
+use lm_protocol::{
+    BusId, BusState as ProtoBus, CompParams, DeviceInfo, EngineCommand, EngineEvent, GateParams,
+    StripKind,
+    StripState as ProtoStrip, Target,
 };
-use crate::components::bus_strip::{self, BusStripMessage};
-use crate::components::color_pad::{self, ColorPadState};
-use crate::components::dynpanel;
-use crate::components::eqpanel;
-use crate::components::input_strip::{self, InputStripMessage};
+
+use crate::components::audio_settings::{self, AudioEnv, AudioServicesStatus, AudioSettings};
+use crate::components::bus_strip::BusStripMessage;
+use crate::components::color_pad::ColorPadState;
+use crate::components::dynpanel::{self, DynPanelMsg};
+use crate::components::eqpanel::{self, band_defaults, EqPanelMsg};
+use crate::components::input_strip::InputStripMessage;
 use crate::components::knob::{KnobId, KnobMessage};
 use crate::components::meter::{self, MeterSnapshot};
+use crate::components::resize_frame;
 use crate::components::strip_header::StripHeaderMessage;
 use crate::components::strip_rack::{self, RackMessage};
 use crate::components::top_bar::{self, TopBarMessage, TopBarState};
 use crate::components::window_controls::WindowControlMessage;
-use crate::state::meters::{MeterFrame, MeterKey, MeterManager};
+use crate::engine;
+use crate::services::audio_settings as audio_service;
 use crate::state::mixer::{BusState, Compressor, Device, Eq, Gate, Limiter, Route, Strip};
+use crate::state::meters::{MeterFrame, MeterKey, MeterManager};
+use crate::theme;
 
-/// Rauschuntergrenze für simulierte Meterwerte.
-const SILENT_DB: f32 = -90.0;
+/// X-Achse des Farb-Pads: Low/High-Tilt mit je 10 dB Ausschlag.
+const TILT_DB: f32 = 10.0;
+/// Y-Achse positiv: Präsenz mit 10 dB Ausschlag.
+const PRESENCE_DB: f32 = 10.0;
+/// Y-Achse negativ: Muddiness mit 5 dB Ausschlag.
+const MUD_DB: f32 = 5.0;
 
 /// Das geöffnete Panel unterhalb des Rack.
 #[derive(Debug, Clone)]
 pub enum Panel {
     Eq(String),
     Dyn(String),
+    /// Audio-Settings-Dialog (Zahnrad in der Top-Bar).
+    Settings,
 }
 
 #[derive(Debug, Clone)]
 pub enum Message {
     TopBar(TopBarMessage),
     Rack(RackMessage),
-    Settings(audio_settings::Message),
+    EqPanel(EqPanelMsg),
+    DynPanel(DynPanelMsg),
+    AudioSettings(audio_settings::Message),
+    /// Ergebnis von `pw-metadata -n settings`.
+    AudioEnvLoaded(Result<AudioEnv, String>),
+    AudioServicesLoaded(AudioServicesStatus),
+    /// Ergebnis von Apply/Follow PipeWire bzw. Speichern; Ok = Statusmeldung.
+    AudioApplied(Result<String, String>),
+    Escape,
+    Engine(EngineEvent),
     Tick(Instant),
     WindowId(Option<Id>),
+    /// Debug: Fenster-Events (Skala, Größe) protokollieren.
+    WindowEvent(iced::window::Event),
+    /// Druck auf eine Kante/Ecke des Resize-Rahmens (BUG-008).
+    ResizeWindow(iced::window::Direction),
 }
 
 pub struct App {
     pub top_bar: TopBarState,
 
-    pub strips: Vec<Strip>,
-    pub buses: Vec<BusState>,
-    pub devices: Vec<Device>,
+    /// Source-of-Truth: der Zustand der Engine (lm-protocol-Typen).
+    pub strips: Vec<ProtoStrip>,
+    pub buses: Vec<ProtoBus>,
+    pub devices: Vec<DeviceInfo>,
+
+    /// View-Structs für die Komponenten; werden bei jedem Engine-State neu gebaut,
+    /// damit das `view` auf App-Felder leihen kann.
+    pub view_strips: Vec<Strip>,
+    pub view_buses: Vec<BusState>,
+    pub view_devices: Vec<Device>,
 
     /// Reihenfolge der Busse für das Routing-Raster.
     pub bus_ids: Vec<String>,
@@ -59,19 +94,41 @@ pub struct App {
 
     pub meters: MeterManager,
 
-    pub settings: AudioSettings,
-    pub audio_env: AudioEnv,
-    pub settings_open: bool,
+    /// Ausgewähltes Band im EQ-Panel.
+    pub eq_selected: usize,
 
     pub panel: Option<Panel>,
 
+    /// Zustand des Audio-Settings-Dialogs.
+    pub audio_settings: AudioSettings,
+
     pub window_id: Option<Id>,
-    pub start: Instant,
+
+    /// Zuletzt an das Fenster geschickte Zielgröße (BUG-009): nur bei echter
+    /// Änderung der Strip-/Bus-Anzahl neu setzen, nicht bei jedem Engine-State.
+    pub window_target: Option<Size>,
+
+    /// Aktuelle Fenstergröße laut letztem `Resized`-Event (vom Nutzer gezogen).
+    pub window_size: Option<Size>,
+
+    /// Engine erlaubt Kanäle hinzuzufügen/zu entfernen (nur neue Engine).
+    pub can_edit_strips: bool,
+
+    /// Kanal, dessen „×“ einmal geklickt wurde; der zweite Klick entfernt ihn.
+    pub remove_armed: Option<String>,
+
+    /// Kanal im Umbenennen (Doppelklick auf den Namen) und der Eingabetext.
+    pub renaming: Option<(String, String)>,
+
+    /// Latenz-Korrekturfeld in Bearbeitung: Bus-ID und Eingabetext.
+    pub latency_edit: Option<(String, String)>,
 }
 
+/// Größe, mit der main.rs das Fenster öffnet (aus dem gespeicherten Profil).
+pub static STARTUP_WINDOW: std::sync::OnceLock<Size> = std::sync::OnceLock::new();
+
 impl App {
-    /// Demo-Daten für die lauffähige Phase-1-Version.
-    /// Später ersetzt durch den echten Zustand aus lm-engine / lm-protocol.
+    /// Demo-Daten nur für die Startfenstergröße; echte Daten kommen von der Engine.
     pub fn demo_data() -> (Vec<Strip>, Vec<BusState>, Vec<Device>) {
         let devices = vec![
             Device {
@@ -125,6 +182,8 @@ impl App {
                 ],
                 mute: false,
                 solo: false,
+                sync: false,
+                sync_delays: Vec::new(),
             },
             Strip {
                 id: "2".to_string(),
@@ -154,6 +213,8 @@ impl App {
                 ],
                 mute: false,
                 solo: false,
+                sync: false,
+                sync_delays: Vec::new(),
             },
             Strip {
                 id: "3".to_string(),
@@ -183,6 +244,8 @@ impl App {
                 ],
                 mute: false,
                 solo: false,
+                sync: false,
+                sync_delays: Vec::new(),
             },
         ];
 
@@ -199,6 +262,8 @@ impl App {
                     enabled: true,
                 },
                 mute: false,
+                extra_delay_ms: 0.0,
+                device_latency_ms: None,
             },
             BusState {
                 id: "A2".to_string(),
@@ -212,6 +277,8 @@ impl App {
                     enabled: true,
                 },
                 mute: false,
+                extra_delay_ms: 0.0,
+                device_latency_ms: None,
             },
             BusState {
                 id: "B1".to_string(),
@@ -225,6 +292,8 @@ impl App {
                     enabled: false,
                 },
                 mute: false,
+                extra_delay_ms: 0.0,
+                device_latency_ms: None,
             },
             BusState {
                 id: "B2".to_string(),
@@ -238,6 +307,8 @@ impl App {
                     enabled: false,
                 },
                 mute: false,
+                extra_delay_ms: 0.0,
+                device_latency_ms: None,
             },
         ];
 
@@ -245,167 +316,399 @@ impl App {
     }
 
     pub fn init() -> (Self, Task<Message>) {
-        let (strips, buses, devices) = Self::demo_data();
+        engine::start();
+        engine::send(EngineCommand::SetMetersEnabled { on: true });
 
-        let bus_ids = buses.iter().map(|bus| bus.id.clone()).collect::<Vec<_>>();
-
-        let pads = strips
-            .iter()
-            .map(|strip| (strip.id.clone(), ColorPadState { x: 0.0, y: 0.0 }))
-            .collect::<HashMap<_, _>>();
-
-        let audio_env = AudioEnv {
-            sample_rate: Some(48000),
-            quantum: Some(1024),
-            allowed_rates: vec![44100, 48000, 88200, 96000],
-            default_rate: Some(48000),
-            force_rate: 0,
-            force_quantum: 0,
-            apply_on_startup: false,
-            settings_available: true,
-            output_settings: Vec::new(),
-            device_count: devices.len(),
-        };
-
-        let app = Self {
+        let mut app = Self {
             top_bar: TopBarState::default(),
-            strips,
-            buses,
-            devices,
-            bus_ids,
+            strips: Vec::new(),
+            buses: Vec::new(),
+            devices: Vec::new(),
+            view_strips: Vec::new(),
+            view_buses: Vec::new(),
+            view_devices: Vec::new(),
+            bus_ids: all_bus_ids(),
             snapshots: HashMap::new(),
-            pads,
+            pads: HashMap::new(),
             meters: MeterManager::new(),
-            settings: AudioSettings::default(),
-            audio_env,
-            settings_open: false,
+            eq_selected: 0,
             panel: None,
+            audio_settings: AudioSettings::default(),
             window_id: None,
-            start: Instant::now(),
+            // Das Fenster öffnet bereits in dieser Größe (main.rs); stimmt der
+            // erste Engine-State damit überein, folgt kein Resize (BUG-017).
+            window_target: STARTUP_WINDOW.get().copied(),
+            window_size: None,
+            can_edit_strips: false,
+            remove_armed: None,
+            renaming: None,
+            latency_edit: None,
         };
+        app.top_bar.autostart = autostart_path().exists();
 
         (app, iced::window::oldest().map(Message::WindowId))
     }
 
-    /// 30-Hz-Metronom für die Meter-Ballistik.
+    /// 33-ms-Takt für die Meter-Ballistik plus Engine-Events.
     pub fn subscription(&self) -> Subscription<Message> {
-        iced::time::every(Duration::from_millis(33)).map(Message::Tick)
+        Subscription::batch(vec![
+            iced::time::every(Duration::from_millis(33)).map(Message::Tick),
+            iced::window::events().map(|(_id, event)| Message::WindowEvent(event)),
+            Subscription::run(engine_stream)
+                .filter_map(|event: Result<EngineEvent, tokio_stream::wrappers::errors::BroadcastStreamRecvError>| event.ok())
+                .map(Message::Engine),
+            iced::event::listen_with(|event, _id, _mods| {
+                if let iced::event::Event::Keyboard(iced::keyboard::Event::KeyPressed {
+                    key,
+                    ..
+                }) = event
+                {
+                    if key == Key::Named(key::Named::Escape) {
+                        return Some(Message::Escape);
+                    }
+                }
+                None
+            }),
+        ])
     }
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
         match message {
             Message::TopBar(message) => self.update_top_bar(message),
 
-            Message::Rack(message) => {
-                match message {
-                    RackMessage::InputStrip(message) => self.update_input(message),
-                    RackMessage::BusStrip(message) => self.update_bus(message),
+            Message::Rack(RackMessage::InputStrip(InputStripMessage::Header(strip_id, StripHeaderMessage::RenameStart))) => {
+                let Some(current) = self.strips.iter().find(|s| s.id.to_string() == strip_id).map(|s| s.label.clone()) else {
+                    return Task::none();
+                };
+                self.remove_armed = None;
+                self.renaming = Some((strip_id, current));
+                self.rebuild_view_data();
+                let id = crate::components::strip_header::RENAME_INPUT_ID;
+                Task::batch([iced::widget::operation::focus(id), iced::widget::operation::select_all(id)])
+            }
+
+            Message::Rack(RackMessage::InputStrip(InputStripMessage::Header(_, StripHeaderMessage::RenameInput(value)))) => {
+                if let Some((_, text)) = self.renaming.as_mut() {
+                    *text = value;
                 }
                 Task::none()
             }
 
-            Message::Settings(message) => {
-                self.update_settings(message);
+            Message::Rack(RackMessage::InputStrip(InputStripMessage::Header(_, StripHeaderMessage::RenameSubmit))) => {
+                if let Some((strip_id, label)) = self.renaming.take() {
+                    let label = label.trim().to_owned();
+                    if let Some(strip) = self.strips.iter_mut().find(|s| s.id.to_string() == strip_id) {
+                        if !label.is_empty() && strip.label != label {
+                            strip.label = label.clone();
+                            engine::send(EngineCommand::SetStripLabel { strip: strip.id, label });
+                        }
+                    }
+                    self.rebuild_view_data();
+                }
                 Task::none()
             }
 
+            Message::Rack(message) => {
+                match message {
+                    RackMessage::InputStrip(message) => self.update_input(message),
+                    RackMessage::BusStrip(message) => self.update_bus(message),
+                    RackMessage::AddStrip(kind) => {
+                        self.remove_armed = None;
+                        let kind = if kind == "hardware" { StripKind::Hardware } else { StripKind::Virtual };
+                        engine::send(EngineCommand::AddStrip { kind });
+                    }
+                }
+                // Optimistische UI: lokal geänderte Werte sofort ins View-Data
+                // übernehmen; die Engine sendet für Gain/Parameter keinen State.
+                self.rebuild_view_data();
+                Task::none()
+            }
+
+            // Die Panels ändern dieselben Strip-Daten wie der Rack (EQ/Gate/Comp
+            // an/aus, Schwellen). Ohne Neuaufbau zeigen die Strips veraltete
+            // Werte, weil die Engine für Parameter keinen State sendet (BUG-013).
+            Message::EqPanel(message) => {
+                let task = self.update_eq_panel(message);
+                self.rebuild_view_data();
+                task
+            }
+
+            Message::DynPanel(message) => {
+                let task = self.update_dyn_panel(message);
+                self.rebuild_view_data();
+                task
+            }
+
+            Message::AudioSettings(message) => self.update_audio_settings(message),
+
+            Message::AudioEnvLoaded(result) => {
+                match result {
+                    Ok(env) => {
+                        self.audio_settings.error = None;
+                        self.audio_settings.sync_from_state(env);
+                    }
+                    Err(error) => {
+                        self.audio_settings.env = None;
+                        self.audio_settings.error = Some(error);
+                    }
+                }
+                Task::none()
+            }
+
+            Message::AudioServicesLoaded(status) => {
+                self.audio_settings.services = Some(status);
+                Task::none()
+            }
+
+            Message::AudioApplied(result) => {
+                self.audio_settings.busy = false;
+                match result {
+                    Ok(status) => {
+                        self.audio_settings.editing = false;
+                        self.audio_settings.error = None;
+                        self.audio_settings.status = Some(status);
+                    }
+                    Err(error) => {
+                        self.audio_settings.status = None;
+                        self.audio_settings.error = Some(error);
+                    }
+                }
+                // Wirksame Werte neu lesen (bestätigt bzw. korrigiert den Entwurf).
+                load_audio_env()
+            }
+
+            Message::Escape => {
+                if self.renaming.take().is_some()
+                    || self.remove_armed.take().is_some()
+                    || self.latency_edit.take().is_some()
+                {
+                    self.rebuild_view_data();
+                    return Task::none();
+                }
+                self.panel = None;
+                Task::none()
+            }
+
+            Message::Engine(event) => {
+                match event {
+                    EngineEvent::State(state) => {
+                        self.strips = state.strips;
+                        self.buses = state.buses;
+                        self.devices = state.devices;
+                        self.top_bar.profile_name = state.profile_name;
+                        self.top_bar.take_default_output = state.take_default_output;
+                        self.can_edit_strips = state.can_edit_strips;
+                        if self
+                            .remove_armed
+                            .as_ref()
+                            .is_some_and(|id| !self.strips.iter().any(|s| &s.id.to_string() == id))
+                        {
+                            self.remove_armed = None;
+                        }
+                        if self
+                            .renaming
+                            .as_ref()
+                            .is_some_and(|(id, _)| !self.strips.iter().any(|s| &s.id.to_string() == id))
+                        {
+                            self.renaming = None;
+                        }
+
+                        self.rebuild_view_data();
+
+                        for strip in &self.strips {
+                            let key = strip.id.to_string();
+                            if !self.pads.contains_key(&key) {
+                                self.pads.insert(key, pad_from_eq(strip));
+                            }
+                        }
+
+                        self.rebuild_snapshots();
+                        self.resize_window()
+                    }
+
+                    EngineEvent::Meters(frame) => {
+                        self.ingest_engine_frame(&frame);
+                        Task::none()
+                    }
+                }
+            }
+
             Message::Tick(now) => {
-                self.tick(now);
+                self.meters.tick(now);
+                self.rebuild_snapshots();
                 Task::none()
             }
 
             Message::WindowId(id) => {
                 self.window_id = id;
+                // Kam der erste Engine-State vor der Fenster-ID, Größe jetzt
+                // anpassen (resize_window tut nichts, wenn sie schon passt).
+                if id.is_some() && !self.view_strips.is_empty() {
+                    self.resize_window()
+                } else {
+                    Task::none()
+                }
+            }
+
+            Message::WindowEvent(event) => {
+                match event {
+                    iced::window::Event::Rescaled(scale) => {
+                        tracing::info!("window scale factor = {scale}");
+                    }
+                    iced::window::Event::Resized(size) => {
+                        tracing::info!("window resized to {size:?}");
+                        self.window_size = Some(size);
+                    }
+                    _ => {}
+                }
                 Task::none()
             }
+
+            Message::ResizeWindow(direction) => match self.window_id {
+                Some(id) => iced::window::drag_resize::<Message>(id, direction),
+                None => Task::none(),
+            },
         }
     }
 
     pub fn theme(&self) -> Theme {
-        Theme::Dark
+        theme::mixer_theme()
     }
 
     pub fn view(&self) -> Element<'_, Message> {
         let top_bar = top_bar::view(&self.top_bar).map(Message::TopBar);
 
-        let main: Element<'_, Message> = if self.settings_open {
-            self.settings.view(&self.audio_env).map(Message::Settings)
-        } else {
-            let rack = strip_rack::view(
-                &self.strips,
-                &self.buses,
-                &self.devices,
-                &self.bus_ids,
-                &self.snapshots,
-                &self.pads,
-            )
-            .map(Message::Rack);
+        let rack = strip_rack::view(
+            &self.view_strips,
+            &self.view_buses,
+            &self.view_devices,
+            &self.bus_ids,
+            &self.snapshots,
+            &self.pads,
+            strip_rack::StripEdit {
+                enabled: self.can_edit_strips,
+                remove_armed: self.remove_armed.as_deref(),
+                renaming: self.renaming.as_ref().map(|(id, text)| (id.as_str(), text.as_str())),
+                latency_edit: self.latency_edit.as_ref().map(|(id, text)| (id.as_str(), text.as_str())),
+            },
+        )
+        .map(Message::Rack);
 
-            let panel: Element<'_, Message> = match &self.panel {
-                Some(Panel::Eq(strip_id)) => container(
-                    column![
-                        text(format!("Equalizer — strip {strip_id}")).size(14),
-                        eqpanel::view(),
-                    ]
-                    .spacing(8)
-                    .padding(12),
-                )
-                .width(Length::Fill)
-                .into(),
+        // Schmaler als der Inhalt: Rack horizontal scrollen statt abschneiden
+        // (BUG-008). Die Höhe folgt dem Fenster (Fader/Meter strecken sich).
+        let rack = scrollable(rack)
+            .direction(scrollable::Direction::Horizontal(
+                scrollable::Scrollbar::new().width(6).scroller_width(6),
+            ))
+            .width(Length::Fill)
+            .height(Length::Fill);
 
-                Some(Panel::Dyn(strip_id)) => container(
-                    column![
-                        text(format!("Dynamics — strip {strip_id}")).size(14),
-                        dynpanel::view(),
-                    ]
-                    .spacing(8)
-                    .padding(12),
-                )
-                .width(Length::Fill)
-                .into(),
+        // Ist das Fenster breiter als der Rack, bekommt die Fläche daneben
+        // dieselbe Farbe wie der Rack.
+        // Unten Platz lassen, damit die Scrollleiste über der unteren
+        // Resize-Zone liegt und nicht von ihr verdeckt wird.
+        let base: Element<'_, Message> = container(rack)
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .padding(iced::Padding {
+                bottom: resize_frame::EDGE + 1.0,
+                ..iced::Padding::ZERO
+            })
+            .style(|_theme: &Theme| container::Style {
+                background: Some(iced::Background::Color(strip_rack::RACK_BACKGROUND)),
+                ..container::Style::default()
+            })
+            .into();
 
-                None => container(
-                    text("EQ / DYN öffnet das passende Panel in dieser Zeile.")
-                        .size(11),
-                )
-                .width(Length::Fill)
-                .padding(12)
-                .into(),
-            };
-
-            column![rack, panel]
-                .width(Length::Fill)
-                .height(Length::Fill)
-                .into()
+        // Panel als Scrim-Overlay über dem Rack (wie das Original-Modal).
+        let overlay: Option<Element<'_, Message>> = match &self.panel {
+            Some(Panel::Eq(strip_id)) => {
+                let strip = self.strips.iter().find(|s| s.id.to_string() == *strip_id);
+                strip.map(|strip| {
+                    scrim(
+                        eqpanel::view(&strip.eq, &strip.label, self.eq_selected)
+                            .map(Message::EqPanel),
+                    )
+                })
+            }
+            Some(Panel::Dyn(strip_id)) => {
+                let strip = self.strips.iter().find(|s| s.id.to_string() == *strip_id);
+                strip.map(|strip| {
+                    scrim(
+                        dynpanel::view(&strip.comp, &strip.gate, &strip.label)
+                            .map(Message::DynPanel),
+                    )
+                })
+            }
+            Some(Panel::Settings) => {
+                let device_count = self
+                    .devices
+                    .iter()
+                    .filter(|d| matches!(d.media_class.as_str(), "Audio/Source" | "Audio/Sink"))
+                    .count();
+                Some(scrim(
+                    self.audio_settings
+                        .view(device_count)
+                        .map(Message::AudioSettings),
+                ))
+            }
+            None => None,
         };
 
-        container(
+        let main: Element<'_, Message> = match overlay {
+            Some(overlay) => stack![base, overlay]
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .into(),
+            None => base,
+        };
+
+
+
+        let window: Element<'_, Message> = container(
             column![top_bar, main]
                 .width(Length::Fill)
                 .height(Length::Fill),
         )
         .width(Length::Fill)
         .height(Length::Fill)
-        .into()
+        .into();
+
+        // Ohne Systemdekoration: eigener Rahmen zum Ziehen an Kanten/Ecken.
+        resize_frame::view(window, Message::ResizeWindow)
     }
 
     fn update_top_bar(&mut self, message: TopBarMessage) -> Task<Message> {
         match message {
             TopBarMessage::ProfilePressed => Task::none(),
 
+            TopBarMessage::DragStarted => match self.window_id {
+                Some(id) => iced::window::drag::<Message>(id),
+                None => Task::none(),
+            },
+
             TopBarMessage::ToggleDefaultOutput => {
                 self.top_bar.take_default_output = !self.top_bar.take_default_output;
+                engine::send(EngineCommand::SetDefaultOutput {
+                    on: self.top_bar.take_default_output,
+                });
                 Task::none()
             }
 
             TopBarMessage::ToggleAutostart => {
                 self.top_bar.autostart = !self.top_bar.autostart;
+                set_autostart(self.top_bar.autostart);
                 Task::none()
             }
 
             TopBarMessage::OpenSettings => {
-                self.settings_open = true;
-                Task::none()
+                // Im Svelte-Original ohne Funktion; hier öffnet das Zahnrad den
+                // Audio-Settings-Dialog (BUG-006).
+                self.panel = Some(Panel::Settings);
+                self.audio_settings.editing = false;
+                self.audio_settings.error = None;
+                self.audio_settings.status = None;
+                Task::batch([load_audio_env(), load_audio_services()])
             }
 
             TopBarMessage::Window(control) => {
@@ -416,9 +719,71 @@ impl App {
                     (Some(id), WindowControlMessage::ToggleMaximize) => {
                         iced::window::toggle_maximize::<Message>(id)
                     }
-                    (Some(id), WindowControlMessage::Close) => iced::window::close::<Message>(id),
+                    (Some(id), WindowControlMessage::Close) => {
+                        iced::window::close::<Message>(id)
+                    }
                     (None, _) => Task::none(),
                 }
+            }
+        }
+    }
+
+    fn update_audio_settings(&mut self, message: audio_settings::Message) -> Task<Message> {
+        use audio_settings::Message as M;
+        let s = &mut self.audio_settings;
+        match message {
+            M::Close => {
+                self.panel = None;
+                Task::none()
+            }
+            M::SetRate(choice) => {
+                s.rate = choice.value;
+                s.editing = true;
+                Task::none()
+            }
+            M::SetQuantum(choice) => {
+                s.quantum = choice.value;
+                s.editing = true;
+                Task::none()
+            }
+            M::SetApplyOnStartup(on) => {
+                // Sofort speichern, mit den aktuell *wirksamen* Overrides;
+                // ein offener Entwurf wird erst mit Apply gespeichert.
+                s.apply_on_startup = on;
+                let env = s.env.clone().unwrap_or_default();
+                let saved = audio_service::SavedSettings {
+                    apply_on_startup: on,
+                    force_rate: env.force_rate,
+                    force_quantum: env.force_quantum,
+                };
+                Task::perform(
+                    async move {
+                        audio_service::save(&saved).map(|()| {
+                            if on {
+                                "Overrides will be applied at startup.".to_string()
+                            } else {
+                                "Overrides will no longer be applied at startup.".to_string()
+                            }
+                        })
+                    },
+                    Message::AudioApplied,
+                )
+            }
+            M::Apply => {
+                s.busy = true;
+                apply_audio(s.rate, s.quantum, s.apply_on_startup)
+            }
+            M::FollowPipeWire => {
+                s.rate = audio_service::FOLLOW;
+                s.quantum = audio_service::FOLLOW;
+                s.busy = true;
+                apply_audio(audio_service::FOLLOW, audio_service::FOLLOW, s.apply_on_startup)
+            }
+            M::Refresh => {
+                s.editing = false;
+                s.error = None;
+                s.status = None;
+                Task::batch([load_audio_env(), load_audio_services()])
             }
         }
     }
@@ -430,19 +795,49 @@ impl App {
                 node_name,
             } => {
                 if let Some(strip) = self.strip_mut(&strip_id) {
-                    strip.hw_key = Some(node_name);
+                    strip.hw_key = Some(node_name.clone());
+                    engine::send(EngineCommand::SetStripDevice {
+                        strip: strip.id,
+                        hw_key: node_name,
+                    });
+                }
+            }
+
+            // Umbenennen wird in `update` behandelt (braucht Fokus-Tasks).
+            InputStripMessage::Header(
+                _,
+                StripHeaderMessage::RenameStart | StripHeaderMessage::RenameInput(_) | StripHeaderMessage::RenameSubmit,
+            ) => {}
+
+            InputStripMessage::Header(strip_id, StripHeaderMessage::RemoveClicked) => {
+                // Erster Klick fragt nach („entfernen?“), zweiter entfernt.
+                if self.remove_armed.as_deref() == Some(strip_id.as_str()) {
+                    self.remove_armed = None;
+                    if let Ok(strip) = strip_id.parse() {
+                        engine::send(EngineCommand::RemoveStrip { strip });
+                    }
+                } else {
+                    self.remove_armed = Some(strip_id);
                 }
             }
 
             InputStripMessage::Header(strip_id, StripHeaderMessage::DeviceChanged(node_name)) => {
                 if let Some(strip) = self.strip_mut(&strip_id) {
-                    strip.hw_key = Some(node_name);
+                    strip.hw_key = Some(node_name.clone());
+                    engine::send(EngineCommand::SetStripDevice {
+                        strip: strip.id,
+                        hw_key: node_name,
+                    });
                 }
             }
 
             InputStripMessage::GainChanged { strip_id, gain_db } => {
                 if let Some(strip) = self.strip_mut(&strip_id) {
                     strip.gain_db = gain_db;
+                    engine::send(EngineCommand::SetGain {
+                        target: Target::Strip { strip: strip.id },
+                        db: gain_db,
+                    });
                 }
             }
 
@@ -455,6 +850,10 @@ impl App {
             } => {
                 if let Some(strip) = self.strip_mut(&strip_id) {
                     strip.gate.threshold_db = threshold_db;
+                    engine::send(EngineCommand::SetGateParams {
+                        strip: strip.id,
+                        params: strip.gate,
+                    });
                 }
             }
 
@@ -464,6 +863,10 @@ impl App {
             } => {
                 if let Some(strip) = self.strip_mut(&strip_id) {
                     strip.gate.enabled = enabled;
+                    engine::send(EngineCommand::SetGateParams {
+                        strip: strip.id,
+                        params: strip.gate,
+                    });
                 }
             }
 
@@ -473,6 +876,10 @@ impl App {
             } => {
                 if let Some(strip) = self.strip_mut(&strip_id) {
                     strip.comp.threshold_db = threshold_db;
+                    engine::send(EngineCommand::SetCompParams {
+                        strip: strip.id,
+                        params: strip.comp,
+                    });
                 }
             }
 
@@ -482,6 +889,10 @@ impl App {
             } => {
                 if let Some(strip) = self.strip_mut(&strip_id) {
                     strip.comp.enabled = enabled;
+                    engine::send(EngineCommand::SetCompParams {
+                        strip: strip.id,
+                        params: strip.comp,
+                    });
                 }
             }
 
@@ -494,9 +905,22 @@ impl App {
             ) => {
                 if let Some(strip) = self.strip_mut(&strip_id) {
                     match id {
-                        KnobId::Gate => strip.gate.threshold_db = value,
-                        KnobId::Compressor => strip.comp.threshold_db = value,
+                        KnobId::Gate => {
+                            strip.gate.threshold_db = value;
+                            engine::send(EngineCommand::SetGateParams {
+                                strip: strip.id,
+                                params: strip.gate,
+                            });
+                        }
+                        KnobId::Compressor => {
+                            strip.comp.threshold_db = value;
+                            engine::send(EngineCommand::SetCompParams {
+                                strip: strip.id,
+                                params: strip.comp,
+                            });
+                        }
                         KnobId::Limiter => {}
+                        _ => {}
                     }
                 }
             }
@@ -510,14 +934,57 @@ impl App {
             ) => {
                 if let Some(strip) = self.strip_mut(&strip_id) {
                     match id {
-                        KnobId::Gate => strip.gate.enabled = enabled,
-                        KnobId::Compressor => strip.comp.enabled = enabled,
+                        KnobId::Gate => {
+                            strip.gate.enabled = enabled;
+                            engine::send(EngineCommand::SetGateParams {
+                                strip: strip.id,
+                                params: strip.gate,
+                            });
+                        }
+                        KnobId::Compressor => {
+                            strip.comp.enabled = enabled;
+                            engine::send(EngineCommand::SetCompParams {
+                                strip: strip.id,
+                                params: strip.comp,
+                            });
+                        }
                         KnobId::Limiter => {}
+                        _ => {}
                     }
                 }
             }
 
+            InputStripMessage::ToggleEq { strip_id } => {
+                if let Some(strip) = self.strip_mut(&strip_id) {
+                    strip.eq.enabled = !strip.eq.enabled;
+                    engine::send(EngineCommand::SetEqParams {
+                        strip: strip.id,
+                        params: strip.eq.clone(),
+                    });
+                }
+            }
+
+            InputStripMessage::ToggleDynamics { strip_id } => {
+                if let Some(strip) = self.strip_mut(&strip_id) {
+                    // Ist eines von beiden an, schaltet der Klick beide aus,
+                    // sonst beide ein – passend zur Button-Anzeige (an, wenn
+                    // Gate oder Kompressor aktiv ist).
+                    let on = !(strip.gate.enabled || strip.comp.enabled);
+                    strip.gate.enabled = on;
+                    strip.comp.enabled = on;
+                    engine::send(EngineCommand::SetGateParams {
+                        strip: strip.id,
+                        params: strip.gate,
+                    });
+                    engine::send(EngineCommand::SetCompParams {
+                        strip: strip.id,
+                        params: strip.comp,
+                    });
+                }
+            }
+
             InputStripMessage::OpenEq { strip_id } => {
+                self.eq_selected = 0;
                 self.panel = Some(Panel::Eq(strip_id));
             }
 
@@ -530,13 +997,13 @@ impl App {
                 bus_id,
                 enabled,
             } => {
-                if let Some(strip) = self.strip_mut(&strip_id) {
-                    if let Some(route) = strip.routes.iter_mut().find(|route| route.bus_id == bus_id) {
-                        route.enabled = enabled;
-                    } else {
-                        strip.routes.push(Route {
-                            bus_id,
-                            enabled,
+                if let Some(bus) = parse_bus(&bus_id) {
+                    if let Some(strip) = self.strip_mut(&strip_id) {
+                        strip.routes.insert(bus, enabled);
+                        engine::send(EngineCommand::SetRoute {
+                            strip: strip.id,
+                            bus,
+                            on: enabled,
                         });
                     }
                 }
@@ -548,6 +1015,17 @@ impl App {
             } => {
                 if let Some(strip) = self.strip_mut(&strip_id) {
                     strip.mute = muted;
+                    engine::send(EngineCommand::SetMute {
+                        target: Target::Strip { strip: strip.id },
+                        mute: muted,
+                    });
+                }
+            }
+
+            InputStripMessage::SyncChanged { strip_id, on } => {
+                if let Some(strip) = self.strip_mut(&strip_id) {
+                    strip.sync = on;
+                    engine::send(EngineCommand::SetStripSync { strip: strip.id, on });
                 }
             }
 
@@ -557,6 +1035,10 @@ impl App {
             } => {
                 if let Some(strip) = self.strip_mut(&strip_id) {
                     strip.solo = solo;
+                    engine::send(EngineCommand::SetSolo {
+                        strip: strip.id,
+                        solo,
+                    });
                 }
             }
 
@@ -565,11 +1047,34 @@ impl App {
                 x,
                 y,
             } => {
-                self.pads.insert(strip_id, ColorPadState { x, y });
+                let x = x.clamp(-1.0, 1.0);
+                let y = y.clamp(-1.0, 1.0);
+
+                if let Some(strip) = self.strip_mut(&strip_id) {
+                    // Farb-Pad schreibt die Bänder 4..7:
+                    // [4] Low-Tilt, [5] Mud, [6] Präsenz, [7] High-Tilt.
+                    if strip.eq.bands.len() >= 8 {
+                        strip.eq.bands[4].gain_db = round_db(-x * TILT_DB);
+                        strip.eq.bands[5].gain_db = round_db(-y * MUD_DB);
+                        strip.eq.bands[6].gain_db = round_db(y * PRESENCE_DB);
+                        strip.eq.bands[7].gain_db = round_db(x * TILT_DB);
+                        // Das Pad muss unabhängig vom EQ-Panel wirken, sonst bleibt
+                        // der Plugin-Bypass aktiv und die Bandänderungen sind stumm.
+                        strip.eq.enabled = true;
+                        engine::send(EngineCommand::SetEqParams {
+                            strip: strip.id,
+                            params: strip.eq.clone(),
+                        });
+                    }
+                }
+
+                self.pads
+                    .insert(strip_id, ColorPadState { x, y });
             }
 
             InputStripMessage::Meter(strip_id, meter::MeterMessage::ClearClip) => {
-                self.meters.clear_clip(&MeterKey::Strip(strip_id.parse().unwrap_or(0)));
+                self.meters
+                    .clear_clip(&MeterKey::Strip(strip_id.parse().unwrap_or(0)));
             }
 
             InputStripMessage::Meter(_strip_id, meter::MeterMessage::ClearAllClips) => {
@@ -584,26 +1089,57 @@ impl App {
                 bus_id,
                 node_name,
             } => {
-                if let Some(bus) = self.bus_mut(&bus_id) {
-                    bus.target_hw_key = Some(node_name);
+                if let Some(bus) = parse_bus(&bus_id) {
+                    if let Some(b) = self.bus_mut(bus) {
+                        b.target_hw_key = Some(node_name.clone());
+                        engine::send(EngineCommand::SetBusTarget {
+                            bus,
+                            hw_key: node_name,
+                        });
+                    }
                 }
             }
 
+            // Busse haben keinen Entfernen-Knopf und sind nicht umbenennbar.
+            BusStripMessage::Header(
+                _,
+                StripHeaderMessage::RemoveClicked
+                | StripHeaderMessage::RenameStart
+                | StripHeaderMessage::RenameInput(_)
+                | StripHeaderMessage::RenameSubmit,
+            ) => {}
+
             BusStripMessage::Header(bus_id, StripHeaderMessage::DeviceChanged(node_name)) => {
-                if let Some(bus) = self.bus_mut(&bus_id) {
-                    bus.target_hw_key = Some(node_name);
+                if let Some(bus) = parse_bus(&bus_id) {
+                    if let Some(b) = self.bus_mut(bus) {
+                        b.target_hw_key = Some(node_name.clone());
+                        engine::send(EngineCommand::SetBusTarget {
+                            bus,
+                            hw_key: node_name,
+                        });
+                    }
                 }
             }
 
             BusStripMessage::RetryOutput { bus_id, .. } => {
-                if let Some(bus) = self.bus_mut(&bus_id) {
-                    bus.output_connected = true;
+                if let Some(bus) = parse_bus(&bus_id) {
+                    if let Some(b) = self.bus_mut(bus) {
+                        if let Some(node) = b.target_hw_key.clone() {
+                            engine::send(EngineCommand::SetBusTarget { bus, hw_key: node });
+                        }
+                    }
                 }
             }
 
             BusStripMessage::GainChanged { bus_id, gain_db } => {
-                if let Some(bus) = self.bus_mut(&bus_id) {
-                    bus.gain_db = gain_db;
+                if let Some(bus) = parse_bus(&bus_id) {
+                    if let Some(b) = self.bus_mut(bus) {
+                        b.gain_db = gain_db;
+                        engine::send(EngineCommand::SetGain {
+                            target: Target::Bus { bus },
+                            db: gain_db,
+                        });
+                    }
                 }
             }
 
@@ -614,8 +1150,14 @@ impl App {
                 bus_id,
                 threshold_db,
             } => {
-                if let Some(bus) = self.bus_mut(&bus_id) {
-                    bus.limiter.threshold_db = threshold_db;
+                if let Some(bus) = parse_bus(&bus_id) {
+                    if let Some(b) = self.bus_mut(bus) {
+                        b.limiter.threshold_db = threshold_db;
+                        engine::send(EngineCommand::SetLimiterParams {
+                            bus,
+                            params: b.limiter,
+                        });
+                    }
                 }
             }
 
@@ -623,8 +1165,14 @@ impl App {
                 bus_id,
                 enabled,
             } => {
-                if let Some(bus) = self.bus_mut(&bus_id) {
-                    bus.limiter.enabled = enabled;
+                if let Some(bus) = parse_bus(&bus_id) {
+                    if let Some(b) = self.bus_mut(bus) {
+                        b.limiter.enabled = enabled;
+                        engine::send(EngineCommand::SetLimiterParams {
+                            bus,
+                            params: b.limiter,
+                        });
+                    }
                 }
             }
 
@@ -635,9 +1183,32 @@ impl App {
                     value,
                 },
             ) => {
+                if id == KnobId::ExtraDelay {
+                    // Regler → gleicher Weg wie das Textfeld; das Feld zeigt
+                    // danach den neuen Wert (Bearbeitungspuffer verwerfen).
+                    if let Some(bus) = parse_bus(&bus_id) {
+                        let ms = value.round().clamp(
+                            crate::components::bus_strip::EXTRA_DELAY_MIN,
+                            crate::components::bus_strip::EXTRA_DELAY_MAX,
+                        );
+                        if let Some(b) = self.bus_mut(bus) {
+                            b.extra_delay_ms = ms;
+                        }
+                        engine::send(EngineCommand::SetBusExtraDelay { bus, ms });
+                        if self.latency_edit.as_ref().is_some_and(|(id, _)| *id == bus_id) {
+                            self.latency_edit = None;
+                        }
+                    }
+                }
                 if id == KnobId::Limiter {
-                    if let Some(bus) = self.bus_mut(&bus_id) {
-                        bus.limiter.threshold_db = value;
+                    if let Some(bus) = parse_bus(&bus_id) {
+                        if let Some(b) = self.bus_mut(bus) {
+                            b.limiter.threshold_db = value;
+                            engine::send(EngineCommand::SetLimiterParams {
+                                bus,
+                                params: b.limiter,
+                            });
+                        }
                     }
                 }
             }
@@ -650,9 +1221,39 @@ impl App {
                 },
             ) => {
                 if id == KnobId::Limiter {
-                    if let Some(bus) = self.bus_mut(&bus_id) {
-                        bus.limiter.enabled = enabled;
+                    if let Some(bus) = parse_bus(&bus_id) {
+                        if let Some(b) = self.bus_mut(bus) {
+                            b.limiter.enabled = enabled;
+                            engine::send(EngineCommand::SetLimiterParams {
+                                bus,
+                                params: b.limiter,
+                            });
+                        }
                     }
+                }
+            }
+
+            // Jede gültige Eingabe wirkt sofort – kein Enter nötig (Wegklicken
+            // ließ den Wert sonst unbemerkt unübernommen stehen). Zwischenwerte
+            // beim Tippen sind unkritisch: der DSP überblendet Verzögerungswechsel.
+            BusStripMessage::ExtraDelayInput { bus_id, text } => {
+                if let (Some(bus), Some(ms)) = (parse_bus(&bus_id), crate::components::bus_strip::parse_offset(&text)) {
+                    let ms = ms.clamp(
+                        crate::components::bus_strip::EXTRA_DELAY_MIN,
+                        crate::components::bus_strip::EXTRA_DELAY_MAX,
+                    );
+                    if let Some(b) = self.bus_mut(bus) {
+                        b.extra_delay_ms = ms;
+                    }
+                    engine::send(EngineCommand::SetBusExtraDelay { bus, ms });
+                }
+                self.latency_edit = Some((bus_id, text));
+            }
+
+            // Enter: Eingabe abschließen, Feld zeigt den übernommenen Wert.
+            BusStripMessage::ExtraDelaySubmit { bus_id } => {
+                if self.latency_edit.as_ref().is_some_and(|(id, _)| *id == bus_id) {
+                    self.latency_edit = None;
                 }
             }
 
@@ -660,8 +1261,14 @@ impl App {
                 bus_id,
                 muted,
             } => {
-                if let Some(bus) = self.bus_mut(&bus_id) {
-                    bus.mute = muted;
+                if let Some(bus) = parse_bus(&bus_id) {
+                    if let Some(b) = self.bus_mut(bus) {
+                        b.mute = muted;
+                        engine::send(EngineCommand::SetMute {
+                            target: Target::Bus { bus },
+                            mute: muted,
+                        });
+                    }
                 }
             }
 
@@ -675,171 +1282,42 @@ impl App {
         }
     }
 
-    fn update_settings(&mut self, message: audio_settings::Message) {
-        match message {
-            audio_settings::Message::Close => {
-                self.settings_open = false;
-            }
-
-            audio_settings::Message::Edit => {
-                self.settings.editing = true;
-            }
-
-            audio_settings::Message::SetRate(rate) => {
-                self.settings.rate = rate;
-            }
-
-            audio_settings::Message::SetQuantum(quantum) => {
-                self.settings.quantum = quantum;
-            }
-
-            audio_settings::Message::SetApplyOnStartup(apply) => {
-                self.settings.apply_on_startup = apply;
-            }
-
-            audio_settings::Message::Apply => {
-                self.settings.busy = false;
-                self.settings.editing = false;
-                self.audio_env.force_rate = self.settings.rate;
-                self.audio_env.force_quantum = self.settings.quantum;
-                self.audio_env.apply_on_startup = self.settings.apply_on_startup;
-                self.settings.status = Some("Settings applied (mock)".to_string());
-            }
-
-            audio_settings::Message::FollowPipeWire => {
-                self.settings.rate = 0;
-                self.settings.quantum = 0;
-            }
-
-            audio_settings::Message::RefreshServices => {
-                self.settings.services = Some(AudioServicesStatus {
-                    pipewire: "active".to_string(),
-                    wireplumber: "active".to_string(),
-                });
-                self.settings.services_busy = false;
-            }
-
-            audio_settings::Message::RestartServices => {
-                self.settings.services_busy = false;
-                self.settings.services = Some(AudioServicesStatus {
-                    pipewire: "active".to_string(),
-                    wireplumber: "active".to_string(),
-                });
-                self.settings.status = Some("Audio services restarted (mock)".to_string());
-            }
-
-            audio_settings::Message::SetOutputRate { node_name, rate } => {
-                let draft = self
-                    .settings
-                    .output_drafts
-                    .entry(node_name)
-                    .or_insert_with(|| OutputDraft {
-                        rate: 0,
-                        format: String::new(),
-                    });
-                draft.rate = rate;
-            }
-
-            audio_settings::Message::SetOutputFormat { node_name, format } => {
-                let draft = self
-                    .settings
-                    .output_drafts
-                    .entry(node_name)
-                    .or_insert_with(|| OutputDraft {
-                        rate: 0,
-                        format: String::new(),
-                    });
-                draft.format = format;
-            }
-
-            audio_settings::Message::ApplyOutput(node) => {
-                self.settings.saving_output = None;
-                self.settings.status = Some(format!("Applied output {node} (mock)"));
-            }
-        }
-    }
-
- /// Simulierte 30-Hz-Meterframes: Sinus-Carrier pro Strip,
-    /// Leistungssumme für die Busse, dann Ballistik im MeterManager.
-    fn tick(&mut self, now: Instant) {
-        let t = now.duration_since(self.start).as_secs_f32();
-
-        let strip_ids: Vec<u32> = self
-            .strips
-            .iter()
-            .map(|strip| strip.id.parse().unwrap_or(0))
-            .collect();
-
-        let strip_rms: Vec<f32> = self
-            .strips
-            .iter()
-            .enumerate()
-            .map(|(index, strip)| {
-                if strip.mute || !strip.online {
-                    SILENT_DB
-                } else {
-                    (strip.gain_db - 24.0
-                        + 6.0 * (t * 1.2 + index as f32 * 1.7).sin())
-                        .clamp(-60.0, -1.0)
-                }
-            })
-            .collect();
-
-        let mut frame = MeterFrame {
-            strips: Vec::new(),
-            buses: Vec::new(),
+    /// Engine-Meterframe in das lokale Meter-Format überführen und einspeisen.
+    /// Frame-Einträge folgen der `strips`-/`buses`-Reihenfolge des AppState.
+    fn ingest_engine_frame(&mut self, frame: &lm_protocol::MeterFrame) {
+        let local = MeterFrame {
+            strips: frame
+                .strips
+                .iter()
+                .map(|values| values.to_vec())
+                .collect(),
+            buses: frame
+                .buses
+                .iter()
+                .map(|values| values.to_vec())
+                .collect(),
         };
 
-        for rms in &strip_rms {
-            let peak = (rms + 4.0).clamp(-60.0, -0.1);
-            frame.strips.push(vec![peak, peak, *rms, *rms]);
-        }
+        let strip_ids: Vec<u32> = self.strips.iter().map(|strip| strip.id).collect();
+        let bus_ids: Vec<String> = self.buses.iter().map(|bus| bus_name(bus.id)).collect();
 
-        for bus in &self.buses {
-            let rms = if bus.mute || !bus.online {
-                SILENT_DB
-            } else {
-                let mut sum_sq = 0.0f32;
+        self.meters.ingest_frame(&local, &strip_ids, &bus_ids);
+    }
 
-                for (index, strip) in self.strips.iter().enumerate() {
-                    if !strip.mute
-                        && strip.online
-                        && strip
-                            .routes
-                            .iter()
-                            .any(|route| route.bus_id == bus.id && route.enabled)
-                    {
-                        let linear = 10.0f32.powf(strip_rms[index] / 20.0);
-                        sum_sq += linear * linear;
-                    }
-                }
-
-                if sum_sq > 0.0 {
-                    (sum_sq.sqrt().log10() * 20.0 + bus.gain_db).clamp(-60.0, -1.0)
-                } else {
-                    SILENT_DB
-                }
-            };
-
-            let peak = (rms + 3.0).clamp(-60.0, -0.1);
-            frame.buses.push(vec![peak, peak, rms, rms]);
-        }
-
-        self.meters.ingest_frame(&frame, &strip_ids, &self.bus_ids);
-
-        self.meters.tick(now);
-
-        // Snapshots für die nächste Render-Runde bauen.
+    /// Ballistik vorwärtsziehen und Snapshots für die nächste Render-Runde bauen.
+    fn rebuild_snapshots(&mut self) {
         let mut snapshots = HashMap::new();
 
         for strip in &self.strips {
-            let key = MeterKey::Strip(strip.id.parse().unwrap_or(0));
-            snapshots.insert(strip.id.clone(), self.snapshot(&key));
+            snapshots.insert(
+                strip.id.to_string(),
+                self.snapshot(&MeterKey::Strip(strip.id)),
+            );
         }
 
         for bus in &self.buses {
-            let key = MeterKey::Bus(bus.id.clone());
-            snapshots.insert(bus.id.clone(), self.snapshot(&key));
+            let name = bus_name(bus.id);
+            snapshots.insert(name.clone(), self.snapshot(&MeterKey::Bus(name)));
         }
 
         self.snapshots = snapshots;
@@ -856,11 +1334,461 @@ impl App {
         }
     }
 
-    fn strip_mut(&mut self, id: &str) -> Option<&mut Strip> {
+    fn update_eq_panel(&mut self, message: EqPanelMsg) -> Task<Message> {
+        let Some(Panel::Eq(strip_id)) = self.panel.clone() else {
+            return Task::none();
+        };
+
+        match message {
+            EqPanelMsg::Close => {
+                self.panel = None;
+                return Task::none();
+            }
+
+            EqPanelMsg::Select(i) => {
+                self.eq_selected = i;
+                return Task::none();
+            }
+
+            EqPanelMsg::Drag(i, freq, gain) => {
+                let Some(strip) = self.strip_mut(&strip_id) else { return Task::none() };
+                if let Some(band) = strip.eq.bands.get_mut(i) {
+                    band.freq_hz = freq;
+                    band.gain_db = gain;
+                }
+                engine::send(EngineCommand::SetEqParams {
+                    strip: strip.id,
+                    params: strip.eq.clone(),
+                });
+            }
+
+            EqPanelMsg::ResetBand(i) => {
+                let Some(strip) = self.strip_mut(&strip_id) else { return Task::none() };
+                if let Some(band) = strip.eq.bands.get_mut(i) {
+                    band.gain_db = 0.0;
+                }
+                engine::send(EngineCommand::SetEqParams {
+                    strip: strip.id,
+                    params: strip.eq.clone(),
+                });
+            }
+
+            EqPanelMsg::WheelQ(i, q) => {
+                let Some(strip) = self.strip_mut(&strip_id) else { return Task::none() };
+                if let Some(band) = strip.eq.bands.get_mut(i) {
+                    band.q = q;
+                }
+                engine::send(EngineCommand::SetEqParams {
+                    strip: strip.id,
+                    params: strip.eq.clone(),
+                });
+            }
+
+            EqPanelMsg::Reset => {
+                let Some(strip) = self.strip_mut(&strip_id) else { return Task::none() };
+                strip.eq.bands[..4].copy_from_slice(&band_defaults());
+                engine::send(EngineCommand::SetEqParams {
+                    strip: strip.id,
+                    params: strip.eq.clone(),
+                });
+            }
+
+            EqPanelMsg::ToggleEnabled => {
+                let Some(strip) = self.strip_mut(&strip_id) else { return Task::none() };
+                strip.eq.enabled = !strip.eq.enabled;
+                engine::send(EngineCommand::SetEqParams {
+                    strip: strip.id,
+                    params: strip.eq.clone(),
+                });
+            }
+        }
+
+        Task::none()
+    }
+
+    fn update_dyn_panel(&mut self, message: DynPanelMsg) -> Task<Message> {
+        let Some(Panel::Dyn(strip_id)) = self.panel.clone() else {
+            return Task::none();
+        };
+
+        match message {
+            DynPanelMsg::Close => {
+                self.panel = None;
+                return Task::none();
+            }
+
+            DynPanelMsg::CompKnob(id, v) => {
+                let Some(strip) = self.strip_mut(&strip_id) else { return Task::none() };
+                use KnobId::*;
+                match id {
+                    CompThreshold => strip.comp.threshold_db = round_db(v),
+                    CompRatio => strip.comp.ratio = v,
+                    CompMakeup => strip.comp.makeup_db = (v * 2.0).round() / 2.0,
+                    CompAttack => strip.comp.attack_ms = v,
+                    CompRelease => strip.comp.release_ms = v,
+                    _ => {}
+                }
+                engine::send(EngineCommand::SetCompParams {
+                    strip: strip.id,
+                    params: strip.comp,
+                });
+            }
+
+            DynPanelMsg::GateKnob(id, v) => {
+                let Some(strip) = self.strip_mut(&strip_id) else { return Task::none() };
+                use KnobId::*;
+                match id {
+                    GateThreshold => strip.gate.threshold_db = round_db(v),
+                    GateAttack => strip.gate.attack_ms = v,
+                    GateRelease => strip.gate.release_ms = v,
+                    GateHold => strip.gate.hold_ms = v,
+                    _ => {}
+                }
+                engine::send(EngineCommand::SetGateParams {
+                    strip: strip.id,
+                    params: strip.gate,
+                });
+            }
+
+            DynPanelMsg::ToggleComp => {
+                let Some(strip) = self.strip_mut(&strip_id) else { return Task::none() };
+                strip.comp.enabled = !strip.comp.enabled;
+                engine::send(EngineCommand::SetCompParams {
+                    strip: strip.id,
+                    params: strip.comp,
+                });
+            }
+
+            DynPanelMsg::ToggleGate => {
+                let Some(strip) = self.strip_mut(&strip_id) else { return Task::none() };
+                strip.gate.enabled = !strip.gate.enabled;
+                engine::send(EngineCommand::SetGateParams {
+                    strip: strip.id,
+                    params: strip.gate,
+                });
+            }
+
+            DynPanelMsg::ResetComp => {
+                let Some(strip) = self.strip_mut(&strip_id) else { return Task::none() };
+                // RESET setzt nur die Werte zurück, an/aus bleibt (BUG-014).
+                strip.comp = CompParams {
+                    enabled: strip.comp.enabled,
+                    ..dynpanel::COMP_DEFAULTS
+                };
+                engine::send(EngineCommand::SetCompParams {
+                    strip: strip.id,
+                    params: strip.comp,
+                });
+            }
+
+            DynPanelMsg::ResetGate => {
+                let Some(strip) = self.strip_mut(&strip_id) else { return Task::none() };
+                // RESET setzt nur die Werte zurück, an/aus bleibt (BUG-014).
+                strip.gate = GateParams {
+                    enabled: strip.gate.enabled,
+                    ..dynpanel::GATE_DEFAULTS
+                };
+                engine::send(EngineCommand::SetGateParams {
+                    strip: strip.id,
+                    params: strip.gate,
+                });
+            }
+
+            DynPanelMsg::CompDrag { threshold_db, makeup_db } => {
+                let Some(strip) = self.strip_mut(&strip_id) else { return Task::none() };
+                strip.comp.threshold_db = threshold_db;
+                strip.comp.makeup_db = makeup_db;
+                engine::send(EngineCommand::SetCompParams {
+                    strip: strip.id,
+                    params: strip.comp,
+                });
+            }
+
+            DynPanelMsg::CompRatio(r) => {
+                let Some(strip) = self.strip_mut(&strip_id) else { return Task::none() };
+                strip.comp.ratio = r;
+                engine::send(EngineCommand::SetCompParams {
+                    strip: strip.id,
+                    params: strip.comp,
+                });
+            }
+
+            DynPanelMsg::ResetCompCanvas => {
+                let Some(strip) = self.strip_mut(&strip_id) else { return Task::none() };
+                // Wie das Original: Doppelklick setzt Parameter zurück, ohne zu aktivieren.
+                strip.comp = CompParams {
+                    enabled: strip.comp.enabled,
+                    ..dynpanel::COMP_DEFAULTS
+                };
+                engine::send(EngineCommand::SetCompParams {
+                    strip: strip.id,
+                    params: strip.comp,
+                });
+            }
+        }
+
+        Task::none()
+    }
+
+    fn strip_mut(&mut self, id: &str) -> Option<&mut ProtoStrip> {
+        let id: u32 = id.parse().ok()?;
         self.strips.iter_mut().find(|strip| strip.id == id)
     }
 
-    fn bus_mut(&mut self, id: &str) -> Option<&mut BusState> {
+    fn bus_mut(&mut self, id: BusId) -> Option<&mut ProtoBus> {
         self.buses.iter_mut().find(|bus| bus.id == id)
+    }
+
+    /// Engine-Zustand in die View-Structs der Komponenten überführen.
+    fn rebuild_view_data(&mut self) {
+        self.view_strips = self.gui_strips();
+        self.view_buses = self.gui_buses();
+        self.view_devices = self.gui_devices();
+    }
+
+    /// Engine-Zustand in die gui2-View-Structs der Komponenten überführen.
+    fn gui_strips(&self) -> Vec<Strip> {
+        self.strips
+            .iter()
+            .map(|strip| Strip {
+                id: strip.id.to_string(),
+                label: strip.label.clone(),
+                kind: match strip.kind {
+                    StripKind::Hardware => "hardware".to_string(),
+                    StripKind::Virtual => "virtual".to_string(),
+                },
+                online: strip.online,
+                hw_key: strip.hw_key.clone(),
+                gain_db: strip.gain_db,
+                gate: Gate {
+                    threshold_db: strip.gate.threshold_db,
+                    enabled: strip.gate.enabled,
+                },
+                comp: Compressor {
+                    threshold_db: strip.comp.threshold_db,
+                    enabled: strip.comp.enabled,
+                },
+                eq: Eq {
+                    enabled: strip.eq.enabled,
+                },
+                routes: BusId::ALL
+                    .iter()
+                    .map(|bus| Route {
+                        bus_id: bus_name(*bus),
+                        enabled: strip.routes.get(bus).copied().unwrap_or(false),
+                    })
+                    .collect(),
+                mute: strip.mute,
+                solo: strip.solo,
+                sync: strip.sync,
+                sync_delays: strip
+                    .sync_delay_ms
+                    .iter()
+                    .map(|(bus, ms)| format!("{} +{:.0}", bus_name(*bus), ms))
+                    .collect(),
+            })
+            .collect()
+    }
+
+    fn gui_buses(&self) -> Vec<BusState> {
+        self.buses
+            .iter()
+            .map(|bus| BusState {
+                id: bus_name(bus.id),
+                label: bus.label.clone(),
+                target_hw_key: bus.target_hw_key.clone(),
+                online: bus.online,
+                output_connected: bus.target_hw_key.is_some(),
+                gain_db: bus.gain_db,
+                limiter: Limiter {
+                    threshold_db: bus.limiter.threshold_db,
+                    enabled: bus.limiter.enabled,
+                },
+                mute: bus.mute,
+                extra_delay_ms: bus.extra_delay_ms,
+                device_latency_ms: bus.device_latency_ms,
+            })
+            .collect()
+    }
+
+    fn gui_devices(&self) -> Vec<Device> {
+        self.devices
+            .iter()
+            .map(|device| Device {
+                node_name: device.node_name.clone(),
+                description: device.description.clone(),
+                media_class: device.media_class.clone(),
+            })
+            .collect()
+    }
+
+    /// Fenstergröße an die Rack-Größe anpassen (nicht skalierbar, selbst dimensioniert).
+    fn resize_window(&mut self) -> Task<Message> {
+        // Inhaltsgröße: der ganze Rack ohne Scrollen sichtbar.
+        let target = strip_rack::window_size(&self.view_strips, &self.view_buses);
+
+        // Jeder Engine-State (z. B. nach Auswahl einer Audioquelle) landet hier.
+        // Ändert sich die Anzahl der Strips/Busse nicht, bleibt das Fenster, wie
+        // es ist (BUG-009) – auch wenn der Nutzer es selbst skaliert hat.
+        if self.window_id.is_some() && self.window_target == Some(target) {
+            return Task::none();
+        }
+
+        let Some(id) = self.window_id else {
+            // Fenster-ID noch unbekannt: holen; Message::WindowId holt das
+            // Anpassen dann nach.
+            return iced::window::oldest().map(Message::WindowId);
+        };
+
+        // Breite an den neuen Inhalt anpassen; eine vom Nutzer gewählte Höhe
+        // bleibt erhalten (BUG-008). Vor dem ersten Resized-Event gilt die
+        // Inhaltshöhe.
+        let height = self.window_size.map_or(target.height, |size| size.height);
+        let size = Size::new(target.width, height);
+
+        tracing::info!(
+            "resize to {size:?} (content {target:?}, strips={}, buses={})",
+            self.view_strips.len(),
+            self.view_buses.len()
+        );
+
+        self.window_target = Some(target);
+
+        // Keine Maximalgröße mehr; die Mindestgröße liegt unter jeder
+        // Inhaltsgröße, daher klemmt winit die Anfrage nicht.
+        Task::batch(vec![
+            iced::window::set_max_size::<Message>(id, None),
+            iced::window::set_min_size::<Message>(id, Some(strip_rack::MIN_WINDOW_SIZE)),
+            iced::window::resize::<Message>(id, size),
+        ])
+    }
+}
+
+/// Scrim-Overlay: dunkler halbtransparenter Belag, Dialog zentriert.
+fn scrim(dialog: Element<'_, Message>) -> Element<'_, Message> {
+    container(dialog)
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .align_x(Alignment::Center)
+        .align_y(Alignment::Center)
+        .style(scrim_style)
+        .into()
+}
+
+fn scrim_style(_theme: &Theme) -> container::Style {
+    container::Style {
+        background: Some(iced::Background::Color(Color {
+            r: 10.0 / 255.0,
+            g: 11.0 / 255.0,
+            b: 13.0 / 255.0,
+            a: 0.7,
+        })),
+        text_color: Some(Color::from_rgb8(232, 234, 237)),
+        ..container::Style::default()
+    }
+}
+
+/// PipeWire-`settings`-Metadatum lesen (Prozessaufruf, daher als Task).
+fn load_audio_env() -> Task<Message> {
+    Task::perform(async { audio_service::read_env() }, Message::AudioEnvLoaded)
+}
+
+/// Status von pipewire/wireplumber abfragen.
+fn load_audio_services() -> Task<Message> {
+    Task::perform(async { audio_service::services_status() }, Message::AudioServicesLoaded)
+}
+
+/// Overrides setzen und für „beim Start anwenden“ speichern.
+fn apply_audio(rate: u32, quantum: u32, apply_on_startup: bool) -> Task<Message> {
+    Task::perform(
+        async move {
+            audio_service::apply(rate, quantum)?;
+            audio_service::save(&audio_service::SavedSettings {
+                apply_on_startup,
+                force_rate: rate,
+                force_quantum: quantum,
+            })?;
+            Ok(if rate == audio_service::FOLLOW && quantum == audio_service::FOLLOW {
+                "Following PipeWire defaults.".to_string()
+            } else {
+                "Overrides applied.".to_string()
+            })
+        },
+        Message::AudioApplied,
+    )
+}
+
+/// Autostart-Datei wie im Original (src-tauri main.rs): XDG autostart-Entry.
+fn autostart_path() -> std::path::PathBuf {
+    let config = std::env::var("XDG_CONFIG_HOME")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|_| {
+            std::path::PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".config")
+        });
+    config.join("autostart").join("linuxmeeter.desktop")
+}
+
+fn set_autostart(enabled: bool) {
+    let path = autostart_path();
+    if enabled {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir).ok();
+        }
+        let exec = std::env::current_exe()
+            .map(|p| p.display().to_string())
+            .unwrap_or_default();
+        let content = format!(
+            "[Desktop Entry]\nType=Application\nName=LinuxMeeter\nExec={exec} --minimized\nX-GNOME-Autostart-enabled=true\n"
+        );
+        std::fs::write(&path, content).ok();
+    } else {
+        std::fs::remove_file(&path).ok();
+    }
+}
+
+/// Engine-Events als iced-Subscription-Stream.
+fn engine_stream() -> tokio_stream::wrappers::BroadcastStream<EngineEvent> {
+    tokio_stream::wrappers::BroadcastStream::new(engine::events())
+}
+
+/// Bus-ID als Anzeigename: "A1", "A2", "B1", "B2".
+fn bus_name(bus: BusId) -> String {
+    format!("{bus:?}")
+}
+
+/// Anzeigename als Bus-ID zurückparsen.
+fn parse_bus(name: &str) -> Option<BusId> {
+    match name {
+        "A1" => Some(BusId::A1),
+        "A2" => Some(BusId::A2),
+        "B1" => Some(BusId::B1),
+        "B2" => Some(BusId::B2),
+        _ => None,
+    }
+}
+
+/// Reihenfolge der Busse für das Routing-Raster.
+fn all_bus_ids() -> Vec<String> {
+    BusId::ALL.iter().map(|bus| bus_name(*bus)).collect()
+}
+
+/// Runden auf 0.1 dB.
+fn round_db(value: f32) -> f32 {
+    (value * 10.0).round() / 10.0
+}
+
+/// Pad-Position aus den Color-Bändern eines Strips rekonstruieren.
+fn pad_from_eq(strip: &ProtoStrip) -> ColorPadState {
+    if strip.eq.bands.len() < 8 {
+        return ColorPadState { x: 0.0, y: 0.0 };
+    }
+
+    let low = strip.eq.bands[4].gain_db;
+    let presence = strip.eq.bands[6].gain_db;
+    let high = strip.eq.bands[7].gain_db;
+
+    ColorPadState {
+        x: ((high - low) / (2.0 * TILT_DB)).clamp(-1.0, 1.0),
+        y: (presence / PRESENCE_DB).clamp(-1.0, 1.0),
     }
 }

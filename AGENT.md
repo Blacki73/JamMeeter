@@ -2,6 +2,8 @@
 
 ---
 
+Wenn du Systempakete installierst, trag sie auch in Containerfile im Projektordner ein.
+
 ### 1. Projektübersicht
 
 - Das aktuelle Repository ist ein Mixed‑Stack‑Projekt:
@@ -107,3 +109,34 @@ Lade die datei docs/projektumwandlung-protokoll.txt vor änderungen und berücks
 ### 8. Referenz
 
 Das Original Projekt findest du unter https://github.com/dslapelis/linuxmeeter
+
+## Umgang mit bekannten Fehlern
+
+Vor jeder Fehlerbehebung und vor größeren
+Codeänderungen muss BUGS.md gelesen werden.
+
+Regeln:
+
+1. Prüfe, ob das aktuelle Problem bereits
+   in BUGS.md dokumentiert ist.
+
+2. Berücksichtige bekannte Fehler bei jeder
+   Änderung am betroffenen Code.
+
+3. Behebe keine bereits dokumentierten Fehler
+   ohne Prüfung ihrer bisherigen Ursachen.
+
+4. Ergänze neue Fehler in BUGS.md, wenn sie
+   während der Arbeit entdeckt werden.
+
+5. Entferne einen Fehler erst aus der Liste,
+   wenn die Behebung überprüft wurde.
+
+6. Dokumentiere bei jeder Änderung:
+   - Ursache
+   - Lösung
+   - Betroffene Komponenten
+   - Durchgeführte Tests
+
+7. Erfinde keine Fehler und markiere
+   unbestätigte Vermutungen entsprechend.

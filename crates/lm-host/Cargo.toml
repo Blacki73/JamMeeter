@@ -1,0 +1,11 @@
+[package]
+name = "lm-host"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "LV2 plugin host for the single-node engine (no PipeWire dependency)."
+
+[dependencies]
+livi = "0.9"
+tracing.workspace = true
+

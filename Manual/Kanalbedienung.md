@@ -1,0 +1,290 @@
+# Kanalbedienung
+
+Der Mixer besteht aus senkrechten Streifen (Strips). Links stehen die **Eingangskanäle** –
+alles, was in den Mixer hineingeht –, rechts unter „Buses“ die **Ausgänge**.
+
+- **Hardware**: Eingänge von echten Geräten, z. B. ein Mikrofon.
+- **Virtual**: virtuelle Ausgabegeräte (z. B. „System“, „Music“, „Chat“). Programme wählen sie in
+  den Audioeinstellungen des Systems als Ausgabegerät; dort heißen sie „LM System“, „LM Music“ …
+- **Buses**: A1/A2 geben auf echte Geräte aus (Lautsprecher, Kopfhörer), B1/B2 sind virtuelle
+  Mikrofone, die andere Programme (Discord, OBS …) als Mikrofon auswählen können.
+
+## Kanäle hinzufügen und entfernen
+
+> Nur mit der neuen Engine (`LM_ENGINE=mixer`). Mit der bisherigen Engine sind die Knöpfe
+> ausgegraut.
+
+- **Hinzufügen:** **+** neben „Hardware“ oder „Virtual“ klicken. Der neue Kanal erscheint rechts
+  in der Gruppe, das Fenster wird breiter.
+  - **Hardware** („Input 4“ …): startet **ohne Gerät** („—“); das Eingangsgerät in der
+    Auswahlliste wählen. Ab Werk geht er auf **B1**.
+  - **Virtual** („Virtual 5“ …): bekommt ein eigenes Ausgabegerät „LM Virtual 5“, das Programme
+    auswählen können. Ab Werk geht er auf **A1**.
+- **Entfernen:** **×** oben rechts im Kanal klicken – es erscheint **entfernen?** – und zum
+  Bestätigen noch einmal klicken. Der Kanal verschwindet samt Einstellungen; bei einem
+  virtuellen Kanal auch sein Ausgabegerät (Programme, die dorthin spielten, wechseln auf ein
+  anderes Gerät). Ein anderes **×** oder **+** bricht die Nachfrage ab.
+- Ist **DEFAULT OUT** an und wird der erste virtuelle Kanal entfernt, übernimmt der nächste
+  virtuelle Kanal die Rolle; ist keiner mehr da, wird die vorherige Standardausgabe
+  wiederhergestellt.
+- Während ein Kanal hinzugefügt oder entfernt wird, ist der Ton aller Kanäle kurz
+  unterbrochen (Bruchteil einer Sekunde).
+- Busse (A1, A2, B1, B2) sind fest; weitere Busse sind geplant.
+
+## Virtuelle Kanäle umbenennen
+
+- **Doppelklick** auf den Namen eines virtuellen Kanals (z. B. „Music“) öffnet ein Eingabefeld,
+  der alte Name ist markiert.
+- **Enter** übernimmt den neuen Namen, **Esc** bricht ab. Leere Namen werden ignoriert, Namen
+  sind höchstens 32 Zeichen lang.
+- Der Name im Mixer ändert sich sofort und wird im Profil gespeichert.
+- Der Name des Ausgabegeräts im System („LM Music“ → „LM Spiele“):
+  - Spielt gerade **kein** Programm in den Kanal, ändert er sich sofort (nur mit der neuen
+    Engine `LM_ENGINE=mixer`).
+  - Spielt ein Programm hinein, bleibt der alte Systemname bis zum nächsten Start von
+    LinuxMeeter – sonst würde das Programm vom Gerät getrennt.
+- Hardware-Kanäle und Busse lassen sich nicht umbenennen.
+
+## Ausgänge synchronisieren (SYNC)
+
+> Nur mit der neuen Engine (`LM_ENGINE=mixer`); sonst ist SYNC ausgegraut.
+
+Spielt ein virtueller Kanal auf zwei Geräte gleichzeitig (z. B. A1 = Lautsprecher, A2 =
+Bluetooth-Box), kommt der Ton auf dem langsameren Gerät später an – bei Bluetooth oft
+200–300 ms. **SYNC** (unter M/S im Kanal) gleicht das aus: Der Ton auf dem schnelleren Ausgang
+wird so lange verzögert, bis beide gleichzeitig klingen.
+
+- SYNC wirkt **nur auf diesen Kanal**. Andere Kanäle auf denselben Ausgängen (z. B. Chat) bleiben
+  ohne Verzögerung.
+- Es zählen nur die Ausgänge A1/A2, auf die der Kanal gerade geht. B1/B2 (virtuelle Mikrofone)
+  werden nie verzögert.
+- Unter dem eingeschalteten SYNC steht, **was gerade verzögert wird**, z. B. „A1 +243“ = der Ton
+  dieses Kanals kommt auf A1 243 ms später. „±0“ = nichts wird verzögert (der Kanal geht nur auf
+  einen A-Ausgang, oder beide Geräte melden die gleiche Latenz).
+- In jedem A-Bus steht unter der Lautstärke links die **Latenz, die das Gerät meldet** (z. B.
+  „21 ms“ für Lautsprecher, „264 ms“ für eine Bluetooth-Box; „– ms“ = keine Angabe). SYNC gleicht
+  diese Unterschiede automatisch aus.
+- Rechts daneben steht das Feld **[ 0 ] ms**: eine **zusätzliche Verzögerung dieses Ausgangs**
+  für alle Kanäle mit SYNC. Sie **wirkt sofort beim Tippen**, Enter ist nicht nötig.
+  Bereich −500 … 1500 ms.
+- Denselben Wert stellt der Drehregler **DELAY** neben **LIM** ein (nur A1/A2). **0 steht oben
+  in der Mitte**, nach rechts positiv (grüner Bogen), nach links negativ (roter Bogen). Um 0 ist
+  er fein (wenige ms pro Mausbewegung), zu den Enden hin grob. Bedienung wie bei den anderen
+  Reglern: ziehen (hoch/runter), Mausrad, Pfeiltasten (mit Umschalt feiner), **Doppelklick = 0**.
+  Beim Überfahren zeigt er den Wert („+34 ms“). Feld und Regler zeigen immer denselben Wert.
+- Unter SYNC steht die **gesamte** Verzögerung: automatischer Ausgleich + Zusatz. Beispiel
+  Lautsprecher 21 ms, Box 264 ms, Zusatz bei A1 = 30 → „A1 +273“ (243 + 30).
+- **Feinjustage nach Gehör:** Kommen die Lautsprecher (A1) trotz SYNC noch **zu früh**, bei A1
+  z. B. `30` eintragen. Kommen sie **zu spät**, bei A1 einen negativen Wert eintragen
+  (z. B. `-20`) oder bei A2 einen positiven. Ohne SYNC wirkt das Feld nicht.
+- Der Ausgleich folgt automatisch, wenn sich die gemeldete Latenz ändert (anderes Gerät, anderer
+  Bluetooth-Codec, andere Puffergröße).
+- Zum Einstellen nach Gehör: etwas mit klarem Anschlag abspielen (Klatschen, Metronom) und die
+  Zusatz-Verzögerung in 10–20-ms-Schritten ändern, bis kein Echo mehr zu hören ist.
+- Hinweis: Durch die Verzögerung kommt der Ton dieses Kanals auf dem schnelleren Gerät später
+  als vorher. Bei Videos kann das Bild dann dem Ton etwas vorauslaufen.
+
+## Eingangskanal im Überblick
+
+```
+┌───────────────────────┐
+│ System             ×  │ ◄ Name, × = Kanal entfernen
+│ [ lm.strip.1        ] │ ◄ Gerät (nur bei Hardware-Eingängen wählbar)
+│                       │
+│ ▌▌ 12 ┃       [A1]    │
+│ ▌▌  6 ┃       [A2]    │ ◄ Ausgänge, auf die der Kanal geht
+│ ▌▌  0─╂─      [B1]    │
+│ ▌▌  6 ┃       [B2]    │
+│ ▌▌ 12 ┃       [M ]    │ ◄ Stumm (Mute)
+│ ▌▌ 20 ┃       [S ]    │ ◄ Solo
+│ ▌▌ …  ┃               │
+│  ▲  ▲  ▲              │
+│  │  │  └ Lautstärkeregler (Fader)
+│  │  └ Skala
+│  └ Pegelanzeige
+│        0.0            │ ◄ eingestellte Lautstärke in dB
+│ ───────────────────── │
+│   [ EQ ]   [ DYN ]    │ ◄ Klangregelung / Dynamik
+│    (◠)      (◠)       │
+│   GATE     COMP       │ ◄ Rauschsperre / Kompressor
+│ ┌───────────────────┐ │
+│ │         •         │ │ ◄ Klangfarbe (Color-Pad)
+│ └───────────────────┘ │
+│        COLOR          │
+└───────────────────────┘
+```
+
+Die Pegelanzeige ist im Kapitel [Pegelanzeige](Pegelanzeige.md) beschrieben.
+
+## Gerät
+
+- **Hardware-Eingang**: In der Auswahlliste das Eingangsgerät wählen (z. B. das Mikrofon).
+- **Virtueller Kanal**: Das Feld ist ausgegraut und zeigt den internen Namen (`lm.strip.1` …).
+  Welche Programme hier ankommen, stellt man im Programm oder in den Audioeinstellungen des
+  Systems ein, indem man „LM System“, „LM Music“ … als Ausgabegerät wählt.
+
+## Lautstärkeregler (Fader)
+
+| Aktion | Wirkung |
+|---|---|
+| Ziehen | Lautstärke einstellen (−72 bis +12 dB) |
+| Mausrad über dem Regler | in Schritten von 0,5 dB |
+| Doppelklick | zurück auf 0 dB |
+| Rechtsklick | zurück auf 0 dB |
+
+0 dB bedeutet: unverändert. Darüber wird das Signal lauter, darunter leiser. Die Zahl unter dem
+Regler zeigt den eingestellten Wert.
+
+## Ausgänge A1, A2, B1, B2
+
+Die vier Knöpfe rechts neben dem Regler legen fest, **wohin der Kanal geht**. Jeder Knopf
+schaltet einen Ausgang an oder aus; ein Kanal kann auf beliebig viele Ausgänge gleichzeitig gehen.
+Ein leuchtender Knopf bedeutet: Der Kanal ist auf diesem Ausgang zu hören.
+
+Beispiel: Musik soll auf Lautsprecher und Kopfhörer, aber nicht in den Stream → bei „Music“
+A1 und A2 an, B1 aus.
+
+## Stumm (M) und Solo (S)
+
+- **M** schaltet den Kanal stumm.
+- **S** (Solo) schaltet alle **anderen** Kanäle stumm, solange er aktiv ist. Sind mehrere Kanäle
+  auf Solo, sind genau diese zu hören. Praktisch, um schnell nur einen Kanal abzuhören.
+- Solo wird beim Beenden nicht gespeichert; nach einem Neustart ist es aus.
+
+## EQ und DYN
+
+| Knopf | Linksklick | Rechtsklick |
+|---|---|---|
+| **EQ** | Klangregelung des Kanals an/aus | Einstellungsfenster der Klangregelung öffnen |
+| **DYN** | Rauschsperre und Kompressor gemeinsam an/aus | Einstellungsfenster der Dynamik öffnen |
+
+Ein Knopf leuchtet, wenn die Funktion eingeschaltet ist. **DYN** leuchtet, sobald Rauschsperre
+*oder* Kompressor an ist; ein Linksklick schaltet dann beide aus, sonst beide ein. Einzeln
+schaltet man sie über die Beschriftung unter dem jeweiligen Drehregler (siehe unten).
+
+## Drehregler GATE und COMP
+
+- **GATE (Rauschsperre)**: Alles, was leiser als die eingestellte Schwelle ist, wird
+  unterdrückt – z. B. Rauschen oder Tastaturgeklapper zwischen gesprochenen Sätzen.
+  Bereich −70 bis 0 dB, Standard −40 dB.
+- **COMP (Kompressor)**: Alles, was lauter als die Schwelle ist, wird abgeschwächt. Laute und
+  leise Stellen liegen dadurch näher beieinander. Bereich −60 bis 0 dB, Standard −18 dB.
+
+| Aktion | Wirkung |
+|---|---|
+| Maus über den Regler | Beschriftung zeigt statt des Namens den aktuellen Wert (z. B. −40.0 dB) |
+| Nach oben/unten ziehen | Schwelle einstellen |
+| Mausrad über dem Regler | in kleinen Schritten |
+| Pfeil hoch/runter (Maus über dem Regler) | in kleinen Schritten, mit Umschalt-Taste sehr fein |
+| Doppelklick | zurück auf den Standardwert |
+| Klick auf die Beschriftung GATE/COMP | Funktion einzeln an/aus |
+
+Ist die Funktion aus, ist der Regler grau; ist sie an, ist er farbig.
+
+## Klangfarbe (Color-Pad)
+
+Das Feld unten im Kanal ist eine schnelle Klangregelung für Stimmen. Den Punkt mit der Maus an die
+gewünschte Stelle ziehen:
+
+```
+          präsent
+             ▲
+             │
+ dunkel ◄────┼────► hell
+             │
+             ▼
+           weich
+```
+
+- **Links/rechts**: dunkler ↔ heller (Tiefen und Höhen werden gegeneinander gekippt,
+  bis ±10 dB).
+- **Oben**: präsenter, die Stimme setzt sich besser durch (Anhebung um 3 kHz bis +10 dB,
+  gleichzeitig weniger „Dröhnen“ um 400 Hz).
+- **Unten**: weicher, wärmer (umgekehrt).
+- **Rechtsklick** auf das Feld: zurück in die Mitte (neutral).
+
+Bewegen des Punktes schaltet die Klangregelung (EQ) des Kanals automatisch ein. Das Color-Pad und
+das EQ-Fenster arbeiten unabhängig voneinander: Einstellungen im einen verändern das andere nicht.
+
+## EQ-Fenster
+
+Öffnen mit **Rechtsklick auf EQ**. Das Fenster zeigt die Frequenzkurve des Kanals mit vier Punkten:
+Tiefen (100 Hz), zwei Mitten (400 Hz, 2,5 kHz) und Höhen (8 kHz).
+
+| Aktion | Wirkung |
+|---|---|
+| Punkt ziehen | links/rechts: Frequenz, hoch/runter: Anhebung oder Absenkung (±18 dB) |
+| Mausrad über einem Punkt | Bandbreite (Q): schmaler oder breiter |
+| Doppelklick auf einen Punkt | dieses Band zurücksetzen |
+| Feld unter der Kurve anklicken | Band auswählen; das Feld zeigt Frequenz, Verstärkung und Q |
+| RESET | alle vier Bänder zurücksetzen (an/aus bleibt unverändert) |
+| ON/OFF | Klangregelung an/aus (wie Linksklick auf EQ) |
+| X oder Esc | Fenster schließen |
+
+Die Punkte können sich nicht überholen; ein Band bleibt immer zwischen seinen Nachbarn.
+
+## DYN-Fenster
+
+Öffnen mit **Rechtsklick auf DYN**. Oben links die Kennlinie des Kompressors, daneben und darunter
+die Regler.
+
+**Kompressor (COMP)** – fünf Regler in zwei Reihen:
+
+| Regler | Bedeutung | Standard |
+|---|---|---|
+| THRESH (Schwelle) | ab welchem Pegel abgeschwächt wird | −18.0 dB |
+| RATIO (Verhältnis) | wie stark: bei 4:1 wird aus 4 dB Überschreitung nur noch 1 dB | 4.0:1 |
+| MAKEUP (Aufholverstärkung) | gleicht den Lautstärkeverlust durch das Abschwächen wieder aus | 0.0 dB |
+| ATTACK (Ansprechzeit) | wie schnell der Kompressor eingreift | 20 ms |
+| RELEASE (Rücklaufzeit) | wie schnell er wieder loslässt | 100 ms |
+
+In der Kennlinie lässt sich auch direkt ziehen: der **Knickpunkt** verschiebt Schwelle und
+Aufholverstärkung, die **Linie rechts vom Knick** ändert das Verhältnis. Doppelklick in die
+Kennlinie setzt die Kompressor-Werte zurück (an/aus bleibt unverändert).
+
+**Rauschsperre (GATE)** – vier Regler:
+
+| Regler | Bedeutung | Standard |
+|---|---|---|
+| THRESH (Schwelle) | unterhalb davon wird das Signal unterdrückt | −40.0 dB |
+| ATTACK (Ansprechzeit) | wie schnell sie öffnet, wenn das Signal lauter wird | 20 ms |
+| RELEASE (Rücklaufzeit) | wie schnell sie wieder schließt | 100 ms |
+| HOLD (Haltezeit) | wie lange sie mindestens offen bleibt | 50 ms |
+
+Unter jedem Regler steht sein Name; fährt man mit der Maus darüber, erscheint dort der aktuelle
+Wert. Bedienung wie bei den Drehreglern im Kanal (ziehen, Mausrad, Doppelklick = Standardwert).
+**ON/OFF** schaltet Kompressor bzw. Rauschsperre einzeln – der zugehörige Regler im Kanal wird
+dabei grau bzw. farbig. **RESET** setzt nur die Werte zurück; ob die Funktion an oder aus ist,
+bleibt unverändert. **X** oder **Esc** schließt das Fenster.
+
+## Ausgänge (Buses)
+
+```
+┌───────────────────────┐
+│ A1 Speakers           │ ◄ Kennung und Name
+│ [ Arctis Nova 7     ▾]│ ◄ Zielgerät (nur A1/A2)
+│ ▌▌ Skala  Fader       │
+│        0.0            │
+│ ───────────────────── │
+│         (◠)           │
+│         LIM           │ ◄ Begrenzer
+│ [M                  ] │ ◄ Stumm
+└───────────────────────┘
+```
+
+- **Zielgerät** (A1, A2): auf welches Gerät der Ausgang spielt. „none“ = kein Gerät.
+  B1/B2 zeigen „virtual source“: Sie sind virtuelle Mikrofone und haben kein Zielgerät.
+- **Fader**: Gesamtlautstärke des Ausgangs, Bedienung wie beim Eingangskanal.
+- **LIM (Begrenzer)**: Verhindert, dass der Ausgang die eingestellte Obergrenze überschreitet –
+  Schutz vor Übersteuerung. Leisere Signale bleiben unverändert; der Begrenzer hebt nichts an. Bereich −12 bis 0 dB, Standard −1 dB. Maus über den Regler zeigt den
+  Wert, Klick auf die Beschriftung LIM schaltet den Begrenzer an/aus.
+- **M**: Ausgang stumm. Ausgänge haben kein Solo.
+- Pegelanzeige: zeigt das fertige Signal nach dem Begrenzer.
+
+## Tastenkürzel
+
+| Taste | Wirkung |
+|---|---|
+| Esc | offenes EQ-, DYN- oder Einstellungsfenster schließen |
+| Pfeil hoch/runter | Drehregler unter dem Mauszeiger verstellen |
+| Umschalt + Pfeil | dasselbe, sehr fein |

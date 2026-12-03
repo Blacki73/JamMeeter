@@ -1,16 +1,67 @@
-Projektstatus – aktuelle Fortschritte (Stand 2026‑10‑24)
+Projektstatus – aktuelle Fortschritte (Stand 2026‑12‑02)
 
 1. **Workspace**
-   - `crates/lm-protocol`, `lm-engine` und neues `gui` Crate sind im Cargo‑Workspace enthalten.
-2. **GUI**
-   - Grundgerüst mit Iced Slider implementiert.
-   - Keine JS/TS Abhängigkeiten mehr vorhanden.
+   - Cargo-Workspace-Mitglieder: `crates/lm-protocol`, `crates/lm-engine`, `crates/gui2`
+     (`members = ["crates/*"]` in Cargo.toml).
+   - Das frühere `crates/gui` (iced-Erstversuch mit Knob/Meter/Strip-Widgets) wurde verworfen
+     und ist kein Workspace-Mitglied mehr.
+   - `src-tauri/` und die Svelte-Quellen (`src/`, `package.json`, `pnpm-lock.yaml`, `node_modules/`,
+     `vitest.config.ts`) liegen weiterhin physisch im Projekt, sind aber aus dem Cargo-Workspace
+     entfernt. Das endgültige Löschen dieser Dateien (Plan-Schritt 1) ist technisch noch offen.
+   - Lokal gepatchtes `winit`/`iced_winit` unter `vendor/` eingebunden (`[patch.crates-io]`),
+     eine instrumentierte Version zur Fehlersuche bei Pointer-/Drag-Events (siehe Punkt 5, BUG-003).
+
+2. **GUI (`crates/gui2`)**
+   - Deutlich über das Grundgerüst hinaus ausgebaut: app.rs, top_bar.rs, strip_rack.rs,
+     strip_header.rs, mixer_strip.rs, input_strip.rs, bus_strip.rs, fader.rs, knob.rs, meter.rs,
+     db_readout.rs, color_pad.rs, mute_solo_buttons.rs, routing_toggle_group.rs,
+     device_select.rs, audio_settings.rs, window_controls.rs, dynpanel/, eqpanel/,
+     pointer_probe.rs, scale.rs; dazu models/strip.rs, services/{audio_settings,autostart}.rs,
+     state/{audio_settings,meters,mixer,ui}.rs, utils/db.rs.
+   - Keine JS/TS-Abhängigkeiten mehr im Build-Pfad von gui2 (iced + Rust durchgängig).
+   - Anwendung ist lauffähig und wird manuell getestet (Grundlage für die in BUGS.md erfassten
+     Regressionen, s. u.).
+
 3. **Engine**
-   - Noch nicht in GUI integriert; Engine läuft separat (Tauri‑Wrapper wurde entfernt).
+   - Vollständig in gui2 integriert (`crates/gui2/src/engine.rs`): `lm_engine::engine::spawn()`
+     läuft in eigenem Thread, Kommandos über den PipeWire-`Sender<EngineCommand>`, Events über
+     einen `tokio::sync::broadcast`-Kanal pro iced-Subscription verteilt (ersetzt den früher
+     geplanten einfachen Kanal 1:1).
+   - app.rs deckt bereits den Großteil der EngineCommand-Oberfläche ab: SetGain, SetMute,
+     SetSolo, SetRoute, SetGateParams, SetCompParams, SetEqParams, SetLimiterParams,
+     SetBusTarget, SetStripDevice, SetDefaultOutput, SetMetersEnabled, Shutdown.
+   - Saubere Beendigung über `engine::shutdown()` (sendet `Shutdown`, kurze Wartezeit).
+
 4. **Build**
-   - `cargo check -p gui` kompiliert erfolgreich.
+   - `cargo check -p lm-protocol`: erfolgreich (eine harmlose Warnung: ungenutzte `serde_json`-Dep).
+   - `cargo check -p gui2`: die komplette reine Rust/UI-Abhängigkeitskette (iced 0.14, wgpu,
+     cosmic-text, smithay-client-toolkit usw.) baut fehlerfrei. Scheitert erst am Build-Skript
+     von `libspa-sys`, das `pkg-config` und die System-Bibliothek `libpipewire-0.3` (Dev-Header)
+     voraussetzt – in der Analyse-Sandbox ohne root/apt nicht herstellbar, daher nicht
+     abschließend verifizierbar. Auf einer Maschine mit den in CLAUDE.md gelisteten
+     Laufzeitabhängigkeiten (PipeWire ≥ 1.0 + WirePlumber, lsp-plugins-lv2, webkit2gtk-4.1,
+     gtk3, libayatana-appindicator) steht dieser letzte Check noch aus.
+
+5. **Bekannte Fehler (siehe BUGS.md, angelegt 2026-11-06)**
+   Sechs offene, hochpriorisierte Bugs aus der Portierung Svelte → gui2:
+   - BUG-001: EQ-Button öffnet kein Popup.
+   - BUG-002: DYN-Button öffnet kein Popup.
+   - BUG-003: Trackpad/Knob-Bewegung hat keine Wirkung auf den Audio-Ausgang.
+   - BUG-004: Positionierung der A1/A2/B1/B2/M/S-Buttons falsch.
+   - BUG-005: Pegelanzeige fehlerhaft (Peak/Slow-Peak-Bereiche).
+   - BUG-006: Zahnrad in der Titelleiste öffnet den Settings-Dialog nicht.
+   AGENT.md schreibt seit 2026-11-06 vor, BUGS.md vor jeder Fehlerbehebung/größeren
+   Codeänderung zu konsultieren und fortzuschreiben.
+
+6. **Nebenstrang**
+   - `docs/ZukunftsplanNetzwerkAudio.md` (2026-11-05): separater Folgeplan für erweiterte
+     Konfiguration + Netzwerk-Audio, baut auf der bestehenden Mixer-GUI auf, nicht Teil der
+     eigentlichen Rust-Umwandlung.
 
 Nächste Schritte:
-* Engine in separaten Thread starten.
-* Events über kanal an Iced UI weiterleiten.
-* Slider‑Änderungen per Command an Engine schicken.
+* BUG-001 bis BUG-006 beheben (BUG-003 vermutlich zuerst, da Audio-Grundfunktion betroffen).
+* Svelte/Tauri-Altlasten (`src/`, `src-tauri/`, `package.json`, `pnpm-lock.yaml`, `node_modules/`)
+  endgültig entfernen, sobald gui2 funktional gleichwertig ist.
+* Build-/Test-Status für `gui2` einmal vollständig verifizieren und hier protokollieren.
+* Dieses Protokoll (`projektumwandlung-protokoll.txt`) und diese Status-Datei laufend nach
+  jeder Änderung aktualisieren statt rückwirkend rekonstruieren.

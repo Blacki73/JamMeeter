@@ -3,3 +3,6 @@ node_modules/
 /dist
 src-tauri/gen/
 *.log
+
+# Diagnose-Logs (LM_DIAG=1)
+linuxmeeter-diag-*.log
