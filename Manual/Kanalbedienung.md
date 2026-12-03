@@ -369,8 +369,12 @@ LinuxMeeter bringt selbst keine solchen Plugins mit. Eine große Auswahl liefert
   - Das Suchfeld findet Plugins nach Name, Art (z. B. „Reverb“, „Delay“) oder Hersteller.
     Jedes eingegebene Wort muss vorkommen, „comp stereo“ findet also „LSP Compressor Stereo“.
   - Ein Klick fügt das Plugin am Ende der Kette ein.
-  - Angeboten werden nur Stereo-Effekte (2 Ein-, 2 Ausgänge) ohne Sidechain. Mono-Plugins,
-    Instrumente und Plugins mit Sidechain-Eingängen fehlen in der Liste.
+  - Angeboten werden Stereo-Effekte (2 Ein-, 2 Ausgänge) und Mono-Effekte (1 Ein-, 1 Ausgang)
+    ohne Sidechain. Instrumente, Plugins mit Sidechain-Eingängen und solche, die aus Mono
+    Stereo machen (1 → 2), fehlen in der Liste.
+  - Mono-Plugins sind mit „Mono“ markiert. Sie laufen in jedem Kanal **zweimal**, einmal für
+    links und einmal für rechts, mit denselben Einstellungen; die Seiten werden nicht gemischt.
+    Das eigene Fenster eines Mono-Plugins zeigt Grafiken und Pegel des linken Kanals.
   - Direkt nach dem Programmstart dauert das Einlesen der Plugins ein paar Sekunden. Bis dahin
     steht dort „Plugin-Liste wird geladen“.
 - **Rechts die Regler** des gewählten Plugins: Schieberegler für Zahlenwerte, **ON/OFF** für
@@ -405,7 +409,7 @@ Hinweis.
   herausfinden, welches den Absturz verursacht. **OK** blendet den Hinweis aus.
 - Normales Beenden (Fenster schließen, Abmelden, Strg+C im Terminal) zählt nicht als Absturz.
 
-Noch nicht möglich: Mono-Plugins, das Speichern des
+Noch nicht möglich: das Speichern des
 internen Plugin-Zustands über die Regler hinaus (z. B. geladene Impulsantworten) und das
 Ausgleichen der Plugin-Latenz bei SYNC.
 

@@ -3,7 +3,8 @@
 //!
 //! livi already leaves out plugins that need an LV2 feature it does not
 //! provide or that have port types it cannot connect. The remaining checks are
-//! ours: a strip insert is stereo in/out (2 → 2) with no further audio or CV
+//! ours: a strip insert is stereo (2 → 2) or mono (1 → 1, run as dual mono),
+//! with no further audio or CV
 //! inputs (side chains), and not an instrument. The port details livi does
 //! not expose (toggled, integer, enumeration, logarithmic, units) are read
 //! from lilv through `plugin.raw()`.
@@ -53,8 +54,8 @@ pub fn incompatibility(audio_in: usize, audio_out: usize, cv_in: usize, instrume
         return Some("hat CV-Eingänge".into());
     }
     match (audio_in, audio_out) {
-        (2, 2) => None,
-        (1, 1) => Some("Mono-Plugin (noch nicht unterstützt)".into()),
+        // Mono runs as two instances, one per channel (dual mono).
+        (2, 2) | (1, 1) => None,
         (i, _) if i > 2 => Some(format!("{i} Audio-Eingänge (Sidechain)")),
         (i, o) => Some(format!("{i} Audio-Eingänge, {o} Ausgänge (Stereo 2 → 2 nötig)")),
     }
@@ -151,6 +152,7 @@ impl Host {
                     params,
                     reports_latency: raw.latency_port_index().is_some(),
                     ui: self.has_x11_ui(raw),
+                    mono: (counts.audio_inputs, counts.audio_outputs) == (1, 1),
                 }
             })
             .collect();
@@ -167,7 +169,8 @@ mod tests {
     fn only_stereo_effects_without_side_chain_fit() {
         assert_eq!(incompatibility(2, 2, 0, false), None);
         assert!(incompatibility(4, 2, 0, false).unwrap().contains("Sidechain"));
-        assert!(incompatibility(1, 1, 0, false).unwrap().contains("Mono"));
+        assert_eq!(incompatibility(1, 1, 0, false), None, "mono: dual mono");
+        assert!(incompatibility(1, 2, 0, false).is_some(), "mono → stereo: not yet");
         assert!(incompatibility(2, 2, 1, false).unwrap().contains("CV"));
         assert!(incompatibility(0, 2, 0, true).unwrap().contains("Instrument"));
         assert!(incompatibility(2, 1, 0, false).is_some());

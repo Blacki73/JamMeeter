@@ -54,7 +54,7 @@ impl std::fmt::Display for HostError {
         match self {
             HostError::NotFound(u) => write!(f, "LV2 plugin not installed: {u}"),
             HostError::NotStereo { uri, inputs, outputs } => {
-                write!(f, "{uri}: expected 2 audio in / 2 out, has {inputs}/{outputs}")
+                write!(f, "{uri}: expected 2 audio in / 2 out (or 1/1), has {inputs}/{outputs}")
             }
             HostError::Instantiate(u) => write!(f, "LV2 plugin failed to instantiate: {u}"),
         }
@@ -113,18 +113,17 @@ impl Host {
         [LSP_EQ_X16, LSP_EQ_X8].into_iter().find(|u| self.has(u))
     }
 
-    /// Instantiate a stereo-in/stereo-out plugin at `rate`. Allocates; never
-    /// call from the RT thread.
+    /// Instantiate a plugin for a stereo strip at `rate`: a stereo plugin
+    /// (2 → 2) once, a mono plugin (1 → 1) twice, one instance per channel
+    /// (dual mono, same parameters). Allocates; never call from the RT thread.
     pub fn instantiate(&self, uri: &str, rate: f64) -> Result<(Plugin, Params), HostError> {
         let plugin = self.world.plugin_by_uri(uri).ok_or_else(|| HostError::NotFound(uri.into()))?;
         let counts = *plugin.port_counts();
-        if counts.audio_inputs != 2 || counts.audio_outputs != 2 {
-            return Err(HostError::NotStereo {
-                uri: uri.into(),
-                inputs: counts.audio_inputs,
-                outputs: counts.audio_outputs,
-            });
-        }
+        let copies = match (counts.audio_inputs, counts.audio_outputs) {
+            (2, 2) => 1,
+            (1, 1) => 2,
+            (inputs, outputs) => return Err(HostError::NotStereo { uri: uri.into(), inputs, outputs }),
+        };
 
         let ports: Vec<livi::Port> = plugin.ports_with_type(PortType::ControlInput).collect();
         let outputs: Vec<PortIndex> = plugin.ports_with_type(PortType::ControlOutput).map(|p| p.index).collect();
@@ -154,19 +153,25 @@ impl Host {
             link: link.clone(),
         });
 
-        // SAFETY: rate is finite and positive; LSP plugins accept any common
-        // rate. The instance keeps its features and library alive.
-        let instance = unsafe { plugin.instantiate(self.features.clone(), rate) }
-            .map_err(|_| HostError::Instantiate(uri.into()))?;
+        let mut insts = Vec::with_capacity(copies);
+        for _ in 0..copies {
+            // SAFETY: rate is finite and positive; LSP plugins accept any
+            // common rate. The instance keeps its features and library alive.
+            let instance = unsafe { plugin.instantiate(self.features.clone(), rate) }
+                .map_err(|_| HostError::Instantiate(uri.into()))?;
+            insts.push(Inst {
+                instance,
+                // NaN never compares equal, so the first run pushes every value.
+                cache: vec![f32::NAN; ports.len()],
+                atom_in: atom_ins.iter().map(|&i| LV2AtomSequence::new(&self.features, size_of(i))).collect(),
+                atom_out: atom_outs.iter().map(|&i| LV2AtomSequence::new(&self.features, size_of(i))).collect(),
+            });
+        }
 
         let plugin = Plugin {
             uri: uri.to_string(),
-            instance,
+            insts,
             controls: controls.clone(),
-            // NaN never compares equal, so the first run pushes every value.
-            cache: vec![f32::NAN; ports.len()],
-            atom_in: atom_ins.iter().map(|&i| LV2AtomSequence::new(&self.features, size_of(i))).collect(),
-            atom_out: atom_outs.iter().map(|&i| LV2AtomSequence::new(&self.features, size_of(i))).collect(),
             atom_in_ports: atom_ins.iter().map(|i| i.0 as u32).collect(),
             atom_out_ports: atom_outs.iter().map(|i| i.0 as u32).collect(),
             outputs,
@@ -256,14 +261,24 @@ impl Params {
     }
 }
 
-/// An instantiated stereo plugin. `run` is RT-safe.
-pub struct Plugin {
-    uri: String,
+/// One LV2 instance with its own port buffers.
+struct Inst {
     instance: livi::Instance,
-    controls: Arc<Controls>,
+    /// Control values last given to this instance.
     cache: Vec<f32>,
     atom_in: Vec<LV2AtomSequence>,
     atom_out: Vec<LV2AtomSequence>,
+}
+
+/// An instantiated plugin for a stereo strip: one stereo instance, or two
+/// mono instances (left, right) sharing the parameters. `run` is RT-safe.
+///
+/// Dual mono and the plugin's window: messages from the window reach both
+/// instances; graphs, meters and control outputs come from the left one.
+pub struct Plugin {
+    uri: String,
+    insts: Vec<Inst>,
+    controls: Arc<Controls>,
     atom_in_ports: Vec<u32>,
     atom_out_ports: Vec<u32>,
     outputs: Vec<PortIndex>,
@@ -301,40 +316,64 @@ impl Plugin {
         &self.uri
     }
 
+    /// Whether this runs as two mono instances.
+    pub fn is_dual_mono(&self) -> bool {
+        self.insts.len() == 2
+    }
+
     /// Process `n ≤ MAX_BLOCK` samples. On a run error the input is copied
     /// through unchanged rather than leaving stale output.
     pub fn run(&mut self, input: [&[f32]; 2], output: [&mut [f32]; 2], n: usize) {
-        for (i, v) in self.controls.values.iter().enumerate() {
-            let v = f32::from_bits(v.load(Ordering::Relaxed));
-            if v.to_bits() != self.cache[i].to_bits() {
-                self.instance.set_control_input(self.controls.ports[i], v);
-                self.cache[i] = v;
+        for inst in &mut self.insts {
+            for (i, v) in self.controls.values.iter().enumerate() {
+                let v = f32::from_bits(v.load(Ordering::Relaxed));
+                if v.to_bits() != inst.cache[i].to_bits() {
+                    inst.instance.set_control_input(self.controls.ports[i], v);
+                    inst.cache[i] = v;
+                }
             }
-        }
-        for a in &mut self.atom_in {
-            a.clear();
+            for a in &mut inst.atom_in {
+                a.clear();
+            }
+            for a in &mut inst.atom_out {
+                a.clear_as_chunk();
+            }
         }
         let ui = self.link.active.load(Ordering::Acquire);
         if ui {
-            // Window → plugin, into the matching atom input.
+            // Window → plugin, into the matching atom input (of every instance).
             while let Some((port, len)) = self.link.from_ui.read(&mut self.scratch) {
                 if let Some(k) = self.atom_in_ports.iter().position(|p| *p == port) {
-                    push_atom(&mut self.atom_in[k], &self.scratch[..len]);
+                    for inst in &mut self.insts {
+                        push_atom(&mut inst.atom_in[k], &self.scratch[..len]);
+                    }
                 }
             }
         }
-        for a in &mut self.atom_out {
-            a.clear_as_chunk();
-        }
         let [out_l, out_r] = output;
-        let ports = EmptyPortConnections::new()
-            .with_audio_inputs([&input[0][..n], &input[1][..n]].into_iter())
-            .with_audio_outputs([&mut out_l[..n], &mut out_r[..n]].into_iter())
-            .with_atom_sequence_inputs(self.atom_in.iter())
-            .with_atom_sequence_outputs(self.atom_out.iter_mut());
-        // SAFETY: buffers are n samples long, n within the block bounds the
-        // features were built with; ports match the plugin's port counts.
-        if unsafe { self.instance.run(n, ports) }.is_err() {
+        // SAFETY (both runs): buffers are n samples long, n within the block
+        // bounds the features were built with; ports match the plugin's
+        // port counts (2/2 for one instance, 1/1 for each of two).
+        let ok = if let [inst] = &mut self.insts[..] {
+            let ports = EmptyPortConnections::new()
+                .with_audio_inputs([&input[0][..n], &input[1][..n]].into_iter())
+                .with_audio_outputs([&mut out_l[..n], &mut out_r[..n]].into_iter())
+                .with_atom_sequence_inputs(inst.atom_in.iter())
+                .with_atom_sequence_outputs(inst.atom_out.iter_mut());
+            unsafe { inst.instance.run(n, ports) }.is_ok()
+        } else {
+            let mut ok = true;
+            for (inst, (inp, out)) in self.insts.iter_mut().zip([(input[0], &mut *out_l), (input[1], &mut *out_r)]) {
+                let ports = EmptyPortConnections::new()
+                    .with_audio_inputs(std::iter::once(&inp[..n]))
+                    .with_audio_outputs(std::iter::once(&mut out[..n]))
+                    .with_atom_sequence_inputs(inst.atom_in.iter())
+                    .with_atom_sequence_outputs(inst.atom_out.iter_mut());
+                ok &= unsafe { inst.instance.run(n, ports) }.is_ok();
+            }
+            ok
+        };
+        if !ok {
             out_l[..n].copy_from_slice(&input[0][..n]);
             out_r[..n].copy_from_slice(&input[1][..n]);
         }
@@ -343,14 +382,16 @@ impl Plugin {
         }
     }
 
-    /// Plugin → window: control outputs and every atom the plugin wrote.
+    /// Plugin → window: control outputs and every atom the plugin wrote
+    /// (of the first instance: the left channel for dual mono).
     fn publish_to_ui(&self) {
+        let first = &self.insts[0];
         for (k, &i) in self.outputs.iter().enumerate() {
-            if let Some(v) = self.instance.control_output(i) {
+            if let Some(v) = first.instance.control_output(i) {
                 self.link.outputs[k].store(v.to_bits(), Ordering::Relaxed);
             }
         }
-        for (seq, &port) in self.atom_out.iter().zip(&self.atom_out_ports) {
+        for (seq, &port) in first.atom_out.iter().zip(&self.atom_out_ports) {
             for ev in seq.iter() {
                 // The event's atom header sits right before its data.
                 let header = unsafe {

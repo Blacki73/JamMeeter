@@ -26,7 +26,11 @@ Stand: 2026-12-03. Detailplan zu Phase 4 aus `docs/PlanEngineEinzelnode.md` (dor
 >   Dauerüberlast > 50 %), Lastanzeige im FX-Fenster. Grenze: Abschalten wirkt erst ab dem
 >   nächsten 30-Hz-Tick; ein Plugin, das hängt statt langsam zu sein, blockiert den RT-Thread
 >   weiterhin (dafür bräuchte es einen eigenen Prozess).
-> - Offen sind Mono, Latenz in SYNC und LV2-State.
+> - Schritt 6 umgesetzt: Mono-Plugins (1 → 1) als Dual-Mono, zwei Instanzen in einem
+>   `lm_host::Plugin` mit gemeinsamen `Params`. Das eigene Fenster hängt an der linken
+>   Instanz (Nachrichten des Fensters gehen an beide). 1 → 2 (Mono rein, Stereo raus) bleibt
+>   abgelehnt.
+> - Offen sind Latenz in SYNC und LV2-State.
 > - Eigene Plugin-Oberfläche (Nachtrag): X11-UIs in einem eigenen Fenster
 >   (`lm-host/src/ui.rs`), Reglerwerte in beide Richtungen, Atom-Nachrichten und
 >   Ausgabe-Regler über `UiLink` (Grafiken, Pegel). Offen: GTK/Qt-UIs (bräuchten suil),

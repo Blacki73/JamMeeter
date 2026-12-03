@@ -183,6 +183,8 @@ export interface PluginInfo {
   params: ParamInfo[];
   reportsLatency?: boolean;
   ui?: boolean;
+  /** Mono plugin (1 → 1): runs as two instances in a strip, one per channel. */
+  mono?: boolean;
 }
 
 export interface MeterFrame {

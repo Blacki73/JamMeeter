@@ -89,6 +89,11 @@ pub fn load_label(load: f32) -> String {
     }
 }
 
+/// Zusatz im Titel eines Mono-Plugins.
+pub fn mono_note(has_window: bool) -> &'static str {
+    if has_window { "Mono, je Kanal einmal (Fenster: links)" } else { "Mono, je Kanal einmal" }
+}
+
 /// Hinweis im Hauptfenster nach einem unsauberen Ende mit geladenen Plugins.
 pub fn safe_mode_banner<'a, M: Clone + 'a>(ok: M) -> Element<'a, M> {
     container(
@@ -347,10 +352,13 @@ fn browser<'a>(catalog: &'a [PluginInfo], search: &'a str) -> Element<'a, FxPane
     let count = text(format!("{} Plugins", found.len())).size(9).color(palette::TEXT_3);
     let mut list = column![].spacing(2);
     for p in found {
-        let sub = match &p.author {
+        let mut sub = match &p.author {
             Some(a) => format!("{} · {a}", p.class),
             None => p.class.clone(),
         };
+        if p.mono {
+            sub = format!("Mono · {sub}");
+        }
         list = list.push(
             button(
                 row![
@@ -377,9 +385,12 @@ fn params_view<'a>(
     ui_open: bool,
 ) -> Element<'a, FxPanelMsg> {
     let id = slot.slot_id;
-    let mut title = row![text(slot.name.clone()).size(12).color(palette::TEXT_1), space().width(Length::Fill)]
-        .spacing(6)
-        .align_y(Alignment::Center);
+    let mut title = row![text(slot.name.clone()).size(12).color(palette::TEXT_1)].spacing(6).align_y(Alignment::Center);
+    // Mono-Plugin: läuft je Kanal einmal; das eigene Fenster zeigt den linken.
+    if info.is_some_and(|i| i.mono) {
+        title = title.push(text(mono_note(info.is_some_and(|i| i.ui))).size(9).color(palette::TEXT_3));
+    }
+    title = title.push(space().width(Length::Fill));
     // Eigene Oberfläche des Plugins (eigenes Fenster), wenn es eine hat.
     if info.is_some_and(|i| i.ui) && !slot.missing {
         title = title.push(
@@ -643,6 +654,7 @@ mod tests {
             params: Vec::new(),
             reports_latency: false,
             ui: false,
+            mono: false,
         };
         let cat = vec![mk("Gate Stereo", "Gate Plugin", true), mk("Room", "Reverb Plugin", true), mk("SC Gate", "Gate Plugin", false)];
         assert_eq!(matching(&cat, "").len(), 2);

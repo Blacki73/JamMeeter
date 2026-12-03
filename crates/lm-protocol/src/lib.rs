@@ -393,6 +393,9 @@ pub struct PluginInfo {
     /// The plugin has its own window (an X11 LV2 UI) that `OpenPluginUi` can show.
     #[serde(default)]
     pub ui: bool,
+    /// Mono plugin (1 → 1): runs as two instances in a strip, one per channel.
+    #[serde(default)]
+    pub mono: bool,
 }
 
 /// One batched meter update, ~30/s. Channel layout: [peakL, peakR, rmsL, rmsR]
@@ -766,6 +769,7 @@ mod tests {
             }],
             reports_latency: true,
             ui: true,
+            mono: true,
         };
         let v = serde_json::to_value(&p).unwrap();
         assert_eq!(v["reportsLatency"], true);

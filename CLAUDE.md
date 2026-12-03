@@ -245,8 +245,10 @@ fader. Pieces:
 
 - `lm-host` (livi + lilv): `Host::full_scan()` and `Host::catalog()` run on a background
   thread at engine start (~3 s); the engine picks the result up in `plugin_tick` and
-  emits `PluginCatalog`. Only stereo 2→2 effects without CV/side-chain inputs are
-  `compatible`; mono plugins are listed but refused for now.
+  emits `PluginCatalog`. Stereo 2→2 and mono 1→1 effects without CV/side-chain inputs are
+  `compatible` (`PluginInfo.mono`). A mono plugin runs as dual mono: `lm_host::Plugin`
+  holds two instances (left, right) sharing one `Params`; window messages reach both,
+  graphs/meters/control outputs come from the left one.
 - `mixer/inserts.rs`: `InsertChain` (one strip's plugins, 10 ms crossfade per slot on
   enable/disable/bypass, a non-finite output switches that slot off and raises
   `SlotFlags.fault`) and the generic `Mailbox<T>`. The engine builds a strip's chain

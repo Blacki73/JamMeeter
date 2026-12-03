@@ -1987,3 +1987,39 @@ Nicht geprüft:
 - Ein hängendes Plugin (Endlosschleife) wird nicht abgefangen; das ginge nur mit einem
   eigenen Prozess.
 - make graph: Strg+C beendet ohne Shutdown, die Markierung bleibt dort liegen.
+
+---
+
+Datum: 2026-12-03 – Phase D, Schritt 6: Mono-Plugins (Dual-Mono)
+Auftrag Nutzer: „fange mit dem ersten an“ (Mono-Plugins, docs/PlanEigenePlugins.md Schritt 6).
+Ausgangslage: Mono-Plugins (1 → 1) standen im Katalog mit „noch nicht unterstützt“;
+Host::instantiate lehnte alles außer 2 → 2 ab. LSP liefert viele Effekte auch als Mono
+(compressor_mono, gate_mono, para_equalizer_x16_mono …).
+Lösung:
+- lm-host/src/lib.rs:
+  - Plugin hält eine oder zwei Instanzen (struct Inst: Instanz, Wert-Cache, Atom-Puffer).
+  - 1 → 1 wird zweimal instanziiert; beide lesen dieselben Controls (Params gilt für beide).
+  - run: stereo wie bisher; dual mono links → Instanz 0, rechts → Instanz 1.
+  - Fenster: Nachrichten des Fensters an beide Instanzen; Grafiken, Pegel und
+    Ausgabe-Regler von der linken. Plugin::is_dual_mono.
+- lm-host/src/catalog.rs: 1 → 1 ist compatible, PluginInfo.mono (neu, serde default).
+  1 → 2 bleibt abgelehnt.
+- Protokoll + src/lib/types.ts: PluginInfo.mono.
+- gui2 FX-Fenster: „Mono · …“ in der Plugin-Auswahl; im Titel „Mono, je Kanal einmal
+  (Fenster: links)“.
+- Engine: keine Änderung nötig (Probelauf, Lastmessung, Fenster laufen über Plugin).
+- Doku: CLAUDE.md, Manual/Kanalbedienung.md, docs/PlanEigenePlugins.md.
+Betroffene Komponenten: crates/lm-host/src/{lib.rs, catalog.rs, tests.rs},
+crates/lm-protocol/src/lib.rs, src/lib/types.ts, crates/gui2/src/components/fxpanel/mod.rs,
+crates/lm-engine/tests/audio.rs.
+Tests:
+- lm-host mono_plugins_run_as_dual_mono (LSP para EQ x16 mono): +6 dB auf beiden Kanälen;
+  Ton nur links → rechts bleibt unter −100 dBFS, und umgekehrt; Katalog: compatible + mono.
+  Der alte Test „Mono wird abgelehnt“ prüft jetzt einen Sidechain-Gate (4 → 2).
+- make test-audio 21/21, neu mixer_mono_plugin_runs_on_both_channels: Mono-EQ im
+  System-Kanal, linker und rechter Spitzenpegel −0,02 dB (−6,02 + 6).
+- Unter Xvfb: Kette mit LSP Compressor Mono und EQ x16 Mono, Lastanzeige, Hinweis im Titel,
+  eigenes Fenster des Compressors live (zwei Aufnahmen im Abstand von 2 s: 20 798 Pixel
+  Unterschied).
+Nicht geprüft: Mono-Plugins anderer Hersteller; Rauschunterdrücker beim Nutzer (welche er
+nutzt, ist unbekannt).

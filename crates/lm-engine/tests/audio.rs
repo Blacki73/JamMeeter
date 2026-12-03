@@ -859,7 +859,12 @@ impl MixerRig {
 
     /// Insert the LSP EQ with band 0 as a +6 dB bell at 1 kHz; returns its slot.
     fn add_eq_plus_6(&mut self, strip: u32) -> u32 {
-        self.send(EngineCommand::AddPlugin { strip, uri: LSP_EQ.into(), index: None });
+        self.add_plus_6(strip, LSP_EQ)
+    }
+
+    /// Insert an LSP parametric EQ (`uri`, stereo or mono) as +6 dB at 1 kHz.
+    fn add_plus_6(&mut self, strip: u32, uri: &str) -> u32 {
+        self.send(EngineCommand::AddPlugin { strip, uri: uri.into(), index: None });
         self.pump(300);
         let slot = self.strip_plugins(strip).last().expect("slot added").slot_id;
         for (symbol, value) in [("ft_0", 1.0), ("f_0", 1000.0), ("g_0", 10f32.powf(6.0 / 20.0)), ("q_0", 1.0)] {
@@ -971,6 +976,30 @@ fn mixer_unclean_end_starts_with_plugins_off() {
     assert!(m.plugin_errors.is_empty(), "{:?}", m.plugin_errors);
     m.stop();
     assert!(!plugins_marker().exists());
+}
+
+/// A mono plugin (LSP's mono EQ) is accepted and runs once per channel:
+/// both channels of the strip get the +6 dB.
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn mixer_mono_plugin_runs_on_both_channels() {
+    const MONO_EQ: &str = "http://lsp-plug.in/plugins/lv2/para_equalizer_x16_mono";
+    let mut m = MixerRig::new();
+    m.wait_catalog();
+    let info = m.catalog.as_ref().unwrap().iter().find(|p| p.uri == MONO_EQ).cloned().expect("mono EQ in the catalog");
+    assert!(info.compatible && info.mono, "{:?}", info.reason);
+    m.play_into_system();
+    m.add_plus_6(SYSTEM, MONO_EQ);
+    m.wait_level("mono EQ +6 dB, left", |m| m.strip_level(SYSTEM, 400)[0], |l| (l - -0.02).abs() < 0.5);
+    let frames = m.pump(400);
+    let right = MixerRig::level(&frames, |f| {
+        let s = f.strips[(SYSTEM - 1) as usize];
+        [s[1], s[1], s[3], s[3]]
+    });
+    assert!((right[0] - -0.02).abs() < 0.5, "right channel too: {:.2}", right[0]);
+    assert!(m.plugin_errors.is_empty(), "{:?}", m.plugin_errors);
+    assert!(!m.strip_plugins(SYSTEM)[0].missing);
+    m.stop();
 }
 
 /// Inserting and removing plugins on one strip must not disturb another:

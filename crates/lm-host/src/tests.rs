@@ -162,14 +162,63 @@ fn chain_runs_plugins_in_series() {
 }
 
 #[test]
-fn non_stereo_plugins_are_rejected() {
-    const MONO: &str = "http://lsp-plug.in/plugins/lv2/gate_mono";
-    require!(MONO);
-    match host().instantiate(MONO, RATE) {
-        Err(HostError::NotStereo { inputs: 1, outputs: 1, .. }) => {}
+fn plugins_that_fit_no_strip_are_rejected() {
+    const SC: &str = "http://lsp-plug.in/plugins/lv2/sc_gate_stereo";
+    require!(SC);
+    match host().instantiate(SC, RATE) {
+        Err(HostError::NotStereo { inputs: 4, outputs: 2, .. }) => {}
         Err(e) => panic!("wrong error: {e}"),
-        Ok(_) => panic!("a mono plugin must not be accepted into a stereo chain"),
+        Ok(_) => panic!("a side-chain plugin must not be accepted into a strip"),
     }
+}
+
+/// Peak (dBFS) per channel after `seconds` of a 1 kHz sine with amplitude
+/// `amp[ch]` per channel, through one plugin.
+fn sine_per_channel(p: &mut Plugin, amp: [f32; 2], seconds: f64) -> [f32; 2] {
+    let total = (RATE * seconds) as usize;
+    let (mut il, mut ir) = (vec![0.0f32; BLOCK], vec![0.0f32; BLOCK]);
+    let (mut ol, mut or) = (vec![0.0f32; BLOCK], vec![0.0f32; BLOCK]);
+    let mut peak = [0.0f32; 2];
+    let mut pos = 0;
+    while pos < total {
+        for i in 0..BLOCK {
+            let s = (2.0 * std::f64::consts::PI * 1000.0 * (pos + i) as f64 / RATE).sin() as f32;
+            il[i] = amp[0] * s;
+            ir[i] = amp[1] * s;
+        }
+        p.run([&il, &ir], [&mut ol, &mut or], BLOCK);
+        if pos > total / 2 {
+            peak[0] = ol.iter().fold(peak[0], |m, x| m.max(x.abs()));
+            peak[1] = or.iter().fold(peak[1], |m, x| m.max(x.abs()));
+        }
+        pos += BLOCK;
+    }
+    [db(peak[0]), db(peak[1])]
+}
+
+/// A mono plugin runs as two instances, one per channel: the parameters
+/// reach both, and the channels stay apart (no summing, no crosstalk).
+#[test]
+fn mono_plugins_run_as_dual_mono() {
+    const MONO_EQ: &str = "http://lsp-plug.in/plugins/lv2/para_equalizer_x16_mono";
+    require!(MONO_EQ);
+    let (mut p, params) = host().instantiate(MONO_EQ, RATE).expect("mono EQ instantiates");
+    assert!(p.is_dual_mono());
+    for (k, v) in [("enabled", 1.0), ("ft_0", 1.0), ("f_0", 1000.0), ("g_0", lin(6.0)), ("q_0", 1.0)] {
+        assert!(params.set(k, v), "{k}");
+    }
+    let [l, r] = sine_per_channel(&mut p, [0.25, 0.25], 0.5);
+    assert!((l - (-12.04 + 6.0)).abs() < 0.3 && (r - (-12.04 + 6.0)).abs() < 0.3, "+6 dB on both: {l:.2} / {r:.2}");
+    let [l, r] = sine_per_channel(&mut p, [0.25, 0.0], 0.5);
+    assert!((l - -6.04).abs() < 0.3, "left: {l:.2}");
+    assert!(r < -100.0, "right stays silent: {r:.1} dBFS");
+    let [l, r] = sine_per_channel(&mut p, [0.0, 0.125], 0.5);
+    assert!(l < -100.0 && (r - (-18.06 + 6.0)).abs() < 0.3, "{l:.1} / {r:.2}");
+
+    let stereo = host().eq_uri().expect("stereo EQ");
+    assert!(!host().instantiate(stereo, RATE).unwrap().0.is_dual_mono());
+    let info = plugin(MONO_EQ).expect("in catalog");
+    assert!(info.compatible && info.mono, "{:?}", info.reason);
 }
 
 // ---- catalog (docs/PlanEigenePlugins.md, step 1) ----------------------------
