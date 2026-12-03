@@ -173,6 +173,7 @@ export interface PluginInfo {
   reason?: string | null;
   params: ParamInfo[];
   reportsLatency?: boolean;
+  ui?: boolean;
 }
 
 export interface MeterFrame {

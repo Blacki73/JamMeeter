@@ -10,5 +10,8 @@ livi = "0.9"
 # Port details livi does not expose (toggled, enumeration, units, latency).
 lilv = "0.3.1"
 lm-protocol = { path = "../lm-protocol" }
+# The plugin's own window (ui.rs): its X11 top-level and loading the UI library.
+x11rb = "0.13"
+libloading = "0.8"
 tracing.workspace = true
 

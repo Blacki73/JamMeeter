@@ -137,6 +137,8 @@ pub struct App {
     pub fx_param_search: String,
     /// Nach „Add“: beim nächsten State das letzte Plugin wählen.
     pub fx_pending_select: bool,
+    /// Offene Plugin-Fenster (Strip, Slot).
+    pub fx_ui_open: std::collections::HashSet<(u32, u32)>,
 
     /// Kanal, dessen „×“ einmal geklickt wurde; der zweite Klick entfernt ihn.
     pub remove_armed: Option<String>,
@@ -399,6 +401,7 @@ impl App {
             fx_search: String::new(),
             fx_param_search: String::new(),
             fx_pending_select: false,
+            fx_ui_open: Default::default(),
             remove_armed: None,
             renaming: None,
             latency_edit: None,
@@ -664,6 +667,11 @@ impl App {
                         self.top_bar.profile_name = state.profile_name;
                         self.top_bar.take_default_output = state.take_default_output;
                         self.can_edit_strips = state.can_edit_strips;
+                        // Entfernte Plugins/Kanäle: ihre Fenster schließt die Engine.
+                        let strips = &self.strips;
+                        self.fx_ui_open.retain(|(st, sl)| {
+                            strips.iter().any(|s| s.id == *st && s.plugins.iter().any(|p| p.slot_id == *sl))
+                        });
                         if let Some(Panel::Fx(id)) = &self.panel {
                             let slots = self.strips.iter().find(|s| &s.id.to_string() == id).map(|s| &s.plugins);
                             if std::mem::take(&mut self.fx_pending_select) {
@@ -736,6 +744,25 @@ impl App {
                     }
                     EngineEvent::PluginError { message, .. } => {
                         self.plugin_error = Some(message);
+                        Task::none()
+                    }
+                    EngineEvent::PluginParam { strip, slot, symbol, value } => {
+                        if let Some(p) = self
+                            .strips
+                            .iter_mut()
+                            .find(|s| s.id == strip)
+                            .and_then(|s| s.plugins.iter_mut().find(|p| p.slot_id == slot))
+                        {
+                            p.params.insert(symbol, value);
+                        }
+                        Task::none()
+                    }
+                    EngineEvent::PluginUi { strip, slot, open } => {
+                        if open {
+                            self.fx_ui_open.insert((strip, slot));
+                        } else {
+                            self.fx_ui_open.remove(&(strip, slot));
+                        }
                         Task::none()
                     }
                 }
@@ -888,6 +915,12 @@ impl App {
                             search: &self.fx_search,
                             param_search: &self.fx_param_search,
                             error: self.plugin_error.as_deref(),
+                            ui_open: self
+                                .fx_ui_open
+                                .iter()
+                                .filter(|(s, _)| *s == strip.id)
+                                .map(|(_, slot)| *slot)
+                                .collect(),
                         })
                         .map(Message::FxPanel),
                     )
@@ -1812,6 +1845,13 @@ impl App {
                 engine::send(EngineCommand::ResetPlugin { strip: id, slot });
             }
             FxPanelMsg::DismissError => self.plugin_error = None,
+            FxPanelMsg::ToggleUi(slot) => {
+                if self.fx_ui_open.contains(&(id, slot)) {
+                    engine::send(EngineCommand::ClosePluginUi { strip: id, slot });
+                } else {
+                    engine::send(EngineCommand::OpenPluginUi { strip: id, slot });
+                }
+            }
         }
     }
 

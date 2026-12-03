@@ -21,6 +21,10 @@ Stand: 2026-12-03. Detailplan zu Phase 4 aus `docs/PlanEngineEinzelnode.md` (dor
 > - Fenster: `gui2/src/components/fxpanel`. Umsortieren über ↑/↓ statt Ziehen.
 > - Offen sind Schritt 5 (Absturzmarke, Laufzeitmessung; der NaN-Probelauf ist schon drin),
 >   Mono, Latenz in SYNC und LV2-State.
+> - Eigene Plugin-Oberfläche (Nachtrag): X11-UIs in einem eigenen Fenster
+>   (`lm-host/src/ui.rs`), Reglerwerte in beide Richtungen. Offen: Atom-Nachrichten
+>   (Grafiken, Pegel, Dateien), GTK/Qt-UIs (bräuchten suil), UI in einem Hilfsprozess
+>   (Absturzschutz).
 
 Kennzeichnung: **[ungeprüft]** = Annahme, die im genannten Schritt bestätigt werden muss.
 **[Entscheidung]** = vom Nutzer zu entscheiden, Vorschlag steht dabei.

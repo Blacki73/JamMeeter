@@ -16,6 +16,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
 
 pub mod catalog;
+pub mod ui;
 
 use livi::event::LV2AtomSequence;
 use livi::{EmptyPortConnections, FeaturesBuilder, PortIndex, PortType, World};

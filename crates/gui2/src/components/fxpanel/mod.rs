@@ -50,6 +50,8 @@ pub enum FxPanelMsg {
     ParamSearch(String),
     SetParam(u32, String, f32),
     ResetPlugin(u32),
+    /// Eigenes Fenster des Plugins öffnen/schließen.
+    ToggleUi(u32),
     DismissError,
 }
 
@@ -64,13 +66,34 @@ pub struct FxView<'a> {
     pub search: &'a str,
     pub param_search: &'a str,
     pub error: Option<&'a str>,
+    /// Slots, deren eigenes Fenster offen ist.
+    pub ui_open: Vec<u32>,
 }
 
 // ---- Regler-Abbildung (rein, getestet) --------------------------------------
 
-/// Reglerstellung 0…1 → Wert. Logarithmisch nur bei positivem Bereich.
+/// Unterstes Ende der dB-Skala für Pegelregler, die bei 0 (−∞ dB) beginnen.
+const G_FLOOR_DB: f32 = -60.0;
+
+/// dB-Bereich eines linearen Pegelreglers (LSP: Einheit „G“). Linear gezogen
+/// läge 0 dB bei einem Bereich bis +60 dB fast ganz links.
+fn gain_range_db(p: &ParamInfo) -> Option<(f32, f32)> {
+    if p.unit.as_deref() != Some("G") || p.max <= 0.0 || matches!(p.kind, ParamKind::Toggle | ParamKind::Enum | ParamKind::Int) {
+        return None;
+    }
+    let hi = 20.0 * p.max.log10();
+    let lo = if p.min > 0.0 { 20.0 * p.min.log10() } else { G_FLOOR_DB.min(hi - 1.0) };
+    Some((lo, hi))
+}
+
+/// Reglerstellung 0…1 → Wert. Pegel (G) in dB, logarithmisch nur bei
+/// positivem Bereich.
 pub fn from_position(p: &ParamInfo, t: f32) -> f32 {
     let t = t.clamp(0.0, 1.0);
+    if let Some((lo, hi)) = gain_range_db(p) {
+        // Ganz links ist der echte Minimalwert (bei LSP 0 = −∞ dB).
+        return if t <= 0.0 { p.min } else { 10f32.powf((lo + (hi - lo) * t) / 20.0).clamp(p.min, p.max) };
+    }
     let v = if p.kind == ParamKind::Log && p.min > 0.0 && p.max > p.min {
         p.min * (p.max / p.min).powf(t)
     } else {
@@ -85,6 +108,9 @@ pub fn to_position(p: &ParamInfo, v: f32) -> f32 {
         return 0.0;
     }
     let v = v.clamp(p.min, p.max);
+    if let Some((lo, hi)) = gain_range_db(p) {
+        return if v <= 0.0 { 0.0 } else { ((20.0 * v.log10() - lo) / (hi - lo)).clamp(0.0, 1.0) };
+    }
     if p.kind == ParamKind::Log && p.min > 0.0 {
         (v / p.min).ln() / (p.max / p.min).ln()
     } else {
@@ -167,7 +193,12 @@ pub fn view<'a>(v: FxView<'a>) -> Element<'a, FxPanelMsg> {
         browser(v.catalog, v.search)
     } else {
         match v.selected.and_then(|id| v.slots.iter().find(|s| s.slot_id == id)) {
-            Some(slot) => params_view(slot, v.catalog.iter().find(|p| p.uri == slot.uri), v.param_search),
+            Some(slot) => params_view(
+                slot,
+                v.catalog.iter().find(|p| p.uri == slot.uri),
+                v.param_search,
+                v.ui_open.contains(&slot.slot_id),
+            ),
             None => placeholder(if v.slots.is_empty() {
                 "Noch keine Plugins. Mit „+ Plugin“ eines einfügen."
             } else {
@@ -290,14 +321,28 @@ fn browser<'a>(catalog: &'a [PluginInfo], search: &'a str) -> Element<'a, FxPane
     column![search_box, count, scrollable(list).height(Length::Fill)].spacing(6).into()
 }
 
-fn params_view<'a>(slot: &'a PluginSlot, info: Option<&'a PluginInfo>, search: &'a str) -> Element<'a, FxPanelMsg> {
+fn params_view<'a>(
+    slot: &'a PluginSlot,
+    info: Option<&'a PluginInfo>,
+    search: &'a str,
+    ui_open: bool,
+) -> Element<'a, FxPanelMsg> {
     let id = slot.slot_id;
-    let title = row![
-        text(slot.name.clone()).size(12).color(palette::TEXT_1),
-        space().width(Length::Fill),
+    let mut title = row![text(slot.name.clone()).size(12).color(palette::TEXT_1), space().width(Length::Fill)]
+        .spacing(6)
+        .align_y(Alignment::Center);
+    // Eigene Oberfläche des Plugins (eigenes Fenster), wenn es eine hat.
+    if info.is_some_and(|i| i.ui) && !slot.missing {
+        title = title.push(
+            button(text("OBERFLÄCHE").size(10))
+                .padding(Padding::from([3, 10]))
+                .style(enbtn(ui_open))
+                .on_press(FxPanelMsg::ToggleUi(id)),
+        );
+    }
+    let title = title.push(
         button(text("RESET").size(10)).padding(Padding::from([3, 10])).style(enbtn(false)).on_press(FxPanelMsg::ResetPlugin(id)),
-    ]
-    .align_y(Alignment::Center);
+    );
     let Some(info) = info else {
         return column![title, placeholder("Dieses Plugin ist nicht installiert. Es bleibt in der Kette und leitet den Ton unverändert durch.")]
             .spacing(8)
@@ -505,6 +550,19 @@ mod tests {
     }
 
     #[test]
+    fn gain_sliders_move_in_db() {
+        // LSP output gain: 0 … +60 dB linear, unit G.
+        let p = param(ParamKind::Float, 0.0, 1000.0, Some("G"));
+        assert!((to_position(&p, 1.0) - 0.5).abs() < 1e-4, "0 dB in the middle of −60 … +60");
+        assert_eq!(from_position(&p, 0.0), 0.0, "far left is −∞");
+        assert!((from_position(&p, 0.75) - 31.62).abs() < 0.01, "+30 dB");
+        // With a positive minimum the scale starts there.
+        let q = param(ParamKind::Log, 0.015_85, 63.1, Some("G"));
+        assert!((to_position(&q, 1.0) - 0.5).abs() < 1e-3);
+        assert!((from_position(&q, 0.0) - 0.015_85).abs() < 1e-6);
+    }
+
+    #[test]
     fn values_read_like_the_plugin_means_them() {
         assert_eq!(format_value(&param(ParamKind::Log, 0.0, 1.0, Some("G")), 0.5), "-6.0 dB");
         assert_eq!(format_value(&param(ParamKind::Float, 0.0, 2000.0, Some("ms")), 20.0), "20.00 ms");
@@ -525,6 +583,7 @@ mod tests {
             reason: None,
             params: Vec::new(),
             reports_latency: false,
+            ui: false,
         };
         let cat = vec![mk("Gate Stereo", "Gate Plugin", true), mk("Room", "Reverb Plugin", true), mk("SC Gate", "Gate Plugin", false)];
         assert_eq!(matching(&cat, "").len(), 2);

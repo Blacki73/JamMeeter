@@ -1800,3 +1800,64 @@ Nicht geprüft:
 - Absturzschutz (Schritt 5, offen).
 Unbestätigt: Die LSP-Pegelregler (Einheit G, linearer Bereich ab 0) stehen bei 0 dB weit links;
 eine dB-Skala für G-Regler wäre angenehmer.
+
+---
+
+Datum: 2026-12-03 – Phase D, Nachtrag: eigene Oberfläche der Plugins (FX-Fenster)
+Auftrag Nutzer: Kann man beim Klick auf das geladene Plugin im FX-Fenster die Oberfläche des
+Plugins zeigen? Antwort: ja, als eigenes Fenster (nicht eingebettet: iced zeichnet alles selbst,
+unter Wayland ist kein fremdes Fenster einbettbar). Umsetzung zuerst für X11-UIs, mit
+Reglerabgleich in beide Richtungen und im selben Prozess. Vom Nutzer bestätigt („ja“).
+Vorher wurde der Stand der Schritte 1–4 committet (26906c6).
+Ursache: neue Funktion. Die Regler-Liste allein ist bei großen Plugins (LSP: 35–157 Regler)
+unübersichtlich.
+Lösung:
+- lm-host/src/ui.rs (neu):
+  - Host::ui_info sucht die X11-UI über lilv: Binary, Bundle, Port-Index → Symbol.
+  - ui::open startet einen Thread mit eigener X11-Verbindung (x11rb) und eigenem Fenster.
+    Es ist das ui:parent der UI; Titel „Plugin – Kanal“, Schließen über WM_DELETE_WINDOW.
+  - Die UI-Bibliothek wird mit libloading geladen und nie entladen.
+  - Features: urid:map, ui:parent, ui:resize. Die Idle-Schnittstelle läuft mit 30 Hz.
+  - write_function (floatProtocol) → FromUi::Write; UiHandle::set → port_event.
+- Katalog: PluginInfo.ui (hat X11-UI). Protokoll: OpenPluginUi, ClosePluginUi;
+  Events PluginParam, PluginUi; types.ts mitgezogen.
+- Engine:
+  - Offene Fenster pro (Kanal, Slot).
+  - ui_tick im 30-Hz-Tick übernimmt Werte aus dem Fenster in Profil, Plugin und GUI und
+    ignoriert Echos.
+  - SetPluginParam und ResetPlugin gehen auch an das Fenster.
+  - Entfernen von Plugin oder Kanal schließt das Fenster.
+- gui2:
+  - Knopf OBERFLÄCHE im FX-Fenster (leuchtet, solange offen; zweiter Klick schließt).
+  - PluginParam aktualisiert die Reglerliste.
+  - Pegelregler mit Einheit G (LSP) laufen jetzt in dB, −60 … Maximum; ganz links = −∞.
+    Vorher setzte ein Klick in die Mitte des Output-Reglers +55 dB. Damit ist der im
+    letzten Eintrag als unbestätigt notierte Fehler bestätigt und behoben.
+- Doku: CLAUDE.md, Manual/Kanalbedienung.md, docs/PlanEigenePlugins.md.
+Betroffene Komponenten: crates/lm-host/{Cargo.toml, src/{lib.rs, ui.rs, catalog.rs, tests.rs}},
+crates/lm-protocol/src/lib.rs, src/lib/types.ts, crates/lm-engine/{src/engine.rs, tests/audio.rs},
+crates/gui2/src/{app.rs, components/fxpanel/mod.rs}, CLAUDE.md, Manual/Kanalbedienung.md,
+docs/PlanEigenePlugins.md.
+Tests:
+- cargo test --workspace grün. Neu:
+  - lm-host: LSP-Compressor hat eine X11-UI, Binary vorhanden, Bundle mit Schrägstrich,
+    eindeutige Port-Indizes;
+  - gui2: dB-Skala der G-Regler.
+- make test-audio 19/19.
+- Unter Xvfb (2100×1000, ohne Fenstermanager) mit LSP Compressor Stereo:
+  - OBERFLÄCHE öffnet die echte LSP-Oberfläche.
+  - Mausrad am Input-Regler im LSP-Fenster ergibt +3 dB in Reglerliste und Profil
+    (g_in = 1.41).
+  - Der Output-Schieber in der Liste setzt den Output-Regler im LSP-Fenster.
+  - Zweiter Klick schließt das Fenster, der Knopf erlischt.
+  - Erneut öffnen zeigt die gespeicherten Werte.
+  - RESET bei offenem Fenster stellt beide auf 0 dB.
+Nicht geprüft:
+- Schließen über das × des Fenstermanagers (Xvfb hat keinen);
+- echtes Wayland/XWayland beim Nutzer;
+- Plugins anderer Hersteller;
+- GTK-/Qt-Oberflächen (werden nicht angeboten).
+Bekannte Grenzen:
+- Grafiken und Pegelanzeigen im Plugin-Fenster bleiben leer, weil Atom- und
+  Ausgabe-Ports nicht weitergereicht werden.
+- Ein Absturz der Plugin-Oberfläche beendet LinuxMeeter (UI im selben Prozess).

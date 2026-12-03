@@ -228,3 +228,24 @@ fn catalog_marks_latency_and_is_sorted() {
     assert!(compatible > 10);
 }
 
+
+// ---- plugin windows (ui.rs) -----------------------------------------------------
+
+/// Finding the X11 UI needs no display: the window itself is opened only by
+/// `ui::open` (checked by hand under Xvfb, see the protocol).
+#[test]
+fn lsp_compressor_has_an_x11_ui_with_numbered_controls() {
+    require!(LSP_COMP);
+    assert!(plugin(LSP_COMP).unwrap().ui, "catalog marks the UI");
+    let ui = host().ui_info(LSP_COMP).expect("X11 UI");
+    assert!(ui.binary.is_file(), "{:?}", ui.binary);
+    assert!(ui.bundle.to_string_lossy().ends_with('/'), "LV2 bundle path with trailing slash");
+    assert!(ui.ui_uri.starts_with("http://lsp-plug.in/ui/"), "{}", ui.ui_uri);
+    let symbols: Vec<&str> = ui.controls.iter().map(|(_, s)| s.as_str()).collect();
+    for s in ["g_in", "g_out", "al"] {
+        assert!(symbols.contains(&s), "{s} missing: {symbols:?}");
+    }
+    let mut idx: Vec<u32> = ui.controls.iter().map(|(i, _)| *i).collect();
+    idx.dedup();
+    assert_eq!(idx.len(), ui.controls.len(), "port indices unique");
+}

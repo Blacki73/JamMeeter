@@ -260,6 +260,15 @@ fader. Pieces:
   and passes audio.
 - `mixer_install_node` (strip added/removed) and a graph rate change rebuild every chain.
 - gui2: FX button (click = `SetFxBypass`, right click = `components/fxpanel`).
+- The plugin's own window (`lm-host/src/ui.rs`, X11 LV2 UIs only, `PluginInfo.ui`):
+  `OpenPluginUi`/`ClosePluginUi`. Each window runs on its own thread with its own X
+  connection: our top-level is the UI's `ui:parent`, idle at 30 Hz, no
+  `instance-access` (the UI never touches the DSP instance). Values cross as symbols and
+  floats: UI writes → `ui_tick` (30 Hz) stores and applies them and emits
+  `EngineEvent::PluginParam`; `SetPluginParam`/`ResetPlugin` are forwarded to the window.
+  Atom messages (LSP's graphs, meters, file loading) are not forwarded yet. Never
+  embedded into the iced window (impossible under Wayland; XWayland window instead).
+  The UI library runs in-process and is never `dlclose`d.
 
 ### Persistence
 

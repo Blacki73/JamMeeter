@@ -336,6 +336,7 @@ impl MixerRig {
                     EngineEvent::Dynamics(f) => self.dynamics.push(f),
                     EngineEvent::PluginCatalog(c) => self.catalog = Some(c),
                     EngineEvent::PluginError { message, .. } => self.plugin_errors.push(message),
+                    EngineEvent::PluginParam { .. } | EngineEvent::PluginUi { .. } => {}
                 }
             }
         }

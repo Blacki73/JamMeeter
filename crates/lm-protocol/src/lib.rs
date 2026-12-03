@@ -385,6 +385,9 @@ pub struct PluginInfo {
     /// The plugin reports its latency (lookahead) through a control output.
     #[serde(default)]
     pub reports_latency: bool,
+    /// The plugin has its own window (an X11 LV2 UI) that `OpenPluginUi` can show.
+    #[serde(default)]
+    pub ui: bool,
 }
 
 /// One batched meter update, ~30/s. Channel layout: [peakL, peakR, rmsL, rmsR]
@@ -464,6 +467,9 @@ pub enum EngineCommand {
     ResetPlugin { strip: StripId, slot: u32 },
     /// Bypass a strip's whole user plugin chain.
     SetFxBypass { strip: StripId, bypass: bool },
+    /// Show / close the plugin's own window (`PluginInfo::ui`).
+    OpenPluginUi { strip: StripId, slot: u32 },
+    ClosePluginUi { strip: StripId, slot: u32 },
     Shutdown,
 }
 
@@ -483,6 +489,11 @@ pub enum EngineEvent {
     PluginCatalog(Vec<PluginInfo>),
     /// A plugin could not be inserted or was switched off by the engine.
     PluginError { strip: StripId, slot: Option<u32>, message: String },
+    /// A control was moved in the plugin's own window (already applied and
+    /// stored; the FX panel follows).
+    PluginParam { strip: StripId, slot: u32, symbol: String, value: f32 },
+    /// The plugin's own window opened / closed (by the user or the engine).
+    PluginUi { strip: StripId, slot: u32, open: bool },
 }
 
 /// Peak level (dBFS, louder channel, over one ~33 ms meter tick) of a strip
@@ -734,6 +745,7 @@ mod tests {
                 unit: Some("ms".into()),
             }],
             reports_latency: true,
+            ui: true,
         };
         let v = serde_json::to_value(&p).unwrap();
         assert_eq!(v["reportsLatency"], true);

@@ -109,6 +109,8 @@ struct Engine {
     insert_queue: HashMap<StripId, Box<InsertChain>>,
     /// Sample rate the live chains were built for.
     inserts_rate: u32,
+    /// Open plugin windows, by (strip, slot). Dropping one closes it.
+    uis: HashMap<(StripId, u32), lm_host::ui::UiHandle>,
 }
 
 /// One instantiated user plugin, engine side.
@@ -647,6 +649,7 @@ impl Engine {
         // Its applications go back to the session manager's choice.
         self.app_strips.retain(|_, s| *s != id);
         self.app_pending.retain(|_, mv| mv.strip != id);
+        self.uis.retain(|(s, _), _| *s != id);
         self.links.clear_routes_into(&Endpoint::ports(ENGINE_NODE, &strip_port_prefix(id)));
         let mut devices = self.mixer.as_mut().map(|m| std::mem::take(&mut m.devices)).unwrap_or_default();
         devices.remove(&strip.node_base()); // drops the virtual sink, if any
@@ -1180,6 +1183,7 @@ impl Engine {
             EngineCommand::RemovePlugin { strip, slot } => {
                 if let Some(s) = self.app.strips.iter_mut().find(|s| s.id == strip) {
                     if crate::plugins::remove(&mut s.plugins, slot) {
+                        self.uis.remove(&(strip, slot));
                         self.build_inserts(strip);
                         self.send_state();
                     }
@@ -1213,6 +1217,9 @@ impl Engine {
                 if let Some(live) = self.live_slot(strip, slot) {
                     live.params.set(&symbol, value);
                 }
+                if let Some(ui) = self.uis.get(&(strip, slot)) {
+                    ui.set(&symbol, value);
+                }
                 // No State echo, like gains: the panel is optimistic.
                 self.dirty = true;
             }
@@ -1221,9 +1228,16 @@ impl Engine {
                 let Some(p) = crate::plugins::find_mut(&mut s.plugins, slot) else { return };
                 p.params.clear();
                 let uri = p.uri.clone();
-                if let (Some(info), Some(live)) = (self.catalog.iter().find(|i| i.uri == uri), self.live_slot(strip, slot)) {
+                if let Some(info) = self.catalog.iter().find(|i| i.uri == uri) {
+                    let live = self.live_slot(strip, slot);
+                    let ui = self.uis.get(&(strip, slot));
                     for param in &info.params {
-                        live.params.set(&param.symbol, param.default);
+                        if let Some(live) = live {
+                            live.params.set(&param.symbol, param.default);
+                        }
+                        if let Some(ui) = ui {
+                            ui.set(&param.symbol, param.default);
+                        }
                     }
                 }
                 self.send_state();
@@ -1234,6 +1248,12 @@ impl Engine {
                 }
                 self.mixer_sync();
                 self.send_state();
+            }
+            EngineCommand::OpenPluginUi { strip, slot } => self.open_plugin_ui(strip, slot),
+            EngineCommand::ClosePluginUi { strip, slot } => {
+                if self.uis.remove(&(strip, slot)).is_some() {
+                    let _ = self.evt_tx.send(EngineEvent::PluginUi { strip, slot, open: false });
+                }
             }
             EngineCommand::Shutdown => unreachable!("handled by caller"),
         }
@@ -1315,6 +1335,65 @@ impl Engine {
     fn plugin_error(&self, strip: StripId, slot: Option<u32>, message: String) {
         tracing::warn!("plugin on strip {strip}: {message}");
         let _ = self.evt_tx.send(EngineEvent::PluginError { strip, slot, message });
+    }
+
+    /// `OpenPluginUi`: the plugin's own X11 window, with the current values.
+    /// A second open of the same slot keeps the window that is there.
+    fn open_plugin_ui(&mut self, strip: StripId, slot: u32) {
+        if self.uis.contains_key(&(strip, slot)) {
+            return;
+        }
+        let Some(host) = &self.host else { return };
+        let Some(s) = self.app.strips.iter().find(|s| s.id == strip) else { return };
+        let Some(p) = s.plugins.iter().find(|p| p.slot_id == slot) else { return };
+        let Some(ui) = host.ui_info(&p.uri) else {
+            return self.plugin_error(strip, Some(slot), format!("{} hat keine eigene Oberfläche.", p.name));
+        };
+        let info = self.catalog.iter().find(|i| i.uri == p.uri);
+        let values: Vec<(String, f32)> = info
+            .map(|i| i.params.iter().map(|q| (q.symbol.clone(), p.params.get(&q.symbol).copied().unwrap_or(q.default))).collect())
+            .unwrap_or_default();
+        let title = format!("{} – {}", p.name, s.label);
+        tracing::info!("strip {strip}: open UI of slot {slot} ({})", ui.ui_uri);
+        self.uis.insert((strip, slot), lm_host::ui::open(ui, title, values));
+        let _ = self.evt_tx.send(EngineEvent::PluginUi { strip, slot, open: true });
+    }
+
+    /// 30 Hz: values the user moved in plugin windows, closed windows.
+    fn ui_tick(&mut self) {
+        let mut writes = Vec::new();
+        let mut closed = Vec::new();
+        for (&(strip, slot), ui) in &self.uis {
+            while let Some(m) = ui.try_recv() {
+                match m {
+                    lm_host::ui::FromUi::Write { symbol, value } => writes.push((strip, slot, symbol, value)),
+                    lm_host::ui::FromUi::Closed(reason) => {
+                        closed.push((strip, slot, reason));
+                        break;
+                    }
+                }
+            }
+        }
+        for (strip, slot, symbol, value) in writes {
+            let Some(s) = self.app.strips.iter_mut().find(|s| s.id == strip) else { continue };
+            let Some(p) = crate::plugins::find_mut(&mut s.plugins, slot) else { continue };
+            if p.params.get(&symbol) == Some(&value) {
+                continue; // the window echoing what we sent it
+            }
+            p.params.insert(symbol.clone(), value);
+            if let Some(live) = self.live_slot(strip, slot) {
+                live.params.set(&symbol, value);
+            }
+            self.dirty = true;
+            let _ = self.evt_tx.send(EngineEvent::PluginParam { strip, slot, symbol, value });
+        }
+        for (strip, slot, reason) in closed {
+            self.uis.remove(&(strip, slot));
+            if let Some(r) = reason {
+                self.plugin_error(strip, Some(slot), format!("Plugin-Oberfläche: {r}"));
+            }
+            let _ = self.evt_tx.send(EngineEvent::PluginUi { strip, slot, open: false });
+        }
     }
 
     /// `AddPlugin`: only compatible plugins from the catalog.
@@ -1422,6 +1501,9 @@ impl Engine {
     /// chains, retry queued offers, report faulted plugins, follow rate
     /// changes.
     fn plugin_tick(&mut self) {
+        if !self.uis.is_empty() {
+            self.ui_tick();
+        }
         if let Some(rx) = &self.host_rx {
             if let Ok((host, catalog)) = rx.try_recv() {
                 self.host_rx = None;
@@ -1568,6 +1650,7 @@ fn run(
         live_inserts: HashMap::new(),
         insert_queue: HashMap::new(),
         inserts_rate: 0,
+        uis: HashMap::new(),
     }));
     tracing::info!("single-node engine ({ENGINE_NODE})");
     {

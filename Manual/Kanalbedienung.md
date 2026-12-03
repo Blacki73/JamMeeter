@@ -378,6 +378,12 @@ LinuxMeeter bringt selbst keine solchen Plugins mit. Eine große Auswahl liefert
   - Das Suchfeld filtert die Regler; große Plugins haben über hundert.
   - **Doppelklick auf einen Reglernamen** setzt diesen Regler auf seinen Standardwert.
   - **RESET** setzt alle Regler des Plugins zurück.
+  - **OBERFLÄCHE** (nur bei Plugins mit eigener Oberfläche, z. B. allen LSP-Plugins) öffnet die
+    Bedienoberfläche des Plugins in einem eigenen Fenster; ein zweiter Klick schließt sie
+    wieder. Was man dort dreht, übernimmt LinuxMeeter sofort, und umgekehrt zeigt das Fenster
+    die Änderungen aus der Reglerliste und RESET. Grafiken und Pegelanzeigen im Plugin-Fenster
+    bleiben vorerst leer. LSP zeigt nach jedem Versionswechsel einmal einen Begrüßungsdialog;
+    den schließt man mit „Close“.
 - **AKTIV/BYPASS** (oben rechts) überbrückt die ganze Kette, wie ein Linksklick auf **FX**.
 - **×** oder **Esc** schließt das Fenster.
 
@@ -386,7 +392,7 @@ deinstalliert), steht es grau mit „(fehlt)“ in der Kette und lässt den Ton 
 Liefert ein Plugin ungültige Werte, schaltet LinuxMeeter es aus und zeigt oben im Fenster einen
 Hinweis.
 
-Noch nicht möglich: Mono-Plugins, die eigene Oberfläche eines Plugins, das Speichern des
+Noch nicht möglich: Mono-Plugins, Grafiken in der Plugin-Oberfläche, das Speichern des
 internen Plugin-Zustands über die Regler hinaus (z. B. geladene Impulsantworten) und das
 Ausgleichen der Plugin-Latenz bei SYNC.
 
