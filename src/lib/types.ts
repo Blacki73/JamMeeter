@@ -45,6 +45,15 @@ export interface EqParams {
   preampDb?: number;
 }
 
+/** Peak levels before the gate, after the gate and after gate + compressor (native GUI only). */
+export interface DynamicsFrame {
+  strip: StripId;
+  /** dBFS, louder channel, one ~33 ms meter tick. */
+  inputDb: number;
+  gateDb: number;
+  outputDb: number;
+}
+
 /** Live spectrum before/after a strip's EQ (native GUI only). */
 export interface SpectrumFrame {
   strip: StripId;
@@ -59,6 +68,8 @@ export interface StripState {
   label: string;
   /** Stable PipeWire identity (node.name) for hardware strips. */
   hwKey: string | null;
+  /** Last known device description, kept while the device is off. */
+  hwLabel?: string | null;
   online: boolean;
   gainDb: number;
   mute: boolean;
@@ -88,6 +99,8 @@ export interface BusState {
   id: BusId;
   label: string;
   targetHwKey: string | null;
+  /** Last known device description, kept while the device is off. */
+  targetLabel?: string | null;
   online: boolean;
   gainDb: number;
   mute: boolean;

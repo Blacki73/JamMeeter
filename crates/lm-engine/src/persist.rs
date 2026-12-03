@@ -4,11 +4,12 @@
 //! `profiles/<name>.toml` holds everything needed to rebuild the mixer.
 //! Identity is by `node.name` — never transient PipeWire ids.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::PathBuf;
 
-use lm_protocol::{BusState, StripKind, StripState};
+use lm_protocol::{BusState, StripId, StripKind, StripState};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -17,6 +18,11 @@ pub struct Profile {
     pub take_default_output: bool,
     pub strips: Vec<StripState>,
     pub buses: Vec<BusState>,
+    /// Which virtual strip each application was moved to (application name
+    /// as in the strip's app list → strip id). New streams of these
+    /// applications are moved there again, also after a restart.
+    #[serde(default)]
+    pub app_strips: BTreeMap<String, StripId>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -88,6 +94,9 @@ fn sanitize(p: &mut Profile) {
             s.eq.bands.push(lm_protocol::EqParams::default_band(i));
         }
     }
+    // Assignments to strips that no longer exist or are not virtual.
+    let virtual_ids: Vec<StripId> = p.strips.iter().filter(|s| s.kind == StripKind::Virtual).map(|s| s.id).collect();
+    p.app_strips.retain(|_, id| virtual_ids.contains(id));
     for b in &mut p.buses {
         b.online = true;
         // Runtime value from the engine, re-measured every start.
@@ -120,6 +129,7 @@ mod tests {
             kind,
             label: "Test".into(),
             hw_key: (kind == StripKind::Hardware).then(|| "alsa_input.usb-foo".to_string()),
+            hw_label: None,
             online: true,
             gain_db: -6.0,
             mute: false,
@@ -142,6 +152,7 @@ mod tests {
                 id: BusId::A1,
                 label: "Speakers".into(),
                 target_hw_key: Some("alsa_output.hdmi".into()),
+                target_label: None,
                 online: false,
                 gain_db: 0.0,
                 mute: false,
@@ -149,6 +160,7 @@ mod tests {
                 extra_delay_ms: 0.0,
                 device_latency_ms: None,
             }],
+            app_strips: BTreeMap::new(),
         }
     }
 
@@ -316,5 +328,23 @@ releaseMs = 50.0
         // Uses whatever the environment says; assert the shape, not the value.
         let dir = config_dir();
         assert!(dir.ends_with("linuxmeeter"), "got {}", dir.display());
+    }
+
+    /// Remembered application assignments survive a save/load round trip;
+    /// those pointing at a removed or hardware strip are dropped.
+    #[test]
+    fn app_assignments_round_trip_and_drop_dead_strips() {
+        let mut p = profile(vec![strip(1, StripKind::Hardware), strip(2, StripKind::Virtual)]);
+        p.app_strips.insert("Firefox".into(), 2);
+        p.app_strips.insert("Gone".into(), 7);
+        p.app_strips.insert("Mic?".into(), 1);
+        let text = toml::to_string_pretty(&p).unwrap();
+        let mut back: Profile = toml::from_str(&text).unwrap();
+        sanitize(&mut back);
+        assert_eq!(back.app_strips, BTreeMap::from([("Firefox".to_string(), 2)]));
+
+        // Older profiles without the table still load.
+        let old = text.lines().take_while(|l| !l.starts_with("[app_strips]")).collect::<Vec<_>>().join("\n");
+        assert!(toml::from_str::<Profile>(&old).unwrap().app_strips.is_empty());
     }
 }

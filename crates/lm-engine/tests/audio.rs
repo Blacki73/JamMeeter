@@ -346,6 +346,7 @@ fn strip(id: u32) -> StripState {
         kind: StripKind::Virtual,
         label: format!("Test Strip {id}"),
         hw_key: None,
+        hw_label: None,
         online: true,
         gain_db: 0.0,
         mute: false,
@@ -367,6 +368,7 @@ fn bus_a1() -> BusState {
         id: lm_protocol::BusId::A1,
         label: "Test A1".into(),
         target_hw_key: Some(SINK.into()),
+        target_label: None,
         online: true,
         gain_db: 0.0,
         mute: false,
@@ -458,6 +460,7 @@ fn b_bus_appears_as_a_microphone() {
         id: lm_protocol::BusId::B1,
         label: "Test B1".into(),
         target_hw_key: None,
+        target_label: None,
         online: true,
         gain_db: 0.0,
         mute: false,
@@ -669,6 +672,7 @@ struct MixerRig {
     state: Option<lm_protocol::AppState>,
     /// Spectrum frames received by `pump` (newest last).
     spectra: Vec<lm_protocol::SpectrumFrame>,
+    dynamics: Vec<lm_protocol::DynamicsFrame>,
 }
 
 impl MixerRig {
@@ -691,7 +695,7 @@ impl MixerRig {
         }
         assert_eq!(engine_nodes(&rig), Vec::<String>::new(), "graph not clean before the test");
         let engine = spawn();
-        let mut m = Self { rig, engine, stopped: false, bus_order: Vec::new(), state: None, spectra: Vec::new() };
+        let mut m = Self { rig, engine, stopped: false, bus_order: Vec::new(), state: None, spectra: Vec::new(), dynamics: Vec::new() };
         m.pump(800);
         assert!(!m.bus_order.is_empty(), "engine never reported its state (graph not built?)");
         m
@@ -711,6 +715,7 @@ impl MixerRig {
                         self.state = Some(s);
                     }
                     EngineEvent::Spectrum(f) => self.spectra.push(f),
+                    EngineEvent::Dynamics(f) => self.dynamics.push(f),
                     _ => {}
                 }
             }
@@ -998,6 +1003,53 @@ fn mixer_analyzer_shows_the_spectrum_before_and_after_the_eq() {
     m.spectra.clear();
     m.pump(500);
     assert!(m.spectra.is_empty(), "analyzer off must stop the frames");
+    m.stop();
+}
+
+/// Dynamics panel levels: input before the gate, gate = after the gate
+/// (compressor input), output after gate + compressor but before the EQ (an
+/// EQ boost must not show up).
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn mixer_dynamics_levels_frame_gate_and_compressor() {
+    let mut m = MixerRig::new();
+    m.play_into_system();
+    let mut eq = EqParams::default();
+    eq.enabled = true;
+    eq.bands[1] = EqBand { kind: lm_protocol::EqBandKind::Peak, freq_hz: 1000.0, gain_db: 6.0, q: 1.0 };
+    m.send(EngineCommand::SetEqParams { strip: SYSTEM, params: eq });
+    m.send(EngineCommand::SetAnalyzer { strip: Some(SYSTEM) });
+    m.pump(800);
+    let last = |m: &MixerRig| {
+        let f = *m.dynamics.last().expect("no dynamics frames while the analyzer is on");
+        assert_eq!(f.strip, SYSTEM);
+        (f.input_db, f.gate_db, f.output_db)
+    };
+    let (i, g, o) = last(&m);
+    assert!((i - -6.02).abs() < 0.5, "input {i:.2} dBFS, expected −6.02");
+    assert!((g - i).abs() < 0.5 && (o - i).abs() < 0.5, "dynamics off, EQ boost excluded: in {i:.2}, gate {g:.2}, out {o:.2}");
+
+    let comp = lm_protocol::CompParams { enabled: true, threshold_db: -30.0, ratio: 10.0, attack_ms: 1.0, release_ms: 50.0, makeup_db: 0.0 };
+    m.send(EngineCommand::SetCompParams { strip: SYSTEM, params: comp });
+    m.pump(800);
+    let (i, g, o) = last(&m);
+    assert!((i - -6.02).abs() < 0.5 && (g - i).abs() < 0.5, "input and gate output stay before the compressor: in {i:.2}, gate {g:.2}");
+    assert!(o < g - 10.0, "compressor at −30 dB / 10:1 must reduce: comp in {g:.2}, out {o:.2}");
+
+    m.send(EngineCommand::SetCompParams { strip: SYSTEM, params: lm_protocol::CompParams::default() });
+    let gate = lm_protocol::GateParams { enabled: true, threshold_db: -3.0, attack_ms: 1.0, release_ms: 20.0, hold_ms: 1.0 };
+    m.send(EngineCommand::SetGateParams { strip: SYSTEM, params: gate });
+    m.pump(800);
+    let (i, g, o) = last(&m);
+    // −24 dB is the LSP default `gr`; the dynamics panel draws its gate step with it.
+    assert!((g - (i - 24.0)).abs() < 1.0, "closed gate must reduce by 24 dB: in {i:.2}, gate {g:.2}");
+    assert!((o - g).abs() < 0.5, "compressor off: out = gate output ({g:.2} vs {o:.2})");
+
+    m.send(EngineCommand::SetAnalyzer { strip: None });
+    m.pump(300);
+    m.dynamics.clear();
+    m.pump(500);
+    assert!(m.dynamics.is_empty(), "analyzer off must stop the frames");
     m.stop();
 }
 

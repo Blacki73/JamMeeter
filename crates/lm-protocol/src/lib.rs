@@ -175,6 +175,10 @@ pub struct StripState {
     pub label: String,
     /// Stable PipeWire identity (`node.name`) of the hardware source, for Hardware strips.
     pub hw_key: Option<String>,
+    /// Last known description of `hw_key` ("JBL Grip"), kept in the profile
+    /// so the strip can name the device while it is switched off.
+    #[serde(default)]
+    pub hw_label: Option<String>,
     pub online: bool,
     pub gain_db: f32,
     pub mute: bool,
@@ -241,6 +245,10 @@ pub struct BusState {
     pub label: String,
     /// `node.name` of the hardware sink this bus feeds (A buses). None = virtual source (B buses).
     pub target_hw_key: Option<String>,
+    /// Last known description of `target_hw_key`, kept in the profile so the
+    /// bus can name the device while it is switched off.
+    #[serde(default)]
+    pub target_label: Option<String>,
     pub online: bool,
     pub gain_db: f32,
     pub mute: bool,
@@ -376,6 +384,22 @@ pub enum EngineEvent {
     Meters(MeterFrame),
     /// Live spectrum of the strip whose analyzer is on (see `SetAnalyzer`).
     Spectrum(SpectrumFrame),
+    /// Levels around the dynamics of the analysed strip, every meter tick
+    /// (see `SetAnalyzer`).
+    Dynamics(DynamicsFrame),
+}
+
+/// Peak level (dBFS, louder channel, over one ~33 ms meter tick) of a strip
+/// before its gate, after the gate (= compressor input) and after gate +
+/// compressor (before the EQ). Feeds the level histories and live operating
+/// points of the dynamics panel's gate and compressor graphs.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DynamicsFrame {
+    pub strip: StripId,
+    pub input_db: f32,
+    pub gate_db: f32,
+    pub output_db: f32,
 }
 
 /// Points per spectrum, log-spaced from [`SPECTRUM_FMIN`] to [`SPECTRUM_FMAX`].
@@ -408,6 +432,7 @@ mod tests {
             kind,
             label: "Test".into(),
             hw_key: None,
+            hw_label: None,
             online: true,
             gain_db: 0.0,
             mute: false,
@@ -427,6 +452,7 @@ mod tests {
             id,
             label: "Test".into(),
             target_hw_key: target.map(String::from),
+            target_label: None,
             online: true,
             gain_db: 0.0,
             mute: false,

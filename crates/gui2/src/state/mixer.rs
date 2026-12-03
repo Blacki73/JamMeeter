@@ -43,6 +43,8 @@ pub struct Strip {
 
     pub online: bool,
     pub hw_key: Option<String>,
+    /// Zuletzt bekannter Gerätename, solange das Gerät fehlt (aus dem Profil).
+    pub hw_label: Option<String>,
 
     pub gain_db: f32,
 
@@ -113,6 +115,8 @@ pub struct BusState {
 
     /// Zugeordnetes PipeWire-Ausgabegerät.
     pub target_hw_key: Option<String>,
+    /// Zuletzt bekannter Gerätename, solange das Gerät fehlt (aus dem Profil).
+    pub target_label: Option<String>,
 
     pub online: bool,
     pub output_connected: bool,

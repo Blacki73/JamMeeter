@@ -222,15 +222,25 @@ still loads x8 and only realises bands 0–7, without preamp.
 The EQ panel's live analysis: `EngineCommand::SetAnalyzer` points the RT tap
 (`dsp::Analyzer`, mono atomics before the EQ plugin and after the chain) at one strip;
 the 30 Hz tick turns it into an `EngineEvent::Spectrum` (`mixer/spectrum.rs`, own radix-2
-FFT, 4096 points, 160 log-spaced dBFS values). gui2 sends `SetAnalyzer` only while an EQ
-panel is open.
+FFT, 4096 points, 160 log-spaced dBFS values). The same tap feeds the DYN panel's two graphs
+(gate, compressor): peak before the chain (`Analyzer::dyn_in`), after the gate (`dyn_mid`)
+and at the EQ input (`dyn_out`), drained every tick into `EngineEvent::Dynamics`.
+`Chain::process_tapped` reports the signal entering every plugin plus the output; the
+positions per strip are `dsp::StripTaps`. gui2 sends `SetAnalyzer` only while an EQ or DYN
+panel is open. The panel draws the closed gate as −24 dB, the LSP default
+`gr` we never set — `mixer_dynamics_levels_frame_gate_and_compressor` pins it.
 
 ### Persistence
 
 TOML under `~/.config/linuxmeeter/`: `config.toml` (last profile) and
 `profiles/<name>.toml`, written atomically. Saves are debounced on a 5 s engine timer
 plus on shutdown. `sanitize()` clears state that must not survive a restart (solo,
-`online`).
+`online`). The profile's `app_strips` remembers, per application name, the virtual strip
+the user dragged it to (`MoveStreams`). The engine queues every new playback stream of such an
+application, and on profile load every running one (`app_pending`). The 30 Hz tick then moves
+them until they are linked there (`app_move_step`, at most 5 tries). Serial-based
+`target.object` alone does not survive a restart, because `lm.strip.*` gets a new serial each
+time.
 
 ## Conventions and gotchas
 

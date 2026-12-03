@@ -2,11 +2,18 @@
 use std::fmt;
 
 use iced::widget::text::Wrapping;
-use iced::widget::{button, container, pick_list, stack, text};
-use iced::{Element, Length, Padding, Theme};
+use iced::widget::{button, container, pick_list, stack, text, tooltip};
+use iced::{Background, Border, Color, Element, Length, Padding, Theme};
 
 /// Platz rechts für den Pfeil des Dropdowns.
 const HANDLE_SPACE: f32 = 18.0;
+
+/// Name eines fehlenden Geräts (tokens.css `--text-3`).
+const MISSING_TEXT: Color = Color::from_rgb(0x6B as f32 / 255.0, 0x70 as f32 / 255.0, 0x78 as f32 / 255.0);
+/// Tooltip wie `bus_strip::hint` (BG_3, Rand, TEXT_1).
+const TIP_BG: Color = Color::from_rgb(36.0 / 255.0, 39.0 / 255.0, 44.0 / 255.0);
+const TIP_BORDER: Color = Color::from_rgb(58.0 / 255.0, 62.0 / 255.0, 69.0 / 255.0);
+const TIP_TEXT: Color = Color::from_rgb(0.90, 0.91, 0.93);
 
 /// Ein Eintrag in der Geräteauswahl.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -67,6 +74,9 @@ pub fn view<'a, Message: Clone + 'a>(
     // Auswahl), und der Name liegt einzeilig und abgeschnitten darüber. Text
     // fängt keine Mausereignisse ab; Klicks erreichen das Dropdown.
     let is_selected = selected.is_some();
+    // Zugeordnetes Gerät fehlt gerade (ausgeschaltet, abgesteckt): zuletzt
+    // bekannter Name, ausgegraut, mit Hinweis.
+    let missing = value.is_some() && !is_selected;
     let label = selected.map(|o| o.label).unwrap_or(display);
     let dropdown = pick_list(options, None::<DeviceOption>, move |option: DeviceOption| on_change(option.value))
         .placeholder("")
@@ -82,6 +92,8 @@ pub fn view<'a, Message: Clone + 'a>(
             .style(move |theme: &Theme| text::Style {
                 color: Some(if is_selected {
                     theme.extended_palette().background.weak.text
+                } else if missing {
+                    MISSING_TEXT
                 } else {
                     theme.extended_palette().secondary.base.color
                 }),
@@ -93,5 +105,20 @@ pub fn view<'a, Message: Clone + 'a>(
     .height(Length::Fill)
     .padding(Padding { left: 6.0, right: HANDLE_SPACE, top: 0.0, bottom: 0.0 })
     .center_y(Length::Fill);
-    stack![dropdown, name].width(Length::Fill).into()
+    let field = stack![dropdown, name].width(Length::Fill);
+    if !missing {
+        return field.into();
+    }
+    tooltip(
+        field,
+        container(text("Nicht verbunden – wird wieder verwendet, sobald das Gerät da ist").size(10).color(TIP_TEXT))
+            .padding(6)
+            .style(|_t: &Theme| container::Style {
+                background: Some(Background::Color(TIP_BG)),
+                border: Border { color: TIP_BORDER, width: 1.0, radius: 3.0.into() },
+                ..container::Style::default()
+            }),
+        tooltip::Position::Top,
+    )
+    .into()
 }

@@ -63,8 +63,21 @@ anderen virtuellen Kanal ziehen und loslassen. Der Zielkanal ist beim Ziehen amb
 Loslassen über einer anderen Stelle oder **Esc** bricht ab.
 
 Das entspricht dem Verschieben in der Lautstärkeregelung des Systems (z. B. pavucontrol):
-Der Session-Manager (WirePlumber) verbindet den Stream um und merkt sich die Wahl
-normalerweise für das nächste Mal, wenn das Programm abspielt.
+Der Session-Manager (WirePlumber) verbindet den Stream um.
+
+**LinuxMeeter merkt sich die Wahl** im Profil, pro Programm (unter dem Namen, der im Kanal
+steht). Es leitet das Programm zurück auf diesen Kanal:
+
+- wenn es später erneut abspielt,
+- wenn es weitere Streams öffnet,
+- nach einem Neustart von LinuxMeeter, auch wenn das Programm schon vorher lief.
+
+Das gilt auch, wenn das Programm selbst ein anderes Ausgabegerät verlangt. Wird ein Programm
+woanders gebraucht, einfach wieder auf einen anderen Kanal ziehen. Wird ein Kanal entfernt,
+vergisst LinuxMeeter die Programme, die dorthin gehörten.
+
+Verschieben in pavucontrol merkt sich LinuxMeeter **nicht**. Ein später neu gestarteter Stream
+landet dann wieder auf dem gemerkten Kanal.
 
 ## Ausgänge synchronisieren (SYNC)
 
@@ -143,6 +156,11 @@ Die Pegelanzeige ist im Kapitel [Pegelanzeige](Pegelanzeige.md) beschrieben.
 - **Virtueller Kanal**: Das Feld ist ausgegraut und zeigt den internen Namen (`lm.strip.1` …).
   Welche Programme hier ankommen, stellt man im Programm oder in den Audioeinstellungen des
   Systems ein, indem man „LM System“, „LM Music“ … als Ausgabegerät wählt.
+- **Gerät ausgeschaltet oder abgesteckt** (z. B. eine Bluetooth-Box): Das Feld zeigt weiter den
+  zuletzt bekannten Namen („JBL Grip“), aber **grau**. Ein Hinweis beim Darüberfahren sagt „Nicht
+  verbunden“. Die Zuordnung bleibt: Ist das Gerät wieder da, spielt LinuxMeeter wieder darauf.
+  Gilt genauso für die Ausgabegeräte von A1 und A2. Der Name wird im Profil gespeichert. Dafür
+  muss das Gerät einmal verbunden gewesen sein, während LinuxMeeter lief.
 
 ## Lautstärkeregler (Fader)
 
@@ -270,10 +288,39 @@ Die Felder zeigen „+“ vor Anhebungen, unveränderte Bänder bleiben grau.
 
 ## DYN-Fenster
 
-Öffnen mit **Rechtsklick auf DYN**. Oben links die Kennlinie des Kompressors, daneben und darunter
-die Regler.
+Öffnen mit **Rechtsklick auf DYN**. Oben die Preset-Auswahl, darunter der Kompressor
+(„Compressor“) und die Rauschsperre („Gate“) – jeweils mit Überschrift, links eine eigene Kennlinie (Eingangspegel → Ausgangspegel dieser Stufe), rechts daneben ihre Regler.
+Gleiche Regler (THRESH, ATTACK, RELEASE) stehen genau untereinander. Im Kanal kommt zuerst die
+Rauschsperre, dann der Kompressor: die Kennlinie des Kompressors bekommt also das Signal, das die
+Rauschsperre durchgelassen hat.
 
-**Kompressor (COMP)** – fünf Regler in zwei Reihen:
+**Presets:** Das Dropdown **PRESET** stellt Gate und Compressor auf einmal ein – Werte und an/aus:
+
+| Preset | Gate | Compressor | gedacht für |
+|---|---|---|---|
+| Normal | aus | aus | Werkseinstellung, keine Dynamik |
+| Voice | −45 dB | −20 dB, 3:1, +4 dB | Sprache allgemein |
+| Podcast | −50 dB | −18 dB, 4:1, +6 dB | gleichmäßig laute Sprache |
+| Streaming | −40 dB | −22 dB, 4:1, +6 dB | Mikrofon im Stream |
+| Gaming Chat | −38 dB | −20 dB, 3:1, +4 dB | Headset, Tastatur/Lüfter ausblenden |
+| Vocals | aus | −16 dB, 3:1, +3 dB | Gesang |
+| Noise Gate | −35 dB | aus | nur Rauschen ausblenden |
+| Gentle | aus | −24 dB, 2:1, +2 dB | leichte Verdichtung |
+| Broadcast | −45 dB | −28 dB, 8:1, +8 dB | Radio-Stimme, stark verdichtet |
+| Music | aus | −20 dB, 2,5:1, +2 dB | Musik |
+| Brickwall | aus | −6 dB, 20:1 | Spitzen hart begrenzen |
+
+Sobald ein Regler verändert oder eine Stufe ein-/ausgeschaltet wird und die Einstellung zu keinem
+Preset mehr passt, zeigt das Dropdown **Manual**.
+
+**Live-Analyse:** Hinter jeder Kennlinie läuft der Pegel der letzten etwa 5 Sekunden von rechts
+nach links durch – grau („ein“) der Pegel *vor* dieser Stufe, grün („aus“) *danach*. Wo grau über
+grün herausragt, schwächt diese Stufe gerade ab. Der **grüne Punkt** („jetzt“) zeigt, wo das
+Signal im Moment auf der Kennlinie arbeitet; darunter rechts stehen die beiden Werte
+(„−12.0 → −15.3 dB“), bei Stille „kein Signal“. Die Analyse läuft nur, solange das Fenster offen
+ist.
+
+**Kompressor (COMP)** – fünf Regler in einer Reihe:
 
 | Regler | Bedeutung | Standard |
 |---|---|---|
@@ -283,9 +330,9 @@ die Regler.
 | ATTACK (Ansprechzeit) | wie schnell der Kompressor eingreift | 20 ms |
 | RELEASE (Rücklaufzeit) | wie schnell er wieder loslässt | 100 ms |
 
-In der Kennlinie lässt sich auch direkt ziehen: der **Knickpunkt** verschiebt Schwelle und
-Aufholverstärkung, die **Linie rechts vom Knick** ändert das Verhältnis. Doppelklick in die
-Kennlinie setzt die Kompressor-Werte zurück (an/aus bleibt unverändert).
+In der Kennlinie des Kompressors lässt sich direkt ziehen: der **Knickpunkt** (Kreis) verschiebt
+Schwelle und Aufholverstärkung, die **Linie rechts vom Knick** ändert das Verhältnis. Doppelklick
+in diese Kennlinie setzt die Kompressor-Werte zurück (an/aus bleibt unverändert).
 
 **Rauschsperre (GATE)** – vier Regler:
 
@@ -296,11 +343,16 @@ Kennlinie setzt die Kompressor-Werte zurück (an/aus bleibt unverändert).
 | RELEASE (Rücklaufzeit) | wie schnell sie wieder schließt | 100 ms |
 | HOLD (Haltezeit) | wie lange sie mindestens offen bleibt | 50 ms |
 
+In der Kennlinie der Rauschsperre fällt die Linie unterhalb der Schwelle um 24 dB ab – so weit
+senkt die geschlossene Rauschsperre ab. Das **Quadrat** an der Schwelle lässt sich waagerecht
+ziehen; Doppelklick in diese Kennlinie setzt die Rauschsperre zurück. Eingeschaltete Kennlinien
+sind orange, ausgeschaltete grau.
+
 Unter jedem Regler steht sein Name; fährt man mit der Maus darüber, erscheint dort der aktuelle
 Wert. Bedienung wie bei den Drehreglern im Kanal (ziehen, Mausrad, Doppelklick = Standardwert).
 **ON/OFF** schaltet Kompressor bzw. Rauschsperre einzeln – der zugehörige Regler im Kanal wird
 dabei grau bzw. farbig. **RESET** setzt nur die Werte zurück; ob die Funktion an oder aus ist,
-bleibt unverändert. **X** oder **Esc** schließt das Fenster.
+bleibt unverändert. **×** (oben rechts) oder **Esc** schließt das Fenster.
 
 ## Ausgänge (Buses)
 

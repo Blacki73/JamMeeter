@@ -103,6 +103,8 @@ pub struct App {
     pub spectrum: Option<(String, SpectrumView)>,
     /// Zuletzt an die Engine gemeldeter Analyse-Strip.
     pub analyzer_sent: Option<String>,
+    /// Pegelverlauf (vor Gate, nach Gate, nach Comp) des Strips im offenen DYN-Fenster.
+    pub dyn_history: Option<(String, std::collections::VecDeque<dynpanel::DynLevels>)>,
 
     pub panel: Option<Panel>,
 
@@ -176,6 +178,7 @@ impl App {
                 kind: "hardware".to_string(),
                 online: true,
                 hw_key: Some(devices[0].node_name.clone()),
+                hw_label: None,
                 gain_db: 0.0,
                 gate: Gate {
                     threshold_db: -50.0,
@@ -208,6 +211,7 @@ impl App {
                 kind: "hardware".to_string(),
                 online: true,
                 hw_key: Some(devices[1].node_name.clone()),
+                hw_label: None,
                 gain_db: -6.0,
                 gate: Gate {
                     threshold_db: -70.0,
@@ -240,6 +244,7 @@ impl App {
                 kind: "virtual".to_string(),
                 online: true,
                 hw_key: None,
+                hw_label: None,
                 gain_db: 0.0,
                 gate: Gate {
                     threshold_db: -40.0,
@@ -273,6 +278,7 @@ impl App {
                 id: "A1".to_string(),
                 label: "A1".to_string(),
                 target_hw_key: Some(devices[2].node_name.clone()),
+                target_label: None,
                 online: true,
                 output_connected: true,
                 gain_db: 0.0,
@@ -288,6 +294,7 @@ impl App {
                 id: "A2".to_string(),
                 label: "A2".to_string(),
                 target_hw_key: Some(devices[3].node_name.clone()),
+                target_label: None,
                 online: true,
                 output_connected: true,
                 gain_db: -6.0,
@@ -303,6 +310,7 @@ impl App {
                 id: "B1".to_string(),
                 label: "B1".to_string(),
                 target_hw_key: None,
+                target_label: None,
                 online: true,
                 output_connected: true,
                 gain_db: 0.0,
@@ -318,6 +326,7 @@ impl App {
                 id: "B2".to_string(),
                 label: "B2".to_string(),
                 target_hw_key: None,
+                target_label: None,
                 online: true,
                 output_connected: true,
                 gain_db: 0.0,
@@ -353,6 +362,7 @@ impl App {
             eq_selected: 0,
             spectrum: None,
             analyzer_sent: None,
+            dyn_history: None,
             panel: None,
             audio_settings: AudioSettings::default(),
             window_id: None,
@@ -653,13 +663,27 @@ impl App {
                         }
                         Task::none()
                     }
+
+                    EngineEvent::Dynamics(frame) => {
+                        let id = frame.strip.to_string();
+                        if self.dyn_history.as_ref().is_none_or(|(sid, _)| *sid != id) {
+                            self.dyn_history = Some((id, Default::default()));
+                        }
+                        if let Some((_, h)) = &mut self.dyn_history {
+                            if h.len() == dynpanel::HISTORY_LEN {
+                                h.pop_front();
+                            }
+                            h.push_back(dynpanel::DynLevels { input: frame.input_db, gate: frame.gate_db, output: frame.output_db });
+                        }
+                        Task::none()
+                    }
                 }
             }
 
             Message::Tick(now) => {
-                // Analyse nur, solange ein EQ-Fenster offen ist.
+                // Analyse nur, solange ein EQ- oder DYN-Fenster offen ist.
                 let wanted = match &self.panel {
-                    Some(Panel::Eq(id)) => Some(id.clone()),
+                    Some(Panel::Eq(id) | Panel::Dyn(id)) => Some(id.clone()),
                     _ => None,
                 };
                 if wanted != self.analyzer_sent {
@@ -668,6 +692,7 @@ impl App {
                     if wanted.is_none() {
                         self.spectrum = None;
                     }
+                    self.dyn_history = None;
                     self.analyzer_sent = wanted;
                 }
                 self.meters.tick(now);
@@ -778,7 +803,12 @@ impl App {
                 let strip = self.strips.iter().find(|s| s.id.to_string() == *strip_id);
                 strip.map(|strip| {
                     scrim(
-                        dynpanel::view(&strip.comp, &strip.gate, &strip.label)
+                        dynpanel::view(
+                            &strip.comp,
+                            &strip.gate,
+                            &strip.label,
+                            self.dyn_history.as_ref().filter(|(id, _)| id == strip_id).map(|(_, h)| h),
+                        )
                             .map(Message::DynPanel),
                     )
                 })
@@ -1721,6 +1751,16 @@ impl App {
                 });
             }
 
+            DynPanelMsg::Preset(preset) => {
+                let Some(strip) = self.strip_mut(&strip_id) else { return Task::none() };
+                if preset == crate::utils::dyn_presets::DynPreset::Manual {
+                    return Task::none();
+                }
+                preset.apply(&mut strip.gate, &mut strip.comp);
+                engine::send(EngineCommand::SetGateParams { strip: strip.id, params: strip.gate });
+                engine::send(EngineCommand::SetCompParams { strip: strip.id, params: strip.comp });
+            }
+
             DynPanelMsg::ResetCompCanvas => {
                 let Some(strip) = self.strip_mut(&strip_id) else { return Task::none() };
                 // Wie das Original: Doppelklick setzt Parameter zurück, ohne zu aktivieren.
@@ -1767,6 +1807,7 @@ impl App {
                 },
                 online: strip.online,
                 hw_key: strip.hw_key.clone(),
+                hw_label: strip.hw_label.clone(),
                 gain_db: strip.gain_db,
                 gate: Gate {
                     threshold_db: strip.gate.threshold_db,
@@ -1818,6 +1859,7 @@ impl App {
                 id: bus_name(bus.id),
                 label: bus.label.clone(),
                 target_hw_key: bus.target_hw_key.clone(),
+                target_label: bus.target_label.clone(),
                 online: bus.online,
                 output_connected: bus.target_hw_key.is_some(),
                 gain_db: bus.gain_db,

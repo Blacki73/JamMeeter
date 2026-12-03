@@ -176,7 +176,7 @@ fn main() {
                                 let _ = handle.emit("meters", &f);
                             }
                             // Only the native GUI (gui2) shows the analyzer.
-                            EngineEvent::Spectrum(_) => {}
+                            EngineEvent::Spectrum(_) | EngineEvent::Dynamics(_) => {}
                         }
                     }
                 })

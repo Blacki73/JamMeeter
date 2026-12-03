@@ -160,7 +160,7 @@ Die alte filter-chain-Engine bleibt bis Phase 3 lauffähig; Umschalten per Umgeb
 | **1 Kern** | `lm.engine` mit Ports, virtuelle Geräte, portgenauer LinkManager, Matrix, Gain/Mute/Solo, Meter im Callback – noch ohne Effekte | `tests/audio.rs`: 0,5-Sinus → −6,02 dBFS Peak / −9,03 RMS; −12 dB Gain = −12 dB am Meter; Mute → Rauschboden; null `lm.*`-Nodes nach Exit |
 | **2 Eingebaute Kette** | LV2-Backend in `lm-host`; Gate/Comp/EQ/Limiter (LSP) im Callback; alle bestehenden `Set*Params`-Befehle | Gate-Test aus `audio.rs` grün; EQ-/Comp-Wirkung messbar; Hörvergleich mit alter Engine |
 | **3 Umstellung** | `mixer` wird Standard; `filterchain.rs`, `MeterTap`, `reload_strip`/`reload_bus` entfernt; CLAUDE.md aktualisiert | alle Tests grün; Nutzer-Abnahme am echten System |
-| **4 LV2-Nutzer-Plugins** | Protokoll 3.6, Scan, Slots, Persistenz, Plugin-Browser + generische Parameteransicht in gui2 | Plugin hinzufügen/verschieben/entfernen ohne Aussetzer auf anderen Kanälen; Profil-Roundtrip |
+| **4 LV2-Nutzer-Plugins** | Protokoll 3.6, Scan, Slots, Persistenz, Plugin-Browser + generische Parameteransicht in gui2 – Detailplan: `docs/PlanEigenePlugins.md` | Plugin hinzufügen/verschieben/entfernen ohne Aussetzer auf anderen Kanälen; Profil-Roundtrip |
 | **5 CLAP** | CLAP-Backend in `lm-host`, Scan, Zustand | wie Phase 4 mit CLAP-Plugin |
 | **6 Plugin-GUIs** | native LV2-UI- und CLAP-GUI-Fenster | Bedienung eines Plugins über seine eigene Oberfläche |
 | **7 Robustheit** | Latenzausgleich zwischen parallelen Wegen (Verzögerung je Strip auf Maximum), Laufzeitüberwachung je Plugin (Plugin abschalten bei wiederholter Überschreitung), Fehleranzeige in gui2 | Test mit latenzbehaftetem Plugin (z. B. Limiter mit Lookahead): Strips phasengleich im Bus |

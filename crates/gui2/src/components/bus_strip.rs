@@ -83,6 +83,8 @@ pub fn view<'a>(
             .iter()
             .find(|device| Some(device.node_name.as_str()) == bus.target_hw_key.as_deref())
             .map(|device| device.description.clone())
+            // Gerät fehlt: zuletzt bekannter Name statt „bluez_output…“.
+            .or_else(|| bus.target_label.clone())
             .or_else(|| bus.target_hw_key.clone())
             .unwrap_or_else(|| "—".to_owned())
     };

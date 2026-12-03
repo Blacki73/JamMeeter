@@ -99,12 +99,26 @@ pub struct Analyzer {
     post: Box<[AtomicU32]>,
     /// Samples written so far (both signals advance together).
     pub written: AtomicU64,
+    /// Levels before the strip DSP (gate input) and after gate + compressor
+    /// (EQ input) for the dynamics panel; drained every meter tick.
+    pub dyn_in: MeterAccum,
+    /// After the gate = compressor input.
+    pub dyn_mid: MeterAccum,
+    pub dyn_out: MeterAccum,
 }
 
 impl Default for Analyzer {
     fn default() -> Self {
         let buf = || (0..ANALYZER_LEN).map(|_| AtomicU32::new(0)).collect::<Vec<_>>().into_boxed_slice();
-        Self { strip: AtomicU32::new(u32::MAX), pre: buf(), post: buf(), written: AtomicU64::new(0) }
+        Self {
+            strip: AtomicU32::new(u32::MAX),
+            pre: buf(),
+            post: buf(),
+            written: AtomicU64::new(0),
+            dyn_in: MeterAccum::default(),
+            dyn_mid: MeterAccum::default(),
+            dyn_out: MeterAccum::default(),
+        }
     }
 }
 
@@ -202,7 +216,8 @@ pub struct Dsp {
     pub strips: Vec<Chain>,
     /// Per strip: index of the EQ plugin in its chain (analyzer "pre" tap);
     /// `None` = no EQ, pre = post. Missing entries count as `None`.
-    pub eq_index: Vec<Option<usize>>,
+    /// Tap positions per strip (see [`StripTaps`]).
+    pub taps: Vec<StripTaps>,
     /// One per bus, [`lm_protocol::BusId::ALL`] order.
     pub buses: Vec<Chain>,
 }
@@ -463,20 +478,35 @@ impl MixCore {
             let analyzed = controls.analyzer.strip.load(Ordering::Relaxed) == s as u32;
             let an = &controls.analyzer;
             let start_at = if analyzed { an.written.load(Ordering::Relaxed) } else { 0 };
+            if analyzed {
+                meter(&an.dyn_in, &self.strip_buf, n);
+            }
+            // After the gate: compressor input. EQ input: spectrum "before EQ"
+            // and the level after gate + compressor.
+            let tap = |t: StripTaps, i: usize, a: &[f32], b: &[f32]| {
+                if i == t.after_gate {
+                    meter_lr(&an.dyn_mid, a, b);
+                }
+                if i == t.eq_input {
+                    Analyzer::push(&an.pre, start_at, a, b);
+                    meter_lr(&an.dyn_out, a, b);
+                }
+            };
+            let no_dsp = StripTaps::default();
             if let Some(dsp) = self.dsp.as_mut() {
-                let eq_at = dsp.eq_index.get(s).copied().flatten().unwrap_or(usize::MAX);
+                let taps = dsp.taps.get(s).copied().unwrap_or_default();
                 if let Some(chain) = dsp.strips.get_mut(s) {
                     let [l, r] = &mut self.strip_buf;
                     if analyzed {
-                        chain.process_tapped([&mut l[..n], &mut r[..n]], n, eq_at, |a, b| Analyzer::push(&an.pre, start_at, a, b));
+                        chain.process_tapped([&mut l[..n], &mut r[..n]], n, |i, a, b| tap(taps, i, a, b));
                     } else {
                         chain.process([&mut l[..n], &mut r[..n]], n);
                     }
                 } else if analyzed {
-                    Analyzer::push(&an.pre, start_at, &self.strip_buf[0][..n], &self.strip_buf[1][..n]);
+                    tap(no_dsp, 0, &self.strip_buf[0][..n], &self.strip_buf[1][..n]);
                 }
             } else if analyzed {
-                Analyzer::push(&an.pre, start_at, &self.strip_buf[0][..n], &self.strip_buf[1][..n]);
+                tap(no_dsp, 0, &self.strip_buf[0][..n], &self.strip_buf[1][..n]);
             }
             if analyzed {
                 Analyzer::push(&an.post, start_at, &self.strip_buf[0][..n], &self.strip_buf[1][..n]);
@@ -577,15 +607,30 @@ impl MixCore {
     }
 }
 
+/// Where in a strip chain (gate → comp → EQ) the analyzer taps: plugin
+/// indices as `Chain::process_tapped` reports them; `len()` is the output.
+/// Missing plugins collapse their positions onto the next one.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct StripTaps {
+    /// Signal leaving the gate (= entering the compressor).
+    pub after_gate: usize,
+    /// Signal entering the EQ (after gate + compressor).
+    pub eq_input: usize,
+}
+
 fn meter(accum: &MeterAccum, buf: &[Vec<f32>; 2], n: usize) {
-    for (ch, b) in buf.iter().enumerate() {
+    meter_lr(accum, &buf[0][..n], &buf[1][..n]);
+}
+
+fn meter_lr(accum: &MeterAccum, l: &[f32], r: &[f32]) {
+    for (ch, b) in [l, r].into_iter().enumerate() {
         let mut peak = 0.0f32;
         let mut sum_sq = 0.0f64;
-        for &x in &b[..n] {
+        for &x in b {
             peak = peak.max(x.abs());
             sum_sq += (x as f64) * (x as f64);
         }
-        accum.accumulate(ch, peak, sum_sq, n as u64);
+        accum.accumulate(ch, peak, sum_sq, b.len() as u64);
     }
 }
 
@@ -824,7 +869,7 @@ mod tests {
     }
 
     fn empty_dsp(rate: u32) -> Box<Dsp> {
-        Box::new(Dsp { rate, strips: Vec::new(), eq_index: Vec::new(), buses: Vec::new() })
+        Box::new(Dsp { rate, strips: Vec::new(), taps: Vec::new(), buses: Vec::new() })
     }
 
     /// The handoff contract: RT installs an offer, parks the replaced set for
@@ -859,7 +904,7 @@ mod tests {
     fn process_reports_the_graph_rate_and_installs_dsp() {
         let ctl = Arc::new(MixControls::new(1));
         let mut core = MixCore::new(ctl.clone());
-        ctl.dsp.offer(Box::new(Dsp { rate: RATE, strips: vec![Chain::new(Vec::new())], eq_index: Vec::new(), buses: Vec::new() })).unwrap();
+        ctl.dsp.offer(Box::new(Dsp { rate: RATE, strips: vec![Chain::new(Vec::new())], taps: Vec::new(), buses: Vec::new() })).unwrap();
         run(&mut core, 1, &sine(0.5, 256), 1);
         assert_eq!(ctl.rate.load(Ordering::Relaxed), RATE);
         assert!(!ctl.dsp.is_pending(), "offer must be picked up on the next cycle");

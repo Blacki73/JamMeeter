@@ -1346,3 +1346,202 @@ Tests: Release-Build; Xvfb + Testdaemon: Hover zeigt den Hinweis, Linksklick sch
 Rechtsklick öffnet das DYNAMICS-Fenster. Beobachtung: bleibt die Maus nach dem Rechtsklick auf dem
 Knopf, liegt der Hinweis über dem abgedunkelten Hintergrund neben dem Fenster (iced zeichnet Tooltips
 in der obersten Ebene); er verschwindet beim Wegbewegen.
+
+---
+
+Datum: 2026-12-03 – DYN-Fenster: Layout, Gate in der Kennlinie, Live-Pegelanalyse
+Auftrag Nutzer: Schließen-Knopf rechtsbündig; Gate-Einstellungen in der Visualisierung; COMP- und
+GATE-Einstellungen bündig untereinander neben der Visualisierung; im Hintergrund ein Analyse-Graph
+der aktuellen Audioausgabe. Rückfrage: Art der Analyse → „Pegelverlauf + Live-Punkt“.
+Ursache: neue Funktion / Layout (bisher: × direkt hinter dem Namen, Gate nur als Regler, Comp-Regler
+3+2 neben, Gate-Regler unter der 150-px-Kennlinie, keine Analyse).
+Lösung:
+- Engine: dsp::Analyzer misst zusätzlich Spitzenpegel vor der Strip-DSP (dyn_in) und am EQ-Eingang,
+  d. h. nach Gate + Kompressor (dyn_out; gleicher Abgriff wie das Spektrum „vor EQ“); 30-Hz-Tick
+  sendet EngineEvent::Dynamics(DynamicsFrame{strip, input_db, output_db}) (lauterer Kanal) bei
+  aktivem Analyzer, auch bei Stille; Wechsel des Strips verwirft alte Werte.
+- lm-protocol: DynamicsFrame, EngineEvent::Dynamics; src/lib/types.ts gespiegelt; src-tauri ignoriert.
+- gui2 Panel neu: Kopf DYNAMICS + Name, × rechtsbündig (wie EQ-Fenster); Kennlinie 240×240 links;
+  rechts COMP- und GATE-Abschnitt (Name, ON/OFF, RESET) mit Reglern im gemeinsamen 5-Spalten-Raster
+  (THRESH | RATIO | ATTACK | RELEASE | MAKEUP bzw. HOLD; Gate ohne RATIO-Spalte), Trennlinie.
+  Kennlinie: unterhalb der Gate-Schwelle um −24 dB abgesenkt (LSP-Vorgabe gr, per Audiotest
+  gemessen: −6,02 → −30,02 dBFS), senkrechte Stufe, Gate-Griff (Quadrat, „GATE“) auf der Kurve an
+  der Schwelle – waagerecht ziehen = Gate-Schwelle, Doppelklick = Gate-Reset; Farben je Abschnitt
+  nach an/aus; dB-Beschriftung am Raster. Hintergrund: Pegelverlauf 150 Ticks (~5 s), Eingang grau,
+  Ausgang grün; grüner Live-Punkt (Eingang → Ausgang); Legende und Werte unter der Kennlinie.
+- app.rs: dyn_history (VecDeque, 150), Analyzer auch bei offenem DYN-Fenster.
+Betroffene Komponenten: crates/lm-protocol, crates/lm-engine/src/{mixer/dsp.rs, engine.rs},
+crates/lm-engine/tests/audio.rs, crates/gui2/src/{components/dynpanel/mod.rs, app.rs},
+src/lib/types.ts, src-tauri/src/main.rs, Manual/Kanalbedienung.md, CLAUDE.md.
+Tests:
+- Neuer Audiotest mixer_dynamics_levels_frame_gate_and_compressor: Eingang −6,02 dBFS; ohne Dynamik
+  Ausgang = Eingang trotz +6-dB-EQ (EQ nicht enthalten); Comp −30 dB/10:1 senkt um > 10 dB; Gate über
+  dem Signal senkt um 24 dB (±1); Analyzer aus → keine Frames. Mixer-Audiotests 16/16 grün.
+- Unit-Tests gui2 25/25 (neu: Gate-Griff auf der Kurve an der Schwelle, Knee hat Vorrang).
+- Visuell (Xvfb, PipeWire + WirePlumber 0.5, sprachähnliches Testsignal): Layout, Verlauf mit
+  sichtbarer Kompression (grau über grün), Gate-Stufe, Live-Punkt; Gate-Griff gezogen → Schwelle
+  −31,5 dB auch am Regler.
+Unbestätigt: Im Screenshot zeigte ein Moment mit sehr leisem Rauschen hinter geschlossenem Gate
+−90 dB statt Eingang − 24 dB (vermutlich unter der Messgrenze von −80 dB; nicht untersucht).
+
+---
+
+Datum: 2026-12-03 – DYN-Fenster: Gate und Kompressor mit getrennten Kennlinien
+Auftrag Nutzer: Visualisierungen für Gate und Comp getrennt darstellen.
+Ursache: Eine gemeinsame Kennlinie mischte beide Stufen; der Verlauf zeigte nur Eingang vor dem Gate
+und Ausgang nach dem Kompressor.
+Lösung:
+- lm-host: Chain::process_tapped(buf, n, tap) ruft tap(i, l, r) vor jedem Plugin i und mit i = len()
+  für den Ausgang (vorher ein einzelner Abgriffpunkt); process() unverändert ohne Abgriff.
+- lm-engine: dsp::StripTaps { after_gate, eq_input } je Strip (ersetzt eq_index; fehlende Plugins
+  fallen auf die nächste Position); Analyzer::dyn_mid misst nach dem Gate (= Kompressor-Eingang);
+  DynamicsFrame um gate_db erweitert (lm-protocol, src/lib/types.ts).
+- gui2: zwei Zeilen untereinander – Kompressor oben, Gate darunter, je Kennlinie (190×190) mit
+  Legende links und den eigenen Reglern rechts (gemeinsames 5-Spalten-Raster, THRESH/ATTACK/RELEASE
+  bündig). Kompressor-Kennlinie: Verlauf nach Gate (grau) → nach Comp (grün), Knee/Slope ziehen,
+  Doppelklick = Comp-Reset. Gate-Kennlinie: Verlauf vor Gate → nach Gate, Kurve unterhalb der
+  Schwelle −24 dB, Griff an der Schwelle waagerecht ziehen, Doppelklick = Gate-Reset. Live-Punkt je
+  Kennlinie. Verlauf als DynLevels { input, gate, output }.
+- Manual/Kanalbedienung.md, CLAUDE.md.
+Betroffene Komponenten: crates/lm-host/src/lib.rs, crates/lm-engine/src/{mixer/dsp.rs, engine.rs},
+crates/lm-engine/tests/audio.rs, crates/lm-protocol/src/lib.rs, src/lib/types.ts,
+crates/gui2/src/{components/dynpanel/mod.rs, app.rs}, Manual/Kanalbedienung.md, CLAUDE.md.
+Tests:
+- Audiotest mixer_dynamics_levels_frame_gate_and_compressor erweitert: ohne Dynamik Eingang = nach Gate
+  = Ausgang; Comp an: nach Gate = Eingang, Ausgang > 10 dB tiefer; Gate an (Comp aus): nach Gate =
+  Eingang − 24 dB (±1), Ausgang = nach Gate. Mixer-Audiotests 16/16, lm-host 9/9, lm-engine 83/83,
+  lm-protocol 21/21, gui2 26/26 (neu: Gate-Kennlinie, Gate-Griff nur in der Gate-Kennlinie,
+  Schwelle unter −60 dB am Rand).
+- Visuell (Xvfb, PipeWire + WirePlumber 0.5, sprachähnliches Signal): beide Kennlinien mit Verlauf,
+  Comp-Abschwächung an den Spitzen sichtbar, Gate-Stufe, Live-Punkte.
+Beobachtung (unbestätigt): Mit Standardzeiten (Attack 20, Hold 50, Release 100 ms) blieb das Gate in
+den kurzen Pausen des Testsignals im Screenshot offen; bei Dauersignal senkt es nachweislich 24 dB.
+
+---
+
+Datum: 2026-12-03 – DYN-Fenster: COMP/GATE als Überschriften
+Auftrag Nutzer: COMP und GATE als Überschrift über den beiden Bereichen statt neben ON/RESET.
+Ursache: Layoutwunsch.
+Lösung: stage_row erhält einen Titel und setzt ihn über Kennlinie + Regler; die Zeile mit ON/OFF und
+RESET trägt keinen Namen mehr (SECTION_LABEL_W entfernt).
+Betroffene Komponenten: crates/gui2/src/components/dynpanel/mod.rs.
+Tests: Release-Build; Screenshot: „COMP“ und „GATE“ links über ihrem Bereich; ON/OFF beider Bereiche
+per Klick umgeschaltet.
+
+---
+
+Datum: 2026-12-03 – DYN-Fenster: Überschriften ausgeschrieben, Dynamics-Presets, Makeup in der Kennlinie
+Auftrag Nutzer: COMP als „Compressor“, GATE als „Gate“ ausschreiben; oben ein Preset-Dropdown wie im
+EQ-Fenster mit Voreinstellungen für die Dynamik.
+Ursache: neue Funktion / Beschriftung. Dabei gefunden: Die Compressor-Kennlinie rechnete Makeup nur
+oberhalb der Schwelle ein und sprang am Knick senkrecht; die Engine (LSP) hebt jeden Pegel an – im
+Screenshot mit Preset Podcast zeigte der Live-Punkt −50,5 → −44,5 dB (+6 dB Makeup) weit unter der
+Schwelle, die Kurve aber −50,5.
+Lösung:
+- utils/dyn_presets.rs (neu): DynPreset mit Normal, Voice, Podcast, Streaming, Gaming Chat, Vocals,
+  Noise Gate, Gentle, Broadcast, Music, Brickwall, Manual; jedes Preset setzt Gate und Compressor
+  vollständig (Werte + an/aus; „aus“ = Werkswerte); detect() leitet das Preset aus den Parametern ab
+  (Pegel/Ratio absolut, Zeiten relativ 0,5 %), sonst Manual. Rein GUI-seitig, wie die EQ-Presets.
+- dynpanel: Zeile PRESET + pick_list unter dem Kopf; DynPanelMsg::Preset; Überschriften „Compressor“
+  und „Gate“. transfer(): Makeup auf allen Pegeln (stetig am Knick).
+- app.rs: Preset → Gate und Compressor setzen, SetGateParams + SetCompParams senden.
+- Manual/Kanalbedienung.md: Preset-Tabelle.
+Betroffene Komponenten: crates/gui2/src/{utils/dyn_presets.rs, utils/mod.rs, components/dynpanel/mod.rs,
+app.rs}, Manual/Kanalbedienung.md.
+Tests: gui2 31/31 (neu: jedes Preset wird nach dem Anwenden erkannt, Presets verschieden und Normal =
+Werkseinstellung, Presets in den Reglerbereichen, eigene Änderung/Stufe aus → Manual, Manual ändert
+nichts; Makeup hebt die ganze Kurve ohne Sprung). Visuell: Dropdown mit allen 12 Einträgen; Podcast
+gewählt → beide Stufen ON, Kennlinien entsprechend, Dropdown zeigt „Podcast“; Kennlinie nach der
+Korrektur stetig.
+
+---
+
+Datum: 2026-12-03 – Name eines ausgeschalteten Geräts merken und ausgegraut zeigen
+Auftrag Nutzer: Bei ausgeschalteter JBL Grip (Bluetooth) steht im Bus nur noch „bluez_output…“; den
+Gerätenamen merken und ausgegraut zeigen, solange das Gerät nicht verbunden ist.
+Ursache: Der Name kam nur aus der aktuellen Geräteliste der Engine (node.description). Fehlt das
+Gerät, fiel die Anzeige auf den Knotennamen (target_hw_key / hw_key) zurück.
+Lösung:
+- lm-protocol: StripState.hw_label und BusState.target_label (Option<String>, serde default →
+  alte Profile laden weiter); types.ts: hwLabel, targetLabel.
+- lm-engine: refresh_devices() → remember_device_labels(): Für jedes zugeordnete, vorhandene
+  Gerät wird die Beschreibung übernommen. Ändert sich ein Name, wird das Profil als geändert
+  markiert (dirty). Fehlt das Gerät, bleibt der Name stehen.
+- gui2: Anzeige fällt bei fehlendem Gerät auf den gemerkten Namen zurück, erst danach auf den
+  Knotennamen. device_select: Ist ein Gerät zugeordnet, aber nicht in der Liste, steht der Name
+  grau (TEXT_3) und ein Tooltip sagt „Nicht verbunden – wird wieder verwendet, sobald das Gerät da ist“.
+  Das gilt für Hardware-Eingänge und A-Busse.
+- Manual/Kanalbedienung.md: Abschnitt „Gerät“ ergänzt.
+Betroffene Komponenten: crates/lm-protocol/src/lib.rs, src/lib/types.ts,
+crates/lm-engine/src/{engine.rs, persist.rs}, crates/lm-engine/tests/audio.rs (Initialisierer),
+crates/gui2/src/{state/mixer.rs, app.rs, components/device_select.rs, components/bus_strip.rs,
+components/input_strip.rs}, Manual/Kanalbedienung.md.
+Tests: lm-engine 84/84 (neu: labels_are_remembered_while_the_device_is_gone – erster Fund setzt den
+Namen, unverändert → kein Speichern, Gerät weg → Name bleibt, anderes Gerät → neuer Name), gui2
+31/31, lm-protocol 21/21, cargo check --workspace --all-targets sauber. Visuell (privater PipeWire
++ WirePlumber): A2 auf Null-Sink „bluez_output.FC_A8_9A_11_22_33.1“ / „JBL Grip“ → Feld zeigt
+„JBL Grip“. Knoten per pw-cli destroy entfernt → „JBL Grip“ grau, Tooltip erscheint. Nach dem
+Beenden steht im Profil targetLabel = "JBL Grip". Nicht getestet: mit echter Bluetooth-Box.
+
+---
+
+Datum: 2026-12-03 – Kanalwahl pro Programm merken und bei späteren Starts wiederherstellen
+Auftrag Nutzer: Der Mixer soll sich merken, wenn die Audioausgabe eines Programms auf einen
+anderen Kanal gezogen wurde, und sie bei zukünftigen Starts wieder dort zuweisen.
+Ursache: MoveStreams setzte nur target.object (Serial des Ziel-Sinks) in der „default“-Metadata.
+Das Merken blieb WirePlumber (restore-stream) überlassen. Die Sinks lm.strip.N entstehen bei jedem
+Start neu und bekommen dabei eine neue Serial. Außerdem laufen Programme oft schon, bevor
+LinuxMeeter startet. Ob und wann WirePlumber umleitet, ist daher unsicher (unbestätigt, nicht
+im Detail untersucht).
+Lösung:
+- persist::Profile.app_strips (BTreeMap Programmname → StripId, serde default). sanitize() verwirft
+  Einträge auf nicht vorhandene oder Hardware-Kanäle.
+- engine.rs:
+  - move_streams() merkt den Programmnamen (app_key = application.name, sonst description, wie
+    in der Programmliste) für virtuelle Ziele und markiert das Profil als geändert. Das
+    eigentliche Verschieben übernimmt move_streams_to().
+  - Neue Playback-Streams und beim Profilladen alle laufenden Streams kommen mit
+    queue_app_move() in app_pending.
+  - apply_app_moves() läuft im 30-Hz-Takt. Die Entscheidung trifft app_move_step():
+    - Sink fehlt noch → warten;
+    - verlinkt mit dem Kanal → fertig;
+    - nach ~100 ms (dem Session-Manager den Vortritt lassen) verschieben, dann alle ~0,5 s erneut,
+      höchstens 5 Versuche;
+    - nach einem Versuch unverlinkt → umverbinden abwarten.
+  - Kanal entfernen → seine Zuordnungen und die wartenden Streams werden verworfen.
+- Manual/Kanalbedienung.md: Abschnitt zum Verschieben ergänzt.
+Bewusst so: Auch ein Stream, der selbst ein anderes Ziel verlangt (paplay --device=lm.strip.1),
+kommt auf den gemerkten Kanal. Verschieben außerhalb von LinuxMeeter (pavucontrol) wird nicht
+gemerkt.
+Betroffene Komponenten: crates/lm-engine/src/{engine.rs, persist.rs}, Manual/Kanalbedienung.md.
+Tests:
+- lm-engine 88/88. Neu:
+  - app_move_tests: warten, verschieben, Pause, fertig; fehlender Sink wartet; nach 5 Versuchen
+    aufgeben; unverlinkt nach dem Verschieben = warten;
+  - persist: app_assignments_round_trip_and_drop_dead_strips, alte Profile ohne Tabelle laden.
+- Mixer-Audiotests 16/16, gui2 31/31, cargo check sauber.
+- Ablauf mit privatem PipeWire + WirePlumber + pipewire-pulse und Release-Build:
+  1. paplay in lm.strip.1, per Maus auf „Music“ gezogen → lm.strip.2; im Profil
+     [app_strips] paplay = 2.
+  2. LinuxMeeter beendet → WirePlumber legt paplay auf alsa_output.card_a.
+  3. Neustart → paplay wieder auf lm.strip.2.
+  4. Zweiter paplay mit --device=lm.strip.1 → lm.strip.2. Screenshot: „paplay (2)“ unter Music.
+- Nicht getestet: echte Programme wie Browser oder Spiele, die mehrere Streams öffnen.
+
+---
+
+Datum: 2026-12-03 – Plan: eigene Plugins pro Kanal
+Auftrag Nutzer: einen Plan für eigene Plugins pro Kanal schreiben.
+Ursache: neue Funktion. Phase 4 in docs/PlanEngineEinzelnode.md war nur grob beschrieben.
+Lösung: docs/PlanEigenePlugins.md (neu). Er beschreibt:
+- Ausgangslage im Code (lm-host, Dsp/DspMailbox, livi 0.9: State, Worker, Feature-Liste
+  vorhanden; Port-Eigenschaften nur über lilv);
+- den Signalweg (Vorschlag: nach dem EQ, vor dem Fader);
+- 7 Schritte: Katalog, Insert-Mailbox pro Kanal (kein Neuaufbau anderer Kanäle), Protokoll,
+  Engine und Profil, FX-Fenster, Absicherung (abgesicherter Start, Laufzeit je Plugin), Mono,
+  Latenz in SYNC;
+- Tests, Risiken und offene Entscheidungen.
+Verweis aus Phase 4 des Engine-Plans.
+Betroffene Komponenten: docs/PlanEigenePlugins.md, docs/PlanEngineEinzelnode.md.
+Tests: keine (nur Dokumentation). Die Angaben zu livi stammen aus dem Quelltext von livi 0.9.0
+(port.rs, state.rs, features/worker.rs). Was nicht geprüft ist, steht als [ungeprüft] im Plan.

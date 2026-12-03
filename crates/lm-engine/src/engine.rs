@@ -106,7 +106,29 @@ struct Engine {
     analyzer_buf: (Vec<f32>, Vec<f32>),
     last_rt_rate: u32,
     diag_ticks: u32,
+    /// Remembered strip per application (profile `app_strips`): set by
+    /// `MoveStreams`, applied to every new stream of that application.
+    app_strips: BTreeMap<String, StripId>,
+    /// Streams still to be moved to their remembered strip, by global id.
+    app_pending: HashMap<u32, AppMove>,
 }
+
+/// A stream on its way to the strip its application was last moved to.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct AppMove {
+    strip: StripId,
+    /// Moves sent so far.
+    attempts: u8,
+    /// Ticks (33 ms) before the next look: the session manager restores its
+    /// own remembered target first, and relinking takes a moment.
+    wait: u8,
+}
+
+/// Moves per stream before giving up (no session manager, strip gone …).
+const APP_MOVE_ATTEMPTS: u8 = 5;
+/// First look after the stream appears (~100 ms), then between attempts (~0.5 s).
+const APP_MOVE_FIRST_WAIT: u8 = 3;
+const APP_MOVE_RETRY_WAIT: u8 = 15;
 
 /// Single-node engine state (see `crate::mixer`). Field order is drop order:
 /// the node goes first, then the virtual devices.
@@ -157,7 +179,7 @@ fn build_dsp(host: &lm_host::Host, rate: u32, strips: &[StripState]) -> (Box<dsp
     }
 
     let mut chains = Vec::new();
-    let mut eq_index = Vec::new();
+    let mut taps = Vec::new();
     let mut strip_params = Vec::new();
     for _ in strips {
         let mut plugins = Vec::new();
@@ -169,9 +191,12 @@ fn build_dsp(host: &lm_host::Host, rate: u32, strips: &[StripState]) -> (Box<dsp
         };
         let gate = take(make(lm_host::LSP_GATE));
         let comp = take(make(lm_host::LSP_COMP));
-        let eq_at = gate.is_some() as usize + comp.is_some() as usize;
+        // Plugin order gate → comp → EQ; positions count only loaded plugins.
+        taps.push(dsp::StripTaps {
+            after_gate: gate.is_some() as usize,
+            eq_input: gate.is_some() as usize + comp.is_some() as usize,
+        });
         let eq = take(eq_uri.and_then(make));
-        eq_index.push(eq.is_some().then_some(eq_at));
         chains.push(lm_host::Chain::new(plugins));
         strip_params.push(StripParams { gate, comp, eq });
     }
@@ -195,7 +220,7 @@ fn build_dsp(host: &lm_host::Host, rate: u32, strips: &[StripState]) -> (Box<dsp
     }
 
     (
-        Box::new(dsp::Dsp { rate, strips: chains, eq_index, buses: bus_chains }),
+        Box::new(dsp::Dsp { rate, strips: chains, taps, buses: bus_chains }),
         DspParams { rate, strips: strip_params, buses: bus_params },
     )
 }
@@ -259,7 +284,26 @@ impl Engine {
     /// `MoveStreams`: like `pactl move-sink-input` – set the streams'
     /// `target.object` in the "default" metadata; the session manager
     /// relinks them (and remembers the choice per application).
+    /// The user's choice: remember it per application (also for later
+    /// streams and restarts) and move the streams now.
     fn move_streams(&mut self, streams: &[u32], strip: StripId) {
+        let is_virtual = self.app.strips.iter().any(|s| s.id == strip && s.kind == StripKind::Virtual);
+        for id in streams {
+            self.app_pending.remove(id);
+            let Some(n) = self.model.nodes.get(id) else { continue };
+            if is_virtual && n.media_class.starts_with("Stream/Output/Audio") {
+                let app = app_key(n);
+                if self.app_strips.get(&app) != Some(&strip) {
+                    tracing::info!("remember {app:?} on strip {strip}");
+                    self.app_strips.insert(app, strip);
+                    self.dirty = true;
+                }
+            }
+        }
+        self.move_streams_to(streams, strip);
+    }
+
+    fn move_streams_to(&mut self, streams: &[u32], strip: StripId) {
         let Some(target) = self.app.strips.iter().find(|s| s.id == strip && s.kind == StripKind::Virtual) else {
             tracing::warn!("move streams: strip {strip} is not a virtual strip");
             return;
@@ -289,11 +333,61 @@ impl Engine {
         }
     }
 
+    /// A new playback stream: queue it if its application has a remembered strip.
+    fn queue_app_move(&mut self, id: u32) {
+        let Some(n) = self.model.nodes.get(&id) else { return };
+        if !n.media_class.starts_with("Stream/Output/Audio") {
+            return;
+        }
+        if let Some(&strip) = self.app_strips.get(&app_key(n)) {
+            self.app_pending.insert(id, AppMove { strip, attempts: 0, wait: APP_MOVE_FIRST_WAIT });
+        }
+    }
+
+    /// 30 Hz: move queued streams until they are linked to their strip.
+    fn apply_app_moves(&mut self) {
+        if self.app_pending.is_empty() {
+            return;
+        }
+        let mut send = Vec::new();
+        let mut give_up = Vec::new();
+        let (model, strips) = (&self.model, &self.app.strips);
+        self.app_pending.retain(|&id, mv| {
+            if !model.nodes.contains_key(&id) {
+                return false; // stream ended
+            }
+            let Some(strip) = strips.iter().find(|s| s.id == mv.strip && s.kind == StripKind::Virtual) else {
+                return false; // strip removed
+            };
+            let sink = model.node_by_name(&strip.node_base()).map(|n| n.id);
+            let linked: Vec<u32> = model.links.values().filter(|l| l.output_node == id).map(|l| l.input_node).collect();
+            match app_move_step(mv, sink, &linked) {
+                AppStep::Wait => true,
+                AppStep::Done => false,
+                AppStep::Move => {
+                    send.push((id, mv.strip));
+                    true
+                }
+                AppStep::GiveUp => {
+                    give_up.push((id, mv.strip));
+                    false
+                }
+            }
+        });
+        for (id, strip) in give_up {
+            tracing::warn!("stream {id}: could not move it to its remembered strip {strip}");
+        }
+        for (id, strip) in send {
+            self.move_streams_to(&[id], strip);
+        }
+    }
+
     fn save_now(&mut self) {
         if !self.built {
             return;
         }
         let profile = crate::persist::Profile {
+            app_strips: self.app_strips.clone(),
             take_default_output: self.app.take_default_output,
             strips: self.app.strips.clone(),
             buses: self.app.buses.clone(),
@@ -325,6 +419,9 @@ impl Engine {
             })
             .collect();
         devices.sort_by(|a, b| a.node_name.cmp(&b.node_name));
+        if remember_device_labels(&mut self.app.strips, &mut self.app.buses, &devices) {
+            self.dirty = true;
+        }
         self.app.devices = devices;
     }
 
@@ -340,6 +437,14 @@ impl Engine {
             self.app.buses = p.buses;
             self.app.take_default_output = p.take_default_output;
             self.app.profile_name = profile_name;
+            self.app_strips = p.app_strips;
+            // Applications already playing: back to their strips.
+            if self.use_mixer {
+                let streams: Vec<u32> = self.model.nodes.keys().copied().collect();
+                for id in streams {
+                    self.queue_app_move(id);
+                }
+            }
             for s in &mut self.app.strips {
                 if s.kind == StripKind::Hardware {
                     s.online = s
@@ -377,6 +482,7 @@ impl Engine {
                 kind: StripKind::Hardware,
                 label: "Mic".into(),
                 hw_key: Some(src.clone()),
+                hw_label: None,
                 online: true,
                 gain_db: 0.0,
                 mute: false,
@@ -397,6 +503,7 @@ impl Engine {
                 kind: StripKind::Virtual,
                 label: label.into(),
                 hw_key: None,
+                hw_label: None,
                 online: true,
                 gain_db: 0.0,
                 mute: false,
@@ -581,6 +688,7 @@ impl Engine {
             kind,
             label,
             hw_key: None,
+            hw_label: None,
             online: true,
             gain_db: 0.0,
             mute: false,
@@ -654,6 +762,9 @@ impl Engine {
         let Some(pos) = self.app.strips.iter().position(|s| s.id == id) else { return };
         let strip = self.app.strips.remove(pos);
         tracing::info!("remove strip {id} ({:?})", strip.label);
+        // Its applications go back to the session manager's choice.
+        self.app_strips.retain(|_, s| *s != id);
+        self.app_pending.retain(|_, mv| mv.strip != id);
         self.links.clear_routes_into(&Endpoint::ports(ENGINE_NODE, &strip_port_prefix(id)));
         let mut devices = self.mixer.as_mut().map(|m| std::mem::take(&mut m.devices)).unwrap_or_default();
         devices.remove(&strip.node_base()); // drops the virtual sink, if any
@@ -803,6 +914,21 @@ impl Engine {
             .map_or(u32::MAX, |i| i as u32);
         m.controls.analyzer.strip.store(idx, std::sync::atomic::Ordering::Relaxed);
         self.analyzer_seen = m.controls.analyzer.written.load(std::sync::atomic::Ordering::Relaxed);
+        // Discard levels of the previously analysed strip.
+        m.controls.analyzer.dyn_in.drain();
+        m.controls.analyzer.dyn_mid.drain();
+        m.controls.analyzer.dyn_out.drain();
+    }
+
+    /// 30 Hz: levels around the dynamics of the analysed strip. Sent every
+    /// tick (silence included) so the panel's level history keeps time.
+    fn dynamics_frame(&mut self) -> Option<lm_protocol::DynamicsFrame> {
+        let strip = self.analyzer_strip?;
+        let m = self.mixer.as_ref()?;
+        let [il, ir, ..] = m.controls.analyzer.dyn_in.drain();
+        let [gl, gr, ..] = m.controls.analyzer.dyn_mid.drain();
+        let [ol, or, ..] = m.controls.analyzer.dyn_out.drain();
+        Some(lm_protocol::DynamicsFrame { strip, input_db: il.max(ir), gate_db: gl.max(gr), output_db: ol.max(or) })
     }
 
     /// 30 Hz: spectrum of the analysed strip, if new audio arrived.
@@ -1442,11 +1568,37 @@ fn routes(on: &[BusId]) -> std::collections::BTreeMap<BusId, bool> {
     BusId::ALL.iter().map(|b| (*b, on.contains(b))).collect()
 }
 
+/// Remember the description of every assigned device that is present, so a
+/// strip or bus can still name it ("JBL Grip") while it is switched off and
+/// only its node name would be left. Returns whether a label changed (the
+/// profile then needs saving).
+fn remember_device_labels(strips: &mut [StripState], buses: &mut [BusState], devices: &[DeviceInfo]) -> bool {
+    let describe = |key: &Option<String>| {
+        let key = key.as_deref()?;
+        devices.iter().find(|d| d.node_name == key).map(|d| d.description.clone()).filter(|d| !d.is_empty())
+    };
+    let mut changed = false;
+    let mut set = |label: &mut Option<String>, new: Option<String>| {
+        if new.is_some() && *label != new {
+            *label = new;
+            changed = true;
+        }
+    };
+    for s in strips.iter_mut() {
+        set(&mut s.hw_label, describe(&s.hw_key));
+    }
+    for b in buses.iter_mut() {
+        set(&mut b.target_label, describe(&b.target_hw_key));
+    }
+    changed
+}
+
 fn bus(id: BusId, label: &str, target: Option<String>) -> BusState {
     BusState {
         id,
         label: label.into(),
         target_hw_key: target,
+        target_label: None,
         online: true,
         gain_db: 0.0,
         mute: false,
@@ -1506,6 +1658,8 @@ fn run(
         ),
         last_rt_rate: 0,
         diag_ticks: 0,
+        app_strips: BTreeMap::new(),
+        app_pending: HashMap::new(),
     }));
     if engine.borrow().use_mixer {
         tracing::info!("LM_ENGINE=mixer: single-node engine ({ENGINE_NODE})");
@@ -1552,6 +1706,9 @@ fn run(
                         let name = n.name.clone();
                         let is_device = n.media_class == "Audio/Sink" || n.media_class == "Audio/Source";
                         e.model.nodes.insert(global.id, n);
+                        if e.use_mixer && e.built {
+                            e.queue_app_move(global.id);
+                        }
                         if e.wanted_controls.contains(&name) && !e.nodes.contains_key(&name) {
                             if let Some(registry) = registry_weak.upgrade() {
                                 if let Ok(node) = registry.bind::<Node, _>(global) {
@@ -1707,6 +1864,7 @@ fn run(
             let mut e = engine.borrow_mut();
             if e.built {
                 e.mixer_dsp_tick();
+                e.apply_app_moves();
                 if e.stream_volume_dirty.replace(false) && e.refresh_apps() {
                     e.publish_state();
                 }
@@ -1718,6 +1876,9 @@ fn run(
             let _ = e.evt_tx.send(EngineEvent::Meters(frame));
             if let Some(spectrum) = e.spectrum_frame() {
                 let _ = e.evt_tx.send(EngineEvent::Spectrum(spectrum));
+            }
+            if let Some(dynamics) = e.dynamics_frame() {
+                let _ = e.evt_tx.send(EngineEvent::Dynamics(dynamics));
             }
         })
     };
@@ -1828,6 +1989,7 @@ mod sync_tests {
             kind: StripKind::Virtual,
             label: "Music".into(),
             hw_key: None,
+            hw_label: None,
             online: true,
             gain_db: 0.0,
             mute: false,
@@ -1885,6 +2047,40 @@ mod sync_tests {
     }
 }
 
+#[derive(Debug, PartialEq)]
+enum AppStep {
+    Wait,
+    Move,
+    Done,
+    GiveUp,
+}
+
+/// One tick for a queued stream: `sink` = node id of its strip's sink (None
+/// while it does not exist yet), `linked` = nodes the stream is linked into.
+fn app_move_step(mv: &mut AppMove, sink: Option<u32>, linked: &[u32]) -> AppStep {
+    let Some(sink) = sink else { return AppStep::Wait };
+    if linked.contains(&sink) {
+        return AppStep::Done;
+    }
+    // Waiting, or relinking after our last move (briefly unlinked).
+    if mv.wait > 0 || (linked.is_empty() && mv.attempts > 0) {
+        mv.wait = mv.wait.saturating_sub(1);
+        return AppStep::Wait;
+    }
+    if mv.attempts >= APP_MOVE_ATTEMPTS {
+        return AppStep::GiveUp;
+    }
+    mv.attempts += 1;
+    mv.wait = APP_MOVE_RETRY_WAIT;
+    AppStep::Move
+}
+
+/// Name an application is listed and remembered under: `application.name`,
+/// else the stream's description.
+fn app_key(n: &crate::registry::NodeInfo) -> String {
+    n.app_name.clone().filter(|a| !a.is_empty()).unwrap_or_else(|| n.description.clone())
+}
+
 /// Applications playing into the sink `sink_name`: every `Stream/Output/Audio`
 /// node linked into it, grouped by application name (sorted, streams by id).
 fn strip_apps(model: &GraphModel, sink_name: &str) -> Vec<StripApp> {
@@ -1895,8 +2091,7 @@ fn strip_apps(model: &GraphModel, sink_name: &str) -> Vec<StripApp> {
         if !n.media_class.starts_with("Stream/Output/Audio") {
             continue;
         }
-        let name = n.app_name.clone().filter(|a| !a.is_empty()).unwrap_or_else(|| n.description.clone());
-        let ids = by_app.entry(name).or_default();
+        let ids = by_app.entry(app_key(n)).or_default();
         if !ids.contains(&n.id) {
             ids.push(n.id);
         }
@@ -1968,3 +2163,78 @@ mod apps_tests {
     }
 }
 
+
+#[cfg(test)]
+mod device_label_tests {
+    use super::*;
+
+    fn device(node_name: &str, description: &str, media_class: &str) -> DeviceInfo {
+        DeviceInfo {
+            node_name: node_name.into(),
+            description: description.into(),
+            media_class: media_class.into(),
+            serial: 1,
+            channels: 2,
+        }
+    }
+
+    #[test]
+    fn labels_are_remembered_while_the_device_is_gone() {
+        const BOX: &str = "bluez_output.AA_BB_CC_DD_EE_FF.1";
+        let mut buses = vec![bus(BusId::A2, "A2", Some(BOX.into()))];
+        let mut strips: Vec<StripState> = Vec::new();
+        let present = [device(BOX, "JBL Grip", "Audio/Sink")];
+
+        assert!(remember_device_labels(&mut strips, &mut buses, &present), "first sighting is a change");
+        assert_eq!(buses[0].target_label.as_deref(), Some("JBL Grip"));
+        assert!(!remember_device_labels(&mut strips, &mut buses, &present), "unchanged: profile stays clean");
+
+        // Switched off: the device leaves the list, the name stays.
+        assert!(!remember_device_labels(&mut strips, &mut buses, &[]));
+        assert_eq!(buses[0].target_label.as_deref(), Some("JBL Grip"));
+
+        // Another device chosen: its name replaces the old one.
+        buses[0].target_hw_key = Some("alsa_output.pci".into());
+        let other = [device("alsa_output.pci", "Speakers", "Audio/Sink")];
+        assert!(remember_device_labels(&mut strips, &mut buses, &other));
+        assert_eq!(buses[0].target_label.as_deref(), Some("Speakers"));
+    }
+}
+
+#[cfg(test)]
+mod app_move_tests {
+    use super::*;
+
+    fn run(mv: &mut AppMove, sink: Option<u32>, linked: &[u32], ticks: usize) -> Vec<AppStep> {
+        (0..ticks).map(|_| app_move_step(mv, sink, linked)).collect()
+    }
+
+    #[test]
+    fn waits_for_the_session_manager_then_moves_once_per_retry() {
+        let mut mv = AppMove { strip: 2, attempts: 0, wait: APP_MOVE_FIRST_WAIT };
+        // On the hardware sink (id 30), strip sink is 40.
+        let steps = run(&mut mv, Some(40), &[30], APP_MOVE_FIRST_WAIT as usize + 1);
+        assert_eq!(steps.last(), Some(&AppStep::Move));
+        assert!(steps[..steps.len() - 1].iter().all(|s| *s == AppStep::Wait));
+        // Still elsewhere: the next move only after the retry pause.
+        let steps = run(&mut mv, Some(40), &[30], APP_MOVE_RETRY_WAIT as usize + 1);
+        assert_eq!(steps.iter().filter(|s| **s == AppStep::Move).count(), 1);
+        // Arrived.
+        assert_eq!(app_move_step(&mut mv, Some(40), &[40]), AppStep::Done);
+    }
+
+    #[test]
+    fn missing_sink_waits_and_stubborn_streams_give_up() {
+        let mut mv = AppMove { strip: 2, attempts: 0, wait: 0 };
+        assert!(run(&mut mv, None, &[30], 100).iter().all(|s| *s == AppStep::Wait), "strip sink not there yet");
+        let steps = run(&mut mv, Some(40), &[30], 200);
+        assert_eq!(steps.iter().filter(|s| **s == AppStep::Move).count(), APP_MOVE_ATTEMPTS as usize);
+        assert!(steps.contains(&AppStep::GiveUp));
+    }
+
+    #[test]
+    fn unlinked_after_a_move_is_relinking_not_failure() {
+        let mut mv = AppMove { strip: 2, attempts: 1, wait: 0 };
+        assert!(run(&mut mv, Some(40), &[], 50).iter().all(|s| *s == AppStep::Wait));
+    }
+}

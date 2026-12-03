@@ -266,32 +266,37 @@ impl Chain {
 
     /// Run the chain over `buf[..n]` in place (`n ≤ MAX_BLOCK`). RT-safe.
     pub fn process(&mut self, buf: [&mut [f32]; 2], n: usize) {
-        self.process_tapped(buf, n, usize::MAX, |_, _| {});
-    }
-
-    /// Like [`Chain::process`], and `tap` sees the stereo signal entering
-    /// plugin `tap_at` (`tap_at ≥ len()`: the chain's output). RT-safe as long
-    /// as `tap` is.
-    pub fn process_tapped(&mut self, buf: [&mut [f32]; 2], n: usize, tap_at: usize, mut tap: impl FnMut(&[f32], &[f32])) {
         let [l, r] = buf;
         if self.plugins.is_empty() {
-            tap(&l[..n], &r[..n]);
             return;
         }
+        self.run_tapped(l, r, n, |_, _, _| {});
+    }
+
+    /// Like [`Chain::process`], and `tap(i, l, r)` sees the stereo signal
+    /// entering plugin `i`, for every `i` in `0..len()`, then the chain's
+    /// output as `i == len()` (an empty chain: only `tap(0, …)`). RT-safe as
+    /// long as `tap` is.
+    pub fn process_tapped(&mut self, buf: [&mut [f32]; 2], n: usize, mut tap: impl FnMut(usize, &[f32], &[f32])) {
+        let [l, r] = buf;
+        if self.plugins.is_empty() {
+            tap(0, &l[..n], &r[..n]);
+            return;
+        }
+        self.run_tapped(l, r, n, tap);
+    }
+
+    fn run_tapped(&mut self, l: &mut [f32], r: &mut [f32], n: usize, mut tap: impl FnMut(usize, &[f32], &[f32])) {
         self.a[0][..n].copy_from_slice(&l[..n]);
         self.a[1][..n].copy_from_slice(&r[..n]);
         for (i, p) in self.plugins.iter_mut().enumerate() {
-            if i == tap_at {
-                tap(&self.a[0][..n], &self.a[1][..n]);
-            }
+            tap(i, &self.a[0][..n], &self.a[1][..n]);
             let [a0, a1] = &self.a;
             let [b0, b1] = &mut self.b;
             p.run([a0.as_slice(), a1.as_slice()], [b0.as_mut_slice(), b1.as_mut_slice()], n);
             std::mem::swap(&mut self.a, &mut self.b);
         }
-        if tap_at >= self.plugins.len() {
-            tap(&self.a[0][..n], &self.a[1][..n]);
-        }
+        tap(self.plugins.len(), &self.a[0][..n], &self.a[1][..n]);
         l[..n].copy_from_slice(&self.a[0][..n]);
         r[..n].copy_from_slice(&self.a[1][..n]);
     }

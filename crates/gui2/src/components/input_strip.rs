@@ -175,6 +175,8 @@ pub fn view<'a>(
             .iter()
             .find(|device| Some(device.node_name.as_str()) == strip.hw_key.as_deref())
             .map(|device| device.description.clone())
+            // Gerät fehlt: zuletzt bekannter Name statt „bluez_output…“.
+            .or_else(|| strip.hw_label.clone())
             .or_else(|| strip.hw_key.clone())
             .unwrap_or_else(|| "—".to_owned())
     } else {
