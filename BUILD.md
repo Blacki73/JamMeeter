@@ -23,21 +23,25 @@ mit echtem Ton gehört sie aufs eigene System (Variante B).
 sudo apt install build-essential pkg-config clang libclang-dev \
     libpipewire-0.3-dev libspa-0.2-dev libasound2-dev liblilv-dev \
     libxkbcommon-dev libwayland-dev libfontconfig1-dev \
-    pipewire wireplumber pipewire-pulse lsp-plugins-lv2 pulseaudio-utils
+    pipewire wireplumber pipewire-pulse pulseaudio-utils
 curl -sSf https://sh.rustup.rs | sh     # Rust (stable)
 ```
 
-Andere Distributionen: dieselben Pakete unter ihren Namen. `pkg-config lilv-0`
-muss funktionieren (Arch: `lilv`, Fedora/openSUSE: `lilv-devel`).
+Andere Distributionen: dieselben Pakete unter ihren Namen. `liblilv-dev` braucht
+nur `make test`/`make check` über den ganzen Workspace (crates/lm-host, der
+LV2-Host für die geplanten eigenen Plugins). Dessen Tests laden außerdem
+`lsp-plugins-lv2`. Die App selbst braucht beides nicht: Gate, Kompressor, EQ und
+Limiter sind eingebaut. Ohne lilv: `cargo build -p gui2` bzw. `make app`.
+`pkg-config lilv-0` muss für den Workspace funktionieren (Arch: `lilv`,
+Fedora/openSUSE: `lilv-devel`).
 
 ## 2. Debug-Ausführung
 
 ```sh
 make app                          # GUI (Debug-Build) gegen den laufenden PipeWire-Graphen
-make app LM_ENGINE=mixer          # Einzelnode-Engine (App-Liste, 11-Band-EQ, Analyse, SYNC)
 make app LOG=debug                # ausführlicheres Logging (setzt RUST_LOG)
 make app LOG=lm_engine=debug      # nur die Engine ausführlich
-make app LM_ENGINE=mixer LM_DIAG=1
+make app LM_DIAG=1                # plus Diagnose-Log
 ```
 
 `LM_DIAG=1` schreibt zusätzlich `linuxmeeter-diag-<UTC>.log` ins aktuelle
@@ -49,12 +53,13 @@ anhängen.
 `lm-engine`, `pipewire` und `libspa` werden auch im Debug-Profil optimiert
 gebaut. Sonst reißt der Ton ab.
 
-### Ohne GUI (Engine-REPLs mit echtem Audio)
+### Ohne GUI (Engine-REPL mit echtem Audio)
 
 ```sh
-make graph    # komplette Topologie: route a1 0|1, links, meters 1, q
-make spike    # ein Kanal, rohe Parameter: set comp:cr 8, setdb gate:gt -30, vol 0.5, q
+make graph    # die echte Engine ohne Fenster: state, route 1 a1 0, gain 1 -6, mute 1 1, meters 1, q
 ```
+
+`make graph` lädt und speichert das zuletzt benutzte Profil wie die App.
 
 ### Werkzeuge zum Nachsehen
 
@@ -69,8 +74,8 @@ pw-record --target lm.bus.b1 out.wav
 
 | Befehl | Was | Braucht |
 |---|---|---|
-| `make test` | Unit-Tests aller Crates | nichts außer `lsp-plugins-lv2` (für lm-host) |
-| `make test-audio` | Integrationstests mit echtem PipeWire und echten LSP-Plugins | `pipewire` installiert |
+| `make test` | Unit-Tests aller Crates | `lsp-plugins-lv2` nur für die Tests von lm-host |
+| `make test-audio` | Integrationstests mit echtem PipeWire und den eingebauten Effekten | `pipewire` installiert |
 | `make test-all` | beides | |
 | `make check` | `cargo check` über alles | |
 | `make clippy` | Lints | |

@@ -22,6 +22,3 @@ pipewire = []
 
 [dev-dependencies]
 tracing-subscriber.workspace = true
-
-[[example]]
-name = "spike"

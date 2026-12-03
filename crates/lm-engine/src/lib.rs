@@ -5,7 +5,6 @@
 //! engine stays testable headless.
 
 pub mod engine;
-pub mod filterchain;
 pub mod links;
 pub mod meter;
 pub mod mixer;

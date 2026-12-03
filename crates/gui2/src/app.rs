@@ -120,7 +120,7 @@ pub struct App {
     /// Aktuelle Fenstergröße laut letztem `Resized`-Event (vom Nutzer gezogen).
     pub window_size: Option<Size>,
 
-    /// Engine erlaubt Kanäle hinzuzufügen/zu entfernen (nur neue Engine).
+    /// Engine erlaubt Kanäle hinzuzufügen/zu entfernen (sobald ihr Zustand da ist).
     pub can_edit_strips: bool,
 
     /// Kanal, dessen „×“ einmal geklickt wurde; der zweite Klick entfernt ihn.

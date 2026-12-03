@@ -22,7 +22,7 @@ und docs/projektumwandlung-status.txt. Reihenfolge der Abschnitte = empfohlene P
 ## 2. Build tatsächlich verifizieren
 
 - [ ] `cargo check -p gui2` / `cargo build` auf einer Maschine mit den in CLAUDE.md gelisteten
-      Laufzeit-Abhängigkeiten (PipeWire ≥ 1.0 + WirePlumber, `lsp-plugins-lv2`, `pkg-config`,
+      Laufzeit-Abhängigkeiten (PipeWire ≥ 1.0 + WirePlumber, `pkg-config`,
       `libpipewire-0.3-dev`) ausführen. In der Analyse-Sandbox nicht möglich – nur die reine
       Rust/UI-Kette (iced/wgpu) wurde dort bestätigt, nicht die PipeWire-FFI (`libspa-sys`).
 - [ ] `cargo build --release` einmal durchlaufen lassen (Profilsettings in Cargo.toml bereits
@@ -76,12 +76,12 @@ Plan: docs/PlanEngineEinzelnode.md (Entscheidung 2026-12-02: Variante B).
 - [x] Phase 0: Spikes – pw_filter-FFI, null-sink-Adapter (Sink/Source), livi + LSP im RT-Callback, clack-host (2026-12-02, alle Go, siehe Plan Abschnitt 8)
 - [ ] Phase 1: Kern – lm.engine, virtuelle Geräte, portgenauer LinkManager, Matrix, Meter im Callback (umgesetzt 2026-12-02, Container-Tests grün; Abnahme auf Nutzersystem offen)
 - [x] Phase 2: Eingebaute LSP-Kette über eigenen LV2-Host (Gleichstand mit filter-chain) (2026-12-02; make test-audio auf dem Nutzersystem grün)
-- [ ] Phase 3: Umstellung, filter-chain/MeterTap entfernen, CLAUDE.md aktualisieren
+- [x] Phase 3: Umstellung, filter-chain/MeterTap entfernen, CLAUDE.md aktualisieren (2026-12-03, zusammen mit den eingebauten Effekten aus lm-dsp; Plan docs/PlanEigenePlugins.md Phase C)
 - [ ] Phase 4: Nutzer-Plugins LV2 (Protokoll, Scan, Slots, Persistenz, gui2)
 - [ ] Phase 5: CLAP
 - [ ] Phase 6: Native Plugin-GUIs
 - [ ] Phase 7: Latenzausgleich, Laufzeitüberwachung, Fehleranzeige
-- [x] UI: „+“ bei Hardware/Virtual, „×“ zum Entfernen (nur neue Engine) (2026-12-03; Abnahme auf Nutzersystem offen)
+- [x] UI: „+“ bei Hardware/Virtual, „×“ zum Entfernen (2026-12-03; Abnahme auf Nutzersystem offen)
 - [ ] Dynamische Busse („+“ bei Buses) – eigene Phase, siehe Plan §12
 - [x] UI: virtuelle Kanäle per Doppelklick umbenennen (2026-12-03; Abnahme auf Nutzersystem offen)
 - [x] SYNC: Ausgänge pro virtuellem Kanal synchronisieren, Latenzanzeige + Korrektur an A1/A2 (2026-12-03; vom Nutzer mit Bluetooth-Box abgenommen: SYNC + 34 ms auf A1)

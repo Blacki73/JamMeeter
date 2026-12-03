@@ -50,17 +50,16 @@ bundled:
 
 - **PipeWire** (`libpipewire-0.3` must match the running daemon) and
   **WirePlumber** (moving applications between strips, default output).
-- **LSP plugins (LV2)**: gate, compressor, EQ (16-band), limiter. Without them
-  the mixer runs, but strips and buses have no DSP.
 - Display stack and GPU drivers (X11/Wayland, xkbcommon, Vulkan or EGL;
   software rendering is the fallback).
 
-The AppImage additionally carries lilv, serd, sord and sratom (rarely
-preinstalled) and sets `LV2_PATH` to the usual plugin directories of all
-major distributions unless the user set one (`appimage/AppRun`).
+Gate, compressor, EQ and limiter are built in (`crates/lm-dsp`): no LV2
+plugins and no plugin host are needed, so the AppImage bundles no libraries
+of its own. (User LV2 plugins per strip, `docs/PlanEigenePlugins.md`, will
+bring lilv back as a dependency.)
 
-The .deb declares these as `Depends` (PipeWire, WirePlumber, lsp-plugins-lv2,
-xkbcommon, plus the shared libraries `dpkg-shlibdeps` finds) and
+The .deb declares these as `Depends` (PipeWire, WirePlumber, xkbcommon, plus
+the shared libraries `dpkg-shlibdeps` finds) and
 `Recommends` (pipewire-pulse, pactl, GPU/X11/Wayland libraries).
 
 ## Adding a format
@@ -73,5 +72,4 @@ xkbcommon, plus the shared libraries `dpkg-shlibdeps` finds) and
 3. Optionally add a `make <name>` shortcut next to `deb` / `appimage`.
 
 Candidates: `rpm` (Fedora/openSUSE, via `rpmbuild` with a generated spec;
-Fedora's lilv is `lilv-libs`, the LSP plugins `lsp-plugins-lv2`), Flatpak
-(needs PipeWire portal access and an LV2 extension for the plugins).
+Fedora/openSUSE), Flatpak (needs PipeWire portal access).

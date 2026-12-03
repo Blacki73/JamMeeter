@@ -1,263 +1,136 @@
-//! M3 spike: full VoiceMeeter topology headless.
+//! Headless engine: the full mixer (`engine::spawn`) without the GUI, driven
+//! from stdin. It loads and saves the last profile like the app does.
 //!
-//!   apps -> [lm.strip.v1: gate->comp->eq] -> routing matrix -> [lm.bus.a1: limiter] -> hw sink
-//!                                                          \-> [lm.bus.b1: limiter] -> virtual mic
+//! Run `make graph` (or `cargo run -p lm-engine --example graph`), then:
+//!   state                    strips and buses with their routes
+//!   route <strip> <bus> 0|1  e.g. `route 1 a1 0`: strip 1 off speakers
+//!   gain <strip> <dB>        strip fader
+//!   mute <strip> 0|1
+//!   meters 0|1               print peak levels once a second
+//!   q                        quit (the engine removes every lm.* node)
 //!
-//! Run `cargo run --example graph`, then:
-//!   route a1 0|1     toggle strip -> speakers
-//!   route b1 0|1     toggle strip -> virtual mic
-//!   links            print live lm.* links
-//!   q                quit
-//!
-//! Verify: play into "LM Strip 1" (audible on default sink), record the mix
-//! with `pw-record --target lm.bus.b1 out.wav`, toggle routes live.
+//! Verify: play into "LM System", record a bus with
+//! `pw-record --target lm.bus.b1 out.wav`, toggle routes live, `pw-dump`.
 
-use std::cell::RefCell;
 use std::io::BufRead;
-use std::rc::Rc;
+use std::time::{Duration, Instant};
 
-use pipewire::context::ContextRc;
-use pipewire::main_loop::MainLoopRc;
-use pipewire::types::ObjectType;
+use lm_engine::engine::spawn;
+use lm_protocol::{AppState, BusId, EngineCommand, EngineEvent, Target};
 
-use lm_engine::filterchain::{bus_args, hardware_strip_args, virtual_strip_args, LoadedModule};
-use lm_engine::links::LinkManager;
-use lm_engine::meter::MeterTap;
-use lm_engine::registry::{parse, GraphModel};
-
-const STRIP_OUT: &str = "lm.strip.v1.out";
-const A1_IN: &str = "lm.bus.a1.in";
-const B1_IN: &str = "lm.bus.b1.in";
-
-#[derive(Debug)]
-enum Cmd {
-    Route(&'static str, bool),
-    Links,
-    Meters(bool),
-    Quit,
+fn bus_id(s: &str) -> Option<BusId> {
+    BusId::ALL.iter().copied().find(|b| format!("{b:?}").eq_ignore_ascii_case(s))
 }
 
-#[derive(Default)]
-struct App {
-    model: GraphModel,
-    links: LinkManager,
-    modules: Vec<LoadedModule>,
-    taps: Vec<MeterTap>,
-    loaded: bool,
-    meters_on: bool,
+fn print_state(s: &AppState) {
+    println!("profile {:?}", s.profile_name);
+    for st in &s.strips {
+        let on: Vec<String> = st.routes.iter().filter(|(_, on)| **on).map(|(b, _)| format!("{b:?}")).collect();
+        println!(
+            "  strip {} {:<12} {:>6.1} dB{} -> {}",
+            st.id,
+            st.label,
+            st.gain_db,
+            if st.mute { " MUTE" } else { "" },
+            on.join(" ")
+        );
+    }
+    for b in &s.buses {
+        println!("  bus {:?} {:<12} -> {}", b.id, b.label, b.target_hw_key.as_deref().unwrap_or(&b.node_base()));
+    }
 }
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
+/// Parse one REPL line into an engine command; `Err` is the message to show.
+fn parse(line: &str) -> Result<Option<EngineCommand>, String> {
+    let w: Vec<&str> = line.split_whitespace().collect();
+    let num = |i: usize| w.get(i).and_then(|v| v.parse::<f32>().ok()).ok_or("number expected");
+    let strip = |i: usize| w.get(i).and_then(|v| v.parse::<u32>().ok()).ok_or("strip id expected");
+    let flag = |i: usize| match w.get(i) {
+        Some(&"1") => Ok(true),
+        Some(&"0") => Ok(false),
+        _ => Err("0 or 1 expected"),
+    };
+    Ok(match w.as_slice() {
+        [] | ["state"] | ["meters", ..] => None,
+        ["route", _, b, _] => {
+            let bus = bus_id(b).ok_or("bus: a1 a2 b1 b2")?;
+            Some(EngineCommand::SetRoute { strip: strip(1)?, bus, on: flag(3)? })
+        }
+        ["gain", _, _] => Some(EngineCommand::SetGain { target: Target::Strip { strip: strip(1)? }, db: num(2)? }),
+        ["mute", _, _] => Some(EngineCommand::SetMute { target: Target::Strip { strip: strip(1)? }, mute: flag(2)? }),
+        _ => return Err(format!("unknown command: {line}")),
+    })
+}
+
+fn main() {
     tracing_subscriber::fmt()
-        .with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "debug".into()))
+        .with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
         .init();
-    pipewire::init();
 
-    let mainloop = MainLoopRc::new(None)?;
-    let context = ContextRc::new(&mainloop, None)?;
-    let core = context.connect_rc(None)?;
-    let registry = core.get_registry_rc()?;
-
-    let app = Rc::new(RefCell::new(App::default()));
-
-    // --- registry -> model, reconcile on every relevant change ---
-    let _reg_listener = {
-        let app = app.clone();
-        let app_rm = app.clone();
-        let core = core.clone();
-        registry
-            .add_listener_local()
-            .global(move |global| {
-                let mut a = app.borrow_mut();
-                match global.type_ {
-                    ObjectType::Node => {
-                        if let Some(props) = global.props {
-                            if let Some(n) = parse::node(global.id, props) {
-                                a.model.nodes.insert(global.id, n);
-                            }
-                        }
-                    }
-                    ObjectType::Port => {
-                        if let Some(props) = global.props {
-                            if let Some(p) = parse::port(global.id, props) {
-                                a.model.ports.insert(global.id, p);
-                                if a.loaded {
-                                    let App { model, links, .. } = &mut *a;
-                                    links.reconcile(&core, model);
-                                }
-                            }
-                        }
-                    }
-                    ObjectType::Link => {
-                        if let Some(props) = global.props {
-                            if let Some(l) = parse::link(global.id, props) {
-                                a.model.links.insert(global.id, l);
-                            }
-                        }
-                    }
-                    _ => {}
-                }
-            })
-            .global_remove({
-                let app = app_rm;
-                move |id| {
-                    let mut a = app.borrow_mut();
-                    a.model.remove_global(id);
-                    let App { model, links, .. } = &mut *a;
-                    links.prune_dead(model);
-                }
-            })
-            .register()
-    };
-
-    // --- after initial enumeration: pick hw sink, build the graph ---
-    let _core_listener = {
-        let app = app.clone();
-        let context = context.clone();
-        let core2 = core.clone();
-        core.add_listener_local()
-            .done(move |_id, _seq| {
-                let mut a = app.borrow_mut();
-                if a.loaded {
-                    return;
-                }
-                let Some(hw_sink) = a
-                    .model
-                    .nodes
-                    .values()
-                    .find(|n| n.media_class == "Audio/Sink" && n.name.starts_with("alsa_output"))
-                    .map(|n| n.name.clone())
-                else {
-                    tracing::warn!("no hardware sink found yet");
-                    return;
-                };
-                tracing::info!("A1 target: {hw_sink}");
-
-                // Hardware strip from the first real capture device, if any.
-                let hw_source = a
-                    .model
-                    .nodes
-                    .values()
-                    .find(|n| n.media_class == "Audio/Source" && n.name.starts_with("alsa_input"))
-                    .map(|n| n.name.clone());
-
-                let load = |args: &str| LoadedModule::load(&context, "libpipewire-module-filter-chain", args);
-                let strip = load(&virtual_strip_args("lm.strip.v1", "LM Strip 1", false)).expect("strip");
-                let a1 = load(&bus_args("lm.bus.a1", "LM A1 Speakers", Some(&hw_sink))).expect("a1");
-                let b1 = load(&bus_args("lm.bus.b1", "LM B1 Stream Mic", None)).expect("b1");
-                a.modules.extend([strip, a1, b1]);
-
-                if let Some(src) = hw_source {
-                    tracing::info!("hardware strip capturing from {src}");
-                    let hw = load(&hardware_strip_args("lm.strip.hw1", "LM Mic", &src)).expect("hw strip");
-                    a.modules.push(hw);
-                    a.links.set_route("lm.strip.hw1.out", B1_IN, true);
-                }
-
-                a.links.set_route(STRIP_OUT, A1_IN, true);
-                a.links.set_route(STRIP_OUT, B1_IN, true);
-
-                // Meter taps: strip output + both bus outputs, linked through
-                // the same routing machinery as everything else.
-                for (key, target) in [("s1", STRIP_OUT), ("a1", "lm.bus.a1.out"), ("b1", "lm.bus.b1")] {
-                    match MeterTap::new(core2.clone(), key) {
-                        Ok(tap) => {
-                            a.links.set_route(target, &tap.node_name.clone(), true);
-                            a.taps.push(tap);
-                        }
-                        Err(e) => tracing::warn!("meter tap {key} failed: {e}"),
-                    }
-                }
-                a.loaded = true;
-                tracing::info!("graph loaded — strip routed to A1 + B1");
-                let App { model, links, .. } = &mut *a;
-                links.reconcile(&core2, model);
-            })
-            .register()
-    };
-    core.sync(0)?;
-
-    // --- stdin commands ---
-    let (sender, receiver) = pipewire::channel::channel::<Cmd>();
+    let engine = spawn();
+    let (line_tx, line_rx) = std::sync::mpsc::channel::<String>();
     std::thread::spawn(move || {
-        let stdin = std::io::stdin();
-        for line in stdin.lock().lines() {
-            let Ok(line) = line else { break };
-            let t: Vec<&str> = line.split_whitespace().collect();
-            let cmd = match t.as_slice() {
-                ["q"] | ["quit"] => Some(Cmd::Quit),
-                ["links"] => Some(Cmd::Links),
-                ["meters", v] => Some(Cmd::Meters(*v == "1")),
-                ["route", "a1", v] => Some(Cmd::Route(A1_IN, *v == "1")),
-                ["route", "b1", v] => Some(Cmd::Route(B1_IN, *v == "1")),
-                [] => None,
-                _ => {
-                    eprintln!("commands: route <a1|b1> <0|1> | links | q");
-                    None
-                }
-            };
-            if let Some(cmd) = cmd {
-                let quit = matches!(cmd, Cmd::Quit);
-                if sender.send(cmd).is_err() || quit {
-                    break;
-                }
+        for line in std::io::stdin().lock().lines().map_while(Result::ok) {
+            if line_tx.send(line).is_err() {
+                break;
             }
         }
     });
 
-    let _attached = {
-        let app = app.clone();
-        let core = core.clone();
-        let ml = mainloop.clone();
-        receiver.attach(mainloop.loop_(), move |cmd| {
-            let mut a = app.borrow_mut();
-            match cmd {
-                Cmd::Quit => ml.quit(),
-                Cmd::Route(input, on) => {
-                    tracing::info!("route {} -> {}", input, on);
-                    a.links.set_route(STRIP_OUT, input, on);
-                    let App { model, links, .. } = &mut *a;
-                    links.reconcile(&core, model);
+    let mut state: Option<AppState> = None;
+    let mut meters = false;
+    let mut last_print = Instant::now();
+    println!("commands: state | route <strip> <bus> 0|1 | gain <strip> <dB> | mute <strip> 0|1 | meters 0|1 | q");
+    loop {
+        while let Ok(ev) = engine.evt_rx.try_recv() {
+            match ev {
+                EngineEvent::State(s) => state = Some(s),
+                EngineEvent::Meters(f) if meters && last_print.elapsed() >= Duration::from_secs(1) => {
+                    last_print = Instant::now();
+                    let strips: Vec<String> = f.strips.iter().map(|m| format!("{:6.1}", m[0])).collect();
+                    let buses: Vec<String> = f.buses.iter().map(|m| format!("{:6.1}", m[0])).collect();
+                    println!("peak dBFS  strips [{}]  buses [{}]", strips.join(" "), buses.join(" "));
                 }
-                Cmd::Links => {
-                    let a = &*a;
-                    for l in a.model.links.values() {
-                        let name = |id: u32| a.model.nodes.get(&id).map(|n| n.name.as_str()).unwrap_or("?");
-                        let (on, inn) = (name(l.output_node), name(l.input_node));
-                        if on.starts_with("lm.") || inn.starts_with("lm.") {
-                            println!("  {} -> {}", on, inn);
-                        }
+                _ => {}
+            }
+        }
+        match line_rx.try_recv() {
+            Ok(line) => {
+                let line = line.trim();
+                if line == "q" {
+                    break;
+                }
+                if line == "state" {
+                    match &state {
+                        Some(s) => print_state(s),
+                        None => println!("graph not built yet"),
                     }
                 }
-                Cmd::Meters(on) => a.meters_on = on,
+                if let Some(rest) = line.strip_prefix("meters") {
+                    meters = rest.trim() == "1";
+                }
+                match parse(line) {
+                    Ok(Some(cmd)) => {
+                        // Gain sends no State back (the GUI is optimistic); mirror it.
+                        if let (EngineCommand::SetGain { target: Target::Strip { strip }, db }, Some(s)) = (&cmd, &mut state) {
+                            if let Some(st) = s.strips.iter_mut().find(|st| st.id == *strip) {
+                                st.gain_db = *db;
+                            }
+                        }
+                        if engine.cmd_tx.send(cmd).is_err() {
+                            eprintln!("engine gone");
+                            break;
+                        }
+                    }
+                    Ok(None) => {}
+                    Err(e) => eprintln!("{e}"),
+                }
             }
-        })
-    };
-
-    // 30 Hz meter drain; prints one line per tick while `meters 1` is active.
-    let timer = {
-        let app = app.clone();
-        mainloop.loop_().add_timer(move |_| {
-            let a = app.borrow();
-            if !a.meters_on || a.taps.is_empty() {
-                return;
-            }
-            let line: Vec<String> = a
-                .taps
-                .iter()
-                .map(|t| {
-                    let [pl, pr, rl, rr] = t.accum.drain();
-                    format!("{}: peak {pl:6.1}/{pr:6.1} rms {rl:6.1}/{rr:6.1}", t.node_name)
-                })
-                .collect();
-            println!("[meters] {}", line.join(" | "));
-        })
-    };
-    timer
-        .update_timer(Some(std::time::Duration::from_millis(33)), Some(std::time::Duration::from_millis(33)))
-        .into_result()?;
-
-    tracing::info!("running — play into \"LM Strip 1\", record lm.bus.b1, `meters 1` to stream meters");
-    mainloop.run();
-    Ok(())
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => break,
+            Err(std::sync::mpsc::TryRecvError::Empty) => std::thread::sleep(Duration::from_millis(20)),
+        }
+    }
+    let _ = engine.cmd_tx.send(EngineCommand::Shutdown);
+    // Let the engine save and unload before the process ends.
+    std::thread::sleep(Duration::from_millis(500));
 }

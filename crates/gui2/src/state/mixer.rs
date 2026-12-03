@@ -57,7 +57,7 @@ pub struct Strip {
     pub mute: bool,
     pub solo: bool,
 
-    /// Ausgänge synchronisieren (SYNC, nur neue Engine).
+    /// Ausgänge synchronisieren (SYNC).
     pub sync: bool,
 
     /// Aktive SYNC-Verzögerungen laut Engine, z. B. ["A1 +243"]; leer = keine.

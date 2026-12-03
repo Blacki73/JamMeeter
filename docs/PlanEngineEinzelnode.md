@@ -151,8 +151,9 @@ unter Wayland mit X11-Plugin-Fenstern **[ungeprüft]**.
 
 ## 4. Phasen
 
-Die alte filter-chain-Engine bleibt bis Phase 3 lauffähig; Umschalten per Umgebungsvariable
-`LM_ENGINE=mixer|filterchain` (Standard bis Phase 3: `filterchain`).
+Die alte filter-chain-Engine blieb bis Phase 3 lauffähig (Umschalten per `LM_ENGINE`). Seit
+Phase 3 (2026-12-03, Abschnitt 14) gibt es nur noch die Einzelnode-Engine; `LM_ENGINE` wird
+ignoriert.
 
 | Phase | Inhalt | Abnahme |
 |---|---|---|
@@ -362,4 +363,20 @@ Korrektur in ms pro Bus.
 - **Abnahme Nutzersystem 2026-12-03:** Mit SYNC und +34 ms Zusatz-Verzögerung auf A1 klingt die
   Ausgabe synchron. Damit liegt die hörbare Latenz der Bluetooth-Box bei ≈ 298 ms, gemeldet waren
   264 ms → bluez5 meldet hier ~34 ms zu wenig (ein Gerät, ein Codec; nicht verallgemeinert).
+
+## 14. Stand Phase 3 (2026-12-03)
+
+Umgesetzt zusammen mit den eingebauten Effekten (`docs/PlanEigenePlugins.md`, Plan „eingebaute
+Effekte“ Phasen A–C):
+- Gate, Compressor, 15-Band-EQ und Limiter laufen als eigener Rust-Code (`crates/lm-dsp`) im
+  RT-Callback, statt als LSP über `lm-host`. Damit ist der Phase-2-Weg (LSP über eigenen
+  LV2-Host) ersetzt: kein Plugin-Laden beim Start, keine 2-s-Verzögerung, keine Lücke beim
+  Einhängen.
+- Die Einzelnode-Engine ist die einzige. Entfernt: `filterchain.rs`, `MeterTap` (übrig bleibt
+  `MeterAccum`), `reload_strip`/`reload_bus`, `set_props`/Props-Pods für Kanäle, die
+  LSP-Abbildungen in `params.rs`, `EqBandKind::lsp_filter_type`, die Knotennamen-Helfer
+  `control_node`/`out_node`/`in_node`/`tap_node`, `examples/spike.rs` und die acht
+  filter-chain-Audiotests.
+- `examples/graph.rs` ist jetzt ein REPL über `engine::spawn()`.
+- Pakete: `.deb`, PKGBUILD und AppImage brauchen weder lilv noch `lsp-plugins-lv2`.
 

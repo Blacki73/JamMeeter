@@ -1642,3 +1642,70 @@ Tests:
 - gui2 31/31 (Presets mit Range), lm-dsp 27/27, cargo check sauber.
 - Screenshot DYN-Fenster: RANGE unter RATIO, Gate-Stufe in der Kennlinie.
 Nicht geprüft: Hörvergleich mit dem alten LSP-Klang (Nutzer); clippy nicht installiert.
+
+---
+
+Datum: 2026-12-03 – Phase C: Einzelnode-Engine ist die einzige, filter-chain entfernt
+Auftrag Nutzer: Fortsetzung des Plans (Phase C) nach Commit von Phase B.
+Ursache: Mit den eingebauten Effekten (Phase A/B) braucht die Mixer-Engine keine Plugins mehr.
+Die filter-chain-Engine war nur noch die Standardeinstellung mit LSP-Pflicht und weniger
+Funktionen (kein SYNC, keine App-Liste, 4 statt 11 EQ-Bänder, kein Hinzufügen/Entfernen).
+Entscheidung des Nutzers: Mixer wird Standard, filter-chain raus.
+Lösung:
+- engine.rs:
+  - Entfernt: use_mixer, mixer_requested (LM_ENGINE), strip_modules/bus_modules,
+    strip_taps/bus_taps, nodes/wanted_controls (Props-Bindung), load_*_module, reload_strip/bus,
+    set_props, set_filter_controls, apply_all_for, der filter-chain-Zweig von finish_build und
+    alle `if !use_mixer`-Sperren (AddStrip, RemoveStrip, SYNC).
+  - Gain/Mute/Solo/Route gehen direkt über mixer_sync. can_edit_strips ist immer true.
+  - Das Feld context heißt _context (hält nur den Kontext am Leben).
+- Gelöscht: filterchain.rs, examples/spike.rs (und das [[example]] spike).
+- meter.rs: nur noch MeterAccum (MeterTap und bytemuck_cast samt Tests entfernt).
+- params.rs: nur noch channelVolumes-Pods (App-Lautstärke) und dB↔linear. filter_params,
+  mute, die LSP-Abbildungen und LIMITER_FIXED sind entfernt.
+- lm-protocol: entfernt sind EqBandKind::lsp_filter_type, control_node/out_node/in_node/tap_node
+  samt Tests sowie LSP-Kommentare. Am JSON-Format ändert sich nichts, `src/lib/types.ts` bleibt
+  daher unverändert.
+- tests/audio.rs: die 8 filter-chain-Tests und ihr Rig-Teil (Module, Taps, Props) sind entfernt.
+  Der Rig liefert nur noch Ton, Graph-Modell und Links für die Engine-Tests.
+- examples/graph.rs: neuer REPL über engine::spawn() mit den Befehlen state, route, gain, mute,
+  meters und q. Er lädt und speichert das letzte Profil wie die App.
+- gui2: Kommentare angepasst; diag.rs schreibt LM_ENGINE nicht mehr ins Log.
+- Pakete:
+  - Das Programm linkt lilv nicht mehr (ldd geprüft).
+  - .deb: ohne lsp-plugins-lv2 in Depends, Ersatz-shlibs ohne liblilv; PKGBUILD: ohne
+    lsp-plugins-lv2 und lilv, check() testet zusätzlich lm-dsp.
+  - AppImage: keine gebündelten Bibliotheken mehr (APPIMAGE_LIBS leer); AppRun setzt kein
+    LV2_PATH mehr.
+  - Containerfile behält liblilv-dev und lsp-plugins-lv2 für lm-host und dessen Tests, nur der
+    Kommentar ist angepasst.
+- Doku:
+  - Makefile: Ziel spike entfernt, graph-Hilfe neu.
+  - BUILD.md, packaging/README.md, CLAUDE.md (Graph construction, Parameters, Metering,
+    Testing, Abhängigkeiten), Manual (Hinweise „nur neue Engine“ entfernt).
+  - docs/TODO.md: Phase 3 erledigt. docs/PlanEngineEinzelnode.md: neuer Abschnitt 14.
+  - docs/PlanEigenePlugins.md: Stand-Hinweis.
+  - scripts/with-test-daemon.sh: Kommentar.
+Betroffene Komponenten: crates/lm-engine/{Cargo.toml, src/{engine.rs, lib.rs, meter.rs,
+params.rs, mixer/mod.rs}, tests/audio.rs, examples/graph.rs}, gelöscht
+crates/lm-engine/src/filterchain.rs und crates/lm-engine/examples/spike.rs,
+crates/lm-protocol/src/lib.rs, crates/gui2/src/{app.rs, diag.rs, state/mixer.rs,
+components/strip_rack.rs}, Makefile, BUILD.md, CLAUDE.md, Containerfile,
+packaging/{build-packages.sh, PKGBUILD, README.md, appimage/AppRun}, scripts/with-test-daemon.sh,
+Manual/Kanalbedienung.md, docs/{TODO.md, PlanEngineEinzelnode.md, PlanEigenePlugins.md}.
+Tests:
+- cargo test --workspace grün: gui2 31, lm-dsp 27, lm-engine 73, lm-host 9, lm-protocol 17
+  und weitere. Die Zahlen sind gesunken, weil die filter-chain-, MeterTap-, LSP-Map- und
+  Knotennamen-Tests entfallen sind.
+- make test-audio: 17/17 (alle Engine-Tests; die filter-chain-Tests gibt es nicht mehr).
+- REPL gegen den Testdaemon:
+  - state zeigt das Default-Profil;
+  - nach `route 1 a1 0` ist System ohne A1, `gain 2 -6` wirkt, ein unbekannter Befehl
+    meldet einen Fehler;
+  - nach q zeigt pw-dump 0 lm.*-Knoten.
+- Release-Binary: ldd zeigt keine lilv/serd/sord-Bibliotheken.
+- Screenshot gui2 ohne LM_ENGINE: Mixer-Engine aktiv (DYN-Analyse live, App „paplay“ am Kanal,
+  SYNC und „+“/„×“ bedienbar).
+Nicht geprüft: Paketbau (make release) in diesem Durchlauf; Abnahme auf dem Nutzersystem.
+Hinweis: Wer bisher ohne LM_ENGINE gestartet hat, bekommt beim nächsten Start die Mixer-Engine.
+Profile bleiben kompatibel.

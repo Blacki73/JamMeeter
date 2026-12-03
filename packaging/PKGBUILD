@@ -11,8 +11,6 @@ depends=(
   gcc-libs
   pipewire
   wireplumber      # moving applications between strips goes through the session manager
-  lsp-plugins-lv2  # gate, compressor, EQ, limiter
-  lilv             # LV2 host of the single-node engine
   libxkbcommon
   hicolor-icon-theme
 )
@@ -24,7 +22,7 @@ optdepends=(
 makedepends=(
   git
   cargo
-  clang    # bindgen for libspa-sys / lilv-sys
+  clang    # bindgen for libspa-sys
   pkgconf
 )
 provides=(linuxmeeter)
@@ -57,7 +55,7 @@ check() {
   cd "$pkgname"
   export RUSTUP_TOOLCHAIN=stable
   # Pure-logic tests only; the audio integration tests need a PipeWire daemon.
-  cargo test --frozen -p lm-protocol -p lm-engine --lib
+  cargo test --frozen -p lm-protocol -p lm-dsp -p lm-engine --lib
 }
 
 package() {

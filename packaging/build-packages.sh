@@ -35,9 +35,11 @@ APPIMAGETOOL_SHA256=ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb38
 RUNTIME_URL=https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
 RUNTIME_SHA256=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
 
-# Libraries the AppImage carries: lilv and what it pulls in. Everything else
-# (glibc, PipeWire, display stack, GPU) comes from the host.
-APPIMAGE_LIBS=(liblilv-0.so.0 libserd-0.so.0 libsord-0.so.0 libsratom-0.so.0 libzix-0.so.0)
+# Libraries the AppImage carries. None at the moment: the built-in effects need
+# no plugin host. Everything else (glibc, PipeWire, display stack, GPU) comes
+# from the host. User LV2 plugins (docs/PlanEigenePlugins.md) will bring lilv
+# back: liblilv-0.so.0 libserd-0.so.0 libsord-0.so.0 libsratom-0.so.0 libzix-0.so.0.
+APPIMAGE_LIBS=()
 
 log() { printf '\033[1m==>\033[0m %s\n' "$*" >&2; }
 die() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
@@ -85,7 +87,7 @@ package_deb() {
     stage "$root"
 
     # Shared-library dependencies of the binary, as dpkg computes them
-    # (libc6, liblilv-0-0, libpipewire-0.3-0, libgcc-s1 …).
+    # (libc6, libpipewire-0.3-0, libgcc-s1 …).
     local shlibs=""
     if command -v dpkg-shlibdeps >/dev/null; then
         mkdir -p "$work/debian"
@@ -93,14 +95,14 @@ package_deb() {
         shlibs=$(cd "$work" && dpkg-shlibdeps -O "root/usr/bin/linuxmeeter" 2>/dev/null \
             | sed -n 's/^shlibs:Depends=//p')
     fi
-    [ -n "$shlibs" ] || shlibs="libc6 (>= 2.35), liblilv-0-0, libpipewire-0.3-0"
+    [ -n "$shlibs" ] || shlibs="libc6 (>= 2.35), libpipewire-0.3-0"
 
     # Runtime pieces the binary does not link but needs: the session
-    # (PipeWire + WirePlumber), the LV2 DSP plugins, and the display stack
-    # winit/wgpu load at run time.
+    # (PipeWire + WirePlumber) and the display stack winit/wgpu load at run
+    # time. Gate, compressor, EQ and limiter are built in: no plugins.
     # GPU: wgpu tries Vulkan, then EGL/GL; without either iced renders in
     # software, so neither is a hard dependency.
-    local depends="$shlibs, pipewire, wireplumber, lsp-plugins-lv2, libxkbcommon0"
+    local depends="$shlibs, pipewire, wireplumber, libxkbcommon0"
     local recommends="pipewire-pulse, pulseaudio-utils, libvulkan1 | libegl1, libwayland-client0, libwayland-egl1, libx11-xcb1, libxcursor1, libxi6, libxkbcommon-x11-0"
     local size; size=$(du -sk "$root" | cut -f1)
 
@@ -119,8 +121,8 @@ Homepage: https://github.com/dslapelis/linuxmeeter
 Description: $SUMMARY
  Input strips (hardware capture or virtual sinks applications play into) run
  gate, compressor and EQ, feed a routing matrix and land on four buses:
- A1/A2 to hardware outputs, B1/B2 as virtual microphones. DSP by the LSP LV2
- plugins. Native Rust GUI.
+ A1/A2 to hardware outputs, B1/B2 as virtual microphones. All effects are
+ built in, no plugins needed. Native Rust GUI.
 EOF
     mkdir -p "$DIST"
     local out="$DIST/linuxmeeter_${ver}_${arch}.deb"
@@ -131,8 +133,7 @@ EOF
 
 # ---------------------------------------------------------------------------
 # AppImage (x86_64): any distribution with the build host's glibc or newer
-# (Ubuntu 26.04: 2.43), PipeWire and the
-# LSP LV2 plugins installed.
+# (Ubuntu 26.04: 2.43) and PipeWire.
 # ---------------------------------------------------------------------------
 package_appimage() {
     [ "$(uname -m)" = x86_64 ] || die "AppImage build is x86_64 only for now"
@@ -145,10 +146,10 @@ package_appimage() {
     appdir="$work/LinuxMeeter.AppDir"
     stage "$appdir" # → AppDir/usr/{bin,share}
 
-    # Bundle lilv & co. from wherever the binary resolves them.
+    # Bundle the listed libraries from wherever the binary resolves them.
     mkdir -p "$appdir/usr/lib"
     local lib path
-    for lib in "${APPIMAGE_LIBS[@]}"; do
+    for lib in "${APPIMAGE_LIBS[@]+"${APPIMAGE_LIBS[@]}"}"; do
         path=$(ldd "$appdir/usr/bin/linuxmeeter" | awk -v l="$lib" '$1 == l { print $3 }')
         if [ -z "$path" ]; then
             # Indirect dependency (e.g. serd via sord): search the linker cache.

@@ -43,12 +43,12 @@ pub struct GateParams {
     pub hold_ms: f32,
     /// How far the closed gate lowers the signal (dB, ≤ 0).
     /// [`GATE_RANGE_MIN_DB`] means closed = silent. `default` keeps older
-    /// profiles at the −24 dB the LSP gate used to apply.
+    /// profiles at the −24 dB they always had.
     #[serde(default = "default_gate_range")]
     pub range_db: f32,
 }
 
-/// Gate range of profiles written before the range existed (LSP default `gr`).
+/// Gate range by default and of profiles written before the range existed.
 pub const GATE_RANGE_DEFAULT_DB: f32 = -24.0;
 /// Deepest gate range; at this setting the closed gate is treated as silent.
 pub const GATE_RANGE_MIN_DB: f32 = -90.0;
@@ -95,17 +95,6 @@ pub enum EqBandKind {
     HighShelf,
 }
 
-impl EqBandKind {
-    /// LSP para_equalizer `ft_N` filter-type value.
-    pub fn lsp_filter_type(&self) -> f32 {
-        match self {
-            EqBandKind::Peak => 1.0,      // Bell
-            EqBandKind::HighShelf => 3.0, // Hi-shelf
-            EqBandKind::LowShelf => 5.0,  // Lo-shelf
-        }
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EqBand {
@@ -120,7 +109,7 @@ pub struct EqBand {
 pub struct EqParams {
     pub enabled: bool,
     pub bands: Vec<EqBand>,
-    /// Gain before the EQ bands, dB (LSP `g_in`). Bypassed with the EQ.
+    /// Gain before the EQ bands, dB. Bypassed with the EQ.
     #[serde(default)]
     pub preamp_db: f32,
 }
@@ -128,8 +117,7 @@ pub struct EqParams {
 /// Band indices shown in the EQ panel, 11 in all: 0–3 (the original four)
 /// and 8–14; 4–7 belong to the color pad. Fixed so profiles stay compatible.
 pub const EQ_USER_BANDS: [usize; 11] = [0, 1, 2, 3, 8, 9, 10, 11, 12, 13, 14];
-/// Total bands per strip (needs the 16-band LSP EQ; the 8-band one only
-/// realises 0–7).
+/// Total bands per strip.
 pub const EQ_BAND_COUNT: usize = 15;
 /// Preamp range, dB.
 pub const EQ_PREAMP_MIN_DB: f32 = -24.0;
@@ -244,19 +232,6 @@ impl StripState {
     pub fn node_base(&self) -> String {
         format!("lm.strip.{}", self.id)
     }
-
-    /// Node that carries Props (volume/mute/filter params): the capture side.
-    pub fn control_node(&self) -> String {
-        match self.kind {
-            StripKind::Virtual => self.node_base(),
-            StripKind::Hardware => format!("{}.cap", self.node_base()),
-        }
-    }
-
-    /// Node whose output ports feed the routing matrix.
-    pub fn out_node(&self) -> String {
-        format!("{}.out", self.node_base())
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -291,20 +266,6 @@ impl BusState {
     pub fn node_base(&self) -> String {
         self.id.node_base()
     }
-
-    /// Mix-input node (also carries Props for gain/mute/limiter).
-    pub fn in_node(&self) -> String {
-        format!("{}.in", self.node_base())
-    }
-
-    /// Node whose output ports carry the post-limiter signal (meter tap point).
-    pub fn tap_node(&self) -> String {
-        if self.target_hw_key.is_some() {
-            format!("{}.out", self.node_base())
-        } else {
-            self.node_base()
-        }
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -327,7 +288,8 @@ pub struct AppState {
     /// True while linuxmeeter's System strip is the system default output.
     pub take_default_output: bool,
     /// Whether [`EngineCommand::AddStrip`] / [`EngineCommand::RemoveStrip`] are
-    /// supported (single-node engine only; filter-chain engine: false).
+    /// supported. Always true since the single-node engine is the only one;
+    /// kept so the GUI contract does not change.
     #[serde(default)]
     pub can_edit_strips: bool,
 }
@@ -486,43 +448,9 @@ mod tests {
     // ---- node naming: the identity profiles, routes, and taps all key on ----
 
     #[test]
-    fn virtual_strip_controls_its_sink_node_directly() {
-        let s = strip(3, StripKind::Virtual);
-        assert_eq!(s.node_base(), "lm.strip.3");
-        assert_eq!(s.control_node(), "lm.strip.3", "the sink node carries Props");
-        assert_eq!(s.out_node(), "lm.strip.3.out");
-    }
-
-    /// A hardware strip's Props live on the capture side, not the base name —
-    /// writing to the wrong node makes every fader and DSP knob a no-op.
-    #[test]
-    fn hardware_strip_controls_its_capture_node() {
-        let s = strip(1, StripKind::Hardware);
-        assert_eq!(s.control_node(), "lm.strip.1.cap");
-        assert_eq!(s.out_node(), "lm.strip.1.out");
-    }
-
-    #[test]
     fn bus_node_names_are_lowercase() {
         assert_eq!(BusId::A1.node_base(), "lm.bus.a1");
         assert_eq!(BusId::B2.node_base(), "lm.bus.b2");
-    }
-
-    /// A buses meter after their output node; B buses ARE the source node the
-    /// world sees, so that is where the post-limiter signal is tapped.
-    #[test]
-    fn bus_tap_point_depends_on_bus_kind() {
-        assert_eq!(bus(BusId::A1, Some("alsa_output.hdmi")).tap_node(), "lm.bus.a1.out");
-        assert_eq!(bus(BusId::B1, None).tap_node(), "lm.bus.b1");
-        assert_eq!(bus(BusId::A1, Some("x")).in_node(), "lm.bus.a1.in");
-    }
-
-    #[test]
-    fn strip_node_names_are_unique_per_strip() {
-        let a = strip(1, StripKind::Virtual);
-        let b = strip(2, StripKind::Virtual);
-        assert_ne!(a.out_node(), b.out_node());
-        assert_ne!(a.control_node(), b.control_node());
     }
 
     // ---- IPC contract with src/lib/types.ts --------------------------------
@@ -667,10 +595,8 @@ mod tests {
         assert!(freqs.windows(2).all(|w| w[0] < w[1]), "bands must ascend: {freqs:?}");
     }
 
-    /// These are LSP para_equalizer `ft_N` port values; a wrong number silently
-    /// selects the wrong filter shape.
-    /// Profiles written before the gate range existed keep the −24 dB the
-    /// LSP gate applied; the field travels as `rangeDb`.
+    /// Profiles written before the gate range existed keep −24 dB; the field
+    /// travels as `rangeDb`.
     #[test]
     fn gate_range_defaults_for_old_profiles() {
         let old = r#"{"enabled":true,"thresholdDb":-40.0,"attackMs":20.0,"releaseMs":100.0,"holdMs":50.0}"#;
@@ -678,13 +604,6 @@ mod tests {
         assert_eq!(g.range_db, GATE_RANGE_DEFAULT_DB);
         let v = serde_json::to_value(GateParams { range_db: -60.0, ..g }).unwrap();
         assert_eq!(v["rangeDb"], -60.0);
-    }
-
-    #[test]
-    fn lsp_filter_types_are_the_documented_values() {
-        assert_eq!(EqBandKind::Peak.lsp_filter_type(), 1.0);
-        assert_eq!(EqBandKind::HighShelf.lsp_filter_type(), 3.0);
-        assert_eq!(EqBandKind::LowShelf.lsp_filter_type(), 5.0);
     }
 
     /// The limiter is the last thing before hardware and the virtual mic, so it

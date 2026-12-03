@@ -73,7 +73,6 @@ pub fn start(file: DiagFile) {
         utc_stamp(SystemTime::now(), false),
         env!("CARGO_PKG_VERSION")
     ));
-    head.push_str(&format!("LM_ENGINE={:?}\n", std::env::var("LM_ENGINE").ok()));
     for (label, cmd, args) in [
         ("pipewire", "pipewire", &["--version"][..]),
         ("wireplumber", "wireplumber", &["--version"][..]),

@@ -6,7 +6,7 @@
 //! pods for volume/mute/DSP params, and the 30 Hz meter drain.
 
 use std::cell::RefCell;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::mpsc;
@@ -24,15 +24,12 @@ use pipewire::node::Node;
 use pipewire::proxy::Listener as ProxyListener;
 use pipewire::types::ObjectType;
 
-use crate::filterchain::{bus_args, hardware_strip_args, virtual_strip_args, LoadedModule};
 use crate::links::{Endpoint, LinkManager};
-use crate::meter::MeterTap;
 use crate::mixer::dsp::{self, MixControls};
 use crate::mixer::fx;
 use crate::mixer::node::{
     bus_port_prefix, parse_latency_pod, strip_port_prefix, virtual_device, DeviceClass, LatencyInfo, MixerNode, ENGINE_NODE,
 };
-use crate::params;
 use crate::registry::{parse, GraphModel};
 
 pub struct EngineHandle {
@@ -55,20 +52,13 @@ pub fn spawn() -> EngineHandle {
 }
 
 struct Engine {
-    context: ContextRc,
+    /// Keeps the PipeWire context alive as long as the engine.
+    _context: ContextRc,
     core: CoreRc,
     evt_tx: mpsc::Sender<EngineEvent>,
     app: AppState,
     model: GraphModel,
     links: LinkManager,
-    strip_modules: HashMap<StripId, LoadedModule>,
-    bus_modules: HashMap<BusId, LoadedModule>,
-    strip_taps: Vec<MeterTap>,
-    bus_taps: Vec<MeterTap>,
-    /// Control-node name -> bound proxy (Props target for volume/mute/DSP).
-    nodes: HashMap<String, Node>,
-    /// Names we want to bind when they appear.
-    wanted_controls: HashSet<String>,
     /// Keep metadata proxy + listener alive.
     metadata: Option<(Metadata, Box<dyn ProxyListener>)>,
     default_sink: Option<String>,
@@ -78,8 +68,6 @@ struct Engine {
     seq: u32,
     /// Whether the 30 Hz drain emits. Off while the window is hidden.
     meters_on: bool,
-    /// `LM_ENGINE=mixer`: single-node engine instead of filter-chain modules.
-    use_mixer: bool,
     mixer: Option<Mixer>,
     /// Previous RT report (detect driver/quantum changes) and its rate.
     last_rt: crate::mixer::dsp::RtReport,
@@ -136,12 +124,6 @@ struct Mixer {
     controls: Arc<MixControls>,
 }
 
-/// Engine selection. Default stays filter-chain until Phase 3 of
-/// docs/PlanEngineEinzelnode.md.
-fn mixer_requested() -> bool {
-    std::env::var("LM_ENGINE").is_ok_and(|v| v == "mixer")
-}
-
 fn bus_index(id: BusId) -> usize {
     BusId::ALL.iter().position(|b| *b == id).expect("BusId::ALL is complete")
 }
@@ -173,7 +155,7 @@ impl Engine {
     /// changes only, e.g. which apps play where).
     fn publish_state(&mut self) {
         self.refresh_devices();
-        self.app.can_edit_strips = self.use_mixer;
+        self.app.can_edit_strips = true;
         self.refresh_sync_display();
         self.refresh_apps();
         let _ = self.evt_tx.send(EngineEvent::State(self.app.clone()));
@@ -356,11 +338,9 @@ impl Engine {
             self.app.profile_name = profile_name;
             self.app_strips = p.app_strips;
             // Applications already playing: back to their strips.
-            if self.use_mixer {
-                let streams: Vec<u32> = self.model.nodes.keys().copied().collect();
-                for id in streams {
-                    self.queue_app_move(id);
-                }
+            let streams: Vec<u32> = self.model.nodes.keys().copied().collect();
+            for id in streams {
+                self.queue_app_move(id);
             }
             for s in &mut self.app.strips {
                 if s.kind == StripKind::Hardware {
@@ -447,63 +427,9 @@ impl Engine {
         self.finish_build();
     }
 
-    /// Loads modules, routes, and taps for whatever `self.app` describes.
+    /// Builds the engine node, devices and routes for whatever `self.app` describes.
     fn finish_build(&mut self) {
-        if self.use_mixer {
-            self.build_mixer();
-            self.built = true;
-            self.reconcile();
-            if self.app.take_default_output {
-                self.apply_default_output(true);
-            }
-            self.send_state();
-            self.save_now();
-            tracing::info!(
-                "graph built (single-node mixer): {} strips, {} buses",
-                self.app.strips.len(),
-                self.app.buses.len()
-            );
-            return;
-        }
-        // Load modules.
-        for strip in self.app.strips.clone() {
-            self.load_strip_module(&strip);
-        }
-        for b in self.app.buses.clone() {
-            self.load_bus_module(&b);
-        }
-
-        // Routing matrix.
-        for strip in &self.app.strips {
-            for (bus_id, on) in &strip.routes {
-                if *on {
-                    if let Some(b) = self.app.buses.iter().find(|b| b.id == *bus_id) {
-                        self.links.set_route(&strip.out_node(), &b.in_node(), true);
-                    }
-                }
-            }
-        }
-
-        // Meter taps (linked through the same reconciler).
-        for strip in &self.app.strips {
-            match MeterTap::new(self.core.clone(), &format!("s{}", strip.id)) {
-                Ok(tap) => {
-                    self.links.set_route(&strip.out_node(), &tap.node_name.clone(), true);
-                    self.strip_taps.push(tap);
-                }
-                Err(e) => tracing::warn!("strip tap failed: {e}"),
-            }
-        }
-        for b in &self.app.buses {
-            match MeterTap::new(self.core.clone(), &format!("b{:?}", b.id).to_lowercase()) {
-                Ok(tap) => {
-                    self.links.set_route(&b.tap_node(), &tap.node_name.clone(), true);
-                    self.bus_taps.push(tap);
-                }
-                Err(e) => tracing::warn!("bus tap failed: {e}"),
-            }
-        }
-
+        self.build_mixer();
         self.built = true;
         self.reconcile();
         if self.app.take_default_output {
@@ -660,7 +586,7 @@ impl Engine {
         tracing::info!("rename strip {id}: {:?} -> {label:?}", strip.label);
         strip.label = label;
         let strip = strip.clone();
-        if !self.use_mixer || strip.kind != StripKind::Virtual {
+        if strip.kind != StripKind::Virtual {
             return;
         }
         let name = strip.node_base();
@@ -998,50 +924,6 @@ impl Engine {
         self.reconcile();
     }
 
-    fn load_strip_module(&mut self, strip: &StripState) {
-        let args = match (&strip.kind, &strip.hw_key) {
-            (StripKind::Hardware, Some(hw)) => hardware_strip_args(&strip.node_base(), &strip.label, hw),
-            _ => virtual_strip_args(&strip.node_base(), &strip.label, false),
-        };
-        match LoadedModule::load(&self.context, "libpipewire-module-filter-chain", &args) {
-            Ok(m) => {
-                self.strip_modules.insert(strip.id, m);
-            }
-            Err(e) => tracing::error!("strip {} failed to load: {e}", strip.label),
-        }
-        self.wanted_controls.insert(strip.control_node());
-    }
-
-    fn load_bus_module(&mut self, b: &BusState) {
-        let args = bus_args(&b.node_base(), &b.label, b.target_hw_key.as_deref());
-        match LoadedModule::load(&self.context, "libpipewire-module-filter-chain", &args) {
-            Ok(m) => {
-                self.bus_modules.insert(b.id, m);
-            }
-            Err(e) => tracing::error!("bus {:?} failed to load: {e}", b.id),
-        }
-        self.wanted_controls.insert(b.in_node());
-    }
-
-    /// Tear down and re-create a strip's filter-chain (e.g. new capture
-    /// device). Node names stay identical, so the LinkManager's desired routes
-    /// and the meter tap re-link automatically as the new ports appear.
-    fn reload_strip(&mut self, id: StripId) {
-        let Some(strip) = self.app.strips.iter().find(|s| s.id == id).cloned() else { return };
-        self.nodes.remove(&strip.control_node());
-        self.strip_modules.remove(&id); // drop unloads the old module
-        self.load_strip_module(&strip);
-        self.reconcile();
-    }
-
-    fn reload_bus(&mut self, id: BusId) {
-        let Some(b) = self.app.buses.iter().find(|b| b.id == id).cloned() else { return };
-        self.nodes.remove(&b.in_node());
-        self.bus_modules.remove(&id);
-        self.load_bus_module(&b);
-        self.reconcile();
-    }
-
     fn first_node(&self, class: &str) -> Option<String> {
         self.model
             .nodes
@@ -1058,59 +940,6 @@ impl Engine {
 
     // ---- param application --------------------------------------------------
 
-    fn set_props(&self, node_name: &str, bytes: &[u8]) {
-        let Some(node) = self.nodes.get(node_name) else { return };
-        if let Some(pod) = libspa::pod::Pod::from_bytes(bytes) {
-            node.set_param(libspa::param::ParamType::Props, 0, pod);
-        }
-    }
-
-    fn apply_gain(&self, target: Target) {
-        if self.mixer.is_some() {
-            return self.mixer_sync();
-        }
-        let (node, db) = match target {
-            Target::Strip { strip } => match self.app.strips.iter().find(|s| s.id == strip) {
-                Some(s) => (s.control_node(), s.gain_db),
-                None => return,
-            },
-            Target::Bus { bus } => match self.app.buses.iter().find(|b| b.id == bus) {
-                Some(b) => (b.in_node(), b.gain_db),
-                None => return,
-            },
-        };
-        let lin = if db == f32::NEG_INFINITY || db <= -71.0 { 0.0 } else { params::db_to_linear(db) };
-        self.set_props(&node, &params::channel_volumes(lin));
-    }
-
-    /// Mutes are solo-aware: any active solo silences every non-solo strip.
-    fn apply_strip_mutes(&self) {
-        if self.mixer.is_some() {
-            return self.mixer_sync();
-        }
-        let any_solo = self.app.strips.iter().any(|s| s.solo);
-        for s in &self.app.strips {
-            let effective = s.mute || (any_solo && !s.solo);
-            self.set_props(&s.control_node(), &params::mute(effective));
-        }
-    }
-
-    fn apply_bus_mute(&self, bus: BusId) {
-        if self.mixer.is_some() {
-            return self.mixer_sync();
-        }
-        if let Some(b) = self.app.buses.iter().find(|b| b.id == bus) {
-            self.set_props(&b.in_node(), &params::mute(b.mute));
-        }
-    }
-
-    /// filter-chain addresses LSP controls as `"<node>:<symbol>"`.
-    fn set_filter_controls(&self, node: &str, prefix: &str, controls: &[(String, f32)]) {
-        let pairs: Vec<(String, f32)> = controls.iter().map(|(k, v)| (format!("{prefix}:{k}"), *v)).collect();
-        let borrowed: Vec<(&str, f32)> = pairs.iter().map(|(k, v)| (k.as_str(), *v)).collect();
-        self.set_props(node, &params::filter_params(&borrowed));
-    }
-
     /// Single-node engine: the built-in effect parameters of strip `id`
     /// (`None` in filter-chain mode or for an unknown strip).
     fn mixer_strip_fx(&self, id: StripId) -> Option<&crate::mixer::fx::StripFxControls> {
@@ -1122,49 +951,28 @@ impl Engine {
     fn apply_gate(&self, strip: &StripState) {
         match self.mixer_strip_fx(strip.id) {
             Some(fx) => fx.gate.publish(&fx::encode_gate(&strip.gate)),
-            None if self.use_mixer => {}
-            None => self.set_filter_controls(&strip.control_node(), "gate", &params::gate_controls(&strip.gate)),
+            None => {} // node not built yet: published by mixer_install_node
         }
     }
 
     fn apply_comp(&self, strip: &StripState) {
         match self.mixer_strip_fx(strip.id) {
             Some(fx) => fx.comp.publish(&fx::encode_comp(&strip.comp)),
-            None if self.use_mixer => {}
-            None => self.set_filter_controls(&strip.control_node(), "comp", &params::comp_controls(&strip.comp)),
+            None => {} // node not built yet: published by mixer_install_node
         }
     }
 
     fn apply_limiter(&self, bus: &BusState) {
         match &self.mixer {
             Some(m) => m.controls.buses[bus_index(bus.id)].limiter.publish(&fx::encode_limiter(&bus.limiter)),
-            None if self.use_mixer => {}
-            None => self.set_filter_controls(&bus.in_node(), "lim", &params::limiter_controls(&bus.limiter)),
+            None => {} // node not built yet: published by mixer_install_node
         }
     }
 
     fn apply_eq(&self, strip: &StripState) {
         match self.mixer_strip_fx(strip.id) {
             Some(fx) => fx.eq.publish(&fx::encode_eq(&strip.eq)),
-            None if self.use_mixer => {}
-            // filter-chain: LSP x8, bands 0–7, no preamp.
-            None => self.set_filter_controls(&strip.control_node(), "eq", &params::eq_controls(&strip.eq, 8, false)),
-        }
-    }
-
-    /// Push the full parameter set for whichever strip/bus owns `node_name`.
-    fn apply_all_for(&self, node_name: &str) {
-        if let Some(s) = self.app.strips.iter().find(|s| s.control_node() == node_name) {
-            self.apply_gain(Target::Strip { strip: s.id });
-            self.apply_gate(s);
-            self.apply_comp(s);
-            self.apply_eq(s);
-            self.apply_strip_mutes();
-        }
-        if let Some(b) = self.app.buses.iter().find(|b| b.in_node() == node_name) {
-            self.apply_gain(Target::Bus { bus: b.id });
-            self.apply_limiter(b);
-            self.apply_bus_mute(b.id);
+            None => {} // node not built yet: published by mixer_install_node
         }
     }
 
@@ -1185,7 +993,7 @@ impl Engine {
                         }
                     }
                 }
-                self.apply_gain(target);
+                self.mixer_sync();
                 // No state event: gains stream at rAF rate and the frontend is
                 // optimistic. Still mark dirty so the debounced save picks it up.
                 self.dirty = true;
@@ -1196,13 +1004,13 @@ impl Engine {
                         if let Some(s) = self.app.strips.iter_mut().find(|s| s.id == strip) {
                             s.mute = mute;
                         }
-                        self.apply_strip_mutes();
+                        self.mixer_sync();
                     }
                     Target::Bus { bus } => {
                         if let Some(b) = self.app.buses.iter_mut().find(|b| b.id == bus) {
                             b.mute = mute;
                         }
-                        self.apply_bus_mute(bus);
+                        self.mixer_sync();
                     }
                 }
                 self.send_state();
@@ -1211,27 +1019,15 @@ impl Engine {
                 if let Some(s) = self.app.strips.iter_mut().find(|s| s.id == strip) {
                     s.solo = solo;
                 }
-                self.apply_strip_mutes();
+                self.mixer_sync();
                 self.send_state();
             }
             EngineCommand::SetRoute { strip, bus, on } => {
-                let pair = self
-                    .app
-                    .strips
-                    .iter_mut()
-                    .find(|s| s.id == strip)
-                    .map(|s| {
-                        s.routes.insert(bus, on);
-                        s.out_node()
-                    })
-                    .zip(self.app.buses.iter().find(|b| b.id == bus).map(|b| b.in_node()));
-                if self.mixer.is_some() {
-                    // Routing is the matrix inside lm.engine, not links.
-                    self.mixer_sync();
-                } else if let Some((out, into)) = pair {
-                    self.links.set_route(&out, &into, on);
-                    self.reconcile();
+                if let Some(s) = self.app.strips.iter_mut().find(|s| s.id == strip) {
+                    s.routes.insert(bus, on);
                 }
+                // Routing is the matrix inside lm.engine, not links.
+                self.mixer_sync();
                 self.send_state();
             }
             EngineCommand::SetGateParams { strip, params } => {
@@ -1281,11 +1077,7 @@ impl Engine {
                     s.hw_key = Some(hw_key);
                     s.online = known;
                 }
-                if self.use_mixer {
-                    self.mixer_relink_strip(strip);
-                } else {
-                    self.reload_strip(strip);
-                }
+                self.mixer_relink_strip(strip);
                 self.send_state();
             }
             EngineCommand::SetStripLabel { strip, label } => {
@@ -1303,10 +1095,6 @@ impl Engine {
                 self.set_stream_volume(&streams, volume);
             }
             EngineCommand::SetStripSync { strip, on } => {
-                if !self.use_mixer {
-                    tracing::warn!("output sync needs the single-node engine (LM_ENGINE=mixer)");
-                    return;
-                }
                 if let Some(s) = self.app.strips.iter_mut().find(|s| s.id == strip) {
                     s.sync = on;
                 }
@@ -1321,18 +1109,10 @@ impl Engine {
                 self.send_state();
             }
             EngineCommand::AddStrip { kind } => {
-                if !self.use_mixer {
-                    tracing::warn!("AddStrip needs the single-node engine (LM_ENGINE=mixer)");
-                    return;
-                }
                 self.mixer_add_strip(kind);
                 self.send_state();
             }
             EngineCommand::RemoveStrip { strip } => {
-                if !self.use_mixer {
-                    tracing::warn!("RemoveStrip needs the single-node engine (LM_ENGINE=mixer)");
-                    return;
-                }
                 self.mixer_remove_strip(strip);
                 self.send_state();
             }
@@ -1343,11 +1123,7 @@ impl Engine {
                     }
                     b.target_hw_key = Some(hw_key);
                 }
-                if self.use_mixer {
-                    self.mixer_relink_bus(bus);
-                } else {
-                    self.reload_bus(bus);
-                }
+                self.mixer_relink_bus(bus);
                 self.send_state();
             }
             EngineCommand::SetDefaultOutput { on } => {
@@ -1410,18 +1186,14 @@ impl Engine {
 
     fn meter_frame(&mut self) -> lm_protocol::MeterFrame {
         self.seq = self.seq.wrapping_add(1);
-        if let Some(m) = &self.mixer {
-            // Same order as the filter-chain taps: app.strips, app.buses.
-            return lm_protocol::MeterFrame {
-                seq: self.seq,
-                strips: m.controls.strips.iter().map(|c| c.meter.drain()).collect(),
-                buses: self.app.buses.iter().map(|b| m.controls.buses[bus_index(b.id)].meter.drain()).collect(),
-            };
-        }
+        let Some(m) = &self.mixer else {
+            return lm_protocol::MeterFrame { seq: self.seq, strips: Vec::new(), buses: Vec::new() };
+        };
+        // Order: app.strips, app.buses.
         lm_protocol::MeterFrame {
             seq: self.seq,
-            strips: self.strip_taps.iter().map(|t| t.accum.drain()).collect(),
-            buses: self.bus_taps.iter().map(|t| t.accum.drain()).collect(),
+            strips: m.controls.strips.iter().map(|c| c.meter.drain()).collect(),
+            buses: self.app.buses.iter().map(|b| m.controls.buses[bus_index(b.id)].meter.drain()).collect(),
         }
     }
 }
@@ -1481,18 +1253,12 @@ fn run(
     let registry = core.get_registry_rc()?;
 
     let engine = Rc::new(RefCell::new(Engine {
-        context: context.clone(),
+        _context: context.clone(),
         core: core.clone(),
         evt_tx,
         app: AppState::default(),
         model: GraphModel::default(),
         links: LinkManager::default(),
-        strip_modules: HashMap::new(),
-        bus_modules: HashMap::new(),
-        strip_taps: Vec::new(),
-        bus_taps: Vec::new(),
-        nodes: HashMap::new(),
-        wanted_controls: HashSet::new(),
         metadata: None,
         default_sink: None,
         default_source: None,
@@ -1500,7 +1266,6 @@ fn run(
         dirty: false,
         seq: 0,
         meters_on: true,
-        use_mixer: mixer_requested(),
         mixer: None,
         last_rt: Default::default(),
         bus_ports: HashMap::new(),
@@ -1520,9 +1285,7 @@ fn run(
         app_strips: BTreeMap::new(),
         app_pending: HashMap::new(),
     }));
-    if engine.borrow().use_mixer {
-        tracing::info!("LM_ENGINE=mixer: single-node engine ({ENGINE_NODE})");
-    }
+    tracing::info!("single-node engine ({ENGINE_NODE})");
 
     // --- registry events -> model + binding + reconcile ---
     let _reg_listener = {
@@ -1549,7 +1312,7 @@ fn run(
                             );
                         }
                         let Some(n) = parse::node(global.id, props) else { return };
-                        if e.use_mixer && n.media_class.starts_with("Stream/Output/Audio") {
+                        if n.media_class.starts_with("Stream/Output/Audio") {
                             if let Some(registry) = registry_weak.upgrade() {
                                 e.watch_stream(&registry, global);
                             }
@@ -1557,16 +1320,8 @@ fn run(
                         let name = n.name.clone();
                         let is_device = n.media_class == "Audio/Sink" || n.media_class == "Audio/Source";
                         e.model.nodes.insert(global.id, n);
-                        if e.use_mixer && e.built {
+                        if e.built {
                             e.queue_app_move(global.id);
-                        }
-                        if e.wanted_controls.contains(&name) && !e.nodes.contains_key(&name) {
-                            if let Some(registry) = registry_weak.upgrade() {
-                                if let Ok(node) = registry.bind::<Node, _>(global) {
-                                    e.nodes.insert(name.clone(), node);
-                                    e.apply_all_for(&name);
-                                }
-                            }
                         }
                         // Hardware strip target reappeared -> back online.
                         let mut changed = false;
@@ -1657,9 +1412,6 @@ fn run(
                     e.publish_state();
                 }
                 if let Some(name) = removed_name {
-                    // Drop stale proxies so the node re-binds if it reappears
-                    // (device replug, strip/bus module reload).
-                    e.nodes.remove(&name);
                     let mut changed = false;
                     for s in &mut e.app.strips {
                         if s.hw_key.as_deref() == Some(name.as_str()) {

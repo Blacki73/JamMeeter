@@ -276,8 +276,8 @@ fn bus_group<'a>(
     .into()
 }
 
-/// Gruppenüberschrift mit „+“ zum Hinzufügen eines Kanals. Ohne Unterstützung
-/// der Engine (alte filter-chain-Engine) ist der Knopf deaktiviert.
+/// Gruppenüberschrift mit „+“ zum Hinzufügen eines Kanals. Deaktiviert, bis
+/// die Engine ihren ersten Zustand gemeldet hat.
 fn group_header(label: &'static str, kind: &'static str, enabled: bool) -> Element<'static, RackMessage> {
     let plus_color = if enabled { HEADER_TEXT } else { HEADER_TEXT_DISABLED };
     let plus = button(text("+").size(12).color(plus_color))

@@ -11,9 +11,6 @@ alles, was in den Mixer hineingeht –, rechts unter „Buses“ die **Ausgänge
 
 ## Kanäle hinzufügen und entfernen
 
-> Nur mit der neuen Engine (`LM_ENGINE=mixer`). Mit der bisherigen Engine sind die Knöpfe
-> ausgegraut.
-
 - **Hinzufügen:** **+** neben „Hardware“ oder „Virtual“ klicken. Der neue Kanal erscheint rechts
   in der Gruppe, das Fenster wird breiter.
   - **Hardware** („Input 4“ …): startet **ohne Gerät** („—“); das Eingangsgerät in der
@@ -39,8 +36,7 @@ alles, was in den Mixer hineingeht –, rechts unter „Buses“ die **Ausgänge
   sind höchstens 32 Zeichen lang.
 - Der Name im Mixer ändert sich sofort und wird im Profil gespeichert.
 - Der Name des Ausgabegeräts im System („LM Music“ → „LM Spiele“):
-  - Spielt gerade **kein** Programm in den Kanal, ändert er sich sofort (nur mit der neuen
-    Engine `LM_ENGINE=mixer`).
+  - Spielt gerade **kein** Programm in den Kanal, ändert er sich sofort.
   - Spielt ein Programm hinein, bleibt der alte Systemname bis zum nächsten Start von
     LinuxMeeter – sonst würde das Programm vom Gerät getrennt.
 - Hardware-Kanäle und Busse lassen sich nicht umbenennen.
@@ -80,8 +76,6 @@ Verschieben in pavucontrol merkt sich LinuxMeeter **nicht**. Ein später neu ges
 landet dann wieder auf dem gemerkten Kanal.
 
 ## Ausgänge synchronisieren (SYNC)
-
-> Nur mit der neuen Engine (`LM_ENGINE=mixer`); sonst ist SYNC ausgegraut.
 
 Spielt ein virtueller Kanal auf zwei Geräte gleichzeitig (z. B. A1 = Lautsprecher, A2 =
 Bluetooth-Box), kommt der Ton auf dem langsameren Gerät später an – bei Bluetooth oft
@@ -282,9 +276,6 @@ offen ist.
 Die Punkte dürfen sich überholen; die Felder unter der Kurve ordnen sich immer nach Frequenz.
 Die Felder zeigen „+“ vor Anhebungen, unveränderte Bänder bleiben grau.
 
-> Elf Bänder und Preamp gibt es mit der neuen Engine (`LM_ENGINE=mixer`). Die alte Engine nutzt
-> davon nur die ersten vier Bänder (100 Hz, 400 Hz, 2,5 kHz, 8 kHz) und keinen Preamp; die Analyse
-> bleibt dort leer.
 
 ## DYN-Fenster
 

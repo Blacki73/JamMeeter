@@ -3,11 +3,11 @@
 #
 # The app is the native Rust GUI (crates/gui2). Environment variables reach it
 # from the command line, e.g.
-#   make app LM_ENGINE=mixer          single-node engine (SYNC, app list, 11-band EQ)
-#   make app LM_ENGINE=mixer LM_DIAG=1   plus a diagnostic log in the current directory
+#   make app LM_DIAG=1    plus a diagnostic log in the current directory
+#   make app LOG=debug    more engine logging
 
 CARGO ?= cargo
-# Engine logging for `make app`, `make run`, `make graph`, `make spike`.
+# Engine logging for `make app`, `make run`, `make graph`.
 LOG   ?= info
 # Where `install-app` puts the binary, desktop entry and icons. The default is
 # a user-local install that needs no root; for system-wide use
@@ -22,7 +22,7 @@ PACKAGES ?= all
 
 .DEFAULT_GOAL := help
 
-.PHONY: help app run graph spike test test-audio test-all check clippy fmt fmt-check \
+.PHONY: help app run graph test test-audio test-all check clippy fmt fmt-check \
         build release deb appimage install-app uninstall-app clean
 
 help: ## List targets
@@ -37,17 +37,14 @@ app: ## Run the GUI (debug build) against the live PipeWire graph
 run: ## Run the already-built release binary (see `make build`)
 	RUST_LOG=$(LOG) ./$(BIN)
 
-# ---- headless engine REPLs (no UI; drive real audio) ------------------------
+# ---- headless engine (no UI; drives real audio) -----------------------------
 
-graph: ## Headless full topology: route a1 0|1 | links | meters 1 | q
+graph: ## Headless engine: state | route 1 a1 0 | gain 1 -6 | mute 1 1 | meters 1 | q
 	RUST_LOG=$(LOG) $(CARGO) run --example graph -p lm-engine
-
-spike: ## Headless single strip: set comp:cr 8 | setdb gate:gt -30 | vol 0.5 | q
-	RUST_LOG=$(LOG) $(CARGO) run --example spike -p lm-engine
 
 # ---- tests -----------------------------------------------------------------
 
-test: ## All unit tests (no audio system; lm-host needs lsp-plugins-lv2 installed)
+test: ## All unit tests (no audio system; lm-host's tests need lsp-plugins-lv2)
 	$(CARGO) test --workspace
 
 test-audio: ## Integration tests against a private throwaway PipeWire daemon

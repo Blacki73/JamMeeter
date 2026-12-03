@@ -1,8 +1,16 @@
 # Plan: Eigene Plugins pro Kanal (LV2)
 
 Stand: 2026-12-03. Detailplan zu Phase 4 aus `docs/PlanEngineEinzelnode.md` (dort Abschnitt 3.6,
-3.7 und Phase 4). Gilt nur für die Einzelnode-Engine (`LM_ENGINE=mixer`); die filter-chain-Engine
-bekommt keine eigenen Plugins.
+3.7 und Phase 4). Seit 2026-12-03 gibt es nur noch die Einzelnode-Engine.
+
+> **Stand 2026-12-03 (Phasen A–C des Plans „eingebaute Effekte“):** Gate, Compressor, EQ und
+> Limiter sind eigener Rust-Code (`crates/lm-dsp`); die Engine lädt keine LV2-Plugins mehr und
+> hängt nicht mehr von `lm-host` ab. Damit ist überholt, was unten über `Host::lsp()`, die
+> eingebaute LSP-Kette, `Dsp`/`DspMailbox` und `StripTaps` steht: Diese Teile sind entfernt
+> (Muster für die Insert-Mailbox: Git-Stand 275018e, `mixer/dsp.rs`). Die eigenen Plugins sitzen
+> **nach dem EQ, vor dem Fader**, erst LV2, CLAP später. Der Host lädt dafür direkt mit
+> `full_scan()` im Hintergrund; die Grundfunktion wartet auf nichts. Paketabhängigkeiten
+> (lilv, Vorschlag `lsp-plugins-lv2`) kommen mit dieser Phase zurück.
 
 Kennzeichnung: **[ungeprüft]** = Annahme, die im genannten Schritt bestätigt werden muss.
 **[Entscheidung]** = vom Nutzer zu entscheiden, Vorschlag steht dabei.

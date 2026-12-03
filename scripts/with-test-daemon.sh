@@ -66,9 +66,9 @@ context.objects = [
 ]
 EOF
 
-# Client-side counterpart: every stream this process creates (the filter-chain
-# modules' capture/playback streams, meter taps, the test tone) also needs to
-# configure its own ports, for the same reason.
+# Client-side counterpart: every stream this process creates (the test tone,
+# the engine's virtual devices) also needs to configure its own ports, for the
+# same reason.
 for conf in client.conf.d client-rt.conf.d; do
     mkdir -p "$DIR/config/pipewire/$conf"
     cat > "$DIR/config/pipewire/$conf/10-linuxmeeter-test.conf" <<'EOF'
