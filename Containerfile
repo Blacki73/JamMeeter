@@ -22,7 +22,8 @@ ENV DEBIAN_FRONTEND=noninteractive \
 #   pipewire-pulse + pactl, gestartet in dbus-run-session. dbus-x11 erfüllt
 #   WirePlumbers Session-Bus-Abhängigkeit – sonst zieht apt dbus-user-session und
 #   damit systemd ins Image.
-# - GUI-Tests unter Xvfb: Klicks (xdotool), Screenshots (imagemagick), xprop
+# - GUI-Tests unter Xvfb: Klicks (xdotool), Screenshots (imagemagick), xprop;
+#   openbox als Fenstermanager für Plugin-Fenster (verschieben, schließen per ×)
 #   (x11-utils), Software-Vulkan für wgpu, X11-Bibliotheken, die winit lädt.
 # - Paketbau (packaging/build-packages.sh): dpkg-deb/dpkg-shlibdeps (dpkg-dev) für
 #   das .deb, file für appimagetool.
@@ -33,7 +34,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates curl git \
       pipewire pipewire-bin lsp-plugins-lv2 \
       wireplumber pipewire-pulse pulseaudio-utils dbus dbus-x11 \
-      xvfb xdotool imagemagick x11-utils fonts-dejavu-core \
+      xvfb xdotool imagemagick x11-utils fonts-dejavu-core openbox \
       mesa-vulkan-drivers libvulkan1 libx11-xcb1 libxcursor1 libxi6 libxrandr2 \
       libxkbcommon-x11-0 \
       dpkg-dev file \

@@ -1861,3 +1861,74 @@ Bekannte Grenzen:
 - Grafiken und Pegelanzeigen im Plugin-Fenster bleiben leer, weil Atom- und
   Ausgabe-Ports nicht weitergereicht werden.
 - Ein Absturz der Plugin-Oberfläche beendet LinuxMeeter (UI im selben Prozess).
+
+---
+
+Datum: 2026-12-03 – Phase D, Nachtrag 2: Grafiken und Pegel im Plugin-Fenster
+Auftrag Nutzer: Im LSP-Fenster zeigten Spektrum, Kurven und Pegel nichts („ja bitte“ zu Stufe 1:
+Ausgabe-Regler, und Stufe 2: Atom-Nachrichten). Vorher Commit des Fenster-Stands (f424f5c).
+Ursache:
+- Die Anzeigen kommen vom laufenden Plugin: Pegel über Ausgabe-Regler, Grafiken über
+  LV2-Atom-Nachrichten. Beides wurde nicht weitergereicht.
+- Die Atom-Puffer waren 4 KiB groß; LSP verlangt bis 260 KiB (rsz:minimumSize).
+- Das Fenster hatte eine eigene URID-Tabelle, nicht die des Plugins.
+Lösung:
+- lm-host/src/ring.rs (neu): Byte-Ringpuffer für ganze Nachrichten, ein Schreiber und ein
+  Leser, ohne Allokation und ohne Sperren.
+- lm-host/src/lib.rs: UiLink pro Instanz (zwei Ringe, Ausgabe-Regler als Atomics).
+  - Plugin::run reicht nur bei angemeldetem Fenster weiter: Fenster-Nachrichten in die
+    Atom-Eingänge (push_atom); danach Atom-Ausgänge und Ausgabe-Regler in den Link.
+  - Atom-Puffer in der Größe, die das Plugin verlangt.
+  - Params::ui_link.
+- lm-host/src/ui.rs:
+  - urid:map und urid:unmap sind die des Plugins (livi::Features).
+  - atom:eventTransfer in beide Richtungen; Ausgabe-Regler bei Änderung ans Fenster.
+  - relink auf eine neu gebaute Instanz.
+  - Das Fenster merkt sich, was es dem Plugin geschickt hat (max. 256 KiB, die erste
+    Nachricht bleibt immer), und spielt es der neuen Instanz zu.
+  - Debug-Log (lm_host=debug): Nachrichten pro Sekunde, Typ jeder Fenster-Nachricht.
+- Engine: übergibt den Link beim Öffnen und hängt offene Fenster nach build_inserts um.
+- Doku: CLAUDE.md, Manual/Kanalbedienung.md, docs/PlanEigenePlugins.md.
+- Containerfile: openbox (Fenstermanager für die GUI-Tests mit Plugin-Fenstern).
+Fehler unterwegs:
+1. Unter Xvfb ohne Fenstermanager fror die LSP-Anzeige nach dem Verschieben mit xdotool ein.
+   - Mit openbox läuft sie nach dem Verschieben weiter (zwei Aufnahmen im Abstand von
+     2 s unterscheiden sich in ~22 000 Pixeln).
+   - Das war ein Artefakt des Testaufbaus.
+2. Nach dem Umsortieren der Kette blieb die Anzeige stehen, obwohl die Verbindung stand.
+   - LSP schickt erst Daten, wenn sich das Fenster einmal angemeldet hat. Die neue
+     Instanz kannte die Anmeldung nicht.
+   - Behoben durch das Zuspielen der gemerkten Nachrichten; danach live (~10 000 Pixel
+     Unterschied).
+   - Die Anmeldung wurde aus dem Debug-Log bestimmt: atom:Object, id
+     <plugin>/ui_connect, otype lsp:UINotification.
+3. Korrektur zu früheren Einträgen: In den Berichten zu Phase D (Schritte 1–4 und Nachtrag 1)
+   stand „clippy meldet nichts“. clippy war in dieser Umgebung nicht installiert; mein Filter
+   hat die Fehlermeldung verschluckt.
+   - Jetzt installiert (rustup component add clippy).
+   - Behoben sind die Warnungen im Code dieser Phase und in den apply_*-Funktionen aus
+     Phase B.
+   - Die übrigen Warnungen stammen aus älterem Code (gui2-Reste, Tests, Diagnose) und
+     sind unverändert.
+Betroffene Komponenten: crates/lm-host/src/{lib.rs, ring.rs, ui.rs, catalog.rs, tests.rs},
+crates/lm-engine/src/engine.rs, Containerfile, CLAUDE.md, Manual/Kanalbedienung.md,
+docs/PlanEigenePlugins.md.
+Tests:
+- cargo test --workspace grün; lm-host 22, neu:
+  - ByteRing: Reihenfolge über den Umbruch, voller Ring, zu lange Nachricht, zwei Threads;
+  - push_atom: Reihenfolge, Platz;
+  - LSP Compressor: ohne Fenster bleibt der Link leer; angemeldet bewegen sich die
+    Pegel; auf die Anmeldung antwortet das Plugin mit Nachrichten.
+- make test-audio 19/19.
+- Unter Xvfb mit openbox:
+  - LSP Para-EQ x16: Spektrum der Sprachaufnahme live (Grundton um 180 Hz), In/Out-Pegel,
+    Filterkurve; FFT „Post-eq“ aus unserer Reglerliste wird übernommen.
+  - LSP Compressor: Zeitverlauf und Kennlinie live.
+  - Debug-Zähler: ~450 Nachrichten und ~215 Pegelwerte pro Sekunde, nichts verworfen.
+  - Fenster verschieben, Kette umsortieren: weiter live.
+  - Schließen per × der Titelleiste: Knopf OBERFLÄCHE erlischt.
+Nicht geprüft:
+- Dateien laden im Plugin-Fenster (z. B. Impulsantworten);
+- andere Hersteller;
+- Wayland/XWayland beim Nutzer;
+- Last durch das Weiterreichen bei vielen offenen Fenstern.

@@ -150,7 +150,7 @@ impl Host {
                     reason,
                     params,
                     reports_latency: raw.latency_port_index().is_some(),
-                    ui: self.has_x11_ui(&raw),
+                    ui: self.has_x11_ui(raw),
                 }
             })
             .collect();

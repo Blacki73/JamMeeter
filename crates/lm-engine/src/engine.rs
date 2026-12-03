@@ -984,30 +984,30 @@ impl Engine {
     }
 
     fn apply_gate(&self, strip: &StripState) {
-        match self.mixer_strip_fx(strip.id) {
-            Some(fx) => fx.gate.publish(&fx::encode_gate(&strip.gate)),
-            None => {} // node not built yet: published by mixer_install_node
+        // No node yet: mixer_install_node publishes everything then.
+        if let Some(fx) = self.mixer_strip_fx(strip.id) {
+            fx.gate.publish(&fx::encode_gate(&strip.gate));
         }
     }
 
     fn apply_comp(&self, strip: &StripState) {
-        match self.mixer_strip_fx(strip.id) {
-            Some(fx) => fx.comp.publish(&fx::encode_comp(&strip.comp)),
-            None => {} // node not built yet: published by mixer_install_node
+        // No node yet: mixer_install_node publishes everything then.
+        if let Some(fx) = self.mixer_strip_fx(strip.id) {
+            fx.comp.publish(&fx::encode_comp(&strip.comp));
         }
     }
 
     fn apply_limiter(&self, bus: &BusState) {
-        match &self.mixer {
-            Some(m) => m.controls.buses[bus_index(bus.id)].limiter.publish(&fx::encode_limiter(&bus.limiter)),
-            None => {} // node not built yet: published by mixer_install_node
+        // No node yet: mixer_install_node publishes everything then.
+        if let Some(m) = &self.mixer {
+            m.controls.buses[bus_index(bus.id)].limiter.publish(&fx::encode_limiter(&bus.limiter));
         }
     }
 
     fn apply_eq(&self, strip: &StripState) {
-        match self.mixer_strip_fx(strip.id) {
-            Some(fx) => fx.eq.publish(&fx::encode_eq(&strip.eq)),
-            None => {} // node not built yet: published by mixer_install_node
+        // No node yet: mixer_install_node publishes everything then.
+        if let Some(fx) = self.mixer_strip_fx(strip.id) {
+            fx.eq.publish(&fx::encode_eq(&strip.eq));
         }
     }
 
@@ -1355,7 +1355,8 @@ impl Engine {
             .unwrap_or_default();
         let title = format!("{} – {}", p.name, s.label);
         tracing::info!("strip {strip}: open UI of slot {slot} ({})", ui.ui_uri);
-        self.uis.insert((strip, slot), lm_host::ui::open(ui, title, values));
+        let link = self.live_slot(strip, slot).map(|l| l.params.ui_link());
+        self.uis.insert((strip, slot), lm_host::ui::open(ui, title, values, link));
         let _ = self.evt_tx.send(EngineEvent::PluginUi { strip, slot, open: true });
     }
 
@@ -1490,6 +1491,12 @@ impl Engine {
             self.live_inserts.remove(&id);
         } else {
             self.live_inserts.insert(id, live);
+        }
+        // Open windows of this strip talk to the new instances from now on.
+        for (&(strip, slot), ui) in &self.uis {
+            if strip == id {
+                ui.relink(self.live_slot(strip, slot).map(|l| l.params.ui_link()));
+            }
         }
         for (slot, msg) in errors {
             self.plugin_error(id, Some(slot), msg);

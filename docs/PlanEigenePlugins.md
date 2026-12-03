@@ -22,9 +22,9 @@ Stand: 2026-12-03. Detailplan zu Phase 4 aus `docs/PlanEngineEinzelnode.md` (dor
 > - Offen sind Schritt 5 (Absturzmarke, Laufzeitmessung; der NaN-Probelauf ist schon drin),
 >   Mono, Latenz in SYNC und LV2-State.
 > - Eigene Plugin-Oberfläche (Nachtrag): X11-UIs in einem eigenen Fenster
->   (`lm-host/src/ui.rs`), Reglerwerte in beide Richtungen. Offen: Atom-Nachrichten
->   (Grafiken, Pegel, Dateien), GTK/Qt-UIs (bräuchten suil), UI in einem Hilfsprozess
->   (Absturzschutz).
+>   (`lm-host/src/ui.rs`), Reglerwerte in beide Richtungen, Atom-Nachrichten und
+>   Ausgabe-Regler über `UiLink` (Grafiken, Pegel). Offen: GTK/Qt-UIs (bräuchten suil),
+>   UI in einem Hilfsprozess (Absturzschutz), Dateien laden ist ungeprüft.
 
 Kennzeichnung: **[ungeprüft]** = Annahme, die im genannten Schritt bestätigt werden muss.
 **[Entscheidung]** = vom Nutzer zu entscheiden, Vorschlag steht dabei.

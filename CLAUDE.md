@@ -266,9 +266,17 @@ fader. Pieces:
   `instance-access` (the UI never touches the DSP instance). Values cross as symbols and
   floats: UI writes → `ui_tick` (30 Hz) stores and applies them and emits
   `EngineEvent::PluginParam`; `SetPluginParam`/`ResetPlugin` are forwarded to the window.
-  Atom messages (LSP's graphs, meters, file loading) are not forwarded yet. Never
-  embedded into the iced window (impossible under Wayland; XWayland window instead).
-  The UI library runs in-process and is never `dlclose`d.
+  Never embedded into the iced window (impossible under Wayland; XWayland window
+  instead). The UI library runs in-process and is never `dlclose`d.
+- Graphs and meters in the window: every instance has a `lm_host::UiLink` (two
+  lock-free `ring::ByteRing`s for atom messages, atomics for control outputs). Only
+  while a window is attached does `Plugin::run` move atoms window → atom input and
+  atom outputs/control outputs → window; the window thread reads them directly, not via
+  the engine. The window uses the plugin's URID map (`livi::Features`). Atom port buffers
+  get the plugin's `rsz:minimumSize` (LSP's EQ: 260 KiB). When `build_inserts` rebuilds a
+  chain, open windows are relinked (`UiHandle::relink`) and replay everything they sent:
+  LSP's window announces itself once (`<plugin>/ui_connect`, lsp:UINotification) and the
+  plugin streams only after that.
 
 ### Persistence
 

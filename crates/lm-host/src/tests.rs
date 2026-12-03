@@ -249,3 +249,72 @@ fn lsp_compressor_has_an_x11_ui_with_numbered_controls() {
     idx.dedup();
     assert_eq!(idx.len(), ui.controls.len(), "port indices unique");
 }
+
+// ---- plugin ↔ window exchange (UiLink) ------------------------------------------
+
+#[test]
+fn window_messages_reach_the_atom_input_in_order() {
+    let mut seq = LV2AtomSequence::new(&host().features, 64);
+    let atom = |ty: u32, body: &[u8]| {
+        let mut v = (body.len() as u32).to_ne_bytes().to_vec();
+        v.extend_from_slice(&ty.to_ne_bytes());
+        v.extend_from_slice(body);
+        v
+    };
+    assert!(push_atom(&mut seq, &atom(7, &[1, 2, 3])));
+    assert!(push_atom(&mut seq, &atom(9, &[4; 8])));
+    assert!(!push_atom(&mut seq, &atom(9, &[0; 64])), "does not fit: refused, sequence intact");
+    let got: Vec<(u32, Vec<u8>)> = seq.iter().map(|e| (e.event.body.type_, e.data.to_vec())).collect();
+    assert_eq!(got, vec![(7, vec![1, 2, 3]), (9, vec![4; 8])]);
+    assert!(seq.iter().all(|e| e.event.time_in_frames == 0));
+}
+
+/// While a window is attached, a running plugin publishes its control outputs
+/// (LSP: meters); without one the RT side leaves the link alone.
+#[test]
+fn attached_link_carries_meters_and_lsp_announcement_starts_the_stream() {
+    require!(LSP_COMP);
+    let (mut p, params) = host().instantiate(LSP_COMP, RATE).unwrap();
+    let link = params.ui_link();
+    let block = |p: &mut Plugin| {
+        let x: Vec<f32> = (0..BLOCK).map(|i| 0.5 * (i as f32 * 0.05).sin()).collect();
+        let (mut l, mut r) = (vec![0.0; BLOCK], vec![0.0; BLOCK]);
+        p.run([&x, &x], [&mut l, &mut r], BLOCK);
+    };
+    for _ in 0..20 {
+        block(&mut p);
+    }
+    assert!(link.outputs.iter().all(|o| o.load(Ordering::Relaxed) == 0), "detached: nothing published");
+    let mut buf = vec![0u8; crate::UI_RING];
+    assert!(link.to_ui.read(&mut buf).is_none());
+
+    link.attach(true);
+    for _ in 0..20 {
+        block(&mut p);
+    }
+    assert!(
+        link.outputs.iter().any(|o| f32::from_bits(o.load(Ordering::Relaxed)) > 0.01),
+        "meters move with signal"
+    );
+    // What LSP's window sends when it opens (recorded from the real UI): an
+    // atom Object with id `<plugin>/ui_connect`, otype lsp:UINotification.
+    // After it the plugin streams to the window.
+    let f = &host().features;
+    let urid = |s: &std::ffi::CStr| f.urid(s);
+    let connect = std::ffi::CString::new(format!("{LSP_COMP}/ui_connect")).unwrap();
+    let mut msg = 8u32.to_ne_bytes().to_vec(); // body: object header (id, otype)
+    msg.extend_from_slice(&urid(c"http://lv2plug.in/ns/ext/atom#Object").to_ne_bytes());
+    msg.extend_from_slice(&urid(&connect).to_ne_bytes());
+    msg.extend_from_slice(&urid(c"http://lsp-plug.in/types/lv2/types#UINotification").to_ne_bytes());
+    let port = p.atom_in_ports[0];
+    assert!(link.from_ui.write(port, &[&msg]));
+    for _ in 0..40 {
+        block(&mut p);
+    }
+    let mut n = 0;
+    while link.to_ui.read(&mut buf).is_some() {
+        n += 1;
+    }
+    assert!(n > 0, "the plugin answers the announcement with messages for the window");
+    link.attach(false);
+}

@@ -12,10 +12,11 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Arc;
 
 pub mod catalog;
+pub mod ring;
 pub mod ui;
 
 use livi::event::LV2AtomSequence;
@@ -24,8 +25,14 @@ use livi::{EmptyPortConnections, FeaturesBuilder, PortIndex, PortType, World};
 /// Largest block a plugin is ever run with. Callers chunk longer cycles.
 pub const MAX_BLOCK: usize = 8192;
 
-/// Capacity of each atom sequence port buffer (LSP's UI ports; we send nothing).
-const ATOM_CAPACITY: usize = 4096;
+/// Capacity of an atom sequence port buffer when the plugin names no
+/// `rsz:minimumSize` (LSP asks for up to 260 KiB for its graphs).
+const ATOM_CAPACITY: usize = 8192;
+/// Room for messages between a plugin and its window, each direction.
+pub(crate) const UI_RING: usize = 1 << 20;
+/// Largest single message from the window to the plugin.
+const UI_MSG_MAX: usize = 64 * 1024;
+const RSZ_MIN: &str = "http://lv2plug.in/ns/ext/resize-port#minimumSize";
 
 pub const LSP_GATE: &str = "http://lsp-plug.in/plugins/lv2/gate_stereo";
 pub const LSP_COMP: &str = "http://lsp-plug.in/plugins/lv2/compressor_stereo";
@@ -110,7 +117,7 @@ impl Host {
     /// call from the RT thread.
     pub fn instantiate(&self, uri: &str, rate: f64) -> Result<(Plugin, Params), HostError> {
         let plugin = self.world.plugin_by_uri(uri).ok_or_else(|| HostError::NotFound(uri.into()))?;
-        let counts = plugin.port_counts().clone();
+        let counts = *plugin.port_counts();
         if counts.audio_inputs != 2 || counts.audio_outputs != 2 {
             return Err(HostError::NotStereo {
                 uri: uri.into(),
@@ -120,10 +127,31 @@ impl Host {
         }
 
         let ports: Vec<livi::Port> = plugin.ports_with_type(PortType::ControlInput).collect();
+        let outputs: Vec<PortIndex> = plugin.ports_with_type(PortType::ControlOutput).map(|p| p.index).collect();
+        let atom_ins: Vec<PortIndex> = plugin.ports_with_type(PortType::AtomSequenceInput).map(|p| p.index).collect();
+        let atom_outs: Vec<PortIndex> = plugin.ports_with_type(PortType::AtomSequenceOutput).map(|p| p.index).collect();
+        // Buffer size per atom port: what the plugin asks for, at least ours.
+        let rsz = self.world.raw().new_uri(RSZ_MIN);
+        let size_of = |i: PortIndex| {
+            plugin
+                .raw()
+                .port_by_index(i.0)
+                .and_then(|p| p.get(&rsz))
+                .and_then(|n| n.as_int())
+                .map_or(ATOM_CAPACITY, |n| (n.max(0) as usize).max(ATOM_CAPACITY))
+        };
+        let link = Arc::new(UiLink {
+            active: AtomicBool::new(false),
+            to_ui: ring::ByteRing::new(UI_RING),
+            from_ui: ring::ByteRing::new(UI_RING),
+            out_ports: outputs.iter().map(|i| i.0 as u32).collect(),
+            outputs: outputs.iter().map(|_| AtomicU32::new(0)).collect(),
+        });
         let controls = Arc::new(Controls {
             values: ports.iter().map(|p| AtomicU32::new(p.default_value.to_bits())).collect(),
             ports: ports.iter().map(|p| p.index).collect(),
             symbols: ports.iter().enumerate().map(|(i, p)| (p.symbol.clone(), i)).collect(),
+            link: link.clone(),
         });
 
         // SAFETY: rate is finite and positive; LSP plugins accept any common
@@ -137,12 +165,13 @@ impl Host {
             controls: controls.clone(),
             // NaN never compares equal, so the first run pushes every value.
             cache: vec![f32::NAN; ports.len()],
-            atom_in: (0..counts.atom_sequence_inputs)
-                .map(|_| LV2AtomSequence::new(&self.features, ATOM_CAPACITY))
-                .collect(),
-            atom_out: (0..counts.atom_sequence_outputs)
-                .map(|_| LV2AtomSequence::new(&self.features, ATOM_CAPACITY))
-                .collect(),
+            atom_in: atom_ins.iter().map(|&i| LV2AtomSequence::new(&self.features, size_of(i))).collect(),
+            atom_out: atom_outs.iter().map(|&i| LV2AtomSequence::new(&self.features, size_of(i))).collect(),
+            atom_in_ports: atom_ins.iter().map(|i| i.0 as u32).collect(),
+            atom_out_ports: atom_outs.iter().map(|i| i.0 as u32).collect(),
+            outputs,
+            link,
+            scratch: vec![0; UI_MSG_MAX],
         };
         Ok((plugin, Params(controls)))
     }
@@ -173,6 +202,31 @@ struct Controls {
     values: Vec<AtomicU32>,
     ports: Vec<PortIndex>,
     symbols: HashMap<String, usize>,
+    link: Arc<UiLink>,
+}
+
+/// What a plugin instance and its window exchange besides control inputs:
+/// atom messages both ways (LSP: graphs, meters, file loading) and the
+/// control outputs. Only while a window is attached (`active`) does the RT
+/// side fill it.
+pub struct UiLink {
+    active: AtomicBool,
+    /// Plugin → window: `(atom output port index, LV2_Atom with body)`.
+    to_ui: ring::ByteRing,
+    /// Window → plugin: `(atom input port index, LV2_Atom with body)`.
+    from_ui: ring::ByteRing,
+    out_ports: Vec<u32>,
+    /// f32 bits of each control output after the last run.
+    outputs: Vec<AtomicU32>,
+}
+
+impl UiLink {
+    pub(crate) fn attach(&self, on: bool) {
+        if on {
+            self.to_ui.clear();
+        }
+        self.active.store(on, Ordering::Release);
+    }
 }
 
 /// Engine-side handle to a plugin's control inputs.
@@ -195,6 +249,11 @@ impl Params {
     pub fn get(&self, symbol: &str) -> Option<f32> {
         self.0.symbols.get(symbol).map(|&i| f32::from_bits(self.0.values[i].load(Ordering::Relaxed)))
     }
+
+    /// The instance's connection for its window ([`ui::open`]).
+    pub fn ui_link(&self) -> Arc<UiLink> {
+        self.0.link.clone()
+    }
 }
 
 /// An instantiated stereo plugin. `run` is RT-safe.
@@ -205,6 +264,36 @@ pub struct Plugin {
     cache: Vec<f32>,
     atom_in: Vec<LV2AtomSequence>,
     atom_out: Vec<LV2AtomSequence>,
+    atom_in_ports: Vec<u32>,
+    atom_out_ports: Vec<u32>,
+    outputs: Vec<PortIndex>,
+    link: Arc<UiLink>,
+    /// One window message on its way into an atom input (RT: preallocated).
+    scratch: Vec<u8>,
+}
+
+/// Append one event (time 0) carrying `atom` (an LV2_Atom header plus body)
+/// to a sequence; false when it does not fit. RT-safe.
+fn push_atom(seq: &mut LV2AtomSequence, atom: &[u8]) -> bool {
+    if atom.len() < 8 {
+        return false;
+    }
+    let cap = seq.capacity() + 16; // the buffer, header included
+    let base = seq.as_mut_ptr() as *mut u8;
+    // SAFETY: header fields at their LV2 offsets; writes stay below `cap`.
+    unsafe {
+        let size = (base as *const u32).read_unaligned() as usize; // atom.size: body incl. 8-byte seq body header
+        let end = 8 + size;
+        let event = 8 + atom.len(); // time (i64) + atom
+        let padded = (event + 7) & !7;
+        if end + padded > cap {
+            return false;
+        }
+        std::ptr::write_bytes(base.add(end), 0, 8);
+        std::ptr::copy_nonoverlapping(atom.as_ptr(), base.add(end + 8), atom.len());
+        (base as *mut u32).write_unaligned((size + padded) as u32);
+    }
+    true
 }
 
 impl Plugin {
@@ -225,6 +314,15 @@ impl Plugin {
         for a in &mut self.atom_in {
             a.clear();
         }
+        let ui = self.link.active.load(Ordering::Acquire);
+        if ui {
+            // Window → plugin, into the matching atom input.
+            while let Some((port, len)) = self.link.from_ui.read(&mut self.scratch) {
+                if let Some(k) = self.atom_in_ports.iter().position(|p| *p == port) {
+                    push_atom(&mut self.atom_in[k], &self.scratch[..len]);
+                }
+            }
+        }
         for a in &mut self.atom_out {
             a.clear_as_chunk();
         }
@@ -239,6 +337,27 @@ impl Plugin {
         if unsafe { self.instance.run(n, ports) }.is_err() {
             out_l[..n].copy_from_slice(&input[0][..n]);
             out_r[..n].copy_from_slice(&input[1][..n]);
+        }
+        if ui {
+            self.publish_to_ui();
+        }
+    }
+
+    /// Plugin → window: control outputs and every atom the plugin wrote.
+    fn publish_to_ui(&self) {
+        for (k, &i) in self.outputs.iter().enumerate() {
+            if let Some(v) = self.instance.control_output(i) {
+                self.link.outputs[k].store(v.to_bits(), Ordering::Relaxed);
+            }
+        }
+        for (seq, &port) in self.atom_out.iter().zip(&self.atom_out_ports) {
+            for ev in seq.iter() {
+                // The event's atom header sits right before its data.
+                let header = unsafe {
+                    std::slice::from_raw_parts(&ev.event.body as *const _ as *const u8, 8)
+                };
+                self.link.to_ui.write(port, &[header, ev.data]);
+            }
         }
     }
 }
