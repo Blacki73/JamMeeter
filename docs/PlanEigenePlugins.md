@@ -19,8 +19,14 @@ Stand: 2026-12-03. Detailplan zu Phase 4 aus `docs/PlanEngineEinzelnode.md` (dor
 > - Listenlogik: `lm-engine/src/plugins.rs`.
 > - Engine: `engine.rs`, Abschnitt „user plugins“.
 > - Fenster: `gui2/src/components/fxpanel`. Umsortieren über ↑/↓ statt Ziehen.
-> - Offen sind Schritt 5 (Absturzmarke, Laufzeitmessung; der NaN-Probelauf ist schon drin),
->   Mono, Latenz in SYNC und LV2-State.
+> - Schritt 5 umgesetzt: Markierungsdatei `plugins-running` (vor dem ersten Instanziieren
+>   angelegt, beim sauberen Shutdown gelöscht; gui2 beendet auch bei SIGTERM/SIGINT/SIGHUP
+>   sauber), abgesicherter Start (alle aus, ausgeschaltete werden erst beim Einschalten
+>   geladen), Lastmessung pro Slot (`SlotFlags::load_peak`, `LoadWatch`: aus nach ~0,5 s
+>   Dauerüberlast > 50 %), Lastanzeige im FX-Fenster. Grenze: Abschalten wirkt erst ab dem
+>   nächsten 30-Hz-Tick; ein Plugin, das hängt statt langsam zu sein, blockiert den RT-Thread
+>   weiterhin (dafür bräuchte es einen eigenen Prozess).
+> - Offen sind Mono, Latenz in SYNC und LV2-State.
 > - Eigene Plugin-Oberfläche (Nachtrag): X11-UIs in einem eigenen Fenster
 >   (`lm-host/src/ui.rs`), Reglerwerte in beide Richtungen, Atom-Nachrichten und
 >   Ausgabe-Regler über `UiLink` (Grafiken, Pegel). Offen: GTK/Qt-UIs (bräuchten suil),

@@ -259,6 +259,17 @@ fader. Pieces:
   state is not saved yet. A plugin that is not installed stays in the list as `missing`
   and passes audio.
 - `mixer_install_node` (strip added/removed) and a graph rate change rebuild every chain.
+- Safety (step 5): `persist::plugins_marker()` (`plugins-running` in the config dir) is
+  written before the first plugin is instantiated and removed only by a clean `Shutdown`
+  (after the chains are freed). Found at start → every plugin `enabled = false`,
+  `AppState.plugins_safe_mode` (gui2 banner, `DismissPluginsSafeMode`), and slots that are
+  off are not instantiated this session until `SetPluginEnabled` (lazy `build_inserts`).
+  gui2 blocks SIGTERM/SIGINT/SIGHUP in `main` before any thread exists and shuts down
+  from a `sigwait` thread — otherwise every logout would count as a crash.
+  The RT side times each running slot (`SlotFlags::load_peak`/`overruns`, load = run time /
+  audio time); `plugin_tick` feeds `LoadWatch` and switches off a slot after ~0.5 s of
+  steady load > `OVERLOAD` (0.5), and sends `EngineEvent::PluginLoad` ~3×/s while meters
+  are on (load shown per slot in the FX panel).
 - gui2: FX button (click = `SetFxBypass`, right click = `components/fxpanel`).
 - The plugin's own window (`lm-host/src/ui.rs`, X11 LV2 UIs only, `PluginInfo.ui`):
   `OpenPluginUi`/`ClosePluginUi`. Each window runs on its own thread with its own X

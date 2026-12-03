@@ -11,14 +11,24 @@
 //! between its dry input and its output over [`FADE_MS`]. The FX bypass of
 //! the whole chain uses the same fades. A slot whose output turns non-finite
 //! (NaN/Inf) is replaced by its input and flags a fault for the engine.
+//!
+//! Every running slot is timed (`Instant`, i.e. vDSO `clock_gettime`, RT-safe)
+//! against the length of the audio it processed; the engine reads the load
+//! at 30 Hz and switches off a plugin that keeps overrunning
+//! ([`OVERLOAD`]).
 
-use std::sync::atomic::{AtomicBool, AtomicPtr, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicU32, Ordering};
+use std::time::Instant;
 use std::sync::Arc;
 
 use super::dsp::MAX_BLOCK;
 
 /// Crossfade when a plugin is switched on or off.
 pub const FADE_MS: f32 = 10.0;
+
+/// Share of the audio's duration one plugin may take (one run over a block
+/// of n samples may last at most this × n / rate).
+pub const OVERLOAD: f32 = 0.5;
 
 /// One stereo processor in a chain. RT-safe `run`: no allocation, no locks.
 pub trait Insert {
@@ -38,6 +48,28 @@ impl Insert for lm_host::Plugin {
 pub struct SlotFlags {
     pub enabled: AtomicBool,
     pub fault: AtomicBool,
+    /// Highest load (f32 bits: run time / audio time) since the engine last
+    /// took it. Non-negative floats order like their bits, so `fetch_max`.
+    pub load_peak: AtomicU32,
+    /// Runs above [`OVERLOAD`] since the engine last took them.
+    pub overruns: AtomicU32,
+}
+
+impl SlotFlags {
+    /// Engine: take (and reset) the peak load and the overrun count.
+    pub fn take_load(&self) -> (f32, u32) {
+        (
+            f32::from_bits(self.load_peak.swap(0, Ordering::Relaxed)),
+            self.overruns.swap(0, Ordering::Relaxed),
+        )
+    }
+
+    fn record(&self, load: f32) {
+        self.load_peak.fetch_max(load.max(0.0).to_bits(), Ordering::Relaxed);
+        if load > OVERLOAD {
+            self.overruns.fetch_add(1, Ordering::Relaxed);
+        }
+    }
 }
 
 struct Slot {
@@ -104,7 +136,11 @@ impl InsertChain {
             dl[..n].copy_from_slice(&l[..n]);
             dr[..n].copy_from_slice(&r[..n]);
             let [wl, wr] = &mut self.wet;
+            let t0 = Instant::now();
             slot.insert.run([&dl[..n], &dr[..n]], [&mut wl[..n], &mut wr[..n]], n);
+            if n > 0 {
+                slot.flags.record(t0.elapsed().as_secs_f32() * self.rate as f32 / n as f32);
+            }
 
             if !wl[..n].iter().chain(&wr[..n]).all(|x| x.is_finite()) {
                 // Keep the dry signal, switch the slot off, tell the engine.
@@ -127,6 +163,39 @@ impl InsertChain {
             }
             slot.mix = m;
         }
+    }
+}
+
+/// Engine side of the load measurement for one slot, fed every 30 Hz tick
+/// with [`SlotFlags::take_load`].
+#[derive(Debug, Default, Clone, Copy)]
+pub struct LoadWatch {
+    /// Highest load since the last report.
+    pub peak: f32,
+    /// +1 per tick with an overrun, −1 per tick without.
+    strikes: u32,
+}
+
+impl LoadWatch {
+    /// Ticks with overruns (net) before a plugin is switched off: ~0.5 s of a
+    /// plugin that keeps overrunning. Single spikes (page faults, the first
+    /// run, preemption) never get there.
+    pub const STRIKES: u32 = 15;
+
+    /// Returns true when the plugin must be switched off.
+    pub fn tick(&mut self, (peak, overruns): (f32, u32)) -> bool {
+        self.peak = self.peak.max(peak);
+        self.strikes = if overruns > 0 { self.strikes + 1 } else { self.strikes.saturating_sub(1) };
+        if self.strikes >= Self::STRIKES {
+            self.strikes = 0;
+            return true;
+        }
+        false
+    }
+
+    /// The peak since the last call (for the GUI), reset.
+    pub fn take_peak(&mut self) -> f32 {
+        std::mem::take(&mut self.peak)
     }
 }
 
@@ -236,6 +305,57 @@ pub(crate) mod tests {
         let mut r = vec![v; n];
         c.process(&mut l, &mut r, bypass);
         l
+    }
+
+    /// Test insert that takes `ms` per run (a plugin too slow for real time).
+    struct Slow(f32);
+
+    impl Insert for Slow {
+        fn run(&mut self, input: [&[f32]; 2], output: [&mut [f32]; 2], n: usize) {
+            std::thread::sleep(std::time::Duration::from_secs_f32(self.0 / 1000.0));
+            let [ol, or] = output;
+            ol[..n].copy_from_slice(&input[0][..n]);
+            or[..n].copy_from_slice(&input[1][..n]);
+        }
+    }
+
+    #[test]
+    fn each_slot_reports_its_load_and_overruns() {
+        // 480 samples at 48 kHz = 10 ms of audio; 8 ms per run = load ~0.8.
+        let (fast, slow, off) = (flags(true), flags(true), flags(false));
+        let mut c = InsertChain::new(
+            48_000,
+            vec![
+                (Box::new(Gain(1.0)) as Box<dyn Insert>, fast.clone()),
+                (Box::new(Slow(8.0)) as Box<dyn Insert>, slow.clone()),
+                (Box::new(Slow(8.0)) as Box<dyn Insert>, off.clone()),
+            ],
+        );
+        for _ in 0..3 {
+            run(&mut c, 0.5, 480, false);
+        }
+        let (peak, over) = slow.take_load();
+        assert!(peak > OVERLOAD && peak < 5.0, "slow plugin load {peak}");
+        assert_eq!(over, 3);
+        let (peak, over) = fast.take_load();
+        assert!(peak < 0.1 && over == 0, "gain is cheap: {peak}");
+        assert_eq!(off.take_load(), (0.0, 0), "a slot that is off does not run");
+        assert_eq!(slow.take_load(), (0.0, 0), "taking resets");
+    }
+
+    #[test]
+    fn only_a_plugin_that_keeps_overrunning_is_switched_off() {
+        let mut w = LoadWatch::default();
+        // Spikes every other tick never add up.
+        for i in 0..300 {
+            assert!(!w.tick((0.9, (i % 2 == 0) as u32)), "tick {i}");
+        }
+        assert!((w.take_peak() - 0.9).abs() < 1e-6);
+        assert_eq!(w.take_peak(), 0.0);
+        // Overrunning in every tick: off after STRIKES ticks (~0.5 s).
+        let mut w = LoadWatch::default();
+        let n = (1..100).find(|_| w.tick((0.8, 2))).unwrap();
+        assert_eq!(n, LoadWatch::STRIKES);
     }
 
     #[test]

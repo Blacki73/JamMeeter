@@ -74,6 +74,8 @@ pub enum Message {
     WindowEvent(iced::window::Event),
     /// Druck auf eine Kante/Ecke des Resize-Rahmens (BUG-008).
     ResizeWindow(iced::window::Direction),
+    /// Hinweis „abgesicherter Start“ gelesen.
+    DismissSafeMode,
 }
 
 pub struct App {
@@ -126,6 +128,10 @@ pub struct App {
 
     /// Engine erlaubt Kanäle hinzuzufügen/zu entfernen (sobald ihr Zustand da ist).
     pub can_edit_strips: bool,
+    /// Abgesicherter Start: eigene Plugins nach unsauberem Ende ausgeschaltet.
+    pub plugins_safe_mode: bool,
+    /// Last je laufendem Plugin (Strip, Slot) → Anteil der Audiodauer.
+    pub plugin_load: HashMap<(u32, u32), f32>,
     /// Installierte LV2-Plugins (leer, bis der Scan der Engine fertig ist).
     pub plugin_catalog: Vec<lm_protocol::PluginInfo>,
     /// Letzte Plugin-Fehlermeldung der Engine (im FX-Fenster angezeigt).
@@ -394,6 +400,8 @@ impl App {
             window_target: STARTUP_WINDOW.get().copied(),
             window_size: None,
             can_edit_strips: false,
+            plugins_safe_mode: false,
+            plugin_load: HashMap::new(),
             plugin_catalog: Vec::new(),
             plugin_error: None,
             fx_selected: None,
@@ -640,6 +648,11 @@ impl App {
                 load_audio_env()
             }
 
+            Message::DismissSafeMode => {
+                self.plugins_safe_mode = false;
+                engine::send(EngineCommand::DismissPluginsSafeMode);
+                Task::none()
+            }
             Message::Escape => {
                 if self.app_drag.take().is_some() {
                     self.drop_hover = None;
@@ -667,6 +680,7 @@ impl App {
                         self.top_bar.profile_name = state.profile_name;
                         self.top_bar.take_default_output = state.take_default_output;
                         self.can_edit_strips = state.can_edit_strips;
+                        self.plugins_safe_mode = state.plugins_safe_mode;
                         // Entfernte Plugins/Kanäle: ihre Fenster schließt die Engine.
                         let strips = &self.strips;
                         self.fx_ui_open.retain(|(st, sl)| {
@@ -736,6 +750,10 @@ impl App {
                             }
                             h.push_back(dynpanel::DynLevels { input: frame.input_db, gate: frame.gate_db, output: frame.output_db });
                         }
+                        Task::none()
+                    }
+                    EngineEvent::PluginLoad(loads) => {
+                        self.plugin_load = loads.into_iter().map(|l| ((l.strip, l.slot), l.load)).collect();
                         Task::none()
                     }
                     EngineEvent::PluginCatalog(catalog) => {
@@ -921,6 +939,12 @@ impl App {
                                 .filter(|(s, _)| *s == strip.id)
                                 .map(|(_, slot)| *slot)
                                 .collect(),
+                            load: self
+                                .plugin_load
+                                .iter()
+                                .filter(|((s, _), _)| *s == strip.id)
+                                .map(|((_, slot), l)| (*slot, *l))
+                                .collect(),
                         })
                         .map(Message::FxPanel),
                     )
@@ -952,7 +976,9 @@ impl App {
 
 
         let window: Element<'_, Message> = container(
-            column![top_bar, main]
+            column![top_bar]
+                .push(self.plugins_safe_mode.then(|| fxpanel::safe_mode_banner(Message::DismissSafeMode)))
+                .push(main)
                 .width(Length::Fill)
                 .height(Length::Fill),
         )

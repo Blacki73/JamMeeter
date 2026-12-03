@@ -27,7 +27,7 @@ use pipewire::types::ObjectType;
 use crate::links::{Endpoint, LinkManager};
 use crate::mixer::dsp::{self, MixControls};
 use crate::mixer::fx;
-use crate::mixer::inserts::{Insert, InsertChain, SlotFlags};
+use crate::mixer::inserts::{Insert, InsertChain, LoadWatch, SlotFlags};
 use crate::mixer::node::{
     bus_port_prefix, parse_latency_pod, strip_port_prefix, virtual_device, DeviceClass, LatencyInfo, MixerNode, ENGINE_NODE,
 };
@@ -111,6 +111,13 @@ struct Engine {
     inserts_rate: u32,
     /// Open plugin windows, by (strip, slot). Dropping one closes it.
     uis: HashMap<(StripId, u32), lm_host::ui::UiHandle>,
+    /// Safe start (unclean shutdown while plugins ran): plugins that are off
+    /// are not instantiated this session until switched on.
+    safe_start: bool,
+    /// Whether this run created `persist::plugins_marker()`.
+    marker_set: bool,
+    /// 30 Hz ticks since the last `PluginLoad` event.
+    load_ticks: u32,
 }
 
 /// One instantiated user plugin, engine side.
@@ -118,7 +125,11 @@ struct LiveSlot {
     slot_id: u32,
     params: lm_host::Params,
     flags: Arc<SlotFlags>,
+    load: LoadWatch,
 }
+
+/// `PluginLoad` is sent every this many 30 Hz ticks (~3 per second).
+const LOAD_REPORT_TICKS: u32 = 10;
 
 /// A stream on its way to the strip its application was last moved to.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -360,6 +371,7 @@ impl Engine {
             self.app.take_default_output = p.take_default_output;
             self.app.profile_name = profile_name;
             self.app_strips = p.app_strips;
+            self.check_plugins_marker();
             // Applications already playing: back to their strips.
             let streams: Vec<u32> = self.model.nodes.keys().copied().collect();
             for id in streams {
@@ -1201,11 +1213,21 @@ impl Engine {
                 let Some(s) = self.app.strips.iter_mut().find(|s| s.id == strip) else { return };
                 let Some(p) = crate::plugins::find_mut(&mut s.plugins, slot) else { return };
                 p.enabled = enabled;
+                let missing = p.missing;
                 if let Some(live) = self.live_slot(strip, slot) {
                     live.flags.fault.store(false, std::sync::atomic::Ordering::Relaxed);
                     live.flags.enabled.store(enabled, std::sync::atomic::Ordering::Relaxed);
+                } else if enabled && !missing {
+                    // Not instantiated (safe start): build the chain with it.
+                    self.build_inserts(strip);
                 }
                 self.send_state();
+            }
+            EngineCommand::DismissPluginsSafeMode => {
+                if self.app.plugins_safe_mode {
+                    self.app.plugins_safe_mode = false;
+                    self.send_state();
+                }
             }
             EngineCommand::SetPluginParam { strip, slot, symbol, value } => {
                 let Some(s) = self.app.strips.iter_mut().find(|s| s.id == strip) else { return };
@@ -1328,6 +1350,28 @@ impl Engine {
         if rt > 0 { rt } else { 48_000 }
     }
 
+    /// At start, after the profile is loaded: a marker left behind means the
+    /// last run ended uncleanly while plugins were loaded. Switch them all
+    /// off (saved so), load them only when switched on, tell the GUI.
+    fn check_plugins_marker(&mut self) {
+        let marker = crate::persist::plugins_marker();
+        if !marker.exists() {
+            return;
+        }
+        crate::persist::set_plugins_marker(false);
+        let mut any = false;
+        for p in self.app.strips.iter_mut().flat_map(|s| s.plugins.iter_mut()) {
+            any |= p.enabled;
+            p.enabled = false;
+        }
+        if any {
+            tracing::warn!("{} left over: last run ended uncleanly, user plugins switched off", marker.display());
+            self.safe_start = true;
+            self.app.plugins_safe_mode = true;
+            self.dirty = true;
+        }
+    }
+
     fn live_slot(&self, strip: StripId, slot: u32) -> Option<&LiveSlot> {
         self.live_inserts.get(&strip)?.iter().find(|l| l.slot_id == slot)
     }
@@ -1446,11 +1490,20 @@ impl Engine {
             return false; // nothing there, nothing to clear
         }
         let rate = self.graph_rate();
+        let skip_off = self.safe_start;
+        // Before the first plugin code runs (instantiate can crash, too).
+        if !self.marker_set && self.app.strips[idx].plugins.iter().any(|p| p.enabled || !skip_off) {
+            crate::persist::set_plugins_marker(true);
+            self.marker_set = true;
+        }
         let mut parts: Vec<(Box<dyn Insert>, Arc<SlotFlags>)> = Vec::new();
         let mut live = Vec::new();
         let mut errors = Vec::new();
         let mut changed = false;
         for slot in self.app.strips[idx].plugins.iter_mut() {
+            if skip_off && !slot.enabled {
+                continue; // safe start: loaded when switched on
+            }
             let missing = match host.instantiate(&slot.uri, rate as f64) {
                 Ok((mut plugin, params)) => {
                     for (k, v) in &slot.params {
@@ -1463,7 +1516,7 @@ impl Engine {
                         let flags = Arc::new(SlotFlags::default());
                         flags.enabled.store(slot.enabled, std::sync::atomic::Ordering::Relaxed);
                         parts.push((Box::new(plugin), flags.clone()));
-                        live.push(LiveSlot { slot_id: slot.slot_id, params, flags });
+                        live.push(LiveSlot { slot_id: slot.slot_id, params, flags, load: LoadWatch::default() });
                         false
                     } else {
                         errors.push((slot.slot_id, format!("{} liefert ungültige Werte und bleibt aus.", slot.name)));
@@ -1537,11 +1590,28 @@ impl Engine {
             }
         }
         let mut faulted = Vec::new();
-        for (strip, slots) in &self.live_inserts {
-            for l in slots {
+        let mut overloaded = Vec::new();
+        self.load_ticks += 1;
+        let report = self.load_ticks >= LOAD_REPORT_TICKS;
+        let mut loads = Vec::new();
+        for (strip, slots) in &mut self.live_inserts {
+            for l in slots.iter_mut() {
                 if l.flags.fault.swap(false, std::sync::atomic::Ordering::Relaxed) {
                     faulted.push((*strip, l.slot_id));
                 }
+                let sample = l.flags.take_load();
+                if l.load.tick(sample) && l.flags.enabled.swap(false, std::sync::atomic::Ordering::Relaxed) {
+                    overloaded.push((*strip, l.slot_id, l.load.peak));
+                }
+                if report {
+                    loads.push(lm_protocol::PluginLoad { strip: *strip, slot: l.slot_id, load: l.load.take_peak() });
+                }
+            }
+        }
+        if report {
+            self.load_ticks = 0;
+            if self.meters_on && !loads.is_empty() {
+                let _ = self.evt_tx.send(EngineEvent::PluginLoad(loads));
             }
         }
         for (strip, slot) in &faulted {
@@ -1551,7 +1621,18 @@ impl Engine {
             let msg = format!("{} hat ungültige Werte geliefert und wurde ausgeschaltet.", p.name);
             self.plugin_error(*strip, Some(*slot), msg);
         }
-        if !faulted.is_empty() {
+        for (strip, slot, peak) in &overloaded {
+            let Some(s) = self.app.strips.iter_mut().find(|s| s.id == *strip) else { continue };
+            let Some(p) = crate::plugins::find_mut(&mut s.plugins, *slot) else { continue };
+            p.enabled = false;
+            let msg = format!(
+                "{} braucht zu viel Rechenzeit (bis {:.0} % der Audiodauer) und wurde ausgeschaltet.",
+                p.name,
+                peak * 100.0
+            );
+            self.plugin_error(*strip, Some(*slot), msg);
+        }
+        if !faulted.is_empty() || !overloaded.is_empty() {
             self.send_state();
         }
         let rate = self.graph_rate();
@@ -1658,6 +1739,9 @@ fn run(
         insert_queue: HashMap::new(),
         inserts_rate: 0,
         uis: HashMap::new(),
+        safe_start: false,
+        marker_set: false,
+        load_ticks: 0,
     }));
     tracing::info!("single-node engine ({ENGINE_NODE})");
     {
@@ -1839,9 +1923,17 @@ fn run(
             if matches!(cmd, EngineCommand::Shutdown) {
                 let mut e = engine.borrow_mut();
                 e.save_now();
+                e.uis.clear();
                 // Tear the graph down while the core is still connected, so
                 // no lm.* node outlives us even briefly.
                 e.mixer = None;
+                // Plugins are freed (also the chains a mailbox still held):
+                // from here on a crash is not theirs.
+                e.live_inserts.clear();
+                e.insert_queue.clear();
+                if e.marker_set {
+                    crate::persist::set_plugins_marker(false);
+                }
                 drop(e);
                 ml.quit();
                 return;

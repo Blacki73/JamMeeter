@@ -1932,3 +1932,58 @@ Nicht geprüft:
 - andere Hersteller;
 - Wayland/XWayland beim Nutzer;
 - Last durch das Weiterreichen bei vielen offenen Fenstern.
+
+---
+
+Datum: 2026-12-03 – Phase D, Schritt 5: Absicherung gegen fehlerhafte Plugins
+Auftrag Nutzer: „mach mit Schritt 5 Absturzschutz weiter“ (docs/PlanEigenePlugins.md).
+Ursache / Ausgangslage:
+- Ein abstürzendes LV2-Plugin (C/C++ im selben Prozess) reißt LinuxMeeter mit; beim nächsten
+  Start würde es sofort wieder geladen.
+- Ein zu langsames Plugin lässt den Ton auf allen Kanälen aussetzen.
+- Vorhanden war nur der NaN-Probelauf beim Einfügen und die NaN-Prüfung im RT-Callback.
+Lösung:
+- Markierungsdatei (lm-engine/src/persist.rs: plugins_marker, set_plugins_marker):
+  - angelegt in build_inserts vor dem ersten Instanziieren (auch das kann abstürzen);
+  - gelöscht beim sauberen Shutdown, nachdem Fenster und Ketten freigegeben sind.
+- Abgesicherter Start (engine.rs: check_plugins_marker nach dem Laden des Profils):
+  - alle eigenen Plugins enabled = false (so auch gespeichert, Reglerwerte bleiben);
+  - AppState.plugins_safe_mode (neu, serde default) → Hinweisleiste in gui2 unter der
+    Titelleiste, OK sendet EngineCommand::DismissPluginsSafeMode (neu);
+  - ausgeschaltete Plugins werden in dieser Sitzung nicht instanziiert; SetPluginEnabled
+    baut die Kette des Kanals dann mit dem Plugin neu.
+- Lastmessung (mixer/inserts.rs):
+  - pro laufendem Slot Instant::now() um Plugin::run (vDSO, RT-tauglich);
+    Last = Laufzeit / Audiodauer; Spitze und Zahl der Überschreitungen (> 50 %) als Atomics.
+  - LoadWatch (Engine, 30 Hz): +1 je Tick mit Überschreitung, −1 ohne; bei 15 (~0,5 s)
+    wird das Plugin ausgeschaltet und PluginError gemeldet.
+  - EngineEvent::PluginLoad (neu) ~3×/s, nur bei eingeschalteten Metern; das FX-Fenster
+    zeigt die Last pro Slot („0,4 %“, über 50 % rot).
+- gui2/src/main.rs: SIGTERM, SIGINT, SIGHUP werden vor allen Threads blockiert und von einem
+  eigenen Thread per sigwait abgeholt → Engine-Shutdown wie beim Schließen.
+  Ohne das hätte jedes Abmelden die Markierung liegen lassen (bestätigt: mein Testskript
+  beendet mit kill, und genau dort wurde vorher nie sauber beendet).
+- Protokoll und src/lib/types.ts: pluginsSafeMode, PluginLoad.
+- Doku: CLAUDE.md, Manual/Kanalbedienung.md, docs/PlanEigenePlugins.md.
+Betroffene Komponenten: crates/lm-protocol/src/lib.rs, src/lib/types.ts,
+crates/lm-engine/src/{engine.rs, persist.rs, mixer/inserts.rs}, crates/lm-engine/tests/audio.rs,
+crates/gui2/{Cargo.toml (libc), src/main.rs, src/app.rs, src/components/fxpanel/mod.rs}.
+Tests:
+- Unit: Last und Überschreitungen je Slot (absichtlich langsames Test-Insert, ein
+  ausgeschalteter Slot läuft nicht); LoadWatch schaltet nur bei Dauerüberlast ab, nicht bei
+  Spitzen in jedem zweiten Tick; Lastanzeige-Text.
+- make test-audio 20/20, neu mixer_unclean_end_starts_with_plugins_off:
+  - Markierung existiert bei geladenem Plugin, sauberer Neustart ändert nichts;
+  - Markierung nach dem Ende weg; nachgestellter Absturz (Datei angelegt) → Hinweis im
+    State, Plugin aus, nicht geladen (Pegel −6,02 dB), Werte erhalten;
+  - Einschalten lädt es (+6 dB), Hinweis lässt sich wegklicken.
+- Unter Xvfb: Hinweisleiste, OK blendet sie aus; Einschalten im abgesicherten Start lädt
+  das Plugin (Last 0,4 % beim LSP Compressor), das andere bleibt aus; nach kill (SIGTERM)
+  ist die Markierung weg, Log „Signal 15: beende LinuxMeeter“.
+Nicht geprüft:
+- Abschalten wegen Überlast mit einem echten, zu langsamen Plugin (nur Unit-Tests der
+  Bausteine; die Verdrahtung in plugin_tick ist ungeprüft);
+- echter Absturz eines Plugins (nachgestellt über die Markierungsdatei);
+- Ein hängendes Plugin (Endlosschleife) wird nicht abgefangen; das ginge nur mit einem
+  eigenen Prozess.
+- make graph: Strg+C beendet ohne Shutdown, die Markierung bleibt dort liegen.

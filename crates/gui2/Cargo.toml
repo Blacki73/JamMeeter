@@ -13,6 +13,7 @@ lm-protocol = { path = "../lm-protocol" }
 lm-dsp = { path = "../lm-dsp" }
 lm-engine = { path = "../lm-engine" }
 pipewire = "0.10"
+libc = "0.2"
 tokio = { version = "1", features = ["sync"] }
 tokio-stream = { version = "0.1", features = ["sync"] }
 serde = { workspace = true }

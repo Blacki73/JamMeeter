@@ -318,6 +318,11 @@ pub struct AppState {
     /// kept so the GUI contract does not change.
     #[serde(default)]
     pub can_edit_strips: bool,
+    /// LinuxMeeter did not shut down cleanly while user plugins ran: they
+    /// were all switched off (and are loaded only when switched on again).
+    /// Shown until [`EngineCommand::DismissPluginsSafeMode`].
+    #[serde(default)]
+    pub plugins_safe_mode: bool,
 }
 
 // ---- user plugins (LV2) -----------------------------------------------------
@@ -469,6 +474,8 @@ pub enum EngineCommand {
     SetFxBypass { strip: StripId, bypass: bool },
     /// Show / close the plugin's own window (`PluginInfo::ui`).
     OpenPluginUi { strip: StripId, slot: u32 },
+    /// The user read the safe-mode notice (`AppState::plugins_safe_mode`).
+    DismissPluginsSafeMode,
     ClosePluginUi { strip: StripId, slot: u32 },
     Shutdown,
 }
@@ -494,6 +501,18 @@ pub enum EngineEvent {
     PluginParam { strip: StripId, slot: u32, symbol: String, value: f32 },
     /// The plugin's own window opened / closed (by the user or the engine).
     PluginUi { strip: StripId, slot: u32, open: bool },
+    /// Processing load of every running user plugin, ~3 times a second.
+    PluginLoad(Vec<PluginLoad>),
+}
+
+/// How much of the audio's duration a user plugin took to process it, at
+/// most, over the last ~0.3 s (1.0 = as long as the audio itself lasts).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginLoad {
+    pub strip: StripId,
+    pub slot: u32,
+    pub load: f32,
 }
 
 /// Peak level (dBFS, louder channel, over one ~33 ms meter tick) of a strip
@@ -615,6 +634,7 @@ mod tests {
             profile_name: "Default".into(),
             take_default_output: true,
             can_edit_strips: false,
+            plugins_safe_mode: false,
         })
         .expect("serialize");
 

@@ -336,7 +336,7 @@ impl MixerRig {
                     EngineEvent::Dynamics(f) => self.dynamics.push(f),
                     EngineEvent::PluginCatalog(c) => self.catalog = Some(c),
                     EngineEvent::PluginError { message, .. } => self.plugin_errors.push(message),
-                    EngineEvent::PluginParam { .. } | EngineEvent::PluginUi { .. } => {}
+                    EngineEvent::PluginParam { .. } | EngineEvent::PluginUi { .. } | EngineEvent::PluginLoad(_) => {}
                 }
             }
         }
@@ -902,6 +902,75 @@ fn mixer_user_plugin_takes_effect_and_switches() {
     assert!(m.strip_plugins(SYSTEM).is_empty());
     assert!(m.plugin_errors.is_empty(), "{:?}", m.plugin_errors);
     m.stop();
+}
+
+impl MixerRig {
+    /// Start a new engine on the same profile directory (the previous one is
+    /// shut down first), as a restart of the app would.
+    fn restart(&mut self) {
+        self.stop();
+        for _ in 0..40 {
+            if engine_nodes(&self.rig).is_empty() {
+                break;
+            }
+            self.rig.settle(50);
+        }
+        self.engine = spawn();
+        self.stopped = false;
+        self.state = None;
+        self.catalog = None;
+        self.pump(800);
+        assert!(self.state.is_some(), "restarted engine reported no state");
+    }
+}
+
+fn plugins_marker() -> std::path::PathBuf {
+    std::path::Path::new(&std::env::var("XDG_CONFIG_HOME").expect("set by the harness"))
+        .join("linuxmeeter/plugins-running")
+}
+
+/// Safe start (docs/PlanEigenePlugins.md, step 5): the marker exists while
+/// plugins are loaded and is gone after a clean shutdown. Left behind (as
+/// after a crash), the next start switches every plugin off, does not load
+/// it, says so in the state, and loads it again once it is switched on.
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn mixer_unclean_end_starts_with_plugins_off() {
+    let mut m = MixerRig::new();
+    m.wait_catalog();
+    m.play_into_system();
+    let slot = m.add_eq_plus_6(SYSTEM);
+    m.wait_level("LSP EQ +6 dB", |m| m.strip_level(SYSTEM, 400)[0], |l| l > -1.0);
+    assert!(plugins_marker().exists(), "marker while plugins are loaded");
+
+    // Clean restart: nothing changes.
+    m.restart();
+    assert!(!m.state.as_ref().unwrap().plugins_safe_mode);
+    m.wait_catalog();
+    m.wait_level("plugin back on after a clean restart", |m| m.strip_level(SYSTEM, 400)[0], |l| l > -1.0);
+
+    // Crash: the marker survives the end of the process.
+    m.stop();
+    assert!(!plugins_marker().exists(), "a clean shutdown removes the marker");
+    std::fs::write(plugins_marker(), "1\n").unwrap();
+    m.restart();
+    let st = m.state.clone().unwrap();
+    assert!(st.plugins_safe_mode, "safe mode reported");
+    let p = &m.strip_plugins(SYSTEM)[0];
+    assert!(!p.enabled && !p.missing && p.params.len() == 4, "switched off, settings kept: {p:?}");
+    m.wait_catalog();
+    m.wait_level("plugin off after the crash", |m| m.strip_level(SYSTEM, 400)[0], |l| (l - -6.02).abs() < 0.3);
+    assert!(!plugins_marker().exists(), "no plugin loaded, no marker");
+
+    m.send(EngineCommand::SetPluginEnabled { strip: SYSTEM, slot, enabled: true });
+    m.wait_level("switched on: loaded now", |m| m.strip_level(SYSTEM, 400)[0], |l| l > -1.0);
+    assert!(plugins_marker().exists());
+    m.send(EngineCommand::DismissPluginsSafeMode);
+    m.pump(200);
+    assert!(!m.state.as_ref().unwrap().plugins_safe_mode);
+    assert!(m.plugin_errors.is_empty(), "{:?}", m.plugin_errors);
+    m.stop();
+    assert!(!plugins_marker().exists());
 }
 
 /// Inserting and removing plugins on one strip must not disturb another:

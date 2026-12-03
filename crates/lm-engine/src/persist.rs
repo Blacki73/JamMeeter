@@ -43,6 +43,29 @@ pub fn config_dir() -> PathBuf {
         .join("linuxmeeter")
 }
 
+/// Exists while user plugins are loaded (docs/PlanEigenePlugins.md, step 5).
+/// Still there at start = the last run ended without a clean shutdown, maybe
+/// because of a plugin: the engine then starts with all of them switched off.
+pub fn plugins_marker() -> PathBuf {
+    config_dir().join("plugins-running")
+}
+
+/// Create (`on`) or remove the marker. Errors are logged, never fatal.
+pub fn set_plugins_marker(on: bool) {
+    let path = plugins_marker();
+    let res = if on {
+        fs::create_dir_all(config_dir()).and_then(|_| fs::write(&path, format!("{}\n", std::process::id())))
+    } else {
+        match fs::remove_file(&path) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            r => r,
+        }
+    };
+    if let Err(e) = res {
+        tracing::warn!("{}: {e}", path.display());
+    }
+}
+
 pub fn load_config() -> Config {
     let path = config_dir().join("config.toml");
     fs::read_to_string(&path)

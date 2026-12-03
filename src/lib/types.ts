@@ -132,6 +132,15 @@ export interface AppState {
   takeDefaultOutput: boolean;
   /** Whether strips can be added/removed (single-node engine only). */
   canEditStrips?: boolean;
+  /** Unclean shutdown with user plugins: all switched off until re-enabled. */
+  pluginsSafeMode?: boolean;
+}
+
+/** Processing load of one running user plugin (1.0 = as long as the audio lasts). */
+export interface PluginLoad {
+  strip: number;
+  slot: number;
+  load: number;
 }
 
 /** One batched meter update, ~30/s. Channel layout: [peakL, peakR, rmsL, rmsR] in dBFS. */

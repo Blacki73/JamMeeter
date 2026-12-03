@@ -76,7 +76,38 @@ fn startup_window_size() -> iced::Size {
     target
 }
 
+/// SIGTERM (Abmelden, `kill`), SIGINT (Strg+C) und SIGHUP beenden wie das
+/// Schließen des Fensters: Engine-Shutdown (Profil speichern, `lm.*`-Nodes
+/// abbauen, Markierungsdatei der Plugins löschen). Ohne das gälte jedes
+/// Abmelden als Absturz und der nächste Start schaltete die Plugins aus.
+///
+/// Muss vor jedem anderen Thread laufen: Die Signale werden blockiert (das
+/// erben alle späteren Threads) und nur von einem eigenen Thread per
+/// `sigwait` abgeholt. Kindprozesse bekommen von std eine leere Maske.
+fn handle_signals() {
+    // SAFETY: plain libc calls on a local, initialised sigset.
+    let set = unsafe {
+        let mut set: libc::sigset_t = std::mem::zeroed();
+        libc::sigemptyset(&mut set);
+        for s in [libc::SIGTERM, libc::SIGINT, libc::SIGHUP] {
+            libc::sigaddset(&mut set, s);
+        }
+        libc::pthread_sigmask(libc::SIG_BLOCK, &set, std::ptr::null_mut());
+        set
+    };
+    let _ = std::thread::Builder::new().name("signals".into()).spawn(move || {
+        let mut sig = 0;
+        // SAFETY: `set` lives in this closure.
+        if unsafe { libc::sigwait(&set, &mut sig) } == 0 {
+            tracing::info!("Signal {sig}: beende LinuxMeeter");
+            engine::shutdown();
+            std::process::exit(0);
+        }
+    });
+}
+
 fn main() -> iced::Result {
+    handle_signals();
     init_logging();
 
     // Gespeicherte PipeWire-Overrides (Audio-Settings-Dialog) vor dem Engine-Start setzen.

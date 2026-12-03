@@ -393,6 +393,18 @@ deinstalliert), steht es grau mit „(fehlt)“ in der Kette und lässt den Ton 
 Liefert ein Plugin ungültige Werte, schaltet LinuxMeeter es aus und zeigt oben im Fenster einen
 Hinweis.
 
+**Schutz vor fehlerhaften Plugins:**
+
+- Neben jedem eingeschalteten Plugin steht seine **Last**: wie viel Rechenzeit es im Verhältnis
+  zur Dauer des Tons braucht (LSP-Effekte meist unter 1 %). Über 50 % wird die Zahl rot.
+- Braucht ein Plugin etwa eine halbe Sekunde lang ständig mehr als die Hälfte der Zeit, schaltet
+  LinuxMeeter es aus, bevor der Ton auf allen Kanälen aussetzt, und meldet das im FX-Fenster.
+- Stürzt LinuxMeeter ab, während eigene Plugins geladen sind, startet es beim nächsten Mal mit
+  **allen eigenen Plugins ausgeschaltet** und zeigt oben einen roten Hinweis. Die Plugins
+  werden dann erst geladen, wenn man sie im FX-Fenster einzeln wieder einschaltet. So lässt sich
+  herausfinden, welches den Absturz verursacht. **OK** blendet den Hinweis aus.
+- Normales Beenden (Fenster schließen, Abmelden, Strg+C im Terminal) zählt nicht als Absturz.
+
 Noch nicht möglich: Mono-Plugins, das Speichern des
 internen Plugin-Zustands über die Regler hinaus (z. B. geladene Impulsantworten) und das
 Ausgleichen der Plugin-Latenz bei SYNC.

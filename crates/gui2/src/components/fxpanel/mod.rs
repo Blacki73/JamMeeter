@@ -68,6 +68,46 @@ pub struct FxView<'a> {
     pub error: Option<&'a str>,
     /// Slots, deren eigenes Fenster offen ist.
     pub ui_open: Vec<u32>,
+    /// Last je laufendem Slot (Anteil der Audiodauer, 1.0 = 100 %).
+    pub load: Vec<(u32, f32)>,
+}
+
+/// Ab dieser Last wird die Anzeige rot (die Engine schaltet ein Plugin aus,
+/// das dauerhaft über 50 % liegt).
+const LOAD_WARN: f32 = 0.5;
+
+/// Lastanzeige eines Slots: unter 10 % mit einer Nachkommastelle („0,4 %“),
+/// darüber ganze Prozent, über 100 % „>100 %“.
+pub fn load_label(load: f32) -> String {
+    let pct = load * 100.0;
+    if load > 1.0 {
+        ">100 %".into()
+    } else if pct < 9.95 {
+        format!("{pct:.1} %").replace('.', ",")
+    } else {
+        format!("{pct:.0} %")
+    }
+}
+
+/// Hinweis im Hauptfenster nach einem unsauberen Ende mit geladenen Plugins.
+pub fn safe_mode_banner<'a, M: Clone + 'a>(ok: M) -> Element<'a, M> {
+    container(
+        row![
+            text(
+                "LinuxMeeter wurde unerwartet beendet – eigene Plugins (FX) sind ausgeschaltet. \
+                 Sie lassen sich im FX-Fenster einzeln wieder einschalten."
+            )
+            .size(11)
+            .color(palette::WARN)
+            .width(Length::Fill),
+            button(text("OK").size(10)).padding(Padding::from([2, 10])).style(enbtn(false)).on_press(ok),
+        ]
+        .spacing(10)
+        .align_y(Alignment::Center),
+    )
+    .padding(Padding::from([5, 12]))
+    .width(Length::Fill)
+    .into()
 }
 
 // ---- Regler-Abbildung (rein, getestet) --------------------------------------
@@ -262,6 +302,15 @@ fn chain<'a>(v: &FxView<'a>) -> Element<'a, FxPanelMsg> {
                     .padding(Padding::from([3, 6]))
                     .style(row_button(selected))
                     .on_press(FxPanelMsg::Select(id)),
+                {
+                    let load = v.load.iter().find(|(s, _)| *s == id).map(|(_, l)| *l).filter(|_| slot.enabled && !slot.missing);
+                    let color = if load.is_some_and(|l| l > LOAD_WARN) { palette::WARN } else { palette::TEXT_3 };
+                    text(load.map(load_label).unwrap_or_default())
+                        .size(9)
+                        .color(color)
+                        .width(Length::Fixed(34.0))
+                        .align_x(iced::alignment::Horizontal::Right)
+                },
                 small("↑", (i > 0).then(|| FxPanelMsg::Move(id, i - 1))),
                 small("↓", (i + 1 < n).then(|| FxPanelMsg::Move(id, i + 1))),
                 small("×", Some(FxPanelMsg::Remove(id))),
@@ -526,6 +575,16 @@ mod tests {
 
     fn param(kind: ParamKind, min: f32, max: f32, unit: Option<&str>) -> ParamInfo {
         ParamInfo { symbol: "x".into(), name: "X".into(), min, max, default: min, kind, choices: Vec::new(), unit: unit.map(str::to_string) }
+    }
+
+    #[test]
+    fn load_reads_as_percent() {
+        assert_eq!(load_label(0.0), "0,0 %");
+        assert_eq!(load_label(0.0042), "0,4 %");
+        assert_eq!(load_label(0.0996), "10 %");
+        assert_eq!(load_label(0.123), "12 %");
+        assert_eq!(load_label(1.0), "100 %");
+        assert_eq!(load_label(3.0), ">100 %");
     }
 
     #[test]
