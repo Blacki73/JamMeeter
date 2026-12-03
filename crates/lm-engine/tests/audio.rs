@@ -903,13 +903,30 @@ fn mixer_gate_closes_and_opens() {
     m.play_into_system();
     let closed = GateParams { enabled: true, threshold_db: -1.0, attack_ms: 1.0, release_ms: 10.0, hold_ms: 0.0, range_db: lm_protocol::GATE_RANGE_DEFAULT_DB };
     m.send(EngineCommand::SetGateParams { strip: SYSTEM, params: closed });
-    // LSP's gate attenuates by its "gr" range (default −24 dB), it does not
-    // mute — the filter-chain engine never set "gr" either.
+    // The closed gate lowers by its range: −24 dB by default (what the LSP
+    // gate did, so older profiles sound the same).
     let shut = m.wait_level("gate above the signal", |m| m.strip_level(SYSTEM, 400)[0], |l| l < -20.0);
     assert!((shut - (-6.02 - 24.0)).abs() < 1.0, "closed gate: {shut:.2} dBFS, expected −30");
     m.send(EngineCommand::SetGateParams { strip: SYSTEM, params: GateParams { threshold_db: -60.0, ..closed } });
     let open = m.wait_level("gate below the signal", |m| m.strip_level(SYSTEM, 400)[0], |l| l > -10.0);
     assert!((open - -6.02).abs() < 0.5, "open gate must pass unchanged: {open:.2}");
+    m.stop();
+}
+
+/// RANGE: how far the closed gate lowers; the deepest setting is silence.
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn mixer_gate_range_sets_the_depth() {
+    let mut m = MixerRig::new();
+    m.play_into_system();
+    let closed = GateParams { enabled: true, threshold_db: -1.0, attack_ms: 1.0, release_ms: 10.0, hold_ms: 1.0, range_db: -60.0 };
+    m.send(EngineCommand::SetGateParams { strip: SYSTEM, params: closed });
+    let shut = m.wait_level("gate with range −60", |m| m.strip_level(SYSTEM, 400)[0], |l| l < -50.0);
+    assert!((shut - (-6.02 - 60.0)).abs() < 1.0, "range −60: {shut:.2} dBFS, expected −66");
+    let silent = GateParams { range_db: lm_protocol::GATE_RANGE_MIN_DB, ..closed };
+    m.send(EngineCommand::SetGateParams { strip: SYSTEM, params: silent });
+    // The meters bottom out at −90 dBFS: that is what silence reads.
+    m.wait_level("gate with the deepest range", |m| m.strip_level(SYSTEM, 400)[0], |l| l <= -89.9);
     m.stop();
 }
 

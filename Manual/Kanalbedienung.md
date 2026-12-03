@@ -304,7 +304,7 @@ Rauschsperre durchgelassen hat.
 | Streaming | −40 dB | −22 dB, 4:1, +6 dB | Mikrofon im Stream |
 | Gaming Chat | −38 dB | −20 dB, 3:1, +4 dB | Headset, Tastatur/Lüfter ausblenden |
 | Vocals | aus | −16 dB, 3:1, +3 dB | Gesang |
-| Noise Gate | −35 dB | aus | nur Rauschen ausblenden |
+| Noise Gate | −35 dB, Absenkung −60 dB | aus | nur Rauschen ausblenden |
 | Gentle | aus | −24 dB, 2:1, +2 dB | leichte Verdichtung |
 | Broadcast | −45 dB | −28 dB, 8:1, +8 dB | Radio-Stimme, stark verdichtet |
 | Music | aus | −20 dB, 2,5:1, +2 dB | Musik |
@@ -334,17 +334,21 @@ In der Kennlinie des Kompressors lässt sich direkt ziehen: der **Knickpunkt** (
 Schwelle und Aufholverstärkung, die **Linie rechts vom Knick** ändert das Verhältnis. Doppelklick
 in diese Kennlinie setzt die Kompressor-Werte zurück (an/aus bleibt unverändert).
 
-**Rauschsperre (GATE)** – vier Regler:
+**Rauschsperre (GATE)** – fünf Regler:
 
 | Regler | Bedeutung | Standard |
 |---|---|---|
 | THRESH (Schwelle) | unterhalb davon wird das Signal unterdrückt | −40.0 dB |
+| RANGE (Absenkung) | wie weit die geschlossene Rauschsperre absenkt; ganz links (−∞) = völlige Stille | −24 dB |
 | ATTACK (Ansprechzeit) | wie schnell sie öffnet, wenn das Signal lauter wird | 20 ms |
 | RELEASE (Rücklaufzeit) | wie schnell sie wieder schließt | 100 ms |
-| HOLD (Haltezeit) | wie lange sie mindestens offen bleibt | 50 ms |
+| HOLD (Haltezeit) | wie lange sie mindestens offen bleibt, nachdem das Signal leiser wurde | 50 ms |
 
-In der Kennlinie der Rauschsperre fällt die Linie unterhalb der Schwelle um 24 dB ab – so weit
-senkt die geschlossene Rauschsperre ab. Das **Quadrat** an der Schwelle lässt sich waagerecht
+Die Rauschsperre öffnet an der Schwelle und schließt erst 3 dB darunter wieder (nach Ablauf
+der Haltezeit). So flattert sie nicht, wenn das Signal knapp um die Schwelle liegt.
+
+In der Kennlinie der Rauschsperre fällt die Linie unterhalb der Schwelle um den RANGE-Wert ab –
+so weit senkt die geschlossene Rauschsperre ab. Das **Quadrat** an der Schwelle lässt sich waagerecht
 ziehen; Doppelklick in diese Kennlinie setzt die Rauschsperre zurück. Eingeschaltete Kennlinien
 sind orange, ausgeschaltete grau.
 

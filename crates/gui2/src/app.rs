@@ -1680,6 +1680,7 @@ impl App {
                     GateAttack => strip.gate.attack_ms = v,
                     GateRelease => strip.gate.release_ms = v,
                     GateHold => strip.gate.hold_ms = v,
+                    GateRange => strip.gate.range_db = v.round().clamp(lm_protocol::GATE_RANGE_MIN_DB, 0.0),
                     _ => {}
                 }
                 engine::send(EngineCommand::SetGateParams {

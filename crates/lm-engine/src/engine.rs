@@ -28,6 +28,7 @@ use crate::filterchain::{bus_args, hardware_strip_args, virtual_strip_args, Load
 use crate::links::{Endpoint, LinkManager};
 use crate::meter::MeterTap;
 use crate::mixer::dsp::{self, MixControls};
+use crate::mixer::fx;
 use crate::mixer::node::{
     bus_port_prefix, parse_latency_pod, strip_port_prefix, virtual_device, DeviceClass, LatencyInfo, MixerNode, ENGINE_NODE,
 };
@@ -80,11 +81,6 @@ struct Engine {
     /// `LM_ENGINE=mixer`: single-node engine instead of filter-chain modules.
     use_mixer: bool,
     mixer: Option<Mixer>,
-    /// LV2 host, loaded on a background thread (≈2 s) so startup is not blocked.
-    host: Option<lm_host::Host>,
-    host_rx: Option<mpsc::Receiver<lm_host::Host>>,
-    /// Control symbols already reported missing (warn once).
-    missing_controls: RefCell<HashSet<String>>,
     /// Previous RT report (detect driver/quantum changes) and its rate.
     last_rt: crate::mixer::dsp::RtReport,
     /// Output sync: bound `bus.*` ports of `lm.engine`, by global id, with
@@ -138,91 +134,12 @@ struct Mixer {
     /// (add/remove strip) so apps playing into other strips keep their sink.
     devices: HashMap<String, Node>,
     controls: Arc<MixControls>,
-    /// Handles to the plugins of the installed (or offered) DSP set.
-    params: Option<DspParams>,
-}
-
-/// Plugin parameter handles, parallel to `Dsp` (strips: app order; buses:
-/// `BusId::ALL` order). `None` = that plugin is not installed.
-struct DspParams {
-    rate: u32,
-    strips: Vec<StripParams>,
-    buses: Vec<Option<lm_host::Params>>,
-}
-
-struct StripParams {
-    gate: Option<lm_host::Params>,
-    comp: Option<lm_host::Params>,
-    eq: Option<lm_host::Params>,
 }
 
 /// Engine selection. Default stays filter-chain until Phase 3 of
 /// docs/PlanEngineEinzelnode.md.
 fn mixer_requested() -> bool {
     std::env::var("LM_ENGINE").is_ok_and(|v| v == "mixer")
-}
-
-/// Instantiate every strip's gate → comp → EQ and every bus's limiter at
-/// `rate`. A plugin that fails is left out (logged) instead of failing the
-/// whole mixer.
-fn build_dsp(host: &lm_host::Host, rate: u32, strips: &[StripState]) -> (Box<dsp::Dsp>, DspParams) {
-    let make = |uri: &str| match host.instantiate(uri, rate as f64) {
-        Ok(pair) => Some(pair),
-        Err(e) => {
-            tracing::error!("{e}");
-            None
-        }
-    };
-    let eq_uri = host.eq_uri();
-    if eq_uri.is_none() {
-        tracing::error!("no LSP parametric EQ installed; strips run without EQ");
-    }
-
-    let mut chains = Vec::new();
-    let mut taps = Vec::new();
-    let mut strip_params = Vec::new();
-    for _ in strips {
-        let mut plugins = Vec::new();
-        let mut take = |pair: Option<(lm_host::Plugin, lm_host::Params)>| {
-            pair.map(|(p, params)| {
-                plugins.push(p);
-                params
-            })
-        };
-        let gate = take(make(lm_host::LSP_GATE));
-        let comp = take(make(lm_host::LSP_COMP));
-        // Plugin order gate → comp → EQ; positions count only loaded plugins.
-        taps.push(dsp::StripTaps {
-            after_gate: gate.is_some() as usize,
-            eq_input: gate.is_some() as usize + comp.is_some() as usize,
-        });
-        let eq = take(eq_uri.and_then(make));
-        chains.push(lm_host::Chain::new(plugins));
-        strip_params.push(StripParams { gate, comp, eq });
-    }
-
-    let mut bus_chains = Vec::new();
-    let mut bus_params = Vec::new();
-    for _ in BusId::ALL {
-        match make(lm_host::LSP_LIMITER) {
-            Some((p, params)) => {
-                for (k, v) in params::LIMITER_FIXED {
-                    params.set(k, *v);
-                }
-                bus_chains.push(lm_host::Chain::new(vec![p]));
-                bus_params.push(Some(params));
-            }
-            None => {
-                bus_chains.push(lm_host::Chain::new(Vec::new()));
-                bus_params.push(None);
-            }
-        }
-    }
-
-    (
-        Box::new(dsp::Dsp { rate, strips: chains, taps, buses: bus_chains }),
-        DspParams { rate, strips: strip_params, buses: bus_params },
-    )
 }
 
 fn bus_index(id: BusId) -> usize {
@@ -654,8 +571,8 @@ impl Engine {
     /// (Re)create `lm.engine` for the current strip list. The node's ports are
     /// fixed at creation, so a changed strip list means a new node: the old
     /// one is destroyed first (its links go with it), the LinkManager's routes
-    /// relink the new ports as they appear, and the DSP is rebuilt by
-    /// `mixer_dsp_tick` once the new node reports its rate. Audio pauses
+    /// relink the new ports as they appear, and every effect parameter is
+    /// published again for the new node's built-in effects. Audio pauses
     /// briefly; the virtual devices stay.
     fn mixer_install_node(&mut self, devices: HashMap<String, Node>) {
         if let Some(mut old) = self.mixer.take() {
@@ -670,10 +587,18 @@ impl Engine {
                 None
             }
         };
-        self.mixer = Some(Mixer { node, devices, controls, params: None });
+        self.mixer = Some(Mixer { node, devices, controls });
         self.apply_analyzer();
         self.last_rt = Default::default();
         self.mixer_sync();
+        for s in self.app.strips.clone() {
+            self.apply_gate(&s);
+            self.apply_comp(&s);
+            self.apply_eq(&s);
+        }
+        for b in self.app.buses.clone() {
+            self.apply_limiter(&b);
+        }
     }
 
     /// `AddStrip` (single-node engine).
@@ -1054,54 +979,6 @@ impl Engine {
         self.last_rt_rate = rate;
     }
 
-    /// Runs on the engine timer: free retired DSP sets, pick up the plugin host
-    /// once loaded, and (re)build the DSP when the graph rate is known or changed.
-    fn mixer_dsp_tick(&mut self) {
-        let Some(m) = &self.mixer else { return };
-        while let Some(old) = m.controls.dsp.collect() {
-            tracing::debug!("freeing retired DSP set ({} Hz)", old.rate);
-        }
-        if self.host.is_none() {
-            match self.host_rx.as_ref().map(|rx| rx.try_recv()) {
-                Some(Ok(h)) => {
-                    tracing::info!("LV2 host ready");
-                    self.host = Some(h);
-                }
-                Some(Err(mpsc::TryRecvError::Disconnected)) => {
-                    tracing::error!("LV2 host loader died; running without DSP");
-                    self.host_rx = None;
-                }
-                _ => {}
-            }
-        }
-        let (Some(host), Some(m)) = (&self.host, &self.mixer) else { return };
-        let rate = m.controls.rate.load(std::sync::atomic::Ordering::Relaxed);
-        let built_rate = m.params.as_ref().map(|p| p.rate);
-        if rate == 0 || built_rate == Some(rate) || m.controls.dsp.is_pending() {
-            return;
-        }
-        let (dsp, params) = build_dsp(host, rate, &self.app.strips);
-        match m.controls.dsp.offer(dsp) {
-            Ok(()) => {
-                tracing::info!("DSP built at {rate} Hz");
-                if let Some(m) = &mut self.mixer {
-                    m.params = Some(params);
-                }
-                // Values first reach the plugins on their first run, so pushing
-                // them now (after the offer) is still before any audio.
-                for s in self.app.strips.clone() {
-                    self.apply_gate(&s);
-                    self.apply_comp(&s);
-                    self.apply_eq(&s);
-                }
-                for b in self.app.buses.clone() {
-                    self.apply_limiter(&b);
-                }
-            }
-            Err(_) => tracing::debug!("DSP offer pending; retrying"),
-        }
-    }
-
     /// Device change on the mixer is a relink, not a module reload.
     fn mixer_relink_strip(&mut self, id: StripId) {
         let Some(strip) = self.app.strips.iter().find(|s| s.id == id).cloned() else { return };
@@ -1234,60 +1111,45 @@ impl Engine {
         self.set_props(node, &params::filter_params(&borrowed));
     }
 
-    /// Single-node engine: write controls straight into the plugin's params.
-    fn mixer_set_controls(&self, target: Option<&lm_host::Params>, controls: &[(String, f32)]) {
-        let Some(p) = target else { return }; // plugin missing or DSP not built yet
-        for (k, v) in controls {
-            // e.g. the gate's "hold" exists only in newer LSP releases (absent
-            // in 1.2.5). Say so once, not on every parameter change.
-            if !p.set(k, *v) && self.missing_controls.borrow_mut().insert(k.clone()) {
-                tracing::warn!("LV2 control {k} not found in the installed plugin; ignored");
-            }
-        }
+    /// Single-node engine: the built-in effect parameters of strip `id`
+    /// (`None` in filter-chain mode or for an unknown strip).
+    fn mixer_strip_fx(&self, id: StripId) -> Option<&crate::mixer::fx::StripFxControls> {
+        let m = self.mixer.as_ref()?;
+        let idx = self.app.strips.iter().position(|s| s.id == id)?;
+        m.controls.strips.get(idx).map(|c| &c.fx)
     }
 
     fn apply_gate(&self, strip: &StripState) {
-        let c = params::gate_controls(&strip.gate);
-        match self.mixer_strip_params(strip.id) {
-            Some(p) => self.mixer_set_controls(p.gate.as_ref(), &c),
-            None => self.set_filter_controls(&strip.control_node(), "gate", &c),
+        match self.mixer_strip_fx(strip.id) {
+            Some(fx) => fx.gate.publish(&fx::encode_gate(&strip.gate)),
+            None if self.use_mixer => {}
+            None => self.set_filter_controls(&strip.control_node(), "gate", &params::gate_controls(&strip.gate)),
         }
     }
 
     fn apply_comp(&self, strip: &StripState) {
-        let c = params::comp_controls(&strip.comp);
-        match self.mixer_strip_params(strip.id) {
-            Some(p) => self.mixer_set_controls(p.comp.as_ref(), &c),
-            None => self.set_filter_controls(&strip.control_node(), "comp", &c),
+        match self.mixer_strip_fx(strip.id) {
+            Some(fx) => fx.comp.publish(&fx::encode_comp(&strip.comp)),
+            None if self.use_mixer => {}
+            None => self.set_filter_controls(&strip.control_node(), "comp", &params::comp_controls(&strip.comp)),
         }
     }
 
     fn apply_limiter(&self, bus: &BusState) {
-        let c = params::limiter_controls(&bus.limiter);
-        if self.mixer.is_some() {
-            let p = self.mixer.as_ref().and_then(|m| m.params.as_ref()).and_then(|p| p.buses[bus_index(bus.id)].as_ref());
-            self.mixer_set_controls(p, &c);
-        } else {
-            self.set_filter_controls(&bus.in_node(), "lim", &c);
+        match &self.mixer {
+            Some(m) => m.controls.buses[bus_index(bus.id)].limiter.publish(&fx::encode_limiter(&bus.limiter)),
+            None if self.use_mixer => {}
+            None => self.set_filter_controls(&bus.in_node(), "lim", &params::limiter_controls(&bus.limiter)),
         }
     }
 
     fn apply_eq(&self, strip: &StripState) {
-        match self.mixer_strip_params(strip.id) {
-            // x16 (or x8: unknown band symbols are ignored by `Params::set`).
-            Some(p) => self.mixer_set_controls(p.eq.as_ref(), &params::eq_controls(&strip.eq, lm_protocol::EQ_BAND_COUNT, true)),
-            // filter-chain: unchanged x8, bands 0–7, no preamp.
+        match self.mixer_strip_fx(strip.id) {
+            Some(fx) => fx.eq.publish(&fx::encode_eq(&strip.eq)),
+            None if self.use_mixer => {}
+            // filter-chain: LSP x8, bands 0–7, no preamp.
             None => self.set_filter_controls(&strip.control_node(), "eq", &params::eq_controls(&strip.eq, 8, false)),
         }
-    }
-
-    /// `Some` in mixer mode, even before the DSP exists (then every plugin
-    /// handle is `None` and the values are applied when it is built).
-    fn mixer_strip_params(&self, id: StripId) -> Option<&StripParams> {
-        static NONE: StripParams = StripParams { gate: None, comp: None, eq: None };
-        let m = self.mixer.as_ref()?;
-        let idx = self.app.strips.iter().position(|s| s.id == id)?;
-        Some(m.params.as_ref().and_then(|p| p.strips.get(idx)).unwrap_or(&NONE))
     }
 
     /// Push the full parameter set for whichever strip/bus owns `node_name`.
@@ -1640,9 +1502,6 @@ fn run(
         meters_on: true,
         use_mixer: mixer_requested(),
         mixer: None,
-        host: None,
-        host_rx: None,
-        missing_controls: RefCell::new(HashSet::new()),
         last_rt: Default::default(),
         bus_ports: HashMap::new(),
         bus_latency: Rc::new(RefCell::new(HashMap::new())),
@@ -1663,14 +1522,6 @@ fn run(
     }));
     if engine.borrow().use_mixer {
         tracing::info!("LM_ENGINE=mixer: single-node engine ({ENGINE_NODE})");
-        let (tx, rx) = mpsc::channel();
-        std::thread::Builder::new()
-            .name("lm-lv2-load".into())
-            .spawn(move || {
-                let _ = tx.send(lm_host::Host::lsp());
-            })
-            .expect("spawn LV2 loader");
-        engine.borrow_mut().host_rx = Some(rx);
     }
 
     // --- registry events -> model + binding + reconcile ---
@@ -1863,7 +1714,6 @@ fn run(
         mainloop.loop_().add_timer(move |_| {
             let mut e = engine.borrow_mut();
             if e.built {
-                e.mixer_dsp_tick();
                 e.apply_app_moves();
                 if e.stream_volume_dirty.replace(false) && e.refresh_apps() {
                     e.publish_state();

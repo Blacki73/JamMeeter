@@ -192,12 +192,18 @@ impl Equalizer {
     /// New values; the audible change glides over [`GLIDE_MS`]. Bands beyond
     /// [`EQ_BAND_COUNT`] are ignored. Does not allocate.
     pub fn set_params(&mut self, p: &EqParams) {
-        self.enabled = p.enabled;
-        self.preamp_db = p.preamp_db;
+        self.set_bands(p.enabled, p.preamp_db, &p.bands);
+    }
+
+    /// Like [`Equalizer::set_params`] from plain values (the RT side keeps
+    /// the bands in a fixed array, not in an `EqParams` with its `Vec`).
+    pub fn set_bands(&mut self, enabled: bool, preamp_db: f32, bands: &[EqBand]) {
+        self.enabled = enabled;
+        self.preamp_db = preamp_db;
         for (i, slot) in self.settings.iter_mut().enumerate() {
-            *slot = p.bands.get(i).copied();
+            *slot = bands.get(i).copied();
         }
-        if p.enabled && !self.active {
+        if enabled && !self.active {
             // Coming out of bypass: start from flat with fresh state.
             for b in &mut self.bands {
                 b.state = [Svf::default(); 2];

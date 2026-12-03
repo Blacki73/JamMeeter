@@ -1733,7 +1733,7 @@ name = "lm-engine"
 version = "0.1.0"
 dependencies = [
  "libspa",
- "lm-host",
+ "lm-dsp",
  "lm-protocol",
  "pipewire",
  "serde",

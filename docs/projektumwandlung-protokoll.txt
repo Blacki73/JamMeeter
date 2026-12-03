@@ -1598,3 +1598,47 @@ Außerdem lm-protocol 22/22 (neu: rangeDb-Default für alte Profile), gui2 31/31
 Limiter = 0,85 % eines Kerns.
 Nicht geprüft: clippy (im Container nicht installiert); Hörvergleich mit LSP (folgt nach
 Phase B).
+
+---
+
+Datum: 2026-12-03 – Phase B: eingebaute Effekte im Mixer, Regler RANGE
+Auftrag Nutzer: Fortsetzung des Plans (Phase B) nach Commit von Phase A.
+Ursache: siehe Phase A. Die Mixer-Engine soll ohne LV2-Plugins voll funktionieren.
+Lösung:
+- crates/lm-engine/src/mixer/fx.rs (neu): ParamBank<N> überträgt die Parameter ohne Lock.
+  Es sind f32-Atomics plus ein Generationszähler; der Leser lädt neu, wenn die Generation
+  wechselt, und liest erneut, falls während des Lesens geschrieben wurde. Kodierung für
+  Gate (6), Comp (6), EQ (2 + 4·15) und Limiter (3). StripFx (Gate → Comp → EQ) und BusFx
+  (Limiter) sind RT-Zustand und übernehmen neue Werte selbst (sync).
+- mixer/dsp.rs: MixCore besitzt die Effekte ab dem ersten Zyklus; ein Ratenwechsel ruft
+  set_rate. Die Analyse-Abgriffe sitzen fest zwischen den Stufen. Entfernt: Dsp, DspMailbox,
+  StripTaps, lm_host::Chain (Phase D bringt eine Mailbox pro Kanal zurück, Muster in 275018e).
+  MAX_BLOCK ist jetzt eine eigene Konstante (8192).
+- engine.rs: apply_gate/comp/eq/limiter veröffentlichen im Mixer-Modus in die ParamBanks.
+  mixer_install_node veröffentlicht alle Werte neu. Entfernt: build_dsp, DspParams,
+  StripParams, mixer_dsp_tick, der LV2-Lade-Thread (Host::lsp) und missing_controls.
+  filter-chain-Zweige bleiben bis Phase C.
+- lm-engine hängt nicht mehr von lm-host ab, sondern von lm-dsp; die Mixer-Engine lädt
+  keinerlei LV2-Plugins mehr.
+- gui2:
+  - DYN-Fenster: Regler RANGE (−90…0 dB, Standard −24, ganz links „−∞ dB“) in der freien
+    Spalte unter RATIO; KnobId::GateRange.
+  - Presets vergleichen range_db; Noise Gate senkt jetzt um −60 dB ab.
+- lm-dsp: Equalizer::set_bands (Übernahme aus einem festen Array, ohne Vec).
+- Manual: Gate-Tabelle mit RANGE, Hysterese erklärt, Preset-Tabelle. CLAUDE.md: Abschnitt
+  „Built-in effects“, Abhängigkeiten.
+Betroffene Komponenten: crates/lm-engine/{Cargo.toml, src/engine.rs, src/mixer/{mod.rs, dsp.rs,
+fx.rs}, tests/audio.rs}, crates/lm-dsp/src/eq.rs, crates/gui2/src/{app.rs, components/knob.rs,
+components/dynpanel/mod.rs, utils/dyn_presets.rs}, Manual/Kanalbedienung.md, CLAUDE.md.
+Tests:
+- lm-engine Unit 91/91. Neu: fx-Bank, Kodierungen, kurze EQ-Listen,
+  built_in_effects_follow_the_published_parameters (EQ −6 dB, Gate −60, Limiter −12 dB im
+  MixCore). Die Matrix-Tests laufen ohne Limiter (plain()), weil dessen 1,5-ms-Lookahead
+  sonst ihren Samplevergleich verschiebt.
+- Mixer-Audiotests 17/17 mit echtem PipeWire, ohne ein einziges LV2-Plugin im Signalweg.
+  Gate −24 dB, Comp, EQ +6 dB, Preamp, Zusatzbänder, Analyse, Limiter −12 dB und SYNC
+  unverändert grün. Neu: mixer_gate_range_sets_the_depth (−60 → −66 dBFS, tiefste Stufe =
+  Meter-Boden −90).
+- gui2 31/31 (Presets mit Range), lm-dsp 27/27, cargo check sauber.
+- Screenshot DYN-Fenster: RANGE unter RATIO, Gate-Stufe in der Kennlinie.
+Nicht geprüft: Hörvergleich mit dem alten LSP-Klang (Nutzer); clippy nicht installiert.

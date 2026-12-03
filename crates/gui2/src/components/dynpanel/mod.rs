@@ -14,7 +14,7 @@ use iced::widget::canvas::{self, Canvas, Frame, Geometry, Path, Stroke};
 use iced::widget::{button, column, container, pick_list, row, space, text};
 use iced::{Alignment, Border, Color, Element, Length, Padding, Point, Rectangle, Renderer, Size, Theme};
 
-use lm_protocol::{CompParams, GateParams};
+use lm_protocol::{CompParams, GateParams, GATE_RANGE_DEFAULT_DB, GATE_RANGE_MIN_DB};
 
 use crate::components::knob::{Knob, KnobColors, KnobId, Taper};
 use crate::utils::dyn_presets::DynPreset;
@@ -89,6 +89,11 @@ fn amber_knobs() -> KnobColors {
 
 fn fmt_ms(v: f32) -> String {
     if v < 10.0 { format!("{v:.1} ms") } else { format!("{v:.0} ms") }
+}
+
+/// Gate-Tiefe; ganz unten schließt das Gate vollständig.
+fn fmt_range(v: f32) -> String {
+    if v <= GATE_RANGE_MIN_DB + 0.5 { "−∞ dB".into() } else { format!("{v:.0} dB") }
 }
 
 fn fmt_ratio(v: f32) -> String {
@@ -187,9 +192,7 @@ pub fn view<'a>(
         .spacing(6)
         .align_y(Alignment::Center)
     };
-    let gap = || space().width(Length::Fixed(KNOB_COLUMNS));
-
-    // Spalten: THRESH | RATIO | ATTACK | RELEASE | MAKEUP/HOLD
+    // Spalten: THRESH | RATIO/RANGE | ATTACK | RELEASE | MAKEUP/HOLD
     let comp_knobs = row![
         Knob::new(KnobId::CompThreshold, "THRESH", -60.0, 0.0, comp.threshold_db, -18.0,
             |v| DynPanelMsg::CompKnob(KnobId::CompThreshold, v))
@@ -213,7 +216,9 @@ pub fn view<'a>(
         Knob::new(KnobId::GateThreshold, "THRESH", -70.0, 0.0, gate.threshold_db, -40.0,
             |v| DynPanelMsg::GateKnob(KnobId::GateThreshold, v))
             .format(|v| format!("{v:.1} dB")).colors(amber_knobs()).view(),
-        gap(),
+        Knob::new(KnobId::GateRange, "RANGE", GATE_RANGE_MIN_DB, 0.0, gate.range_db, GATE_RANGE_DEFAULT_DB,
+            |v| DynPanelMsg::GateKnob(KnobId::GateRange, v))
+            .format(fmt_range).colors(amber_knobs()).view(),
         Knob::new(KnobId::GateAttack, "ATTACK", 0.1, 500.0, gate.attack_ms, 20.0,
             |v| DynPanelMsg::GateKnob(KnobId::GateAttack, v))
             .taper(Taper::Log).format(fmt_ms).colors(amber_knobs()).view(),

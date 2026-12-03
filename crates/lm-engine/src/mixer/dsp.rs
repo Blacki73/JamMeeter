@@ -1,28 +1,31 @@
 //! Mixing core of the single-node engine — no PipeWire, so it is unit-testable.
 //!
-//! Per cycle: every strip's stereo input → strip DSP chain (gate → comp → EQ,
-//! pre-fader) × ramped strip gain (fader · mute/solo) → strip meter → summed
-//! into every bus with a ramped matrix coefficient (route on/off) × ramped bus
-//! gain (fader · mute) → bus DSP chain (limiter, post-fader) → bus meter → out.
+//! Per cycle: every strip's stereo input → built-in effects (gate → comp →
+//! EQ, pre-fader, `lm_dsp`) × ramped strip gain (fader · mute/solo) → strip
+//! meter → summed into every bus with a ramped matrix coefficient (route
+//! on/off) × ramped bus gain (fader · mute) → limiter (post-fader) → bus meter
+//! → out.
 //!
-//! DSP chains are built off the RT thread and handed over through
-//! [`DspMailbox`]; until one arrives the strips and buses pass audio through.
+//! The effects are plain Rust (no plugins), present from the first cycle;
+//! their parameters arrive through [`super::fx::ParamBank`]s.
 //!
 //! Real-time rules (the process callback calls [`MixCore::process`]):
 //! no allocation, no locks, no syscalls. Targets come from [`MixControls`]
 //! (atomics written by the engine thread); everything the RT side mutates
 //! (ramps, scratch buffers) is owned by [`MixCore`] and preallocated.
 
-use std::sync::atomic::{AtomicPtr, AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::Arc;
 
-use lm_host::Chain;
-
+use super::fx::{BusFx, ParamBank, StripFx, StripFxControls, LIMITER_N};
 use crate::meter::MeterAccum;
 
 /// Largest cycle the core handles in one pass. PipeWire's quantum ceiling is
 /// 8192; longer cycles are processed in chunks.
-pub const MAX_BLOCK: usize = lm_host::MAX_BLOCK;
+pub const MAX_BLOCK: usize = 8192;
+
+/// Rate the effects are built for before the first cycle reports the real one.
+const INITIAL_RATE: u32 = 48_000;
 
 /// Ramp length for every gain/route change: long enough to avoid clicks,
 /// short enough to feel instant.
@@ -63,21 +66,22 @@ pub struct StripControls {
     pub meter: Arc<MeterAccum>,
     /// Per-bus send delay in samples (output sync); 0 = none.
     pub delay: [AtomicU32; BUSES],
+    /// Gate, compressor and EQ parameters.
+    pub fx: StripFxControls,
 }
 
 pub struct BusControls {
     /// Linear gain including mute.
     pub gain: AtomicF32,
     pub meter: Arc<MeterAccum>,
+    pub limiter: ParamBank<LIMITER_N>,
 }
 
 pub struct MixControls {
     pub strips: Vec<StripControls>,
     pub buses: Vec<BusControls>,
     /// Graph sample rate as last seen by the RT callback (0 = not running yet).
-    /// The engine instantiates plugins at this rate.
     pub rate: AtomicU32,
-    pub dsp: DspMailbox,
     /// Timing statistics written by the RT callback, drained by the engine
     /// for the diagnostic log (BUG-018).
     pub stats: RtStats,
@@ -209,95 +213,6 @@ impl RtStats {
     }
 }
 
-/// All plugin chains of the mixer, instantiated for one sample rate.
-pub struct Dsp {
-    pub rate: u32,
-    /// One per strip, same order as [`MixControls::strips`].
-    pub strips: Vec<Chain>,
-    /// Per strip: index of the EQ plugin in its chain (analyzer "pre" tap);
-    /// `None` = no EQ, pre = post. Missing entries count as `None`.
-    /// Tap positions per strip (see [`StripTaps`]).
-    pub taps: Vec<StripTaps>,
-    /// One per bus, [`lm_protocol::BusId::ALL`] order.
-    pub buses: Vec<Chain>,
-}
-
-impl std::fmt::Debug for Dsp {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Dsp")
-            .field("rate", &self.rate)
-            .field("strips", &self.strips.len())
-            .field("buses", &self.buses.len())
-            .finish()
-    }
-}
-
-/// Lock-free handoff of [`Dsp`] sets between the engine thread and RT.
-///
-/// The engine `offer`s a new set; the RT callback installs it at the start of a
-/// cycle and parks the set it replaced in `retired`, which the engine then
-/// `collect`s and drops (plugin teardown must not run on the RT thread). RT
-/// only installs while `retired` is empty, so nothing is ever dropped on RT.
-#[derive(Default)]
-pub struct DspMailbox {
-    incoming: AtomicPtr<Dsp>,
-    retired: AtomicPtr<Dsp>,
-}
-
-impl DspMailbox {
-    /// Engine side. Fails (returning the set) while an earlier offer is pending.
-    pub fn offer(&self, dsp: Box<Dsp>) -> Result<(), Box<Dsp>> {
-        let ptr = Box::into_raw(dsp);
-        match self.incoming.compare_exchange(std::ptr::null_mut(), ptr, Ordering::AcqRel, Ordering::Acquire) {
-            Ok(_) => Ok(()),
-            // SAFETY: ptr came from Box::into_raw above and was not published.
-            Err(_) => Err(unsafe { Box::from_raw(ptr) }),
-        }
-    }
-
-    /// Engine side: a set the RT thread has replaced, ready to be dropped here.
-    pub fn collect(&self) -> Option<Box<Dsp>> {
-        let ptr = self.retired.swap(std::ptr::null_mut(), Ordering::AcqRel);
-        // SAFETY: only Box::into_raw pointers are ever stored, and swap hands
-        // ownership to exactly one caller.
-        (!ptr.is_null()).then(|| unsafe { Box::from_raw(ptr) })
-    }
-
-    /// Engine side: an offer the RT thread has not picked up yet.
-    pub fn is_pending(&self) -> bool {
-        !self.incoming.load(Ordering::Acquire).is_null()
-    }
-
-    /// RT side: swap in a pending set, if any and if `retired` is free.
-    /// Never allocates or frees.
-    fn install(&self, current: &mut Option<Box<Dsp>>) {
-        if !self.retired.load(Ordering::Acquire).is_null() {
-            return; // engine has not collected the previous one yet
-        }
-        let ptr = self.incoming.swap(std::ptr::null_mut(), Ordering::AcqRel);
-        if ptr.is_null() {
-            return;
-        }
-        // SAFETY: see `collect`.
-        let new = unsafe { Box::from_raw(ptr) };
-        if let Some(old) = current.replace(new) {
-            self.retired.store(Box::into_raw(old), Ordering::Release);
-        }
-    }
-}
-
-impl Drop for DspMailbox {
-    fn drop(&mut self) {
-        for slot in [&self.incoming, &self.retired] {
-            let ptr = slot.swap(std::ptr::null_mut(), Ordering::AcqRel);
-            if !ptr.is_null() {
-                // SAFETY: see `collect`.
-                drop(unsafe { Box::from_raw(ptr) });
-            }
-        }
-    }
-}
-
 impl MixControls {
     pub fn new(strips: usize) -> Self {
         Self {
@@ -307,13 +222,17 @@ impl MixControls {
                     routes: AtomicU32::new(0),
                     meter: Arc::new(MeterAccum::default()),
                     delay: Default::default(),
+                    fx: StripFxControls::default(),
                 })
                 .collect(),
             buses: (0..BUSES)
-                .map(|_| BusControls { gain: AtomicF32::new(1.0), meter: Arc::new(MeterAccum::default()) })
+                .map(|_| BusControls {
+                    gain: AtomicF32::new(1.0),
+                    meter: Arc::new(MeterAccum::default()),
+                    limiter: ParamBank::default(),
+                })
                 .collect(),
             rate: AtomicU32::new(0),
-            dsp: DspMailbox::default(),
             stats: RtStats::default(),
             analyzer: Analyzer::default(),
         }
@@ -379,8 +298,13 @@ pub struct MixCore {
     strip_buf: [Vec<f32>; 2],
     /// Bus sums.
     bus_buf: Vec<[Vec<f32>; 2]>,
-    /// Installed plugin chains (None = pass-through).
-    dsp: Option<Box<Dsp>>,
+    /// Built-in effects per strip and per bus, and the rate they run at.
+    strip_fx: Vec<StripFx>,
+    bus_fx: Vec<BusFx>,
+    fx_rate: u32,
+    /// Off only in tests of the matrix, which compare samples exactly (the
+    /// limiter's lookahead delays every bus by 1.5 ms).
+    limiters: bool,
     /// Per strip: post-fader history for delayed sends, `[strip][ch]`.
     ring: Vec<[Vec<f32>; 2]>,
     /// Write position of the current chunk in every ring (shared: all rings
@@ -424,7 +348,10 @@ impl MixCore {
             bus_gain,
             strip_buf: [vec![0.0; MAX_BLOCK], vec![0.0; MAX_BLOCK]],
             bus_buf: (0..BUSES).map(|_| [vec![0.0; MAX_BLOCK], vec![0.0; MAX_BLOCK]]).collect(),
-            dsp: None,
+            strip_fx: (0..strips).map(|_| StripFx::new(INITIAL_RATE)).collect(),
+            bus_fx: (0..BUSES).map(|_| BusFx::new(INITIAL_RATE)).collect(),
+            fx_rate: INITIAL_RATE,
+            limiters: true,
             ring: (0..strips).map(|_| [vec![0.0; RING_LEN], vec![0.0; RING_LEN]]).collect(),
             ring_pos: 0,
             cur_delay,
@@ -435,7 +362,15 @@ impl MixCore {
     /// the strip count, `outputs.len()` must equal [`BUSES`].
     pub fn process(&mut self, rate: u32, n: usize, inputs: &[StripIn<'_>], outputs: &mut [BusOut<'_>]) {
         self.controls.rate.store(rate, Ordering::Relaxed);
-        self.controls.dsp.install(&mut self.dsp);
+        if rate != self.fx_rate && rate > 0 {
+            self.fx_rate = rate;
+            for fx in &mut self.strip_fx {
+                fx.set_rate(rate);
+            }
+            for fx in &mut self.bus_fx {
+                fx.limiter.set_rate(rate);
+            }
+        }
         let ramp_len = (rate as f32 * RAMP_SECONDS) as u32;
         let mut done = 0;
         while done < n {
@@ -474,42 +409,31 @@ impl MixCore {
                 }
             }
 
-            // Strip DSP, pre-fader: thresholds do not move with the fader.
+            // Built-in effects, pre-fader: thresholds do not move with the
+            // fader. The analyzer taps the dynamics stages and both sides of
+            // the EQ.
             let analyzed = controls.analyzer.strip.load(Ordering::Relaxed) == s as u32;
             let an = &controls.analyzer;
             let start_at = if analyzed { an.written.load(Ordering::Relaxed) } else { 0 };
+            let fx = &mut self.strip_fx[s];
+            fx.sync(&ctl.fx);
+            let [l, r] = &mut self.strip_buf;
+            let (l, r) = (&mut l[..n], &mut r[..n]);
             if analyzed {
-                meter(&an.dyn_in, &self.strip_buf, n);
+                meter_lr(&an.dyn_in, l, r);
             }
-            // After the gate: compressor input. EQ input: spectrum "before EQ"
-            // and the level after gate + compressor.
-            let tap = |t: StripTaps, i: usize, a: &[f32], b: &[f32]| {
-                if i == t.after_gate {
-                    meter_lr(&an.dyn_mid, a, b);
-                }
-                if i == t.eq_input {
-                    Analyzer::push(&an.pre, start_at, a, b);
-                    meter_lr(&an.dyn_out, a, b);
-                }
-            };
-            let no_dsp = StripTaps::default();
-            if let Some(dsp) = self.dsp.as_mut() {
-                let taps = dsp.taps.get(s).copied().unwrap_or_default();
-                if let Some(chain) = dsp.strips.get_mut(s) {
-                    let [l, r] = &mut self.strip_buf;
-                    if analyzed {
-                        chain.process_tapped([&mut l[..n], &mut r[..n]], n, |i, a, b| tap(taps, i, a, b));
-                    } else {
-                        chain.process([&mut l[..n], &mut r[..n]], n);
-                    }
-                } else if analyzed {
-                    tap(no_dsp, 0, &self.strip_buf[0][..n], &self.strip_buf[1][..n]);
-                }
-            } else if analyzed {
-                tap(no_dsp, 0, &self.strip_buf[0][..n], &self.strip_buf[1][..n]);
-            }
+            fx.gate.process(l, r);
             if analyzed {
-                Analyzer::push(&an.post, start_at, &self.strip_buf[0][..n], &self.strip_buf[1][..n]);
+                meter_lr(&an.dyn_mid, l, r);
+            }
+            fx.comp.process(l, r);
+            if analyzed {
+                meter_lr(&an.dyn_out, l, r);
+                Analyzer::push(&an.pre, start_at, l, r);
+            }
+            fx.eq.process(l, r);
+            if analyzed {
+                Analyzer::push(&an.post, start_at, l, r);
                 an.written.store(start_at + n as u64, Ordering::Release);
             }
 
@@ -590,10 +514,12 @@ impl MixCore {
                     self.bus_gain[b] = g;
                 }
             }
-            // Bus DSP (limiter), post-fader: protects whatever leaves the bus.
-            if let Some(chain) = self.dsp.as_mut().and_then(|d| d.buses.get_mut(b)) {
+            // Limiter, post-fader: protects whatever leaves the bus.
+            let fx = &mut self.bus_fx[b];
+            fx.sync(&ctl.limiter);
+            if self.limiters {
                 let [l, r] = &mut self.bus_buf[b];
-                chain.process([&mut l[..n], &mut r[..n]], n);
+                fx.limiter.process(&mut l[..n], &mut r[..n]);
             }
             meter(&ctl.meter, &self.bus_buf[b], n);
             if let Some(out) = outputs.get_mut(b) {
@@ -605,17 +531,6 @@ impl MixCore {
             }
         }
     }
-}
-
-/// Where in a strip chain (gate → comp → EQ) the analyzer taps: plugin
-/// indices as `Chain::process_tapped` reports them; `len()` is the output.
-/// Missing plugins collapse their positions onto the next one.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct StripTaps {
-    /// Signal leaving the gate (= entering the compressor).
-    pub after_gate: usize,
-    /// Signal entering the EQ (after gate + compressor).
-    pub eq_input: usize,
 }
 
 fn meter(accum: &MeterAccum, buf: &[Vec<f32>; 2], n: usize) {
@@ -667,6 +582,14 @@ mod tests {
     use super::*;
 
     const RATE: u32 = 48_000;
+
+    /// Mixing core without bus limiters: matrix, ramps and delays compared
+    /// sample by sample.
+    fn plain(ctl: Arc<MixControls>) -> MixCore {
+        let mut core = MixCore::new(ctl);
+        core.limiters = false;
+        core
+    }
 
     fn sine(amp: f32, n: usize) -> Vec<f32> {
         (0..n).map(|i| amp * (2.0 * std::f32::consts::PI * 1000.0 * i as f32 / RATE as f32).sin()).collect()
@@ -721,7 +644,7 @@ mod tests {
         let ctl = Arc::new(MixControls::new(1));
         ctl.strips[0].routes.store(0b0011, Ordering::Relaxed); // A1 + A2
         ctl.strips[0].delay[0].store(14_400, Ordering::Relaxed); // A1: 300 ms @ 48 kHz
-        let mut core = MixCore::new(ctl);
+        let mut core = plain(ctl);
         let mut input = vec![0.0; 48_000];
         input[1000] = 1.0;
         let [a1, a2] = stream(&mut core, &input, 1024);
@@ -735,7 +658,7 @@ mod tests {
         let ctl = Arc::new(MixControls::new(1));
         ctl.strips[0].routes.store(0b0001, Ordering::Relaxed);
         ctl.strips[0].delay[0].store(u32::MAX, Ordering::Relaxed);
-        let mut core = MixCore::new(ctl);
+        let mut core = plain(ctl);
         let mut input = vec![0.0; MAX_DELAY_SAMPLES + 4096];
         input[10] = 1.0;
         let [a1, _] = stream(&mut core, &input, 512);
@@ -746,7 +669,7 @@ mod tests {
     fn changing_the_delay_crossfades_without_jumps() {
         let ctl = Arc::new(MixControls::new(1));
         ctl.strips[0].routes.store(0b0001, Ordering::Relaxed);
-        let mut core = MixCore::new(ctl.clone());
+        let mut core = plain(ctl.clone());
         // DC: any discontinuity between old and new read position would show
         // as a step; with a constant signal the crossfade must stay flat.
         let dc = vec![0.5; 1024];
@@ -764,7 +687,7 @@ mod tests {
     fn unity_route_passes_the_signal_unchanged() {
         let ctl = Arc::new(MixControls::new(1));
         ctl.strips[0].routes.store(0b0001, Ordering::Relaxed); // A1
-        let mut core = MixCore::new(ctl.clone());
+        let mut core = plain(ctl.clone());
         let input = sine(0.5, 1024);
         let out = run(&mut core, 1, &input, 2);
         assert_eq!(out[0][0], input, "A1 must carry the strip bit-exact at unity");
@@ -779,7 +702,7 @@ mod tests {
         let ctl = Arc::new(MixControls::new(1));
         ctl.strips[0].routes.store(0b0001, Ordering::Relaxed);
         ctl.strips[0].gain.store(fader_linear(-12.0));
-        let mut core = MixCore::new(ctl.clone());
+        let mut core = plain(ctl.clone());
         let out = run(&mut core, 1, &sine(0.5, 1024), 2);
         assert!((db(peak(&out[0][0])) - (-6.02 - 12.0)).abs() < 0.05);
     }
@@ -789,7 +712,7 @@ mod tests {
         let ctl = Arc::new(MixControls::new(2));
         ctl.strips[0].routes.store(0b0100, Ordering::Relaxed); // B1
         ctl.strips[1].routes.store(0b0100, Ordering::Relaxed);
-        let mut core = MixCore::new(ctl);
+        let mut core = plain(ctl);
         let out = run(&mut core, 2, &sine(0.25, 1024), 2);
         assert!((db(peak(&out[2][0])) - -6.02).abs() < 0.05, "0.25 + 0.25 = 0.5");
     }
@@ -798,7 +721,7 @@ mod tests {
     fn mute_reaches_silence_after_the_ramp() {
         let ctl = Arc::new(MixControls::new(1));
         ctl.strips[0].routes.store(0b0001, Ordering::Relaxed);
-        let mut core = MixCore::new(ctl.clone());
+        let mut core = plain(ctl.clone());
         run(&mut core, 1, &sine(0.5, 1024), 1);
         ctl.strips[0].gain.store(strip_gain(0.0, true, false, false));
         let first = run(&mut core, 1, &sine(0.5, 1024), 1);
@@ -810,7 +733,7 @@ mod tests {
     #[test]
     fn route_change_ramps_instead_of_clicking() {
         let ctl = Arc::new(MixControls::new(1));
-        let mut core = MixCore::new(ctl.clone());
+        let mut core = plain(ctl.clone());
         let dc = vec![1.0f32; 1024];
         ctl.strips[0].routes.store(0b0001, Ordering::Relaxed);
         let out = run(&mut core, 1, &dc, 1);
@@ -827,7 +750,7 @@ mod tests {
         let ctl = Arc::new(MixControls::new(1));
         ctl.strips[0].routes.store(0b0010, Ordering::Relaxed); // A2
         ctl.buses[1].gain.store(bus_gain(-6.0, false));
-        let mut core = MixCore::new(ctl.clone());
+        let mut core = plain(ctl.clone());
         let out = run(&mut core, 1, &sine(0.5, 1024), 2);
         assert!((db(peak(&out[1][0])) - (-6.02 - 6.0)).abs() < 0.05);
         let m = ctl.buses[1].meter.drain();
@@ -850,7 +773,7 @@ mod tests {
     fn disconnected_inputs_and_outputs_are_tolerated() {
         let ctl = Arc::new(MixControls::new(1));
         ctl.strips[0].routes.store(0b1111, Ordering::Relaxed);
-        let mut core = MixCore::new(ctl);
+        let mut core = plain(ctl);
         let ins: Vec<StripIn> = vec![[None, None]];
         let mut buf = vec![1.0f32; 256];
         let mut outs: Vec<BusOut> = vec![[Some(buf.as_mut_slice()), None], [None, None]];
@@ -862,52 +785,47 @@ mod tests {
     fn cycles_longer_than_max_block_are_chunked() {
         let ctl = Arc::new(MixControls::new(1));
         ctl.strips[0].routes.store(0b0001, Ordering::Relaxed);
-        let mut core = MixCore::new(ctl);
+        let mut core = plain(ctl);
         let input = sine(0.5, MAX_BLOCK + 100);
         let out = run(&mut core, 1, &input, 1);
         assert_eq!(out[0][0], input);
     }
 
-    fn empty_dsp(rate: u32) -> Box<Dsp> {
-        Box::new(Dsp { rate, strips: Vec::new(), taps: Vec::new(), buses: Vec::new() })
-    }
-
-    /// The handoff contract: RT installs an offer, parks the replaced set for
-    /// the engine to free, and never installs again until that set is collected
-    /// (so RT never has to drop anything).
+    /// Effects as the engine drives them: parameters published into the
+    /// banks take effect on the next cycle.
     #[test]
-    fn mailbox_hands_sets_over_and_back_without_rt_drops() {
-        let mb = DspMailbox::default();
-        let mut current: Option<Box<Dsp>> = None;
-
-        mb.offer(empty_dsp(1)).unwrap();
-        assert!(mb.offer(empty_dsp(9)).is_err(), "second offer while one is pending");
-        mb.install(&mut current);
-        assert_eq!(current.as_ref().unwrap().rate, 1);
-        assert!(mb.collect().is_none(), "nothing replaced yet");
-
-        mb.offer(empty_dsp(2)).unwrap();
-        mb.install(&mut current);
-        assert_eq!(current.as_ref().unwrap().rate, 2);
-
-        mb.offer(empty_dsp(3)).unwrap();
-        mb.install(&mut current);
-        assert_eq!(current.as_ref().unwrap().rate, 2, "must wait until the retired set is collected");
-
-        assert_eq!(mb.collect().unwrap().rate, 1);
-        mb.install(&mut current);
-        assert_eq!(current.as_ref().unwrap().rate, 3);
-        assert_eq!(mb.collect().unwrap().rate, 2);
-    }
-
-    #[test]
-    fn process_reports_the_graph_rate_and_installs_dsp() {
+    fn built_in_effects_follow_the_published_parameters() {
+        use super::super::fx::{encode_eq, encode_gate, encode_limiter};
+        use lm_protocol::{EqBandKind, EqParams, GateParams, LimiterParams};
         let ctl = Arc::new(MixControls::new(1));
+        ctl.strips[0].routes.store(0b0001, Ordering::Relaxed);
         let mut core = MixCore::new(ctl.clone());
-        ctl.dsp.offer(Box::new(Dsp { rate: RATE, strips: vec![Chain::new(Vec::new())], taps: Vec::new(), buses: Vec::new() })).unwrap();
+        let input = sine(0.5, 4800); // −6.02 dBFS, 1 kHz
+        let a1 = |core: &mut MixCore| db(peak(&run(core, 1, &input, 10)[0][0][2400..]));
+        assert!((a1(&mut core) - -6.02).abs() < 0.05, "defaults: all off, limiter at −1 dB");
+
+        let mut eq = EqParams { enabled: true, ..EqParams::default() };
+        eq.bands[1] = lm_protocol::EqBand { kind: EqBandKind::Peak, freq_hz: 1000.0, gain_db: -6.0, q: 1.0 };
+        ctl.strips[0].fx.eq.publish(&encode_eq(&eq));
+        assert!((a1(&mut core) - -12.02).abs() < 0.2, "EQ −6 dB at 1 kHz");
+
+        let gate = GateParams { enabled: true, threshold_db: -3.0, range_db: -60.0, ..GateParams::default() };
+        ctl.strips[0].fx.gate.publish(&encode_gate(&gate));
+        assert!(a1(&mut core) < -60.0, "gate closed by 60 dB");
+
+        ctl.strips[0].fx.gate.publish(&encode_gate(&GateParams::default()));
+        ctl.strips[0].fx.eq.publish(&encode_eq(&EqParams::default()));
+        ctl.buses[0].limiter.publish(&encode_limiter(&LimiterParams { enabled: true, threshold_db: -12.0, release_ms: 50.0 }));
+        let lim = a1(&mut core);
+        assert!(lim <= -12.0 && lim > -12.5, "limiter holds the bus at −12 dB: {lim:.2}");
+    }
+
+    #[test]
+    fn process_reports_the_graph_rate() {
+        let ctl = Arc::new(MixControls::new(1));
+        let mut core = plain(ctl.clone());
         run(&mut core, 1, &sine(0.5, 256), 1);
         assert_eq!(ctl.rate.load(Ordering::Relaxed), RATE);
-        assert!(!ctl.dsp.is_pending(), "offer must be picked up on the next cycle");
     }
 
     #[test]

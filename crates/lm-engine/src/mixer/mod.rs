@@ -3,5 +3,6 @@
 //! adapters. See docs/PlanEngineEinzelnode.md.
 
 pub mod dsp;
+pub mod fx;
 pub mod node;
 pub mod spectrum;

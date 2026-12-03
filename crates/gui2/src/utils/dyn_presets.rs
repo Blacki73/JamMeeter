@@ -66,7 +66,8 @@ impl DynPreset {
             DynPreset::GamingChat => (gate(-38.0, 1.0, 100.0, 60.0), comp(-20.0, 3.0, 10.0, 100.0, 4.0)),
             // Gesang: kein Gate (leise Ausklänge bleiben), sanfter Compressor.
             DynPreset::Vocals => (GATE_OFF, comp(-16.0, 3.0, 15.0, 150.0, 3.0)),
-            DynPreset::NoiseGate => (gate(-35.0, 1.0, 80.0, 50.0), COMP_OFF),
+            // Störgeräusche ganz weg: tiefere Absenkung als die übrigen (−24).
+            DynPreset::NoiseGate => (GateParams { range_db: -60.0, ..gate(-35.0, 1.0, 80.0, 50.0) }, COMP_OFF),
             DynPreset::Gentle => (GATE_OFF, comp(-24.0, 2.0, 30.0, 200.0, 2.0)),
             // Radio-Stimme: stark verdichtet und laut.
             DynPreset::Broadcast => (gate(-45.0, 1.0, 150.0, 120.0), comp(-28.0, 8.0, 3.0, 80.0, 8.0)),
@@ -105,6 +106,7 @@ fn same_gate(a: &GateParams, b: &GateParams) -> bool {
         && near_ms(a.attack_ms, b.attack_ms)
         && near_ms(a.release_ms, b.release_ms)
         && near_ms(a.hold_ms, b.hold_ms)
+        && (a.range_db - b.range_db).abs() < 0.05
 }
 
 fn same_comp(a: &CompParams, b: &CompParams) -> bool {
@@ -167,6 +169,7 @@ mod tests {
             assert!((-70.0..=0.0).contains(&g.threshold_db));
             assert!((0.1..=500.0).contains(&g.attack_ms) && (10.0..=2000.0).contains(&g.release_ms));
             assert!((1.0..=1000.0).contains(&g.hold_ms));
+            assert!((lm_protocol::GATE_RANGE_MIN_DB..=0.0).contains(&g.range_db));
             assert!((-60.0..=0.0).contains(&c.threshold_db) && (1.0..=20.0).contains(&c.ratio));
             assert!((0.1..=500.0).contains(&c.attack_ms) && (10.0..=2000.0).contains(&c.release_ms));
             assert!((-12.0..=24.0).contains(&c.makeup_db));

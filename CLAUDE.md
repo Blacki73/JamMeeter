@@ -215,20 +215,30 @@ Fifteen EQ bands per strip, split by owner: **bands 0–3 and 8–14** (`EQ_USER
 the user-facing EQ panel, **bands 4–7** belong to the voice-color XY pad (voice-tuned corners
 at 300 Hz / 400 Hz / 3 kHz / 3.5 kHz, `EqParams::color_defaults`). The two never touch each
 other's indices. `persist::sanitize` migrates older 4- and 8-band profiles up to 15 (new
-bands flat). `EqParams.preamp_db` drives LSP `g_in`. The single-node engine needs the 16-band
-LSP EQ (`para_equalizer_x16_stereo`, preferred by `Host::eq_uri`); the filter-chain engine
-still loads x8 and only realises bands 0–7, without preamp.
+bands flat). `EqParams.preamp_db` is the gain before the bands. The single-node engine runs all
+15 bands in its built-in EQ (`lm_dsp::eq`); the filter-chain engine still loads LSP x8 and only
+realises bands 0–7, without preamp.
+
+### Built-in effects (`crates/lm-dsp`)
+
+The single-node engine needs **no plugins**: gate, compressor, 15-band EQ and the bus limiter are
+plain Rust in `crates/lm-dsp`. They are RT-safe (`set_params` never allocates, so the RT thread
+applies new values itself), glide on every change and on switching, and carry the static curves the
+GUI draws (`comp::transfer`, `gate::transfer`, `eq::response_db`). Tests measure the drawn curve
+against the real filter. Parameters cross over through `mixer::fx::ParamBank`: f32 atomics plus a
+generation counter. `apply_gate` and friends publish; the RT side (`StripFx::sync`, `BusFx::sync`)
+reloads when the generation moved. Order: gate → compressor → EQ → fader; buses: fader → limiter.
+The limiter's 1.5 ms lookahead delays every bus, also when it is off; matrix unit tests therefore
+build the core without limiters (`plain()`). The gate's depth is `GateParams.range_db` (default
+−24 dB, the former LSP behaviour; −90 = silent).
 
 The EQ panel's live analysis: `EngineCommand::SetAnalyzer` points the RT tap
-(`dsp::Analyzer`, mono atomics before the EQ plugin and after the chain) at one strip;
+(`dsp::Analyzer`, mono atomics before the EQ and after it) at one strip;
 the 30 Hz tick turns it into an `EngineEvent::Spectrum` (`mixer/spectrum.rs`, own radix-2
 FFT, 4096 points, 160 log-spaced dBFS values). The same tap feeds the DYN panel's two graphs
 (gate, compressor): peak before the chain (`Analyzer::dyn_in`), after the gate (`dyn_mid`)
-and at the EQ input (`dyn_out`), drained every tick into `EngineEvent::Dynamics`.
-`Chain::process_tapped` reports the signal entering every plugin plus the output; the
-positions per strip are `dsp::StripTaps`. gui2 sends `SetAnalyzer` only while an EQ or DYN
-panel is open. The panel draws the closed gate as −24 dB, the LSP default
-`gr` we never set — `mixer_dynamics_levels_frame_gate_and_compressor` pins it.
+and at the EQ input (`dyn_out`), drained every tick into `EngineEvent::Dynamics`. gui2 sends
+`SetAnalyzer` only while an EQ or DYN panel is open.
 
 ### Persistence
 
@@ -268,10 +278,10 @@ time.
   applies `adapter.auto-port-config` only to a fully fixed follower format: a null sink
   without `audio.format`/`audio.rate`/`audio.channels` silently stays in convert mode
   with one mono `playback_1` port and no monitor, and no audio reaches the engine.
-- Runtime deps that must exist on the machine: PipeWire ≥ 1.0 + WirePlumber,
-  `lsp-plugins-lv2`, `webkit2gtk-4.1`, `gtk3`, `libayatana-appindicator`.
-- Build dep since the single-node engine (Phase 2): **lilv** development files
+- Runtime deps that must exist on the machine: PipeWire ≥ 1.0 + WirePlumber. The
+  single-node engine needs no plugins; `lsp-plugins-lv2` only for the filter-chain engine.
+- Build dep: **lilv** development files
   (`pkg-config lilv-0` must succeed: `liblilv-dev` on Debian/Ubuntu, `lilv` on Arch,
-  `lilv-devel` on Fedora/openSUSE) — `crates/lm-host` hosts the
-  LSP plugins itself via `livi`. `LM_ENGINE=mixer` selects that engine; filter-chain
+  `lilv-devel` on Fedora/openSUSE) for `crates/lm-host` (LV2 host via `livi`, for the
+  user plugins of plan phase D). `LM_ENGINE=mixer` selects that engine; filter-chain
   stays the default until Phase 3 of `docs/PlanEngineEinzelnode.md`.

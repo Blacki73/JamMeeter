@@ -43,6 +43,8 @@ pub enum KnobId {
     GateAttack,
     GateRelease,
     GateHold,
+    /// Absenkung des geschlossenen Gates (dB, −90 = Stille).
+    GateRange,
     /// Zusatz-Verzögerung eines A-Busses (SYNC), bipolar.
     ExtraDelay,
 }

@@ -10,7 +10,7 @@ pipewire = "0.10"
 serde.workspace = true
 serde_json.workspace = true
 libspa = "0.10"
-lm-host = { path = "../lm-host" }
+lm-dsp = { path = "../lm-dsp" }
 toml.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
