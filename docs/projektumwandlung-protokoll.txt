@@ -1709,3 +1709,94 @@ Tests:
 Nicht geprüft: Paketbau (make release) in diesem Durchlauf; Abnahme auf dem Nutzersystem.
 Hinweis: Wer bisher ohne LM_ENGINE gestartet hat, bekommt beim nächsten Start die Mixer-Engine.
 Profile bleiben kompatibel.
+
+---
+
+Datum: 2026-12-03 – Phase D (Schritte 1–4): eigene LV2-Plugins pro Kanal (FX)
+Auftrag Nutzer: Fortsetzung des Plans (Phase D) nach Commit von Phase C. Vorgaben: Plugins nach
+dem EQ, vor dem Fader; erst LV2, CLAP später.
+Ursache: neue Funktion (docs/PlanEigenePlugins.md). Pro Kanal sollen installierte Effekte
+eingehängt werden können, ohne externe Software.
+Lösung:
+- lm-protocol:
+  - ParamKind, ParamChoice, ParamInfo, PluginInfo, PluginSlot.
+  - StripState.plugins und fx_bypass (serde default, alte Profile laden).
+  - Befehle ListPlugins, AddPlugin, RemovePlugin, MovePlugin, SetPluginEnabled,
+    SetPluginParam, ResetPlugin, SetFxBypass.
+  - Events PluginCatalog, PluginError.
+  - src/lib/types.ts mitgezogen.
+- lm-host/src/catalog.rs (neu): Host::catalog() liest Ports über lilv:
+  - Toggle/Int/Log/Enum, Skalenpunkte (auch xsd:integer), Einheiten (URI oder eigener
+    Knoten mit units:symbol, LSP: „G“), Latenz-Port;
+  - Kompatibilität: Stereo 2→2, keine CV- oder Sidechain-Eingänge, kein Instrument.
+- lm-engine:
+  - mixer/inserts.rs (neu):
+    - InsertChain: Plugins eines Kanals in Reihe, 10 ms Überblendung je Slot beim
+      Ein/Aus und beim Bypass;
+    - nicht-endliche Ausgabe → Slot aus, Fault-Flag;
+    - generische Mailbox<T> (RT tauscht ein, die Engine gibt das Alte auf ihrem Thread frei).
+  - mixer/dsp.rs: pro Kanal eine Mailbox und ein Bypass-Atomic; die Kette läuft nach EQ und
+    Analyse-Abgriff, vor dem Kanal-Fader.
+  - plugins.rs (neu): Listenlogik mit stabilen Slot-IDs (einfügen, entfernen, verschieben).
+  - engine.rs:
+    - LV2-Scan und Katalog in einem Hintergrund-Thread (~3 s); Übernahme im 30-Hz-Tick.
+    - build_inserts baut nur den betroffenen Kanal: Instanz zur Graph-Rate, gespeicherte
+      Werte, 256-Sample-Probelauf auf NaN. Fehlende Plugins werden als `missing`
+      markiert und lassen den Ton durch.
+    - plugin_tick: Alte Ketten freigeben, Angebote wiederholen, Faults melden, bei
+      Ratenwechsel neu bauen.
+    - Ein Neuaufbau des Knotens (Kanal hinzu/weg) baut alle Ketten neu.
+- persist: sanitize setzt `missing` zurück. Gespeichert werden Port-Werte, kein LV2-State.
+- gui2:
+  - Knopf FX neben EQ/DYN: Linksklick = Bypass, Rechtsklick = Fenster, Tooltip.
+  - components/fxpanel (neu): Kette (ON/OFF, ↑/↓, ×) und Plugin-Auswahl (Suche: jedes Wort
+    in Name/Art/Hersteller, nur passende Plugins).
+  - Regler: Schieber log/linear/ganzzahlig, ON/OFF, Auswahlliste, Suchfeld.
+  - Doppelklick auf einen Namen = Standardwert; RESET; Fehlerhinweis.
+  - Das Suchfeld hat beim Öffnen den Fokus.
+- Pakete:
+  - Das Programm linkt wieder lilv.
+  - .deb: liblilv über shlibs, Suggests: lsp-plugins-lv2.
+  - AppImage bündelt lilv, serd, sord, sratom und zix. AppRun setzt LV2_PATH auf die
+    üblichen Systemverzeichnisse, wenn es leer ist.
+  - PKGBUILD: depends lilv, optdepends lsp-plugins-lv2.
+- Doku: CLAUDE.md (neuer Abschnitt User plugins, Abhängigkeiten), BUILD.md,
+  packaging/README.md, Containerfile-Kommentar, Manual/Kanalbedienung.md (neuer Abschnitt
+  FX-Fenster), docs/PlanEigenePlugins.md (Stand).
+Abweichung vom Plan: Umsortieren mit ↑/↓ statt Ziehen. Klassenfilter als eigenes Feld entfällt;
+die Suche findet auch nach Art.
+Betroffene Komponenten: crates/lm-protocol/src/lib.rs, src/lib/types.ts,
+crates/lm-host/{Cargo.toml, src/lib.rs, src/catalog.rs, src/tests.rs},
+crates/lm-engine/{Cargo.toml, src/{engine.rs, lib.rs, persist.rs, plugins.rs,
+mixer/{mod.rs, dsp.rs, inserts.rs}}, tests/audio.rs},
+crates/gui2/src/{app.rs, state/mixer.rs, components/{mod.rs, input_strip.rs, fxpanel/mod.rs}},
+packaging/{build-packages.sh, PKGBUILD, README.md, appimage/AppRun}, Containerfile, BUILD.md,
+CLAUDE.md, Manual/Kanalbedienung.md, docs/PlanEigenePlugins.md.
+Tests:
+- cargo test --workspace grün, darunter:
+  - lm-host 15: Katalog gegen LSP (Gate-Schwelle Log/„G“, Toggle, Enum, Sidechain-Gate
+    inkompatibel, Limiter meldet Latenz, sortiert);
+  - lm-engine 83: InsertChain (Reihe, Überblendung, Bypass, NaN → aus), Mailbox, Ketten pro
+    Kanal im MixCore, Listenlogik, Profil-Roundtrip der Kette;
+  - lm-protocol: camelCase von PluginInfo;
+  - gui2 35: Regler-Abbildung, Wertanzeige, Suche.
+- make test-audio 19/19, neu:
+  - mixer_user_plugin_takes_effect_and_switches: LSP-Para-EQ x16 mit +6 dB bei 1 kHz →
+    Kanalpegel −0,02 dBFS statt −6,02. Aus, wieder an, Bypass, RESET und Entfernen wirken.
+  - mixer_plugin_changes_leave_other_strips_alone: Zehnmal einfügen und entfernen auf
+    Kanal 1, Kanal 2 bleibt in jedem Meterframe bei −9,03 dBFS RMS ±0,3.
+- Fehler beim Testen gefunden: Die erste Fassung der Plugin-Tests nutzte
+  para_equalizer_x8_stereo. Das gibt es im LSP von Ubuntu 26.04 nicht, und die Tests
+  übersprangen still. Jetzt x16, und ein fehlendes Plugin lässt den Test fehlschlagen.
+- Screenshots unter Xvfb:
+  - FX-Knopf im Kanal;
+  - Auswahl (52 passende von 134 Plugins);
+  - Para-EQ x16 und Compressor eingefügt, umsortiert, Parameteransicht;
+  - nach Neustart mit demselben Profil: Kette in der Reihenfolge wieder da, FX leuchtet.
+Nicht geprüft:
+- Plugins von anderen Herstellern als LSP;
+- Hörtest auf dem Nutzersystem;
+- Paketbau (make release);
+- Absturzschutz (Schritt 5, offen).
+Unbestätigt: Die LSP-Pegelregler (Einheit G, linearer Bereich ab 0) stehen bei 0 dB weit links;
+eine dB-Skala für G-Regler wäre angenehmer.

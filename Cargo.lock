@@ -1734,6 +1734,7 @@ version = "0.1.0"
 dependencies = [
  "libspa",
  "lm-dsp",
+ "lm-host",
  "lm-protocol",
  "pipewire",
  "serde",
@@ -1748,7 +1749,9 @@ dependencies = [
 name = "lm-host"
 version = "0.1.0"
 dependencies = [
+ "lilv",
  "livi",
+ "lm-protocol",
  "tracing",
 ]
 

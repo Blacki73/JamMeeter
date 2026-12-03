@@ -14,10 +14,11 @@
 //! (atomics written by the engine thread); everything the RT side mutates
 //! (ramps, scratch buffers) is owned by [`MixCore`] and preallocated.
 
-use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::Arc;
 
 use super::fx::{BusFx, ParamBank, StripFx, StripFxControls, LIMITER_N};
+use super::inserts::{InsertChain, Mailbox};
 use crate::meter::MeterAccum;
 
 /// Largest cycle the core handles in one pass. PipeWire's quantum ceiling is
@@ -68,6 +69,10 @@ pub struct StripControls {
     pub delay: [AtomicU32; BUSES],
     /// Gate, compressor and EQ parameters.
     pub fx: StripFxControls,
+    /// The strip's user plugin chain, handed over by the engine.
+    pub inserts: Mailbox<InsertChain>,
+    /// The whole user plugin chain bypassed (fades to dry).
+    pub fx_bypass: AtomicBool,
 }
 
 pub struct BusControls {
@@ -223,6 +228,8 @@ impl MixControls {
                     meter: Arc::new(MeterAccum::default()),
                     delay: Default::default(),
                     fx: StripFxControls::default(),
+                    inserts: Mailbox::default(),
+                    fx_bypass: AtomicBool::new(false),
                 })
                 .collect(),
             buses: (0..BUSES)
@@ -300,6 +307,8 @@ pub struct MixCore {
     bus_buf: Vec<[Vec<f32>; 2]>,
     /// Built-in effects per strip and per bus, and the rate they run at.
     strip_fx: Vec<StripFx>,
+    /// Installed user plugin chains (see `inserts`), per strip.
+    strip_inserts: Vec<Option<Box<InsertChain>>>,
     bus_fx: Vec<BusFx>,
     fx_rate: u32,
     /// Off only in tests of the matrix, which compare samples exactly (the
@@ -349,6 +358,7 @@ impl MixCore {
             strip_buf: [vec![0.0; MAX_BLOCK], vec![0.0; MAX_BLOCK]],
             bus_buf: (0..BUSES).map(|_| [vec![0.0; MAX_BLOCK], vec![0.0; MAX_BLOCK]]).collect(),
             strip_fx: (0..strips).map(|_| StripFx::new(INITIAL_RATE)).collect(),
+            strip_inserts: (0..strips).map(|_| None).collect(),
             bus_fx: (0..BUSES).map(|_| BusFx::new(INITIAL_RATE)).collect(),
             fx_rate: INITIAL_RATE,
             limiters: true,
@@ -435,6 +445,15 @@ impl MixCore {
             if analyzed {
                 Analyzer::push(&an.post, start_at, l, r);
                 an.written.store(start_at + n as u64, Ordering::Release);
+            }
+
+            // User plugins: after the EQ, before the fader. A chain built for
+            // another rate waits (dry) until the engine rebuilds it.
+            ctl.inserts.install(&mut self.strip_inserts[s]);
+            if let Some(chain) = self.strip_inserts[s].as_deref_mut() {
+                if chain.rate() == self.fx_rate && !chain.is_empty() {
+                    chain.process(l, r, ctl.fx_bypass.load(Ordering::Relaxed));
+                }
             }
 
             // Strip gain: one ramp shared by both channels.
@@ -818,6 +837,34 @@ mod tests {
         ctl.buses[0].limiter.publish(&encode_limiter(&LimiterParams { enabled: true, threshold_db: -12.0, release_ms: 50.0 }));
         let lim = a1(&mut core);
         assert!(lim <= -12.0 && lim > -12.5, "limiter holds the bus at −12 dB: {lim:.2}");
+    }
+
+    /// A chain offered to strip 0 is installed on the next cycle, acts on
+    /// that strip only, and the replaced chain comes back to the engine.
+    #[test]
+    fn insert_chains_are_per_strip_and_come_back() {
+        use super::super::inserts::tests::{flags, Gain};
+        use super::super::inserts::Insert;
+        let ctl = Arc::new(MixControls::new(2));
+        ctl.strips[0].routes.store(0b0001, Ordering::Relaxed); // A1
+        ctl.strips[1].routes.store(0b0010, Ordering::Relaxed); // A2
+        let mut core = plain(ctl.clone());
+        let input = vec![0.5f32; 256];
+        let chain = |g: f32| Box::new(InsertChain::new(RATE, vec![(Box::new(Gain(g)) as Box<dyn Insert>, flags(true))]));
+
+        ctl.strips[0].inserts.offer(chain(0.5)).ok().unwrap();
+        let out = run(&mut core, 2, &input, 1);
+        assert!((out[0][0][255] - 0.25).abs() < 1e-6, "strip 0 halved: {}", out[0][0][255]);
+        assert!((out[1][0][255] - 0.5).abs() < 1e-6, "strip 1 untouched");
+
+        ctl.strips[0].inserts.offer(chain(2.0)).ok().unwrap();
+        let out = run(&mut core, 2, &input, 1);
+        assert!((out[0][0][255] - 1.0).abs() < 1e-6);
+        assert!(ctl.strips[0].inserts.collect().is_some(), "old chain handed back");
+
+        ctl.strips[0].fx_bypass.store(true, Ordering::Relaxed);
+        let out = run(&mut core, 2, &input, 4); // > 10 ms
+        assert!((out[0][0][255] - 0.5).abs() < 1e-6, "bypassed: dry");
     }
 
     #[test]

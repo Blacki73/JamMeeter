@@ -132,7 +132,7 @@ wird so lange verzögert, bis beide gleichzeitig klingen.
 │  └ Pegelanzeige
 │        0.0            │ ◄ eingestellte Lautstärke in dB
 │ ───────────────────── │
-│   [ EQ ]   [ DYN ]    │ ◄ Klangregelung / Dynamik
+│ [EQ]  [DYN]  [FX]     │ ◄ Klangregelung / Dynamik / eigene Plugins
 │    (◠)      (◠)       │
 │   GATE     COMP       │ ◄ Rauschsperre / Kompressor
 │ ┌───────────────────┐ │
@@ -184,12 +184,15 @@ A1 und A2 an, B1 aus.
   auf Solo, sind genau diese zu hören. Praktisch, um schnell nur einen Kanal abzuhören.
 - Solo wird beim Beenden nicht gespeichert; nach einem Neustart ist es aus.
 
-## EQ und DYN
+## EQ, DYN und FX
 
 | Knopf | Linksklick | Rechtsklick |
 |---|---|---|
 | **EQ** | Klangregelung des Kanals an/aus | Einstellungsfenster der Klangregelung öffnen |
 | **DYN** | Rauschsperre und Kompressor gemeinsam an/aus | Einstellungsfenster der Dynamik öffnen |
+| **FX** | eigene Plugins des Kanals überbrücken (Bypass) / wieder einschalten | FX-Fenster öffnen (siehe [FX-Fenster](#fx-fenster-eigene-plugins)) |
+
+**FX** leuchtet, wenn der Kanal eigene Plugins hat und sie nicht überbrückt sind.
 
 Ein Knopf leuchtet, wenn die Funktion eingeschaltet ist. **DYN** leuchtet, sobald Rauschsperre
 *oder* Kompressor an ist; ein Linksklick schaltet dann beide aus, sonst beide ein. Einzeln
@@ -348,6 +351,44 @@ Wert. Bedienung wie bei den Drehreglern im Kanal (ziehen, Mausrad, Doppelklick =
 **ON/OFF** schaltet Kompressor bzw. Rauschsperre einzeln – der zugehörige Regler im Kanal wird
 dabei grau bzw. farbig. **RESET** setzt nur die Werte zurück; ob die Funktion an oder aus ist,
 bleibt unverändert. **×** (oben rechts) oder **Esc** schließt das Fenster.
+
+## FX-Fenster (eigene Plugins)
+
+Rechtsklick auf **FX** öffnet das Fenster. Hier hängt man installierte **LV2-Effekte** in den
+Kanal, z. B. Hall, Delay, Rauschunterdrückung oder einen weiteren EQ. Sie laufen **nach dem EQ
+und vor dem Lautstärkeregler**, die Pegelanzeige des Kanals zeigt also schon ihr Ergebnis.
+LinuxMeeter bringt selbst keine solchen Plugins mit. Eine große Auswahl liefert z. B. das Paket
+`lsp-plugins-lv2`.
+
+- **Links die Kette:** Die Plugins laufen von oben nach unten.
+  - **ON/OFF** schaltet ein Plugin einzeln (weich überblendet, ohne Knacken).
+  - **↑ ↓** ändern die Reihenfolge.
+  - **×** entfernt das Plugin.
+  - Ein Klick auf den Namen zeigt rechts seine Regler.
+- **+ Plugin** öffnet rechts die Auswahl.
+  - Das Suchfeld findet Plugins nach Name, Art (z. B. „Reverb“, „Delay“) oder Hersteller.
+    Jedes eingegebene Wort muss vorkommen, „comp stereo“ findet also „LSP Compressor Stereo“.
+  - Ein Klick fügt das Plugin am Ende der Kette ein.
+  - Angeboten werden nur Stereo-Effekte (2 Ein-, 2 Ausgänge) ohne Sidechain. Mono-Plugins,
+    Instrumente und Plugins mit Sidechain-Eingängen fehlen in der Liste.
+  - Direkt nach dem Programmstart dauert das Einlesen der Plugins ein paar Sekunden. Bis dahin
+    steht dort „Plugin-Liste wird geladen“.
+- **Rechts die Regler** des gewählten Plugins: Schieberegler für Zahlenwerte, **ON/OFF** für
+  Schalter, Auswahllisten für Betriebsarten.
+  - Das Suchfeld filtert die Regler; große Plugins haben über hundert.
+  - **Doppelklick auf einen Reglernamen** setzt diesen Regler auf seinen Standardwert.
+  - **RESET** setzt alle Regler des Plugins zurück.
+- **AKTIV/BYPASS** (oben rechts) überbrückt die ganze Kette, wie ein Linksklick auf **FX**.
+- **×** oder **Esc** schließt das Fenster.
+
+Kette und Reglerwerte werden im Profil gespeichert. Fehlt ein Plugin beim nächsten Start (z. B.
+deinstalliert), steht es grau mit „(fehlt)“ in der Kette und lässt den Ton unverändert durch.
+Liefert ein Plugin ungültige Werte, schaltet LinuxMeeter es aus und zeigt oben im Fenster einen
+Hinweis.
+
+Noch nicht möglich: Mono-Plugins, die eigene Oberfläche eines Plugins, das Speichern des
+internen Plugin-Zustands über die Regler hinaus (z. B. geladene Impulsantworten) und das
+Ausgleichen der Plugin-Latenz bei SYNC.
 
 ## Ausgänge (Buses)
 

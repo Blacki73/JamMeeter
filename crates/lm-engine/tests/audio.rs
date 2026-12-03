@@ -289,6 +289,9 @@ struct MixerRig {
     /// Spectrum frames received by `pump` (newest last).
     spectra: Vec<lm_protocol::SpectrumFrame>,
     dynamics: Vec<lm_protocol::DynamicsFrame>,
+    /// Plugin catalog, once the engine's LV2 scan is done.
+    catalog: Option<Vec<lm_protocol::PluginInfo>>,
+    plugin_errors: Vec<String>,
 }
 
 impl MixerRig {
@@ -310,7 +313,7 @@ impl MixerRig {
         }
         assert_eq!(engine_nodes(&rig), Vec::<String>::new(), "graph not clean before the test");
         let engine = spawn();
-        let mut m = Self { rig, engine, stopped: false, bus_order: Vec::new(), state: None, spectra: Vec::new(), dynamics: Vec::new() };
+        let mut m = Self { rig, engine, stopped: false, bus_order: Vec::new(), state: None, spectra: Vec::new(), dynamics: Vec::new(), catalog: None, plugin_errors: Vec::new() };
         m.pump(800);
         assert!(!m.bus_order.is_empty(), "engine never reported its state (graph not built?)");
         m
@@ -331,7 +334,8 @@ impl MixerRig {
                     }
                     EngineEvent::Spectrum(f) => self.spectra.push(f),
                     EngineEvent::Dynamics(f) => self.dynamics.push(f),
-                    _ => {}
+                    EngineEvent::PluginCatalog(c) => self.catalog = Some(c),
+                    EngineEvent::PluginError { message, .. } => self.plugin_errors.push(message),
                 }
             }
         }
@@ -820,6 +824,107 @@ fn mixer_sync_delays_the_faster_bus() {
     let frames = m.pump(1000);
     let (t1, t2) = (onset(&frames, a1).unwrap(), onset(&frames, a2).unwrap());
     assert!(t1.abs_diff(t2) <= 1, "without sync A1/A2 differ by {} frames", t1.abs_diff(t2));
+    m.stop();
+}
+
+// ---- user plugins (docs/PlanEigenePlugins.md) -------------------------------
+
+/// The LSP release on Ubuntu 26.04 ships the x16/x32 variants only.
+const LSP_EQ: &str = "http://lsp-plug.in/plugins/lv2/para_equalizer_x16_stereo";
+
+impl MixerRig {
+    /// Wait for the background LV2 scan. `lsp-plugins-lv2` is a test
+    /// dependency (as for lm-host's tests): missing, the test fails instead of
+    /// passing silently.
+    fn wait_catalog(&mut self) {
+        for _ in 0..200 {
+            if let Some(c) = &self.catalog {
+                assert!(
+                    c.iter().any(|p| p.uri == LSP_EQ && p.compatible),
+                    "{LSP_EQ} missing from the catalog ({} plugins): install lsp-plugins-lv2",
+                    c.len()
+                );
+                return;
+            }
+            self.pump(50);
+        }
+        panic!("no plugin catalog after 10 s");
+    }
+
+    fn strip_plugins(&self, strip: u32) -> Vec<lm_protocol::PluginSlot> {
+        let s = self.state.as_ref().expect("state");
+        s.strips.iter().find(|x| x.id == strip).map(|x| x.plugins.clone()).unwrap_or_default()
+    }
+
+    /// Insert the LSP EQ with band 0 as a +6 dB bell at 1 kHz; returns its slot.
+    fn add_eq_plus_6(&mut self, strip: u32) -> u32 {
+        self.send(EngineCommand::AddPlugin { strip, uri: LSP_EQ.into(), index: None });
+        self.pump(300);
+        let slot = self.strip_plugins(strip).last().expect("slot added").slot_id;
+        for (symbol, value) in [("ft_0", 1.0), ("f_0", 1000.0), ("g_0", 10f32.powf(6.0 / 20.0)), ("q_0", 1.0)] {
+            self.send(EngineCommand::SetPluginParam { strip, slot, symbol: symbol.into(), value });
+        }
+        slot
+    }
+}
+
+/// A user LV2 plugin acts where the plan puts it (after the EQ, before the
+/// fader, so the strip meter sees it), switches off and on, and leaves the
+/// profile state in order.
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn mixer_user_plugin_takes_effect_and_switches() {
+    let mut m = MixerRig::new();
+    m.wait_catalog();
+    m.play_into_system();
+    let slot = m.add_eq_plus_6(SYSTEM);
+    let up = m.wait_level("LSP EQ +6 dB as a user plugin", |m| m.strip_level(SYSTEM, 400)[0], |l| l > -1.0);
+    assert!((up - -0.02).abs() < 0.5, "−6.02 + 6 dB: {up:.2}");
+
+    m.send(EngineCommand::SetPluginEnabled { strip: SYSTEM, slot, enabled: false });
+    m.wait_level("plugin off", |m| m.strip_level(SYSTEM, 400)[0], |l| (l - -6.02).abs() < 0.3);
+    // Parameters send no State of their own; the next State carries them.
+    let p = &m.strip_plugins(SYSTEM)[0];
+    assert!(!p.missing && !p.enabled && p.params.len() == 4, "{p:?}");
+    m.send(EngineCommand::SetPluginEnabled { strip: SYSTEM, slot, enabled: true });
+    m.wait_level("plugin on again", |m| m.strip_level(SYSTEM, 400)[0], |l| l > -1.0);
+
+    m.send(EngineCommand::SetFxBypass { strip: SYSTEM, bypass: true });
+    m.wait_level("chain bypassed", |m| m.strip_level(SYSTEM, 400)[0], |l| (l - -6.02).abs() < 0.3);
+    m.send(EngineCommand::SetFxBypass { strip: SYSTEM, bypass: false });
+
+    m.send(EngineCommand::ResetPlugin { strip: SYSTEM, slot });
+    m.wait_level("plugin reset to its defaults (flat)", |m| m.strip_level(SYSTEM, 400)[0], |l| (l - -6.02).abs() < 0.3);
+
+    m.send(EngineCommand::RemovePlugin { strip: SYSTEM, slot });
+    m.pump(200);
+    assert!(m.strip_plugins(SYSTEM).is_empty());
+    assert!(m.plugin_errors.is_empty(), "{:?}", m.plugin_errors);
+    m.stop();
+}
+
+/// Inserting and removing plugins on one strip must not disturb another:
+/// strip 2 keeps its level in every meter frame meanwhile.
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn mixer_plugin_changes_leave_other_strips_alone() {
+    const MUSIC: u32 = 2;
+    let mut m = MixerRig::new();
+    m.wait_catalog();
+    m.play_into_system();
+    m.rig.route("lm.test.tone", "lm.strip.2", true);
+    m.pump(600);
+    let mut frames = Vec::new();
+    for _ in 0..10 {
+        let slot = m.add_eq_plus_6(SYSTEM);
+        frames.extend(m.pump(150));
+        m.send(EngineCommand::RemovePlugin { strip: SYSTEM, slot });
+        frames.extend(m.pump(150));
+    }
+    let rms: Vec<f32> = frames.iter().skip(2).map(|f| f.strips[(MUSIC - 1) as usize][2]).collect();
+    assert!(rms.len() > 50, "{} frames", rms.len());
+    let (lo, hi) = rms.iter().fold((f32::MAX, f32::MIN), |(a, b), x| (a.min(*x), b.max(*x)));
+    assert!(lo > -9.03 - 0.3 && hi < -9.03 + 0.3, "strip 2 RMS stayed between {lo:.2} and {hi:.2} dBFS");
     m.stop();
 }
 

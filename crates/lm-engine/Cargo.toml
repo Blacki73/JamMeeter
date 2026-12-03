@@ -11,6 +11,8 @@ serde.workspace = true
 serde_json.workspace = true
 libspa = "0.10"
 lm-dsp = { path = "../lm-dsp" }
+# LV2 host for the user plugins per strip.
+lm-host = { path = "../lm-host" }
 toml.workspace = true
 thiserror.workspace = true
 tracing.workspace = true

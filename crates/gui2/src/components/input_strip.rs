@@ -104,6 +104,16 @@ pub enum InputStripMessage {
         strip_id: String,
     },
 
+    /// Linksklick auf FX: eigene Plugin-Kette überbrücken.
+    ToggleFx {
+        strip_id: String,
+    },
+
+    /// Rechtsklick auf FX: Plugin-Fenster öffnen.
+    OpenFx {
+        strip_id: String,
+    },
+
     RouteChanged {
         strip_id: String,
         bus_id: String,
@@ -305,8 +315,25 @@ pub fn view<'a>(
         "Klick: Gate + Kompressor an/aus\nRechtsklick: Dynamik-Einstellungen",
     );
 
-    // EQ und DYN nebeneinander oberhalb der Regler GATE und COMP.
-    let panel_buttons = row![eq_button, dynamics_button]
+    // Linksklick überbrückt die eigenen Plugins, Rechtsklick öffnet das FX-Fenster.
+    let fx_button = mouse_area(panel_button(
+        "FX",
+        strip.fx_count > 0 && !strip.fx_bypass,
+        InputStripMessage::ToggleFx {
+            strip_id: strip.id.clone(),
+        },
+    ))
+    .on_right_press(InputStripMessage::OpenFx {
+        strip_id: strip.id.clone(),
+    })
+    .interaction(iced::mouse::Interaction::Pointer);
+    let fx_button = hint(
+        fx_button.into(),
+        "Klick: eigene Plugins an/aus (Bypass)\nRechtsklick: Plugins einfügen und einstellen",
+    );
+
+    // EQ, DYN und FX nebeneinander oberhalb der Regler GATE und COMP.
+    let panel_buttons = row![eq_button, dynamics_button, fx_button]
         .spacing(8)
         .padding(Padding::from([0, 2]));
 

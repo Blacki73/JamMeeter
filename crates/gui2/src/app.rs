@@ -17,6 +17,7 @@ use crate::components::bus_strip::BusStripMessage;
 use crate::components::color_pad::ColorPadState;
 use crate::components::dynpanel::{self, DynPanelMsg};
 use crate::components::eqpanel::{self, EqPanelMsg, SpectrumView};
+use crate::components::fxpanel::{self, FxPanelMsg};
 use crate::components::input_strip::InputStripMessage;
 use crate::components::knob::{KnobId, KnobMessage};
 use crate::components::meter::{self, MeterSnapshot};
@@ -43,6 +44,8 @@ const MUD_DB: f32 = 5.0;
 pub enum Panel {
     Eq(String),
     Dyn(String),
+    /// Eigene LV2-Plugins des Kanals.
+    Fx(String),
     /// Audio-Settings-Dialog (Zahnrad in der Top-Bar).
     Settings,
 }
@@ -56,6 +59,7 @@ pub enum Message {
     Rack(RackMessage),
     EqPanel(EqPanelMsg),
     DynPanel(DynPanelMsg),
+    FxPanel(FxPanelMsg),
     AudioSettings(audio_settings::Message),
     /// Ergebnis von `pw-metadata -n settings`.
     AudioEnvLoaded(Result<AudioEnv, String>),
@@ -122,6 +126,17 @@ pub struct App {
 
     /// Engine erlaubt Kanäle hinzuzufügen/zu entfernen (sobald ihr Zustand da ist).
     pub can_edit_strips: bool,
+    /// Installierte LV2-Plugins (leer, bis der Scan der Engine fertig ist).
+    pub plugin_catalog: Vec<lm_protocol::PluginInfo>,
+    /// Letzte Plugin-Fehlermeldung der Engine (im FX-Fenster angezeigt).
+    pub plugin_error: Option<String>,
+    /// FX-Fenster: gewählter Slot, Plugin-Auswahl offen, Suchtexte.
+    pub fx_selected: Option<u32>,
+    pub fx_browsing: bool,
+    pub fx_search: String,
+    pub fx_param_search: String,
+    /// Nach „Add“: beim nächsten State das letzte Plugin wählen.
+    pub fx_pending_select: bool,
 
     /// Kanal, dessen „×“ einmal geklickt wurde; der zweite Klick entfernt ihn.
     pub remove_armed: Option<String>,
@@ -204,6 +219,8 @@ impl App {
                 sync: false,
                 sync_delays: Vec::new(),
                 apps: Vec::new(),
+                fx_count: 0,
+                fx_bypass: false,
             },
             Strip {
                 id: "2".to_string(),
@@ -237,6 +254,8 @@ impl App {
                 sync: false,
                 sync_delays: Vec::new(),
                 apps: Vec::new(),
+                fx_count: 0,
+                fx_bypass: false,
             },
             Strip {
                 id: "3".to_string(),
@@ -270,6 +289,8 @@ impl App {
                 sync: false,
                 sync_delays: Vec::new(),
                 apps: Vec::new(),
+                fx_count: 0,
+                fx_bypass: false,
             },
         ];
 
@@ -371,6 +392,13 @@ impl App {
             window_target: STARTUP_WINDOW.get().copied(),
             window_size: None,
             can_edit_strips: false,
+            plugin_catalog: Vec::new(),
+            plugin_error: None,
+            fx_selected: None,
+            fx_browsing: false,
+            fx_search: String::new(),
+            fx_param_search: String::new(),
+            fx_pending_select: false,
             remove_armed: None,
             renaming: None,
             latency_edit: None,
@@ -523,7 +551,14 @@ impl App {
 
             Message::Rack(message) => {
                 match message {
-                    RackMessage::InputStrip(message) => self.update_input(message),
+                    RackMessage::InputStrip(message) => {
+                        let was_fx = matches!(self.panel, Some(Panel::Fx(_)));
+                        self.update_input(message);
+                        if !was_fx && matches!(self.panel, Some(Panel::Fx(_))) && self.fx_browsing {
+                            self.rebuild_view_data();
+                            return iced::widget::operation::focus(fxpanel::SEARCH_ID);
+                        }
+                    }
                     RackMessage::BusStrip(message) => self.update_bus(message),
                     // Ziehen wird oben behandelt.
                     RackMessage::DropEnter(_) | RackMessage::DropLeave(_) => {}
@@ -552,6 +587,16 @@ impl App {
                 let task = self.update_dyn_panel(message);
                 self.rebuild_view_data();
                 task
+            }
+
+            Message::FxPanel(message) => {
+                let browsing = self.fx_browsing;
+                self.update_fx_panel(message);
+                self.rebuild_view_data();
+                if !browsing && self.fx_browsing {
+                    return iced::widget::operation::focus(fxpanel::SEARCH_ID);
+                }
+                Task::none()
             }
 
             Message::AudioSettings(message) => self.update_audio_settings(message),
@@ -619,6 +664,14 @@ impl App {
                         self.top_bar.profile_name = state.profile_name;
                         self.top_bar.take_default_output = state.take_default_output;
                         self.can_edit_strips = state.can_edit_strips;
+                        if let Some(Panel::Fx(id)) = &self.panel {
+                            let slots = self.strips.iter().find(|s| &s.id.to_string() == id).map(|s| &s.plugins);
+                            if std::mem::take(&mut self.fx_pending_select) {
+                                self.fx_selected = slots.and_then(|v| v.last()).map(|p| p.slot_id);
+                            } else if self.fx_selected.is_some_and(|sel| !slots.is_some_and(|v| v.iter().any(|p| p.slot_id == sel))) {
+                                self.fx_selected = slots.and_then(|v| v.first()).map(|p| p.slot_id);
+                            }
+                        }
                         if self
                             .remove_armed
                             .as_ref()
@@ -675,6 +728,14 @@ impl App {
                             }
                             h.push_back(dynpanel::DynLevels { input: frame.input_db, gate: frame.gate_db, output: frame.output_db });
                         }
+                        Task::none()
+                    }
+                    EngineEvent::PluginCatalog(catalog) => {
+                        self.plugin_catalog = catalog;
+                        Task::none()
+                    }
+                    EngineEvent::PluginError { message, .. } => {
+                        self.plugin_error = Some(message);
                         Task::none()
                     }
                 }
@@ -810,6 +871,25 @@ impl App {
                             self.dyn_history.as_ref().filter(|(id, _)| id == strip_id).map(|(_, h)| h),
                         )
                             .map(Message::DynPanel),
+                    )
+                })
+            }
+            Some(Panel::Fx(strip_id)) => {
+                let strip = self.strips.iter().find(|s| s.id.to_string() == *strip_id);
+                strip.map(|strip| {
+                    scrim(
+                        fxpanel::view(fxpanel::FxView {
+                            strip_label: &strip.label,
+                            slots: &strip.plugins,
+                            bypass: strip.fx_bypass,
+                            catalog: &self.plugin_catalog,
+                            selected: self.fx_selected,
+                            browsing: self.fx_browsing,
+                            search: &self.fx_search,
+                            param_search: &self.fx_param_search,
+                            error: self.plugin_error.as_deref(),
+                        })
+                        .map(Message::FxPanel),
                     )
                 })
             }
@@ -1197,6 +1277,30 @@ impl App {
 
             InputStripMessage::OpenDynamics { strip_id } => {
                 self.panel = Some(Panel::Dyn(strip_id));
+            }
+
+            InputStripMessage::ToggleFx { strip_id } => {
+                if let Some(strip) = self.strip_mut(&strip_id) {
+                    strip.fx_bypass = !strip.fx_bypass;
+                    engine::send(EngineCommand::SetFxBypass { strip: strip.id, bypass: strip.fx_bypass });
+                }
+            }
+
+            InputStripMessage::OpenFx { strip_id } => {
+                self.fx_selected = self
+                    .strips
+                    .iter()
+                    .find(|s| s.id.to_string() == strip_id)
+                    .and_then(|s| s.plugins.first().map(|p| p.slot_id));
+                // Ohne Plugins gleich die Auswahl zeigen.
+                self.fx_browsing = self.fx_selected.is_none();
+                self.fx_search.clear();
+                self.fx_param_search.clear();
+                self.plugin_error = None;
+                if self.plugin_catalog.is_empty() {
+                    engine::send(EngineCommand::ListPlugins);
+                }
+                self.panel = Some(Panel::Fx(strip_id));
             }
 
             InputStripMessage::RouteChanged {
@@ -1644,6 +1748,73 @@ impl App {
         Task::none()
     }
 
+    /// FX-Fenster. Kettenänderungen kommen als State-Echo der Engine zurück;
+    /// Parameter werden hier sofort gesetzt (die Engine sendet dafür keinen
+    /// State, wie bei Gain).
+    fn update_fx_panel(&mut self, message: FxPanelMsg) {
+        let Some(Panel::Fx(strip_id)) = self.panel.clone() else { return };
+        let Some(strip) = self.strips.iter_mut().find(|s| s.id.to_string() == strip_id) else { return };
+        let id = strip.id;
+        match message {
+            FxPanelMsg::Close => self.panel = None,
+            FxPanelMsg::ToggleBypass => {
+                strip.fx_bypass = !strip.fx_bypass;
+                engine::send(EngineCommand::SetFxBypass { strip: id, bypass: strip.fx_bypass });
+            }
+            FxPanelMsg::Select(slot) => {
+                self.fx_selected = Some(slot);
+                self.fx_browsing = false;
+                self.fx_param_search.clear();
+            }
+            FxPanelMsg::Toggle(slot) => {
+                if let Some(p) = strip.plugins.iter_mut().find(|p| p.slot_id == slot) {
+                    p.enabled = !p.enabled;
+                    engine::send(EngineCommand::SetPluginEnabled { strip: id, slot, enabled: p.enabled });
+                }
+            }
+            FxPanelMsg::Remove(slot) => {
+                strip.plugins.retain(|p| p.slot_id != slot);
+                if self.fx_selected == Some(slot) {
+                    self.fx_selected = strip.plugins.first().map(|p| p.slot_id);
+                }
+                engine::send(EngineCommand::RemovePlugin { strip: id, slot });
+            }
+            FxPanelMsg::Move(slot, index) => {
+                engine::send(EngineCommand::MovePlugin { strip: id, slot, index });
+            }
+            FxPanelMsg::Browse => {
+                self.fx_browsing = !self.fx_browsing;
+                self.fx_search.clear();
+                if self.fx_browsing && self.plugin_catalog.is_empty() {
+                    engine::send(EngineCommand::ListPlugins);
+                }
+            }
+            FxPanelMsg::Search(q) => self.fx_search = q,
+            FxPanelMsg::ParamSearch(q) => self.fx_param_search = q,
+            FxPanelMsg::Add(uri) => {
+                // Die Engine vergibt die Slot-ID; das State-Echo bringt sie.
+                // Danach soll das neue (letzte) Plugin gewählt sein.
+                self.fx_selected = None;
+                self.fx_browsing = false;
+                self.fx_pending_select = true;
+                engine::send(EngineCommand::AddPlugin { strip: id, uri, index: None });
+            }
+            FxPanelMsg::SetParam(slot, symbol, value) => {
+                if let Some(p) = strip.plugins.iter_mut().find(|p| p.slot_id == slot) {
+                    p.params.insert(symbol.clone(), value);
+                }
+                engine::send(EngineCommand::SetPluginParam { strip: id, slot, symbol, value });
+            }
+            FxPanelMsg::ResetPlugin(slot) => {
+                if let Some(p) = strip.plugins.iter_mut().find(|p| p.slot_id == slot) {
+                    p.params.clear();
+                }
+                engine::send(EngineCommand::ResetPlugin { strip: id, slot });
+            }
+            FxPanelMsg::DismissError => self.plugin_error = None,
+        }
+    }
+
     fn update_dyn_panel(&mut self, message: DynPanelMsg) -> Task<Message> {
         let Some(Panel::Dyn(strip_id)) = self.panel.clone() else {
             return Task::none();
@@ -1849,6 +2020,8 @@ impl App {
                         },
                     })
                     .collect(),
+                fx_count: strip.plugins.len(),
+                fx_bypass: strip.fx_bypass,
             })
             .collect()
     }

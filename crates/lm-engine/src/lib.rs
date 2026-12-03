@@ -10,4 +10,5 @@ pub mod meter;
 pub mod mixer;
 pub mod params;
 pub mod persist;
+pub mod plugins;
 pub mod registry;

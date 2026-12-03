@@ -2,7 +2,16 @@
 # AppImage entry point. PipeWire, the display stack and the GPU drivers come
 # from the host on purpose: libpipewire must match the running daemon, and
 # drivers never belong in an AppImage. usr/lib holds whatever
-# build-packages.sh bundles (currently nothing).
+# build-packages.sh bundles (lilv, for the user LV2 plugins).
 here=$(dirname "$(readlink -f "$0")")
 export LD_LIBRARY_PATH="$here/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+# The bundled lilv's built-in search path is the build host's; the LV2 plugins
+# to insert are the user's own, in their distribution's directories.
+if [ -z "${LV2_PATH:-}" ]; then
+    LV2_PATH="$HOME/.lv2"
+    for d in /usr/local/lib/lv2 /usr/local/lib64/lv2 /usr/lib/lv2 /usr/lib64/lv2 /usr/lib/x86_64-linux-gnu/lv2; do
+        [ -d "$d" ] && LV2_PATH="$LV2_PATH:$d"
+    done
+    export LV2_PATH
+fi
 exec "$here/usr/bin/linuxmeeter" "$@"

@@ -171,3 +171,60 @@ fn non_stereo_plugins_are_rejected() {
         Ok(_) => panic!("a mono plugin must not be accepted into a stereo chain"),
     }
 }
+
+// ---- catalog (docs/PlanEigenePlugins.md, step 1) ----------------------------
+
+fn catalog() -> &'static [lm_protocol::PluginInfo] {
+    static CAT: OnceLock<Vec<lm_protocol::PluginInfo>> = OnceLock::new();
+    CAT.get_or_init(|| host().catalog())
+}
+
+fn plugin(uri: &str) -> Option<&'static lm_protocol::PluginInfo> {
+    catalog().iter().find(|p| p.uri == uri)
+}
+
+fn param<'a>(p: &'a lm_protocol::PluginInfo, symbol: &str) -> &'a lm_protocol::ParamInfo {
+    p.params.iter().find(|x| x.symbol == symbol).unwrap_or_else(|| panic!("{} has no {symbol}", p.uri))
+}
+
+#[test]
+fn catalog_lists_the_lsp_gate_with_sensible_ports() {
+    require!(LSP_GATE);
+    use lm_protocol::ParamKind;
+    let gate = plugin(LSP_GATE).expect("gate in catalog");
+    assert!(gate.compatible, "{:?}", gate.reason);
+    assert!(gate.name.to_lowercase().contains("gate"), "{}", gate.name);
+    assert!(gate.author.is_some());
+    let gt = param(gate, "gt");
+    assert_eq!(gt.kind, ParamKind::Log, "LSP marks thresholds logarithmic");
+    assert!(gt.min > 0.0 && gt.max <= 1.0 && (gt.min..=gt.max).contains(&gt.default), "{gt:?}");
+    assert_eq!(param(gate, "enabled").kind, ParamKind::Toggle);
+    let scm = param(gate, "scm");
+    assert_eq!(scm.kind, ParamKind::Enum);
+    assert!(scm.choices.len() >= 2 && scm.choices.iter().all(|c| !c.label.is_empty()), "{scm:?}");
+    // Two ways to give a unit: a units: URI (ms) or a blank node with its own
+    // symbol (LSP's linear gains, "G").
+    assert_eq!(param(gate, "at").unit.as_deref(), Some("ms"));
+    assert_eq!(gt.unit.as_deref(), Some("G"));
+}
+
+#[test]
+fn catalog_rejects_side_chain_variants() {
+    let sc = "http://lsp-plug.in/plugins/lv2/sc_gate_stereo";
+    require!(sc);
+    let p = plugin(sc).expect("sc gate in catalog");
+    assert!(!p.compatible);
+    assert!(p.reason.as_deref().unwrap_or("").contains("Sidechain"), "{:?}", p.reason);
+}
+
+#[test]
+fn catalog_marks_latency_and_is_sorted() {
+    require!(LSP_LIMITER);
+    assert!(plugin(LSP_LIMITER).unwrap().reports_latency, "the limiter's lookahead is reported");
+    let names: Vec<String> = catalog().iter().map(|p| p.name.to_lowercase()).collect();
+    assert!(names.windows(2).all(|w| w[0] <= w[1]), "sorted by name");
+    let compatible = catalog().iter().filter(|p| p.compatible).count();
+    eprintln!("catalog: {} plugins, {compatible} usable as strip inserts", catalog().len());
+    assert!(compatible > 10);
+}
+

@@ -210,6 +210,32 @@ pub struct StripState {
     /// application. Runtime information, not a setting.
     #[serde(default)]
     pub apps: Vec<StripApp>,
+    /// User LV2 plugins after the EQ, before the fader, in processing order.
+    #[serde(default)]
+    pub plugins: Vec<PluginSlot>,
+    /// The whole user plugin chain bypassed (FX button).
+    #[serde(default)]
+    pub fx_bypass: bool,
+}
+
+/// One user plugin in a strip's chain.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginSlot {
+    /// Stable within the strip (survives reordering and restarts).
+    pub slot_id: u32,
+    pub uri: String,
+    /// Remembered for display while the plugin is not installed.
+    pub name: String,
+    pub enabled: bool,
+    /// Control values the user set (LV2 symbol → value); every other control
+    /// stays at the plugin's default.
+    #[serde(default)]
+    pub params: BTreeMap<String, f32>,
+    /// Runtime: the plugin is not installed or failed to load; the slot
+    /// passes audio through and stays in the profile.
+    #[serde(default)]
+    pub missing: bool,
 }
 
 /// One application playing into a virtual strip.
@@ -294,6 +320,73 @@ pub struct AppState {
     pub can_edit_strips: bool,
 }
 
+// ---- user plugins (LV2) -----------------------------------------------------
+
+/// How a plugin parameter is shown and edited.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ParamKind {
+    /// Continuous, linear scale.
+    Float,
+    /// Continuous, logarithmic scale (frequencies, linear gains).
+    Log,
+    /// Whole numbers.
+    Int,
+    /// On/off (0 or 1).
+    Toggle,
+    /// One of [`ParamInfo::choices`].
+    Enum,
+}
+
+/// A named value of an [`ParamKind::Enum`] parameter.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ParamChoice {
+    pub value: f32,
+    pub label: String,
+}
+
+/// One control input of an LV2 plugin.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ParamInfo {
+    /// LV2 port symbol: the parameter's stable identity in profiles.
+    pub symbol: String,
+    pub name: String,
+    pub min: f32,
+    pub max: f32,
+    pub default: f32,
+    pub kind: ParamKind,
+    /// Named values (enumerations; empty otherwise).
+    #[serde(default)]
+    pub choices: Vec<ParamChoice>,
+    /// Short unit for display ("dB", "Hz", "ms", "%"), when the plugin says.
+    #[serde(default)]
+    pub unit: Option<String>,
+}
+
+/// One installed LV2 plugin as the catalog lists it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginInfo {
+    pub uri: String,
+    pub name: String,
+    #[serde(default)]
+    pub author: Option<String>,
+    /// Most specific LV2 class ("Reverb Plugin", "Dynamics Plugin" …).
+    pub class: String,
+    /// Whether it can be inserted into a strip.
+    pub compatible: bool,
+    /// Why not, when `compatible` is false.
+    #[serde(default)]
+    pub reason: Option<String>,
+    /// Control inputs shown in the parameter view.
+    pub params: Vec<ParamInfo>,
+    /// The plugin reports its latency (lookahead) through a control output.
+    #[serde(default)]
+    pub reports_latency: bool,
+}
+
 /// One batched meter update, ~30/s. Channel layout: [peakL, peakR, rmsL, rmsR]
 /// in dBFS; entries follow `AppState.strips` / `AppState.buses` order.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -356,6 +449,21 @@ pub enum EngineCommand {
     /// in the webview, so a mixer sitting in the tray stops paying for meters
     /// nobody can see. Audio is unaffected either way.
     SetMetersEnabled { on: bool },
+    /// Ask for the plugin catalog (answered with `EngineEvent::PluginCatalog`
+    /// once the LV2 scan is done).
+    ListPlugins,
+    /// Insert an LV2 plugin into a strip's chain at `index` (`None`: append).
+    AddPlugin { strip: StripId, uri: String, index: Option<usize> },
+    RemovePlugin { strip: StripId, slot: u32 },
+    /// Move a plugin to position `index` of its chain.
+    MovePlugin { strip: StripId, slot: u32, index: usize },
+    SetPluginEnabled { strip: StripId, slot: u32, enabled: bool },
+    /// One control value. Like gains, answered with no `State` event.
+    SetPluginParam { strip: StripId, slot: u32, symbol: String, value: f32 },
+    /// Every control of the plugin back to its default.
+    ResetPlugin { strip: StripId, slot: u32 },
+    /// Bypass a strip's whole user plugin chain.
+    SetFxBypass { strip: StripId, bypass: bool },
     Shutdown,
 }
 
@@ -370,6 +478,11 @@ pub enum EngineEvent {
     /// Levels around the dynamics of the analysed strip, every meter tick
     /// (see `SetAnalyzer`).
     Dynamics(DynamicsFrame),
+    /// Installed LV2 plugins, once the background scan is done and on
+    /// `ListPlugins`.
+    PluginCatalog(Vec<PluginInfo>),
+    /// A plugin could not be inserted or was switched off by the engine.
+    PluginError { strip: StripId, slot: Option<u32>, message: String },
 }
 
 /// Peak level (dBFS, louder channel, over one ~33 ms meter tick) of a strip
@@ -427,6 +540,8 @@ mod tests {
             sync: false,
             sync_delay_ms: Default::default(),
             apps: Vec::new(),
+            plugins: Vec::new(),
+            fx_bypass: false,
         }
     }
 
@@ -597,6 +712,36 @@ mod tests {
 
     /// Profiles written before the gate range existed keep −24 dB; the field
     /// travels as `rangeDb`.
+    /// Plugin catalog entries travel camelCase like everything else
+    /// (`types.ts` `PluginInfo`); `kind` is a lowercase string.
+    #[test]
+    fn plugin_info_is_camel_case() {
+        let p = PluginInfo {
+            uri: "urn:x".into(),
+            name: "X".into(),
+            author: None,
+            class: "Reverb Plugin".into(),
+            compatible: false,
+            reason: Some("Mono".into()),
+            params: vec![ParamInfo {
+                symbol: "mode".into(),
+                name: "Mode".into(),
+                min: 0.0,
+                max: 1.0,
+                default: 0.0,
+                kind: ParamKind::Enum,
+                choices: vec![ParamChoice { value: 1.0, label: "B".into() }],
+                unit: Some("ms".into()),
+            }],
+            reports_latency: true,
+        };
+        let v = serde_json::to_value(&p).unwrap();
+        assert_eq!(v["reportsLatency"], true);
+        assert_eq!(v["params"][0]["kind"], "enum");
+        assert_eq!(v["params"][0]["choices"][0]["label"], "B");
+        assert_eq!(serde_json::from_value::<PluginInfo>(v).unwrap(), p);
+    }
+
     #[test]
     fn gate_range_defaults_for_old_profiles() {
         let old = r#"{"enabled":true,"thresholdDb":-40.0,"attackMs":20.0,"releaseMs":100.0,"holdMs":50.0}"#;

@@ -35,11 +35,10 @@ APPIMAGETOOL_SHA256=ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb38
 RUNTIME_URL=https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
 RUNTIME_SHA256=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
 
-# Libraries the AppImage carries. None at the moment: the built-in effects need
-# no plugin host. Everything else (glibc, PipeWire, display stack, GPU) comes
-# from the host. User LV2 plugins (docs/PlanEigenePlugins.md) will bring lilv
-# back: liblilv-0.so.0 libserd-0.so.0 libsord-0.so.0 libsratom-0.so.0 libzix-0.so.0.
-APPIMAGE_LIBS=()
+# Libraries the AppImage carries: lilv and its RDF stack, for the user LV2
+# plugins (docs/PlanEigenePlugins.md; the built-in effects need none).
+# Everything else (glibc, PipeWire, display stack, GPU) comes from the host.
+APPIMAGE_LIBS=(liblilv-0.so.0 libserd-0.so.0 libsord-0.so.0 libsratom-0.so.0 libzix-0.so.0)
 
 log() { printf '\033[1m==>\033[0m %s\n' "$*" >&2; }
 die() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
@@ -99,10 +98,13 @@ package_deb() {
 
     # Runtime pieces the binary does not link but needs: the session
     # (PipeWire + WirePlumber) and the display stack winit/wgpu load at run
-    # time. Gate, compressor, EQ and limiter are built in: no plugins.
+    # time. Gate, compressor, EQ and limiter are built in: no plugins. lilv
+    # (user LV2 plugins) comes in through shlibs; LSP is only a suggestion,
+    # a ready set of effects to insert.
     # GPU: wgpu tries Vulkan, then EGL/GL; without either iced renders in
     # software, so neither is a hard dependency.
     local depends="$shlibs, pipewire, wireplumber, libxkbcommon0"
+    local suggests="lsp-plugins-lv2"
     local recommends="pipewire-pulse, pulseaudio-utils, libvulkan1 | libegl1, libwayland-client0, libwayland-egl1, libx11-xcb1, libxcursor1, libxi6, libxkbcommon-x11-0"
     local size; size=$(du -sk "$root" | cut -f1)
 
@@ -115,6 +117,7 @@ Maintainer: $MAINTAINER
 Installed-Size: $size
 Depends: $depends
 Recommends: $recommends
+Suggests: $suggests
 Section: sound
 Priority: optional
 Homepage: https://github.com/dslapelis/linuxmeeter
@@ -122,7 +125,8 @@ Description: $SUMMARY
  Input strips (hardware capture or virtual sinks applications play into) run
  gate, compressor and EQ, feed a routing matrix and land on four buses:
  A1/A2 to hardware outputs, B1/B2 as virtual microphones. All effects are
- built in, no plugins needed. Native Rust GUI.
+ built in, no plugins needed; installed LV2 effects can be inserted per
+ strip. Native Rust GUI.
 EOF
     mkdir -p "$DIST"
     local out="$DIST/linuxmeeter_${ver}_${arch}.deb"

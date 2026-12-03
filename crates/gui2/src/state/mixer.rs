@@ -65,6 +65,10 @@ pub struct Strip {
 
     /// Programme, die gerade in diesen (virtuellen) Kanal spielen.
     pub apps: Vec<AppChip>,
+
+    /// Anzahl eigener Plugins (FX-Knopf) und ob ihre Kette überbrückt ist.
+    pub fx_count: usize,
+    pub fx_bypass: bool,
 }
 
 /// Ein Programm in der App-Liste eines virtuellen Kanals.

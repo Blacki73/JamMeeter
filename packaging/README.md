@@ -53,14 +53,20 @@ bundled:
 - Display stack and GPU drivers (X11/Wayland, xkbcommon, Vulkan or EGL;
   software rendering is the fallback).
 
-Gate, compressor, EQ and limiter are built in (`crates/lm-dsp`): no LV2
-plugins and no plugin host are needed, so the AppImage bundles no libraries
-of its own. (User LV2 plugins per strip, `docs/PlanEigenePlugins.md`, will
-bring lilv back as a dependency.)
+Gate, compressor, EQ and limiter are built in (`crates/lm-dsp`): the mixer
+needs no LV2 plugins. The *user* plugins per strip (FX,
+`docs/PlanEigenePlugins.md`) need the LV2 host **lilv**: the AppImage bundles
+it (lilv, serd, sord, sratom, zix) and its `AppRun` sets `LV2_PATH` to the
+usual system plugin directories plus `~/.lv2` when it is unset, because the
+bundled lilv would otherwise search the build host's paths. The plugins
+themselves are the user's: `lsp-plugins-lv2` is a suggestion, not a
+dependency.
 
 The .deb declares these as `Depends` (PipeWire, WirePlumber, xkbcommon, plus
-the shared libraries `dpkg-shlibdeps` finds) and
-`Recommends` (pipewire-pulse, pactl, GPU/X11/Wayland libraries).
+the shared libraries `dpkg-shlibdeps` finds, liblilv among them),
+`Recommends` (pipewire-pulse, pactl, GPU/X11/Wayland libraries) and
+`Suggests: lsp-plugins-lv2`. The PKGBUILD depends on `lilv` and lists
+`lsp-plugins-lv2` as optional.
 
 ## Adding a format
 

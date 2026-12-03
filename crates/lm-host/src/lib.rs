@@ -15,6 +15,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
 
+pub mod catalog;
+
 use livi::event::LV2AtomSequence;
 use livi::{EmptyPortConnections, FeaturesBuilder, PortIndex, PortType, World};
 

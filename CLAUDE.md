@@ -9,6 +9,7 @@ a Rust PipeWire engine. Input strips (hardware capture or virtual sinks apps pla
 run gate → comp → EQ, feed a routing matrix, and land on four buses (A1/A2 → hardware
 sinks, B1/B2 → virtual microphones). Everything runs in one PipeWire `pw_filter` node
 (`lm.engine`); the effects are built-in Rust (`crates/lm-dsp`), no plugins needed.
+Optionally each strip carries user LV2 plugins (FX, after the EQ, before the fader).
 The GUI is native Rust/iced (`crates/gui2`); the Tauri/Svelte parts described below are
 legacy.
 
@@ -55,7 +56,8 @@ than loudly broken: `match_ports` channel pairing, the mixing matrix and its ram
 responses measured against the curves the GUI draws, profile migration, meter dBFS
 arithmetic, the camelCase IPC contract with `types.ts`, and the fader taper.
 
-**`make test-audio` — real PipeWire, real samples, no plugins.**
+**`make test-audio` — real PipeWire, real samples.** (The `mixer_*plugin*` tests insert
+LSP's parametric EQ as a user plugin and fail if `lsp-plugins-lv2` is missing.)
 `scripts/with-test-daemon.sh` starts a *private* daemon: its own socket in a temp runtime
 dir, one null sink, no session manager, `XDG_CONFIG_HOME` redirected so profiles never
 touch `~/.config/linuxmeeter`. `crates/lm-engine/tests/audio.rs` then runs the real
@@ -235,6 +237,30 @@ FFT, 4096 points, 160 log-spaced dBFS values). The same tap feeds the DYN panel'
 and at the EQ input (`dyn_out`), drained every tick into `EngineEvent::Dynamics`. gui2 sends
 `SetAnalyzer` only while an EQ or DYN panel is open.
 
+### User plugins (FX, `docs/PlanEigenePlugins.md`)
+
+Per strip, an ordered list of installed LV2 effects (`StripState.plugins`,
+`PluginSlot`, stable `slot_id`) runs after the EQ (and the analyzer tap) and before the
+fader. Pieces:
+
+- `lm-host` (livi + lilv): `Host::full_scan()` and `Host::catalog()` run on a background
+  thread at engine start (~3 s); the engine picks the result up in `plugin_tick` and
+  emits `PluginCatalog`. Only stereo 2→2 effects without CV/side-chain inputs are
+  `compatible`; mono plugins are listed but refused for now.
+- `mixer/inserts.rs`: `InsertChain` (one strip's plugins, 10 ms crossfade per slot on
+  enable/disable/bypass, a non-finite output switches that slot off and raises
+  `SlotFlags.fault`) and the generic `Mailbox<T>`. The engine builds a strip's chain
+  (instantiate at the graph rate, apply saved values, 256-sample NaN probe), offers it
+  to that strip's mailbox; the RT callback swaps it in and parks the old one, which the
+  engine frees on its own thread. Other strips are never rebuilt. A busy mailbox queues
+  the newest chain in `insert_queue`.
+- Plugin parameters are the plugin's own control ports (`lm_host::Params`, atomics);
+  `SetPluginParam` sends no `State` (like gain). Saved per slot as `symbol → value`; LV2
+  state is not saved yet. A plugin that is not installed stays in the list as `missing`
+  and passes audio.
+- `mixer_install_node` (strip added/removed) and a graph rate change rebuild every chain.
+- gui2: FX button (click = `SetFxBypass`, right click = `components/fxpanel`).
+
 ### Persistence
 
 TOML under `~/.config/linuxmeeter/`: `config.toml` (last profile) and
@@ -273,10 +299,10 @@ time.
   applies `adapter.auto-port-config` only to a fully fixed follower format: a null sink
   without `audio.format`/`audio.rate`/`audio.channels` silently stays in convert mode
   with one mono `playback_1` port and no monitor, and no audio reaches the engine.
-- Runtime deps that must exist on the machine: PipeWire ≥ 1.0 + WirePlumber. No plugins;
-  the app binary does not link lilv. (`LM_ENGINE` is gone; there is one engine.)
-- Build dep for the whole workspace (`make test`/`make check`): **lilv** development files
-  (`pkg-config lilv-0` must succeed: `liblilv-dev` on Debian/Ubuntu, `lilv` on Arch,
-  `lilv-devel` on Fedora/openSUSE) for `crates/lm-host` (LV2 host via `livi`, for the
-  per-strip user plugins of `docs/PlanEigenePlugins.md`; nothing uses it yet). Its tests
-  load `lsp-plugins-lv2`. `cargo build -p gui2` needs neither.
+- Runtime deps that must exist on the machine: PipeWire ≥ 1.0 + WirePlumber + liblilv
+  (the app links lilv for the user plugins). LV2 plugins are optional (`lsp-plugins-lv2`
+  suggested). (`LM_ENGINE` is gone; there is one engine.)
+- Build dep: **lilv** development files (`pkg-config lilv-0` must succeed:
+  `liblilv-dev` on Debian/Ubuntu, `lilv` on Arch, `lilv-devel` on Fedora/openSUSE) for
+  `crates/lm-host` (LV2 host via `livi`). lm-host's tests and the plugin audio tests load
+  `lsp-plugins-lv2`; the Ubuntu 26.04 LSP has the para EQ only as x16/x32 (no x8).

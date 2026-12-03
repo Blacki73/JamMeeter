@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use lm_protocol::{
     AppState, BusId, BusState, CompParams, DeviceInfo, EngineCommand, EngineEvent, EqParams,
-    GateParams, LimiterParams, StripApp, StripId, StripKind, StripState, Target,
+    GateParams, LimiterParams, PluginInfo, StripApp, StripId, StripKind, StripState, Target,
 };
 use pipewire::context::ContextRc;
 use pipewire::core::CoreRc;
@@ -27,6 +27,7 @@ use pipewire::types::ObjectType;
 use crate::links::{Endpoint, LinkManager};
 use crate::mixer::dsp::{self, MixControls};
 use crate::mixer::fx;
+use crate::mixer::inserts::{Insert, InsertChain, SlotFlags};
 use crate::mixer::node::{
     bus_port_prefix, parse_latency_pod, strip_port_prefix, virtual_device, DeviceClass, LatencyInfo, MixerNode, ENGINE_NODE,
 };
@@ -95,6 +96,26 @@ struct Engine {
     app_strips: BTreeMap<String, StripId>,
     /// Streams still to be moved to their remembered strip, by global id.
     app_pending: HashMap<u32, AppMove>,
+    /// LV2 host for user plugins, loaded on a background thread (full scan,
+    /// ~2 s) so nothing waits for it.
+    host: Option<lm_host::Host>,
+    host_rx: Option<mpsc::Receiver<(lm_host::Host, Vec<PluginInfo>)>>,
+    /// Plugin catalog of `host` (empty until it is loaded).
+    catalog: Vec<PluginInfo>,
+    /// Instantiated user plugins per strip, in chain order (missing slots
+    /// left out): their parameter handles and on/off/fault flags.
+    live_inserts: HashMap<StripId, Vec<LiveSlot>>,
+    /// Chains whose offer found the strip's mailbox busy; retried each tick.
+    insert_queue: HashMap<StripId, Box<InsertChain>>,
+    /// Sample rate the live chains were built for.
+    inserts_rate: u32,
+}
+
+/// One instantiated user plugin, engine side.
+struct LiveSlot {
+    slot_id: u32,
+    params: lm_host::Params,
+    flags: Arc<SlotFlags>,
 }
 
 /// A stream on its way to the strip its application was last moved to.
@@ -391,6 +412,8 @@ impl Engine {
                 sync: false,
                 sync_delay_ms: Default::default(),
                 apps: Vec::new(),
+                plugins: Vec::new(),
+                fx_bypass: false,
             });
             next_id += 1;
         }
@@ -412,6 +435,8 @@ impl Engine {
                 sync: false,
                 sync_delay_ms: Default::default(),
                 apps: Vec::new(),
+                plugins: Vec::new(),
+                fx_bypass: false,
             });
             next_id += 1;
         }
@@ -525,6 +550,10 @@ impl Engine {
         for b in self.app.buses.clone() {
             self.apply_limiter(&b);
         }
+        // The old node took its chains with it: build them for the new one.
+        self.live_inserts.clear();
+        self.insert_queue.clear();
+        self.rebuild_all_inserts();
     }
 
     /// `AddStrip` (single-node engine).
@@ -551,6 +580,8 @@ impl Engine {
             sync: false,
             sync_delay_ms: Default::default(),
             apps: Vec::new(),
+            plugins: Vec::new(),
+            fx_bypass: false,
         };
         tracing::info!("add strip {id} ({kind:?}, {:?})", strip.label);
         let mut devices = self.mixer.as_mut().map(|m| std::mem::take(&mut m.devices)).unwrap_or_default();
@@ -643,6 +674,7 @@ impl Engine {
                 .filter(|(_, on)| **on)
                 .fold(0u32, |acc, (b, _)| acc | 1 << bus_index(*b));
             ctl.routes.store(bits, std::sync::atomic::Ordering::Relaxed);
+            ctl.fx_bypass.store(s.fx_bypass, std::sync::atomic::Ordering::Relaxed);
         }
         for b in &self.app.buses {
             m.controls.buses[bus_index(b.id)].gain.store(dsp::bus_gain(b.gain_db, b.mute));
@@ -1139,6 +1171,70 @@ impl Engine {
                 }
                 self.meters_on = on;
             }
+            EngineCommand::ListPlugins => {
+                if self.host.is_some() {
+                    let _ = self.evt_tx.send(EngineEvent::PluginCatalog(self.catalog.clone()));
+                }
+            }
+            EngineCommand::AddPlugin { strip, uri, index } => self.add_plugin(strip, &uri, index),
+            EngineCommand::RemovePlugin { strip, slot } => {
+                if let Some(s) = self.app.strips.iter_mut().find(|s| s.id == strip) {
+                    if crate::plugins::remove(&mut s.plugins, slot) {
+                        self.build_inserts(strip);
+                        self.send_state();
+                    }
+                }
+            }
+            EngineCommand::MovePlugin { strip, slot, index } => {
+                if let Some(s) = self.app.strips.iter_mut().find(|s| s.id == strip) {
+                    if crate::plugins::move_to(&mut s.plugins, slot, index) {
+                        self.build_inserts(strip);
+                        self.send_state();
+                    }
+                }
+            }
+            EngineCommand::SetPluginEnabled { strip, slot, enabled } => {
+                let Some(s) = self.app.strips.iter_mut().find(|s| s.id == strip) else { return };
+                let Some(p) = crate::plugins::find_mut(&mut s.plugins, slot) else { return };
+                p.enabled = enabled;
+                if let Some(live) = self.live_slot(strip, slot) {
+                    live.flags.fault.store(false, std::sync::atomic::Ordering::Relaxed);
+                    live.flags.enabled.store(enabled, std::sync::atomic::Ordering::Relaxed);
+                }
+                self.send_state();
+            }
+            EngineCommand::SetPluginParam { strip, slot, symbol, value } => {
+                let Some(s) = self.app.strips.iter_mut().find(|s| s.id == strip) else { return };
+                let Some(p) = crate::plugins::find_mut(&mut s.plugins, slot) else { return };
+                if !value.is_finite() {
+                    return;
+                }
+                p.params.insert(symbol.clone(), value);
+                if let Some(live) = self.live_slot(strip, slot) {
+                    live.params.set(&symbol, value);
+                }
+                // No State echo, like gains: the panel is optimistic.
+                self.dirty = true;
+            }
+            EngineCommand::ResetPlugin { strip, slot } => {
+                let Some(s) = self.app.strips.iter_mut().find(|s| s.id == strip) else { return };
+                let Some(p) = crate::plugins::find_mut(&mut s.plugins, slot) else { return };
+                p.params.clear();
+                let uri = p.uri.clone();
+                if let (Some(info), Some(live)) = (self.catalog.iter().find(|i| i.uri == uri), self.live_slot(strip, slot)) {
+                    for param in &info.params {
+                        live.params.set(&param.symbol, param.default);
+                    }
+                }
+                self.send_state();
+            }
+            EngineCommand::SetFxBypass { strip, bypass } => {
+                if let Some(s) = self.app.strips.iter_mut().find(|s| s.id == strip) {
+                    s.fx_bypass = bypass;
+                }
+                self.mixer_sync();
+                self.send_state();
+            }
             EngineCommand::Shutdown => unreachable!("handled by caller"),
         }
     }
@@ -1194,6 +1290,188 @@ impl Engine {
             seq: self.seq,
             strips: m.controls.strips.iter().map(|c| c.meter.drain()).collect(),
             buses: self.app.buses.iter().map(|b| m.controls.buses[bus_index(b.id)].meter.drain()).collect(),
+        }
+    }
+}
+
+// ---- user plugins (docs/PlanEigenePlugins.md) --------------------------------
+
+/// Samples of silence a new plugin must turn into finite output before it is
+/// inserted.
+const PROBE_LEN: usize = 256;
+
+impl Engine {
+    /// Graph rate for instantiating plugins: what the RT callback last saw,
+    /// else 48 kHz (the node has not run yet).
+    fn graph_rate(&self) -> u32 {
+        let rt = self.mixer.as_ref().map_or(0, |m| m.controls.rate.load(std::sync::atomic::Ordering::Relaxed));
+        if rt > 0 { rt } else { 48_000 }
+    }
+
+    fn live_slot(&self, strip: StripId, slot: u32) -> Option<&LiveSlot> {
+        self.live_inserts.get(&strip)?.iter().find(|l| l.slot_id == slot)
+    }
+
+    fn plugin_error(&self, strip: StripId, slot: Option<u32>, message: String) {
+        tracing::warn!("plugin on strip {strip}: {message}");
+        let _ = self.evt_tx.send(EngineEvent::PluginError { strip, slot, message });
+    }
+
+    /// `AddPlugin`: only compatible plugins from the catalog.
+    fn add_plugin(&mut self, strip: StripId, uri: &str, index: Option<usize>) {
+        if self.host.is_none() {
+            return self.plugin_error(strip, None, "Die Plugin-Liste wird noch geladen.".into());
+        }
+        let Some(info) = self.catalog.iter().find(|i| i.uri == uri) else {
+            return self.plugin_error(strip, None, format!("Plugin nicht installiert: {uri}"));
+        };
+        if !info.compatible {
+            let why = info.reason.clone().unwrap_or_default();
+            return self.plugin_error(strip, None, format!("{} passt nicht in einen Kanal: {why}", info.name));
+        }
+        let name = info.name.clone();
+        let Some(s) = self.app.strips.iter_mut().find(|s| s.id == strip) else { return };
+        let slot = lm_protocol::PluginSlot {
+            slot_id: crate::plugins::next_slot_id(&s.plugins),
+            uri: uri.to_string(),
+            name,
+            enabled: true,
+            params: BTreeMap::new(),
+            missing: false,
+        };
+        tracing::info!("strip {strip}: add plugin {uri} as slot {}", slot.slot_id);
+        crate::plugins::insert(&mut s.plugins, slot, index);
+        self.build_inserts(strip);
+        self.send_state();
+    }
+
+    fn rebuild_all_inserts(&mut self) {
+        let ids: Vec<StripId> = self.app.strips.iter().filter(|s| !s.plugins.is_empty()).map(|s| s.id).collect();
+        for id in ids {
+            self.build_inserts(id);
+        }
+        self.inserts_rate = self.graph_rate();
+    }
+
+    /// Instantiate strip `id`'s plugins and offer the chain to its mailbox.
+    /// Other strips are not touched. Slots whose plugin is not installed or
+    /// fails are left out (they pass audio) and marked `missing`; before the
+    /// LV2 scan is done nothing is built. Returns whether a `missing` flag
+    /// changed.
+    fn build_inserts(&mut self, id: StripId) -> bool {
+        let Some(idx) = self.app.strips.iter().position(|s| s.id == id) else { return false };
+        let Some(m) = &self.mixer else { return false };
+        let Some(host) = &self.host else { return false };
+        if self.app.strips[idx].plugins.is_empty() && !self.live_inserts.contains_key(&id) {
+            return false; // nothing there, nothing to clear
+        }
+        let rate = self.graph_rate();
+        let mut parts: Vec<(Box<dyn Insert>, Arc<SlotFlags>)> = Vec::new();
+        let mut live = Vec::new();
+        let mut errors = Vec::new();
+        let mut changed = false;
+        for slot in self.app.strips[idx].plugins.iter_mut() {
+            let missing = match host.instantiate(&slot.uri, rate as f64) {
+                Ok((mut plugin, params)) => {
+                    for (k, v) in &slot.params {
+                        params.set(k, *v);
+                    }
+                    let silence = [0.0f32; PROBE_LEN];
+                    let (mut l, mut r) = ([0.0f32; PROBE_LEN], [0.0f32; PROBE_LEN]);
+                    plugin.run([&silence, &silence], [&mut l, &mut r], PROBE_LEN);
+                    if l.iter().chain(&r).all(|x| x.is_finite()) {
+                        let flags = Arc::new(SlotFlags::default());
+                        flags.enabled.store(slot.enabled, std::sync::atomic::Ordering::Relaxed);
+                        parts.push((Box::new(plugin), flags.clone()));
+                        live.push(LiveSlot { slot_id: slot.slot_id, params, flags });
+                        false
+                    } else {
+                        errors.push((slot.slot_id, format!("{} liefert ungültige Werte und bleibt aus.", slot.name)));
+                        true
+                    }
+                }
+                Err(lm_host::HostError::NotFound(_)) => true,
+                Err(e) => {
+                    errors.push((slot.slot_id, format!("{}: {e}", slot.name)));
+                    true
+                }
+            };
+            changed |= slot.missing != missing;
+            slot.missing = missing;
+        }
+        let chain = Box::new(InsertChain::new(rate, parts));
+        let mailbox = &m.controls.strips[idx].inserts;
+        // A pending older offer is replaced: the queue keeps only the newest.
+        if let Err(chain) = mailbox.offer(chain) {
+            self.insert_queue.insert(id, chain);
+        } else {
+            self.insert_queue.remove(&id);
+        }
+        if self.app.strips[idx].plugins.is_empty() {
+            self.live_inserts.remove(&id);
+        } else {
+            self.live_inserts.insert(id, live);
+        }
+        for (slot, msg) in errors {
+            self.plugin_error(id, Some(slot), msg);
+        }
+        changed
+    }
+
+    /// 30 Hz: pick up the LV2 host when the scan is done, free replaced
+    /// chains, retry queued offers, report faulted plugins, follow rate
+    /// changes.
+    fn plugin_tick(&mut self) {
+        if let Some(rx) = &self.host_rx {
+            if let Ok((host, catalog)) = rx.try_recv() {
+                self.host_rx = None;
+                self.catalog = catalog;
+                tracing::info!(
+                    "plugin catalog: {} LV2 plugins, {} usable in strips",
+                    self.catalog.len(),
+                    self.catalog.iter().filter(|p| p.compatible).count()
+                );
+                self.host = Some(host);
+                let _ = self.evt_tx.send(EngineEvent::PluginCatalog(self.catalog.clone()));
+                self.rebuild_all_inserts();
+                self.publish_state(); // `missing` flags are known now
+            }
+        }
+        let Some(m) = &self.mixer else { return };
+        for (idx, ctl) in m.controls.strips.iter().enumerate() {
+            drop(ctl.inserts.collect());
+            let Some(id) = self.app.strips.get(idx).map(|s| s.id) else { continue };
+            if let Some(chain) = self.insert_queue.remove(&id) {
+                if let Err(chain) = ctl.inserts.offer(chain) {
+                    self.insert_queue.insert(id, chain);
+                }
+            }
+        }
+        let mut faulted = Vec::new();
+        for (strip, slots) in &self.live_inserts {
+            for l in slots {
+                if l.flags.fault.swap(false, std::sync::atomic::Ordering::Relaxed) {
+                    faulted.push((*strip, l.slot_id));
+                }
+            }
+        }
+        for (strip, slot) in &faulted {
+            let Some(s) = self.app.strips.iter_mut().find(|s| s.id == *strip) else { continue };
+            let Some(p) = crate::plugins::find_mut(&mut s.plugins, *slot) else { continue };
+            p.enabled = false;
+            let msg = format!("{} hat ungültige Werte geliefert und wurde ausgeschaltet.", p.name);
+            self.plugin_error(*strip, Some(*slot), msg);
+        }
+        if !faulted.is_empty() {
+            self.send_state();
+        }
+        let rate = self.graph_rate();
+        if self.inserts_rate != 0 && rate != self.inserts_rate && !self.live_inserts.is_empty() {
+            tracing::info!("graph rate {} → {rate} Hz: rebuilding user plugins", self.inserts_rate);
+            self.rebuild_all_inserts();
+        }
+        if self.inserts_rate == 0 && self.host.is_some() {
+            self.inserts_rate = rate;
         }
     }
 }
@@ -1284,8 +1562,30 @@ fn run(
         diag_ticks: 0,
         app_strips: BTreeMap::new(),
         app_pending: HashMap::new(),
+        host: None,
+        host_rx: None,
+        catalog: Vec::new(),
+        live_inserts: HashMap::new(),
+        insert_queue: HashMap::new(),
+        inserts_rate: 0,
     }));
     tracing::info!("single-node engine ({ENGINE_NODE})");
+    {
+        let (tx, rx) = mpsc::channel();
+        std::thread::Builder::new()
+            .name("lm-lv2-scan".into())
+            .spawn(move || {
+                let t = std::time::Instant::now();
+                let host = lm_host::Host::full_scan();
+                // The catalog reads every port of every plugin: here, not on
+                // the engine thread, whose 30 Hz tick must not stall.
+                let catalog = host.catalog();
+                tracing::info!("LV2 scan done in {:.1} s", t.elapsed().as_secs_f32());
+                let _ = tx.send((host, catalog));
+            })
+            .expect("spawn LV2 scan");
+        engine.borrow_mut().host_rx = Some(rx);
+    }
 
     // --- registry events -> model + binding + reconcile ---
     let _reg_listener = {
@@ -1466,6 +1766,7 @@ fn run(
         mainloop.loop_().add_timer(move |_| {
             let mut e = engine.borrow_mut();
             if e.built {
+                e.plugin_tick();
                 e.apply_app_moves();
                 if e.stream_volume_dirty.replace(false) && e.refresh_apps() {
                     e.publish_state();
@@ -1603,6 +1904,8 @@ mod sync_tests {
             sync,
             sync_delay_ms: Default::default(),
             apps: Vec::new(),
+            plugins: Vec::new(),
+            fx_bypass: false,
         }
     }
 

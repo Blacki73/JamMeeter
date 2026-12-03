@@ -4,5 +4,6 @@
 
 pub mod dsp;
 pub mod fx;
+pub mod inserts;
 pub mod node;
 pub mod spectrum;

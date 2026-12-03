@@ -85,6 +85,9 @@ fn sanitize(p: &mut Profile) {
         s.solo = false;
         s.sync_delay_ms.clear(); // runtime value, recomputed by the engine
         s.apps.clear(); // runtime value
+        for slot in &mut s.plugins {
+            slot.missing = false; // re-checked against the plugin catalog
+        }
         // `online` is recomputed against the live registry at build time.
         s.online = s.kind == StripKind::Virtual;
         // Migrate pre-color-pad profiles (4 bands) to 8 bands, then 8-band
@@ -141,6 +144,8 @@ mod tests {
             sync: false,
             sync_delay_ms: Default::default(),
             apps: Vec::new(),
+            plugins: Vec::new(),
+            fx_bypass: false,
         }
     }
 
@@ -166,6 +171,34 @@ mod tests {
 
     /// Solo is a live performance state. Restoring it would leave the user
     /// silently muted on every other strip after a restart.
+    /// User plugin chains survive save/load in order, with the values the
+    /// user set; old profiles without them load with empty chains.
+    #[test]
+    fn plugin_chain_round_trips_through_toml() {
+        let mut s = strip(1, StripKind::Hardware);
+        s.fx_bypass = true;
+        for (id, uri) in [(4, "urn:a"), (2, "urn:b")] {
+            s.plugins.push(lm_protocol::PluginSlot {
+                slot_id: id,
+                uri: uri.into(),
+                name: format!("P{id}"),
+                enabled: id == 4,
+                params: [("gt".to_string(), 0.25), ("mode".to_string(), 2.0)].into(),
+                missing: true,
+            });
+        }
+        let mut p = profile(vec![s, strip(2, StripKind::Virtual)]);
+        let text = toml::to_string(&p).expect("serialize");
+        let mut back: Profile = toml::from_str(&text).expect("parse");
+        sanitize(&mut back);
+        sanitize(&mut p);
+        assert_eq!(back.strips[0].plugins, p.strips[0].plugins);
+        assert_eq!(back.strips[0].plugins.iter().map(|x| x.slot_id).collect::<Vec<_>>(), [4, 2]);
+        assert!(back.strips[0].fx_bypass);
+        assert!(!back.strips[0].plugins[0].missing, "missing is runtime state");
+        assert!(back.strips[1].plugins.is_empty());
+    }
+
     #[test]
     fn sanitize_clears_solo() {
         let mut s = strip(1, StripKind::Virtual);

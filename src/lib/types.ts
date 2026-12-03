@@ -86,6 +86,8 @@ export interface StripState {
   syncDelayMs?: Partial<Record<BusId, number>>;
   /** Applications playing into this virtual strip (runtime). */
   apps?: StripApp[];
+  plugins?: PluginSlot[];
+  fxBypass?: boolean;
 }
 
 /** One application playing into a virtual strip. */
@@ -133,6 +135,46 @@ export interface AppState {
 }
 
 /** One batched meter update, ~30/s. Channel layout: [peakL, peakR, rmsL, rmsR] in dBFS. */
+// ---- user plugins (LV2) -----------------------------------------------------
+
+export type ParamKind = 'float' | 'log' | 'int' | 'toggle' | 'enum';
+
+export interface ParamChoice {
+  value: number;
+  label: string;
+}
+
+export interface ParamInfo {
+  symbol: string;
+  name: string;
+  min: number;
+  max: number;
+  default: number;
+  kind: ParamKind;
+  choices?: ParamChoice[];
+  unit?: string | null;
+}
+
+export interface PluginSlot {
+  slotId: number;
+  uri: string;
+  name: string;
+  enabled: boolean;
+  params?: Record<string, number>;
+  missing?: boolean;
+}
+
+export interface PluginInfo {
+  uri: string;
+  name: string;
+  author?: string | null;
+  class: string;
+  compatible: boolean;
+  reason?: string | null;
+  params: ParamInfo[];
+  reportsLatency?: boolean;
+}
+
 export interface MeterFrame {
   seq: number;
   /** Keyed by strip id order in AppState.strips. */

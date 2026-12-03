@@ -27,13 +27,13 @@ sudo apt install build-essential pkg-config clang libclang-dev \
 curl -sSf https://sh.rustup.rs | sh     # Rust (stable)
 ```
 
-Andere Distributionen: dieselben Pakete unter ihren Namen. `liblilv-dev` braucht
-nur `make test`/`make check` über den ganzen Workspace (crates/lm-host, der
-LV2-Host für die geplanten eigenen Plugins). Dessen Tests laden außerdem
-`lsp-plugins-lv2`. Die App selbst braucht beides nicht: Gate, Kompressor, EQ und
-Limiter sind eingebaut. Ohne lilv: `cargo build -p gui2` bzw. `make app`.
-`pkg-config lilv-0` muss für den Workspace funktionieren (Arch: `lilv`,
-Fedora/openSUSE: `lilv-devel`).
+Andere Distributionen: dieselben Pakete unter ihren Namen. `liblilv-dev` ist
+Pflicht: Die App lädt damit die eigenen LV2-Plugins pro Kanal (FX-Knopf,
+crates/lm-host). `pkg-config lilv-0` muss funktionieren (Arch: `lilv`,
+Fedora/openSUSE: `lilv-devel`). Gate, Kompressor, EQ und Limiter sind
+eingebaut und brauchen keine Plugins. `lsp-plugins-lv2` ist optional für die App
+(fertige Effekte zum Einfügen), aber nötig für die Tests von lm-host und die
+Plugin-Audiotests (`make test-audio`).
 
 ## 2. Debug-Ausführung
 
@@ -75,7 +75,7 @@ pw-record --target lm.bus.b1 out.wav
 | Befehl | Was | Braucht |
 |---|---|---|
 | `make test` | Unit-Tests aller Crates | `lsp-plugins-lv2` nur für die Tests von lm-host |
-| `make test-audio` | Integrationstests mit echtem PipeWire und den eingebauten Effekten | `pipewire` installiert |
+| `make test-audio` | Integrationstests mit echtem PipeWire, den eingebauten Effekten und einem LSP-EQ als eigenem Plugin | `pipewire`, `lsp-plugins-lv2` installiert |
 | `make test-all` | beides | |
 | `make check` | `cargo check` über alles | |
 | `make clippy` | Lints | |

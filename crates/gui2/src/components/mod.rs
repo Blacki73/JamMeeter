@@ -7,6 +7,7 @@ pub mod device_select;
 pub mod dynpanel;
 pub mod eqpanel;
 pub mod fader;
+pub mod fxpanel;
 pub mod input_strip;
 pub mod knob;
 pub mod meter;

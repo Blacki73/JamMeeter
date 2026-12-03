@@ -14,10 +14,10 @@ ENV DEBIAN_FRONTEND=noninteractive \
 
 # Pakete (--no-install-recommends hält das Image klein; alles Nötige steht hier):
 # - Bauen: pipewire-rs/libspa-sys (bindgen → libclang), iced/winit (xkbcommon,
-#   wayland, fontconfig); lilv-sys nur für crates/lm-host (LV2-Host für die
-#   geplanten eigenen Plugins), dessen Tests LSP-Plugins laden.
+#   wayland, fontconfig); lilv-sys für crates/lm-host (LV2-Host der eigenen
+#   Plugins pro Kanal), dessen Tests LSP-Plugins laden.
 # - Audio in Tests: privater Daemon (scripts/with-test-daemon.sh); die Effekte sind
-#   eingebaut, die Audiotests brauchen keine Plugins;
+#   eingebaut, nur die Plugin-Audiotests setzen ein LSP-Plugin als FX ein;
 #   mit Session-Manager (Programme verschieben, Default-Output): WirePlumber +
 #   pipewire-pulse + pactl, gestartet in dbus-run-session. dbus-x11 erfüllt
 #   WirePlumbers Session-Bus-Abhängigkeit – sonst zieht apt dbus-user-session und

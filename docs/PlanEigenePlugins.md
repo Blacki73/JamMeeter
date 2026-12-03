@@ -11,6 +11,16 @@ Stand: 2026-12-03. Detailplan zu Phase 4 aus `docs/PlanEngineEinzelnode.md` (dor
 > **nach dem EQ, vor dem Fader**, erst LV2, CLAP später. Der Host lädt dafür direkt mit
 > `full_scan()` im Hintergrund; die Grundfunktion wartet auf nichts. Paketabhängigkeiten
 > (lilv, Vorschlag `lsp-plugins-lv2`) kommen mit dieser Phase zurück.
+>
+> **Stand 2026-12-03 (Phase D, Schritte 1–4 umgesetzt):**
+> - Katalog: `lm-host/src/catalog.rs`. Toggle/Int/Log/Enum/Einheit über lilv geht wie
+>   vermutet; Skalenpunkte sind oft `xsd:integer`, LSP-Pegel haben die Einheit „G“ (linear).
+> - Insert-Mailbox und `InsertChain`: `lm-engine/src/mixer/inserts.rs`.
+> - Listenlogik: `lm-engine/src/plugins.rs`.
+> - Engine: `engine.rs`, Abschnitt „user plugins“.
+> - Fenster: `gui2/src/components/fxpanel`. Umsortieren über ↑/↓ statt Ziehen.
+> - Offen sind Schritt 5 (Absturzmarke, Laufzeitmessung; der NaN-Probelauf ist schon drin),
+>   Mono, Latenz in SYNC und LV2-State.
 
 Kennzeichnung: **[ungeprüft]** = Annahme, die im genannten Schritt bestätigt werden muss.
 **[Entscheidung]** = vom Nutzer zu entscheiden, Vorschlag steht dabei.
