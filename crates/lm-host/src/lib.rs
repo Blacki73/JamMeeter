@@ -97,9 +97,10 @@ impl Host {
         self.world.plugin_by_uri(uri).is_some()
     }
 
-    /// The parametric EQ to use: x8 if installed, else x16 (see [`LSP_EQ_X16`]).
+    /// The parametric EQ to use: x16 (11 panel bands + 4 color bands need
+    /// 15), else x8 (then only bands 0–7 take effect).
     pub fn eq_uri(&self) -> Option<&'static str> {
-        [LSP_EQ_X8, LSP_EQ_X16].into_iter().find(|u| self.has(u))
+        [LSP_EQ_X16, LSP_EQ_X8].into_iter().find(|u| self.has(u))
     }
 
     /// Instantiate a stereo-in/stereo-out plugin at `rate`. Allocates; never
@@ -265,17 +266,31 @@ impl Chain {
 
     /// Run the chain over `buf[..n]` in place (`n ≤ MAX_BLOCK`). RT-safe.
     pub fn process(&mut self, buf: [&mut [f32]; 2], n: usize) {
+        self.process_tapped(buf, n, usize::MAX, |_, _| {});
+    }
+
+    /// Like [`Chain::process`], and `tap` sees the stereo signal entering
+    /// plugin `tap_at` (`tap_at ≥ len()`: the chain's output). RT-safe as long
+    /// as `tap` is.
+    pub fn process_tapped(&mut self, buf: [&mut [f32]; 2], n: usize, tap_at: usize, mut tap: impl FnMut(&[f32], &[f32])) {
+        let [l, r] = buf;
         if self.plugins.is_empty() {
+            tap(&l[..n], &r[..n]);
             return;
         }
-        let [l, r] = buf;
         self.a[0][..n].copy_from_slice(&l[..n]);
         self.a[1][..n].copy_from_slice(&r[..n]);
-        for p in &mut self.plugins {
+        for (i, p) in self.plugins.iter_mut().enumerate() {
+            if i == tap_at {
+                tap(&self.a[0][..n], &self.a[1][..n]);
+            }
             let [a0, a1] = &self.a;
             let [b0, b1] = &mut self.b;
             p.run([a0.as_slice(), a1.as_slice()], [b0.as_mut_slice(), b1.as_mut_slice()], n);
             std::mem::swap(&mut self.a, &mut self.b);
+        }
+        if tap_at >= self.plugins.len() {
+            tap(&self.a[0][..n], &self.a[1][..n]);
         }
         l[..n].copy_from_slice(&self.a[0][..n]);
         r[..n].copy_from_slice(&self.a[1][..n]);

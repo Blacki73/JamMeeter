@@ -24,7 +24,7 @@ fn control_button(
     label: &'static str,
     message: WindowControlMessage,
 ) -> Element<'static, WindowControlMessage> {
-    button(text(label).size(13))
+    button(text(label).size(13).width(iced::Length::Fill).height(iced::Length::Fill).center())
         .width(28)
         .height(24)
         .padding(0)

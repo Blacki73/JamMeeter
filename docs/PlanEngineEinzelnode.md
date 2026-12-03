@@ -263,8 +263,8 @@ Umgesetzt (weiter nur mit `LM_ENGINE=mixer`):
   installierten Plugins stammen aus diesem Bundle, deshalb kaum schneller als ein Vollscan),
   `instantiate(uri, rate)` → `Plugin` (RT-sicheres `run`) + `Params` (Atomics, vom Engine-Thread
   per Symbol gesetzt, vom RT-Thread vor jedem `run` übernommen). `Chain` = Plugins in Reihe,
-  in place, vorab angelegte Puffer. EQ: x8, Rückfall x16 (Bänder 8–15 ab Werk „Off“ → gleicher
-  Klang). 9 Tests messen echte Wirkung an den installierten LSP-Plugins.
+  in place, vorab angelegte Puffer. EQ: x16 (seit 2026-12-03: 11 Panel-Bänder +
+  4 Color-Bänder = 15), Rückfall x8 (dann nur Bänder 0–7). 9 Tests messen echte Wirkung an den installierten LSP-Plugins.
 - **`mixer/dsp.rs`**: `Dsp` (alle Ketten für eine Rate) + `DspMailbox` (lock-freie Übergabe:
   Engine bietet an, RT hängt am Zyklusbeginn ein und parkt die alte Kette, Engine gibt sie frei;
   RT gibt nie etwas frei). Strip: Eingang → Gate → Comp → EQ → **Fader** (Effekte vor dem

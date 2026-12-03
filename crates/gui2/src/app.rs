@@ -16,7 +16,7 @@ use crate::components::audio_settings::{self, AudioEnv, AudioServicesStatus, Aud
 use crate::components::bus_strip::BusStripMessage;
 use crate::components::color_pad::ColorPadState;
 use crate::components::dynpanel::{self, DynPanelMsg};
-use crate::components::eqpanel::{self, band_defaults, EqPanelMsg};
+use crate::components::eqpanel::{self, EqPanelMsg, SpectrumView};
 use crate::components::input_strip::InputStripMessage;
 use crate::components::knob::{KnobId, KnobMessage};
 use crate::components::meter::{self, MeterSnapshot};
@@ -49,6 +49,9 @@ pub enum Panel {
 
 #[derive(Debug, Clone)]
 pub enum Message {
+    /// Ziehen eines Programms: Maus bewegt / losgelassen (nur während des Ziehens abonniert).
+    DragMoved(iced::Point),
+    DragReleased,
     TopBar(TopBarMessage),
     Rack(RackMessage),
     EqPanel(EqPanelMsg),
@@ -96,6 +99,10 @@ pub struct App {
 
     /// Ausgewähltes Band im EQ-Panel.
     pub eq_selected: usize,
+    /// Live-Analyse des Strips im EQ-Fenster (geglättet): Strip-ID und Werte.
+    pub spectrum: Option<(String, SpectrumView)>,
+    /// Zuletzt an die Engine gemeldeter Analyse-Strip.
+    pub analyzer_sent: Option<String>,
 
     pub panel: Option<Panel>,
 
@@ -122,6 +129,15 @@ pub struct App {
 
     /// Latenz-Korrekturfeld in Bearbeitung: Bus-ID und Eingabetext.
     pub latency_edit: Option<(String, String)>,
+
+    /// Programm, das gerade auf einen anderen virtuellen Kanal gezogen wird.
+    pub app_drag: Option<AppDrag>,
+    /// Virtueller Kanal unter der Maus beim Ziehen.
+    pub drop_hover: Option<String>,
+    /// Mausposition beim Ziehen (Vorschau-Chip folgt ihr).
+    pub drag_cursor: Option<iced::Point>,
+    /// Lautstärkeregler eines Programms wird gezogen: Kanal, Programm, linearer Wert.
+    pub app_volume_drag: Option<(String, String, f32)>,
 }
 
 /// Größe, mit der main.rs das Fenster öffnet (aus dem gespeicherten Profil).
@@ -184,6 +200,7 @@ impl App {
                 solo: false,
                 sync: false,
                 sync_delays: Vec::new(),
+                apps: Vec::new(),
             },
             Strip {
                 id: "2".to_string(),
@@ -215,6 +232,7 @@ impl App {
                 solo: false,
                 sync: false,
                 sync_delays: Vec::new(),
+                apps: Vec::new(),
             },
             Strip {
                 id: "3".to_string(),
@@ -246,6 +264,7 @@ impl App {
                 solo: false,
                 sync: false,
                 sync_delays: Vec::new(),
+                apps: Vec::new(),
             },
         ];
 
@@ -332,6 +351,8 @@ impl App {
             pads: HashMap::new(),
             meters: MeterManager::new(),
             eq_selected: 0,
+            spectrum: None,
+            analyzer_sent: None,
             panel: None,
             audio_settings: AudioSettings::default(),
             window_id: None,
@@ -343,6 +364,10 @@ impl App {
             remove_armed: None,
             renaming: None,
             latency_edit: None,
+            app_drag: None,
+            drop_hover: None,
+            drag_cursor: None,
+            app_volume_drag: None,
         };
         app.top_bar.autostart = autostart_path().exists();
 
@@ -351,7 +376,7 @@ impl App {
 
     /// 33-ms-Takt für die Meter-Ballistik plus Engine-Events.
     pub fn subscription(&self) -> Subscription<Message> {
-        Subscription::batch(vec![
+        let mut subs = vec![
             iced::time::every(Duration::from_millis(33)).map(Message::Tick),
             iced::window::events().map(|(_id, event)| Message::WindowEvent(event)),
             Subscription::run(engine_stream)
@@ -369,7 +394,18 @@ impl App {
                 }
                 None
             }),
-        ])
+        ];
+        // Nur während ein Programm gezogen wird: Mausbewegung und Loslassen.
+        if self.app_drag.is_some() {
+            subs.push(iced::event::listen_with(|event, _status, _id| match event {
+                iced::event::Event::Mouse(iced::mouse::Event::CursorMoved { position }) => Some(Message::DragMoved(position)),
+                iced::event::Event::Mouse(iced::mouse::Event::ButtonReleased(iced::mouse::Button::Left)) => {
+                    Some(Message::DragReleased)
+                }
+                _ => None,
+            }));
+        }
+        Subscription::batch(subs)
     }
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
@@ -408,10 +444,79 @@ impl App {
                 Task::none()
             }
 
+            Message::Rack(RackMessage::InputStrip(InputStripMessage::AppDragStart { strip_id, name, streams })) => {
+                self.app_drag = Some(AppDrag { from: strip_id, name, streams });
+                self.drop_hover = None;
+                self.drag_cursor = None;
+                self.rebuild_view_data();
+                Task::none()
+            }
+
+            Message::Rack(RackMessage::InputStrip(InputStripMessage::AppVolume { strip_id, name, streams, percent })) => {
+                let volume = crate::state::mixer::percent_to_volume(percent);
+                engine::send(EngineCommand::SetStreamVolume { streams, volume });
+                self.app_volume_drag = Some((strip_id, name, volume));
+                self.rebuild_view_data();
+                Task::none()
+            }
+
+            Message::Rack(RackMessage::InputStrip(InputStripMessage::AppVolumeReleased)) => {
+                // Letzten Wert lokal behalten, bis die Engine ihn bestätigt.
+                if let Some((sid, name, v)) = self.app_volume_drag.take() {
+                    if let Some(app) = self
+                        .strips
+                        .iter_mut()
+                        .find(|s| s.id.to_string() == sid)
+                        .and_then(|s| s.apps.iter_mut().find(|a| a.name == name))
+                    {
+                        app.volume = Some(v);
+                    }
+                }
+                self.rebuild_view_data();
+                Task::none()
+            }
+
+            Message::Rack(RackMessage::DropEnter(strip_id)) => {
+                self.drop_hover = Some(strip_id);
+                Task::none()
+            }
+
+            Message::Rack(RackMessage::DropLeave(strip_id)) => {
+                if self.drop_hover.as_deref() == Some(strip_id.as_str()) {
+                    self.drop_hover = None;
+                }
+                Task::none()
+            }
+
+            Message::DragMoved(position) => {
+                if self.app_drag.is_some() {
+                    self.drag_cursor = Some(position);
+                }
+                Task::none()
+            }
+
+            Message::DragReleased => {
+                if let Some(drag) = self.app_drag.take() {
+                    match self.drop_hover.take() {
+                        Some(target) if target != drag.from => {
+                            if let Ok(strip) = target.parse() {
+                                engine::send(EngineCommand::MoveStreams { streams: drag.streams, strip });
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                self.drag_cursor = None;
+                self.rebuild_view_data();
+                Task::none()
+            }
+
             Message::Rack(message) => {
                 match message {
                     RackMessage::InputStrip(message) => self.update_input(message),
                     RackMessage::BusStrip(message) => self.update_bus(message),
+                    // Ziehen wird oben behandelt.
+                    RackMessage::DropEnter(_) | RackMessage::DropLeave(_) => {}
                     RackMessage::AddStrip(kind) => {
                         self.remove_armed = None;
                         let kind = if kind == "hardware" { StripKind::Hardware } else { StripKind::Virtual };
@@ -478,6 +583,12 @@ impl App {
             }
 
             Message::Escape => {
+                if self.app_drag.take().is_some() {
+                    self.drop_hover = None;
+                    self.drag_cursor = None;
+                    self.rebuild_view_data();
+                    return Task::none();
+                }
                 if self.renaming.take().is_some()
                     || self.remove_armed.take().is_some()
                     || self.latency_edit.take().is_some()
@@ -530,10 +641,35 @@ impl App {
                         self.ingest_engine_frame(&frame);
                         Task::none()
                     }
+
+                    EngineEvent::Spectrum(frame) => {
+                        let id = frame.strip.to_string();
+                        match &mut self.spectrum {
+                            Some((sid, view)) if *sid == id => {
+                                smooth_spectrum(&mut view.pre, &frame.pre);
+                                smooth_spectrum(&mut view.post, &frame.post);
+                            }
+                            _ => self.spectrum = Some((id, SpectrumView { pre: frame.pre, post: frame.post })),
+                        }
+                        Task::none()
+                    }
                 }
             }
 
             Message::Tick(now) => {
+                // Analyse nur, solange ein EQ-Fenster offen ist.
+                let wanted = match &self.panel {
+                    Some(Panel::Eq(id)) => Some(id.clone()),
+                    _ => None,
+                };
+                if wanted != self.analyzer_sent {
+                    let strip = wanted.as_deref().and_then(|id| id.parse().ok());
+                    engine::send(EngineCommand::SetAnalyzer { strip });
+                    if wanted.is_none() {
+                        self.spectrum = None;
+                    }
+                    self.analyzer_sent = wanted;
+                }
                 self.meters.tick(now);
                 self.rebuild_snapshots();
                 Task::none()
@@ -590,6 +726,8 @@ impl App {
                 remove_armed: self.remove_armed.as_deref(),
                 renaming: self.renaming.as_ref().map(|(id, text)| (id.as_str(), text.as_str())),
                 latency_edit: self.latency_edit.as_ref().map(|(id, text)| (id.as_str(), text.as_str())),
+                dragging_from: self.app_drag.as_ref().map(|d| d.from.as_str()),
+                drop_hover: self.drop_hover.as_deref(),
             },
         )
         .map(Message::Rack);
@@ -626,7 +764,12 @@ impl App {
                 let strip = self.strips.iter().find(|s| s.id.to_string() == *strip_id);
                 strip.map(|strip| {
                     scrim(
-                        eqpanel::view(&strip.eq, &strip.label, self.eq_selected)
+                        eqpanel::view(
+                            &strip.eq,
+                            &strip.label,
+                            self.eq_selected,
+                            self.spectrum.as_ref().filter(|(id, _)| id == strip_id).map(|(_, s)| s),
+                        )
                             .map(Message::EqPanel),
                     )
                 })
@@ -675,7 +818,24 @@ impl App {
         .into();
 
         // Ohne Systemdekoration: eigener Rahmen zum Ziehen an Kanten/Ecken.
-        resize_frame::view(window, Message::ResizeWindow)
+        let framed = resize_frame::view(window, Message::ResizeWindow);
+
+        // Beim Ziehen eines Programms folgt ein Vorschau-Chip der Maus.
+        match (&self.app_drag, self.drag_cursor) {
+            (Some(drag), Some(p)) => {
+                let label = if drag.streams.len() > 1 {
+                    format!("{} ({})", drag.name, drag.streams.len())
+                } else {
+                    drag.name.clone()
+                };
+                let chip = container(iced::widget::text(label).size(10))
+                    .padding(iced::Padding::from([2, 6]))
+                    .style(crate::components::input_strip::app_chip_style);
+                let floating = container(chip).padding(iced::Padding { top: p.y + 10.0, left: p.x + 12.0, ..iced::Padding::ZERO });
+                stack![framed, floating].into()
+            }
+            _ => framed,
+        }
     }
 
     fn update_top_bar(&mut self, message: TopBarMessage) -> Task<Message> {
@@ -802,6 +962,11 @@ impl App {
                     });
                 }
             }
+
+            // Ziehen wird in `update` behandelt.
+            InputStripMessage::AppDragStart { .. }
+            | InputStripMessage::AppVolume { .. }
+            | InputStripMessage::AppVolumeReleased => {}
 
             // Umbenennen wird in `update` behandelt (braucht Fokus-Tasks).
             InputStripMessage::Header(
@@ -984,7 +1149,19 @@ impl App {
             }
 
             InputStripMessage::OpenEq { strip_id } => {
-                self.eq_selected = 0;
+                // Erstes Band nach Frequenz (Index 8 = 32 Hz bei Standardwerten).
+                self.eq_selected = self
+                    .strips
+                    .iter()
+                    .find(|s| s.id.to_string() == strip_id)
+                    .and_then(|s| {
+                        lm_protocol::EQ_USER_BANDS
+                            .iter()
+                            .copied()
+                            .filter(|&i| i < s.eq.bands.len())
+                            .min_by(|&a, &b| s.eq.bands[a].freq_hz.total_cmp(&s.eq.bands[b].freq_hz))
+                    })
+                    .unwrap_or(0);
                 self.panel = Some(Panel::Eq(strip_id));
             }
 
@@ -1386,7 +1563,38 @@ impl App {
 
             EqPanelMsg::Reset => {
                 let Some(strip) = self.strip_mut(&strip_id) else { return Task::none() };
-                strip.eq.bands[..4].copy_from_slice(&band_defaults());
+                for i in lm_protocol::EQ_USER_BANDS {
+                    if let Some(b) = strip.eq.bands.get_mut(i) {
+                        *b = lm_protocol::EqParams::default_band(i);
+                    }
+                }
+                strip.eq.preamp_db = 0.0;
+                engine::send(EngineCommand::SetEqParams {
+                    strip: strip.id,
+                    params: strip.eq.clone(),
+                });
+            }
+
+            EqPanelMsg::Preset(preset) => {
+                let Some(strip) = self.strip_mut(&strip_id) else { return Task::none() };
+                if preset == crate::utils::eq_presets::EqPreset::Manual {
+                    return Task::none();
+                }
+                preset.apply(&mut strip.eq);
+                // Ein Klang-Preset soll man hören: EQ einschalten (Normal ist
+                // flach und lässt an/aus, wie es ist).
+                if preset != crate::utils::eq_presets::EqPreset::Normal {
+                    strip.eq.enabled = true;
+                }
+                engine::send(EngineCommand::SetEqParams {
+                    strip: strip.id,
+                    params: strip.eq.clone(),
+                });
+            }
+
+            EqPanelMsg::Preamp(db) => {
+                let Some(strip) = self.strip_mut(&strip_id) else { return Task::none() };
+                strip.eq.preamp_db = db;
                 engine::send(EngineCommand::SetEqParams {
                     strip: strip.id,
                     params: strip.eq.clone(),
@@ -1585,6 +1793,19 @@ impl App {
                     .sync_delay_ms
                     .iter()
                     .map(|(bus, ms)| format!("{} +{:.0}", bus_name(*bus), ms))
+                    .collect(),
+                apps: strip
+                    .apps
+                    .iter()
+                    .map(|a| crate::state::mixer::AppChip {
+                        name: a.name.clone(),
+                        streams: a.streams.clone(),
+                        // Beim Ziehen des Reglers gilt der eigene Wert, nicht das Echo der Engine.
+                        volume: match &self.app_volume_drag {
+                            Some((sid, name, v)) if *sid == strip.id.to_string() && *name == a.name => Some(*v),
+                            _ => a.volume,
+                        },
+                    })
                     .collect(),
             })
             .collect()
@@ -1792,3 +2013,41 @@ fn pad_from_eq(strip: &ProtoStrip) -> ColorPadState {
         y: (presence / PRESENCE_DB).clamp(-1.0, 1.0),
     }
 }
+
+/// Ein Programm wird von einem virtuellen Kanal auf einen anderen gezogen.
+#[derive(Debug, Clone)]
+pub struct AppDrag {
+    /// Kanal-ID, aus dem es kommt.
+    pub from: String,
+    pub name: String,
+    pub streams: Vec<u32>,
+}
+
+/// Analyse-Ballistik: Anstieg sofort, Abfall höchstens `SPECTRUM_FALL_DB` pro
+/// Frame (~30/s) – ruhiger als die rohe FFT, ohne Spitzen zu verschlucken.
+const SPECTRUM_FALL_DB: f32 = 1.5;
+
+fn smooth_spectrum(shown: &mut Vec<f32>, new: &[f32]) {
+    if shown.len() != new.len() {
+        *shown = new.to_vec();
+        return;
+    }
+    for (s, &n) in shown.iter_mut().zip(new) {
+        *s = if n >= *s { n } else { (*s - SPECTRUM_FALL_DB).max(n) };
+    }
+}
+
+#[cfg(test)]
+mod spectrum_tests {
+    use super::*;
+
+    #[test]
+    fn spectrum_rises_at_once_and_falls_slowly() {
+        let mut shown = vec![-60.0, -20.0];
+        smooth_spectrum(&mut shown, &[-30.0, -80.0]);
+        assert_eq!(shown, vec![-30.0, -21.5]);
+        smooth_spectrum(&mut shown, &[-30.0, -21.0]);
+        assert_eq!(shown, vec![-30.0, -21.0]);
+    }
+}
+

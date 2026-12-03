@@ -41,6 +41,9 @@ pub enum RackMessage {
     BusStrip(bus_strip::BusStripMessage),
     /// „+“ neben „Hardware“ bzw. „Virtual“: `"hardware"` oder `"virtual"`.
     AddStrip(&'static str),
+    /// Beim Ziehen eines Programms: Maus über / weg von einem virtuellen Kanal.
+    DropEnter(String),
+    DropLeave(String),
 }
 
 /// Ob Kanäle hinzugefügt/entfernt werden können und welcher Kanal gerade
@@ -53,6 +56,10 @@ pub struct StripEdit<'a> {
     pub renaming: Option<(&'a str, &'a str)>,
     /// Bus und Text des Latenz-Korrekturfelds, das gerade bearbeitet wird.
     pub latency_edit: Option<(&'a str, &'a str)>,
+    /// Ein Programm wird gezogen: Kanal, aus dem es kommt.
+    pub dragging_from: Option<&'a str>,
+    /// Kanal unter der Maus beim Ziehen.
+    pub drop_hover: Option<&'a str>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -195,8 +202,22 @@ fn input_group<'a>(
 
             let remove = edit.enabled.then(|| edit.remove_armed == Some(strip.id.as_str()));
             let rename = edit.renaming.filter(|(id, _)| *id == strip.id.as_str()).map(|(_, v)| v);
-            input_strip::view(strip, devices, bus_ids, snapshot, pad, remove, rename, edit.enabled)
-                .map(RackMessage::InputStrip)
+            let is_virtual = strip.kind == "virtual";
+            let target = is_virtual
+                && edit.dragging_from.is_some_and(|from| from != strip.id)
+                && edit.drop_hover == Some(strip.id.as_str());
+            let element = input_strip::view(strip, devices, bus_ids, snapshot, pad, remove, rename, edit.enabled, target)
+                .map(RackMessage::InputStrip);
+            // Ablageziele nur während des Ziehens (sonst kostet jedes
+            // Überfahren eine Nachricht).
+            if is_virtual && edit.dragging_from.is_some() {
+                iced::widget::mouse_area(element)
+                    .on_enter(RackMessage::DropEnter(strip.id.clone()))
+                    .on_exit(RackMessage::DropLeave(strip.id.clone()))
+                    .into()
+            } else {
+                element
+            }
         })
         .collect::<Vec<_>>();
 

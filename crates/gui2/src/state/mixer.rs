@@ -60,6 +60,44 @@ pub struct Strip {
 
     /// Aktive SYNC-Verzögerungen laut Engine, z. B. ["A1 +243"]; leer = keine.
     pub sync_delays: Vec<String>,
+
+    /// Programme, die gerade in diesen (virtuellen) Kanal spielen.
+    pub apps: Vec<AppChip>,
+}
+
+/// Ein Programm in der App-Liste eines virtuellen Kanals.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AppChip {
+    pub name: String,
+    /// PipeWire-Stream-IDs (für MoveStreams / SetStreamVolume).
+    pub streams: Vec<u32>,
+    /// Lineare Lautstärke laut PipeWire; `None` = noch unbekannt.
+    pub volume: Option<f32>,
+}
+
+/// Lineare Lautstärke → Reglerposition in Prozent (kubisch wie pavucontrol:
+/// 100 % = unverändert, 50 % ≈ −18 dB).
+pub fn volume_to_percent(linear: f32) -> f32 {
+    linear.max(0.0).cbrt() * 100.0
+}
+
+/// Reglerposition in Prozent → lineare Lautstärke.
+pub fn percent_to_volume(percent: f32) -> f32 {
+    (percent.max(0.0) / 100.0).powi(3)
+}
+
+#[cfg(test)]
+mod volume_tests {
+    use super::*;
+
+    #[test]
+    fn percent_scale_is_cubic_and_invertible() {
+        assert!((percent_to_volume(100.0) - 1.0).abs() < 1e-6);
+        assert!((percent_to_volume(50.0) - 0.125).abs() < 1e-6);
+        for p in [0.0, 12.5, 50.0, 73.0, 100.0] {
+            assert!((volume_to_percent(percent_to_volume(p)) - p).abs() < 1e-3, "{p}");
+        }
+    }
 }
 
 #[derive(Debug, Clone)]

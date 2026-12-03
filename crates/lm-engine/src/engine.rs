@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use lm_protocol::{
     AppState, BusId, BusState, CompParams, DeviceInfo, EngineCommand, EngineEvent, EqParams,
-    GateParams, LimiterParams, StripId, StripKind, StripState, Target,
+    GateParams, LimiterParams, StripApp, StripId, StripKind, StripState, Target,
 };
 use pipewire::context::ContextRc;
 use pipewire::core::CoreRc;
@@ -92,6 +92,18 @@ struct Engine {
     bus_ports: HashMap<u32, (pipewire::port::Port, pipewire::port::PortListener)>,
     /// Latency the linked devices report on those ports (direction INPUT).
     bus_latency: Rc<RefCell<HashMap<u32, (BusId, LatencyInfo)>>>,
+    /// Bound playback streams (application volume), by global id.
+    stream_nodes: HashMap<u32, (Node, pipewire::node::NodeListener)>,
+    /// Their last reported `channelVolumes`: (mean linear volume, channels).
+    stream_volume: Rc<RefCell<HashMap<u32, (f32, usize)>>>,
+    /// Set by the Props listeners; the 30 Hz tick republishes the apps.
+    stream_volume_dirty: Rc<std::cell::Cell<bool>>,
+    /// Strip whose spectrum the EQ panel shows (`SetAnalyzer`).
+    analyzer_strip: Option<StripId>,
+    /// Analyzer write counter at the last spectrum (skip when nothing new).
+    analyzer_seen: u64,
+    analyzer: crate::mixer::spectrum::Analyzer,
+    analyzer_buf: (Vec<f32>, Vec<f32>),
     last_rt_rate: u32,
     diag_ticks: u32,
 }
@@ -145,6 +157,7 @@ fn build_dsp(host: &lm_host::Host, rate: u32, strips: &[StripState]) -> (Box<dsp
     }
 
     let mut chains = Vec::new();
+    let mut eq_index = Vec::new();
     let mut strip_params = Vec::new();
     for _ in strips {
         let mut plugins = Vec::new();
@@ -156,7 +169,9 @@ fn build_dsp(host: &lm_host::Host, rate: u32, strips: &[StripState]) -> (Box<dsp
         };
         let gate = take(make(lm_host::LSP_GATE));
         let comp = take(make(lm_host::LSP_COMP));
+        let eq_at = gate.is_some() as usize + comp.is_some() as usize;
         let eq = take(eq_uri.and_then(make));
+        eq_index.push(eq.is_some().then_some(eq_at));
         chains.push(lm_host::Chain::new(plugins));
         strip_params.push(StripParams { gate, comp, eq });
     }
@@ -180,7 +195,7 @@ fn build_dsp(host: &lm_host::Host, rate: u32, strips: &[StripState]) -> (Box<dsp
     }
 
     (
-        Box::new(dsp::Dsp { rate, strips: chains, buses: bus_chains }),
+        Box::new(dsp::Dsp { rate, strips: chains, eq_index, buses: bus_chains }),
         DspParams { rate, strips: strip_params, buses: bus_params },
     )
 }
@@ -208,11 +223,70 @@ fn bus_sink(bus: &BusState) -> Endpoint {
 
 impl Engine {
     fn send_state(&mut self) {
+        self.dirty = true;
+        self.publish_state();
+    }
+
+    /// Send the current state without marking the profile dirty (runtime
+    /// changes only, e.g. which apps play where).
+    fn publish_state(&mut self) {
         self.refresh_devices();
         self.app.can_edit_strips = self.use_mixer;
         self.refresh_sync_display();
-        self.dirty = true;
+        self.refresh_apps();
         let _ = self.evt_tx.send(EngineEvent::State(self.app.clone()));
+    }
+
+    /// Recompute which applications play into each virtual strip. Returns
+    /// whether anything changed.
+    fn refresh_apps(&mut self) -> bool {
+        let mut changed = false;
+        for s in &mut self.app.strips {
+            let mut apps = if s.kind == StripKind::Virtual { strip_apps(&self.model, &s.node_base()) } else { Vec::new() };
+            let volumes = self.stream_volume.borrow();
+            for a in &mut apps {
+                a.volume = a.streams.iter().find_map(|id| volumes.get(id).map(|v| v.0));
+            }
+            drop(volumes);
+            if s.apps != apps {
+                s.apps = apps;
+                changed = true;
+            }
+        }
+        changed
+    }
+
+    /// `MoveStreams`: like `pactl move-sink-input` – set the streams'
+    /// `target.object` in the "default" metadata; the session manager
+    /// relinks them (and remembers the choice per application).
+    fn move_streams(&mut self, streams: &[u32], strip: StripId) {
+        let Some(target) = self.app.strips.iter().find(|s| s.id == strip && s.kind == StripKind::Virtual) else {
+            tracing::warn!("move streams: strip {strip} is not a virtual strip");
+            return;
+        };
+        let Some(sink) = self.model.node_by_name(&target.node_base()) else {
+            tracing::warn!("move streams: device {} not in the graph", target.node_base());
+            return;
+        };
+        let (sink_id, sink_serial) = (sink.id, sink.serial);
+        let Some((md, _)) = &self.metadata else {
+            tracing::warn!("move streams: no session manager (\"default\" metadata), cannot move");
+            return;
+        };
+        for &id in streams {
+            let Some(n) = self.model.nodes.get(&id) else { continue };
+            if !n.media_class.starts_with("Stream/Output/Audio") {
+                continue;
+            }
+            tracing::info!(
+                target: "lm_diag",
+                "move stream {id} ({}) -> {} (serial {sink_serial})",
+                n.app_name.as_deref().unwrap_or(&n.name),
+                target.node_base()
+            );
+            md.set_property(id, "target.object", Some("Spa:Id"), Some(&sink_serial.to_string()));
+            md.set_property(id, "target.node", Some("Spa:Id"), Some(&sink_id.to_string()));
+        }
     }
 
     fn save_now(&mut self) {
@@ -313,6 +387,7 @@ impl Engine {
                 eq: EqParams::default(),
                 sync: false,
                 sync_delay_ms: Default::default(),
+                apps: Vec::new(),
             });
             next_id += 1;
         }
@@ -332,6 +407,7 @@ impl Engine {
                 eq: EqParams::default(),
                 sync: false,
                 sync_delay_ms: Default::default(),
+                apps: Vec::new(),
             });
             next_id += 1;
         }
@@ -488,6 +564,7 @@ impl Engine {
             }
         };
         self.mixer = Some(Mixer { node, devices, controls, params: None });
+        self.apply_analyzer();
         self.last_rt = Default::default();
         self.mixer_sync();
     }
@@ -514,6 +591,7 @@ impl Engine {
             eq: EqParams::default(),
             sync: false,
             sync_delay_ms: Default::default(),
+            apps: Vec::new(),
         };
         tracing::info!("add strip {id} ({kind:?}, {:?})", strip.label);
         let mut devices = self.mixer.as_mut().map(|m| std::mem::take(&mut m.devices)).unwrap_or_default();
@@ -713,6 +791,69 @@ impl Engine {
         if changed {
             self.mixer_sync_delays();
             self.send_state();
+        }
+    }
+
+    /// Point the RT analyzer tap at `analyzer_strip` (or switch it off).
+    fn apply_analyzer(&mut self) {
+        let Some(m) = &self.mixer else { return };
+        let idx = self
+            .analyzer_strip
+            .and_then(|id| self.app.strips.iter().position(|s| s.id == id))
+            .map_or(u32::MAX, |i| i as u32);
+        m.controls.analyzer.strip.store(idx, std::sync::atomic::Ordering::Relaxed);
+        self.analyzer_seen = m.controls.analyzer.written.load(std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// 30 Hz: spectrum of the analysed strip, if new audio arrived.
+    fn spectrum_frame(&mut self) -> Option<lm_protocol::SpectrumFrame> {
+        let strip = self.analyzer_strip?;
+        let m = self.mixer.as_ref()?;
+        let rate = m.controls.rate.load(std::sync::atomic::Ordering::Relaxed);
+        let (pre, post) = &mut self.analyzer_buf;
+        let end = m.controls.analyzer.read(pre, post);
+        if end == self.analyzer_seen || rate == 0 {
+            return None;
+        }
+        self.analyzer_seen = end;
+        let pre = self.analyzer.spectrum(&self.analyzer_buf.0, rate);
+        let post = self.analyzer.spectrum(&self.analyzer_buf.1, rate);
+        Some(lm_protocol::SpectrumFrame { strip, pre, post })
+    }
+
+    /// Bind a playback stream and follow its Props (application volume).
+    fn watch_stream(&mut self, registry: &pipewire::registry::RegistryRc, global: &pipewire::registry::GlobalObject<&pipewire::spa::utils::dict::DictRef>) {
+        let Ok(node) = registry.bind::<Node, _>(global) else { return };
+        let id = global.id;
+        let store = self.stream_volume.clone();
+        let dirty = self.stream_volume_dirty.clone();
+        let listener = node
+            .add_listener_local()
+            .param(move |_seq, kind, _index, _next, pod| {
+                if kind != pipewire::spa::param::ParamType::Props {
+                    return;
+                }
+                let Some(v) = pod.and_then(crate::params::parse_channel_volumes) else { return };
+                if store.borrow_mut().insert(id, v) != Some(v) {
+                    dirty.set(true);
+                }
+            })
+            .register();
+        node.subscribe_params(&[pipewire::spa::param::ParamType::Props]);
+        self.stream_nodes.insert(id, (node, listener));
+    }
+
+    /// `SetStreamVolume`: set `channelVolumes` on the streams (like wpctl /
+    /// pavucontrol do).
+    fn set_stream_volume(&mut self, streams: &[u32], volume: f32) {
+        let volume = volume.clamp(0.0, 4.0);
+        for id in streams {
+            let Some((node, _)) = self.stream_nodes.get(id) else { continue };
+            let channels = self.stream_volume.borrow().get(id).map(|v| v.1).unwrap_or(2);
+            let bytes = crate::params::channel_volumes_n(volume, channels);
+            if let Some(pod) = libspa::pod::Pod::from_bytes(&bytes) {
+                node.set_param(pipewire::spa::param::ParamType::Props, 0, pod);
+            }
         }
     }
 
@@ -1006,10 +1147,11 @@ impl Engine {
     }
 
     fn apply_eq(&self, strip: &StripState) {
-        let c = params::eq_controls(&strip.eq);
         match self.mixer_strip_params(strip.id) {
-            Some(p) => self.mixer_set_controls(p.eq.as_ref(), &c),
-            None => self.set_filter_controls(&strip.control_node(), "eq", &c),
+            // x16 (or x8: unknown band symbols are ignored by `Params::set`).
+            Some(p) => self.mixer_set_controls(p.eq.as_ref(), &params::eq_controls(&strip.eq, lm_protocol::EQ_BAND_COUNT, true)),
+            // filter-chain: unchanged x8, bands 0–7, no preamp.
+            None => self.set_filter_controls(&strip.control_node(), "eq", &params::eq_controls(&strip.eq, 8, false)),
         }
     }
 
@@ -1161,6 +1303,16 @@ impl Engine {
             EngineCommand::SetStripLabel { strip, label } => {
                 self.rename_strip(strip, &label);
                 self.send_state();
+            }
+            EngineCommand::MoveStreams { streams, strip } => {
+                self.move_streams(&streams, strip);
+            }
+            EngineCommand::SetAnalyzer { strip } => {
+                self.analyzer_strip = strip;
+                self.apply_analyzer();
+            }
+            EngineCommand::SetStreamVolume { streams, volume } => {
+                self.set_stream_volume(&streams, volume);
             }
             EngineCommand::SetStripSync { strip, on } => {
                 if !self.use_mixer {
@@ -1342,6 +1494,16 @@ fn run(
         last_rt: Default::default(),
         bus_ports: HashMap::new(),
         bus_latency: Rc::new(RefCell::new(HashMap::new())),
+        stream_nodes: HashMap::new(),
+        stream_volume: Rc::new(RefCell::new(HashMap::new())),
+        stream_volume_dirty: Rc::new(std::cell::Cell::new(false)),
+        analyzer_strip: None,
+        analyzer_seen: 0,
+        analyzer: Default::default(),
+        analyzer_buf: (
+            vec![0.0; crate::mixer::spectrum::FFT_SIZE],
+            vec![0.0; crate::mixer::spectrum::FFT_SIZE],
+        ),
         last_rt_rate: 0,
         diag_ticks: 0,
     }));
@@ -1382,6 +1544,11 @@ fn run(
                             );
                         }
                         let Some(n) = parse::node(global.id, props) else { return };
+                        if e.use_mixer && n.media_class.starts_with("Stream/Output/Audio") {
+                            if let Some(registry) = registry_weak.upgrade() {
+                                e.watch_stream(&registry, global);
+                            }
+                        }
                         let name = n.name.clone();
                         let is_device = n.media_class == "Audio/Sink" || n.media_class == "Audio/Source";
                         e.model.nodes.insert(global.id, n);
@@ -1425,6 +1592,9 @@ fn run(
                         let Some(props) = global.props else { return };
                         if let Some(l) = parse::link(global.id, props) {
                             e.model.links.insert(global.id, l);
+                            if e.built && e.refresh_apps() {
+                                e.publish_state();
+                            }
                         }
                     }
                     ObjectType::Metadata => {
@@ -1468,10 +1638,15 @@ fn run(
                 let removed_name = e.model.nodes.get(&id).map(|n| n.name.clone());
                 e.bus_ports.remove(&id);
                 e.bus_latency.borrow_mut().remove(&id);
+                e.stream_nodes.remove(&id);
+                e.stream_volume.borrow_mut().remove(&id);
                 e.model.remove_global(id);
                 {
                     let Engine { links, model, .. } = &mut *e;
                     links.prune_dead(model);
+                }
+                if e.built && e.refresh_apps() {
+                    e.publish_state();
                 }
                 if let Some(name) = removed_name {
                     // Drop stale proxies so the node re-binds if it reappears
@@ -1532,12 +1707,18 @@ fn run(
             let mut e = engine.borrow_mut();
             if e.built {
                 e.mixer_dsp_tick();
+                if e.stream_volume_dirty.replace(false) && e.refresh_apps() {
+                    e.publish_state();
+                }
             }
             if !e.built || !e.meters_on {
                 return;
             }
             let frame = e.meter_frame();
             let _ = e.evt_tx.send(EngineEvent::Meters(frame));
+            if let Some(spectrum) = e.spectrum_frame() {
+                let _ = e.evt_tx.send(EngineEvent::Spectrum(spectrum));
+            }
         })
     };
     timer
@@ -1657,6 +1838,7 @@ mod sync_tests {
             eq: EqParams::default(),
             sync,
             sync_delay_ms: Default::default(),
+            apps: Vec::new(),
         }
     }
 
@@ -1700,6 +1882,89 @@ mod sync_tests {
         let buses = [bus(BusId::A1, 20.0, -500.0), bus(BusId::A2, 120.0, 0.0)];
         let d = sync_delays_ms(&strip(true, &[BusId::A1, BusId::A2]), &buses);
         assert_eq!(d[&BusId::A1], 0.0);
+    }
+}
+
+/// Applications playing into the sink `sink_name`: every `Stream/Output/Audio`
+/// node linked into it, grouped by application name (sorted, streams by id).
+fn strip_apps(model: &GraphModel, sink_name: &str) -> Vec<StripApp> {
+    let Some(sink) = model.node_by_name(sink_name) else { return Vec::new() };
+    let mut by_app: BTreeMap<String, Vec<u32>> = BTreeMap::new();
+    for l in model.links.values().filter(|l| l.input_node == sink.id) {
+        let Some(n) = model.nodes.get(&l.output_node) else { continue };
+        if !n.media_class.starts_with("Stream/Output/Audio") {
+            continue;
+        }
+        let name = n.app_name.clone().filter(|a| !a.is_empty()).unwrap_or_else(|| n.description.clone());
+        let ids = by_app.entry(name).or_default();
+        if !ids.contains(&n.id) {
+            ids.push(n.id);
+        }
+    }
+    by_app
+        .into_iter()
+        .map(|(name, mut streams)| {
+            streams.sort_unstable();
+            StripApp { name, streams, volume: None }
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod apps_tests {
+    use super::*;
+    use crate::registry::{LinkInfo, NodeInfo};
+
+    fn node(id: u32, name: &str, class: &str, app: Option<&str>) -> NodeInfo {
+        NodeInfo {
+            id,
+            serial: id as u64 + 100,
+            name: name.into(),
+            description: name.into(),
+            media_class: class.into(),
+            app_name: app.map(str::to_string),
+        }
+    }
+
+    fn link(id: u32, from: u32, to: u32) -> LinkInfo {
+        LinkInfo { id, output_node: from, output_port: 0, input_node: to, input_port: 0 }
+    }
+
+    #[test]
+    fn apps_are_grouped_per_application_and_only_streams_count() {
+        let mut m = GraphModel::default();
+        for n in [
+            node(10, "lm.strip.2", "Audio/Sink", None),
+            node(20, "Firefox", "Stream/Output/Audio", Some("Firefox")),
+            node(21, "Firefox", "Stream/Output/Audio", Some("Firefox")),
+            node(30, "rhythmbox", "Stream/Output/Audio", Some("Rhythmbox")),
+            node(40, "alsa_input.mic", "Audio/Source", None),
+            node(50, "pw-play", "Stream/Output/Audio", None),
+        ] {
+            m.nodes.insert(n.id, n);
+        }
+        // Two links per stereo stream (FL/FR): one entry per stream.
+        for (i, (from, to)) in [(20, 10), (20, 10), (21, 10), (30, 10), (40, 10), (50, 99)].into_iter().enumerate() {
+            m.links.insert(i as u32, link(i as u32, from, to));
+        }
+        let apps = strip_apps(&m, "lm.strip.2");
+        assert_eq!(
+            apps,
+            vec![
+                StripApp { name: "Firefox".into(), streams: vec![20, 21], volume: None },
+                StripApp { name: "Rhythmbox".into(), streams: vec![30], volume: None },
+            ]
+        );
+        assert!(strip_apps(&m, "lm.strip.9").is_empty());
+    }
+
+    #[test]
+    fn stream_without_application_name_uses_its_description() {
+        let mut m = GraphModel::default();
+        m.nodes.insert(10, node(10, "lm.strip.1", "Audio/Sink", None));
+        m.nodes.insert(50, node(50, "pw-play", "Stream/Output/Audio", None));
+        m.links.insert(1, link(1, 50, 10));
+        assert_eq!(strip_apps(&m, "lm.strip.1")[0].name, "pw-play");
     }
 }
 

@@ -120,6 +120,23 @@ pub enum InputStripMessage {
         solo: bool,
     },
 
+    /// Programm-Chip angefasst: Ziehen zu einem anderen Kanal beginnt.
+    AppDragStart {
+        strip_id: String,
+        name: String,
+        streams: Vec<u32>,
+    },
+
+    /// Lautstärkeregler eines Programms bewegt (Prozent, kubisch).
+    AppVolume {
+        strip_id: String,
+        name: String,
+        streams: Vec<u32>,
+        percent: f32,
+    },
+    /// Lautstärkeregler eines Programms losgelassen.
+    AppVolumeReleased,
+
     /// SYNC: Ausgänge dieses Kanals zeitlich angleichen.
     SyncChanged {
         strip_id: String,
@@ -149,6 +166,7 @@ pub fn view<'a>(
     remove: Option<bool>,
     rename: Option<&'a str>,
     can_sync: bool,
+    drop_target: bool,
 ) -> Element<'a, InputStripMessage> {
     let is_hardware = strip.kind == "hardware";
 
@@ -371,6 +389,7 @@ pub fn view<'a>(
         panel_buttons,
         knobs,
         color,
+        apps_panel(strip, is_hardware),
     ]
     .spacing(SECTION_GAP)
     .width(Length::Fill)
@@ -387,8 +406,8 @@ pub fn view<'a>(
                 ColorWithOpacity::apply(palette::BG_2, 0.45)
             })),
             border: Border {
-                color: palette::BORDER,
-                width: 1.0,
+                color: if drop_target { crate::theme::ACCENT } else { palette::BORDER },
+                width: if drop_target { 2.0 } else { 1.0 },
                 radius: 4.0.into(),
             },
             text_color: Some(palette::TEXT_1),
@@ -484,6 +503,101 @@ fn sync_button_style(on: bool, enabled: bool, status: button::Status) -> button:
             radius: 3.0.into(),
         },
         ..button::Style::default()
+    }
+}
+
+/// Höhe der App-Liste unter dem Color-Pad (Hardware-Kanäle: gleich hohe
+/// Lücke, damit Fader und Meter aller Eingänge bündig bleiben).
+pub const APPS_HEIGHT: f32 = 84.0;
+
+/// Programme, die gerade in diesen virtuellen Kanal spielen; jedes lässt sich
+/// auf einen anderen virtuellen Kanal ziehen.
+fn apps_panel<'a>(strip: &'a Strip, is_hardware: bool) -> Element<'a, InputStripMessage> {
+    if is_hardware {
+        return iced::widget::space().height(Length::Fixed(APPS_HEIGHT)).into();
+    }
+    let content: Element<'a, InputStripMessage> = if strip.apps.is_empty() {
+        container(text("keine Wiedergabe").size(9).color(palette::TEXT_3))
+            .width(Length::Fill)
+            .center_x(Length::Fill)
+            .padding(Padding::from([4, 0]))
+            .into()
+    } else {
+        let chips = strip.apps.iter().map(|app| {
+            let label = if app.streams.len() > 1 {
+                format!("{} ({})", app.name, app.streams.len())
+            } else {
+                app.name.clone()
+            };
+            let chip = iced::widget::mouse_area(
+                container(text(label).size(10).color(palette::TEXT_1).wrapping(iced::widget::text::Wrapping::None))
+                    .width(Length::Fill)
+                    .padding(Padding::from([2, 6]))
+                    .clip(true)
+                    .style(app_chip_style),
+            )
+            .on_press(InputStripMessage::AppDragStart {
+                strip_id: strip.id.clone(),
+                name: app.name.clone(),
+                streams: app.streams.clone(),
+            })
+            .interaction(iced::mouse::Interaction::Grab);
+            column![chip, app_volume_row(strip, app)].spacing(2).into()
+        });
+        iced::widget::scrollable(column(chips).spacing(5).width(Length::Fill))
+            .direction(iced::widget::scrollable::Direction::Vertical(
+                iced::widget::scrollable::Scrollbar::new().width(3).scroller_width(3),
+            ))
+            .height(Length::Fill)
+            .into()
+    };
+    container(content).width(Length::Fill).height(Length::Fixed(APPS_HEIGHT)).into()
+}
+
+/// Waagrechter Lautstärkeregler eines Programms mit Prozentanzeige.
+fn app_volume_row<'a>(strip: &'a Strip, app: &'a crate::state::mixer::AppChip) -> Element<'a, InputStripMessage> {
+    let percent = app.volume.map(crate::state::mixer::volume_to_percent);
+    let (strip_id, name, streams) = (strip.id.clone(), app.name.clone(), app.streams.clone());
+    let slider = iced::widget::slider(0.0..=100.0, percent.unwrap_or(100.0).min(100.0), move |p| {
+        InputStripMessage::AppVolume { strip_id: strip_id.clone(), name: name.clone(), streams: streams.clone(), percent: p }
+    })
+    .step(1.0_f32)
+    .on_release(InputStripMessage::AppVolumeReleased)
+    .height(12)
+    .width(Length::Fill)
+    .style(app_volume_style);
+    let readout = text(percent.map(|p| format!("{p:.0}%")).unwrap_or_else(|| "–".into()))
+        .size(9)
+        .color(palette::TEXT_2)
+        .width(Length::Fixed(26.0))
+        .align_x(iced::alignment::Horizontal::Right);
+    row![slider, readout].spacing(4).align_y(iced::Alignment::Center).into()
+}
+
+fn app_volume_style(_theme: &Theme, status: iced::widget::slider::Status) -> iced::widget::slider::Style {
+    use iced::widget::slider::{Handle, HandleShape, Rail, Style};
+    let hover = !matches!(status, iced::widget::slider::Status::Active);
+    Style {
+        rail: Rail {
+            backgrounds: (Background::Color(crate::theme::ACCENT), Background::Color(palette::BG_4)),
+            width: 3.0,
+            border: Border { radius: 1.5.into(), ..Border::default() },
+        },
+        handle: Handle {
+            shape: HandleShape::Rectangle { width: 6, border_radius: 1.5.into() },
+            background: Background::Color(if hover { palette::TEXT_1 } else { palette::TEXT_2 }),
+            border_width: 0.0,
+            border_color: iced::Color::TRANSPARENT,
+        },
+    }
+}
+
+/// Chip eines Programms (auch für die Vorschau beim Ziehen).
+pub fn app_chip_style(_theme: &Theme) -> container::Style {
+    container::Style {
+        background: Some(Background::Color(palette::BG_4)),
+        border: Border { color: palette::BORDER, width: 1.0, radius: 3.0.into() },
+        ..container::Style::default()
     }
 }
 

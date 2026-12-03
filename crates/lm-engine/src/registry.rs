@@ -13,6 +13,8 @@ pub struct NodeInfo {
     pub name: String,
     pub description: String,
     pub media_class: String,
+    /// `application.name` (streams), for showing which app plays where.
+    pub app_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -90,6 +92,7 @@ pub mod parse {
             serial: props.get("object.serial").and_then(|s| s.parse().ok()).unwrap_or(0),
             description: props.get("node.description").unwrap_or(&name).to_string(),
             media_class: props.get("media.class").unwrap_or("").to_string(),
+            app_name: props.get("application.name").map(str::to_string),
             name,
         })
     }

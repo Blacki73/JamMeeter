@@ -45,6 +45,27 @@ alles, was in den Mixer hineingeht –, rechts unter „Buses“ die **Ausgänge
     LinuxMeeter – sonst würde das Programm vom Gerät getrennt.
 - Hardware-Kanäle und Busse lassen sich nicht umbenennen.
 
+## Programme zwischen Kanälen verschieben
+
+Unter dem Color-Pad jedes virtuellen Kanals steht, welche Programme gerade in diesen
+Kanal spielen, z. B. „Firefox“ oder „Spotify“. Ein Programm mit mehreren Streams
+erscheint einmal, mit der Anzahl in Klammern („Firefox (2)“). Spielt nichts, steht dort
+„keine Wiedergabe“.
+
+Unter jedem Programmnamen sitzt ein waagrechter Lautstärkeregler mit Prozentanzeige. Er
+regelt die Lautstärke dieses Programms selbst, unabhängig vom Fader des Kanals. Die Skala
+entspricht der Lautstärkeregelung des Systems (pavucontrol, KDE): 100 % = unverändert,
+50 % ≈ −18 dB. Änderungen dort erscheinen auch hier und umgekehrt; WirePlumber merkt sich
+die Lautstärke pro Programm.
+
+Um ein Programm in einen anderen Kanal zu leiten, den Eintrag mit der Maus auf einen
+anderen virtuellen Kanal ziehen und loslassen. Der Zielkanal ist beim Ziehen amber umrandet.
+Loslassen über einer anderen Stelle oder **Esc** bricht ab.
+
+Das entspricht dem Verschieben in der Lautstärkeregelung des Systems (z. B. pavucontrol):
+Der Session-Manager (WirePlumber) verbindet den Stream um und merkt sich die Wahl
+normalerweise für das nächste Mal, wenn das Programm abspielt.
+
 ## Ausgänge synchronisieren (SYNC)
 
 > Nur mit der neuen Engine (`LM_ENGINE=mixer`); sonst ist SYNC ausgegraut.
@@ -208,20 +229,44 @@ das EQ-Fenster arbeiten unabhängig voneinander: Einstellungen im einen verände
 
 ## EQ-Fenster
 
-Öffnen mit **Rechtsklick auf EQ**. Das Fenster zeigt die Frequenzkurve des Kanals mit vier Punkten:
-Tiefen (100 Hz), zwei Mitten (400 Hz, 2,5 kHz) und Höhen (8 kHz).
+Öffnen mit **Rechtsklick auf EQ**. Das Fenster zeigt die Frequenzkurve des Kanals mit elf
+Punkten, ab Werk verteilt von 32 Hz bis 16 kHz: ganz unten Tiefen (100 Hz, „LOW“), ganz oben
+Höhen (8 kHz, „HIGH“), dazwischen neun Glocken („PEAK“). Alle stehen zunächst auf 0 dB.
+
+Über der Kurve wählt **PRESET** eine fertige Klangeinstellung: Normal (flach), Classical,
+Dance, Heavy Metal, Hip Hop, Jazz, Pop, Rock, Acoustic, Vocal Boost, Bass Boost, Treble Boost,
+R&B, Reggae, Country, K-Pop. Ein Preset setzt alle elf Bänder auf seine Werksfrequenzen und
+Pegel und schaltet den EQ ein. Preamp und Color-Pad bleiben, wie sie sind. Sobald man selbst
+etwas ändert (Punkt ziehen, Güte, Doppelklick), zeigt das Feld **Manual**. Stellt man die Werte
+eines Presets wieder genau her, erscheint wieder dessen Name. Normal entspricht RESET, lässt
+aber den Preamp stehen.
+
+Hinter der Kurve läuft eine **Live-Analyse** dessen, was gerade über den Kanal spielt:
+
+- **grau**: das Signal **vor** dem EQ;
+- **grün**: das Signal **nach** dem EQ, also das, was der Kanal ausgibt.
+
+So sieht man direkt, was eine Einstellung bewirkt. Die Skala der Analyse steht rechts am Rand
+(−20 / −40 / −60 dBFS; oben = Vollaussteuerung). Die Analyse läuft nur, solange das Fenster
+offen ist.
 
 | Aktion | Wirkung |
 |---|---|
 | Punkt ziehen | links/rechts: Frequenz, hoch/runter: Anhebung oder Absenkung (±18 dB) |
 | Mausrad über einem Punkt | Bandbreite (Q): schmaler oder breiter |
-| Doppelklick auf einen Punkt | dieses Band zurücksetzen |
-| Feld unter der Kurve anklicken | Band auswählen; das Feld zeigt Frequenz, Verstärkung und Q |
-| RESET | alle vier Bänder zurücksetzen (an/aus bleibt unverändert) |
-| ON/OFF | Klangregelung an/aus (wie Linksklick auf EQ) |
-| X oder Esc | Fenster schließen |
+| Doppelklick auf einen Punkt | dieses Band auf 0 dB |
+| Feld unter der Kurve anklicken | Band auswählen; rechts unten stehen Art, Frequenz, Verstärkung und Q |
+| PREAMP | Pegel vor dem EQ, −24 bis +12 dB; Strg+Klick setzt ihn auf 0 |
+| RESET | alle elf Bänder und den Preamp zurücksetzen (an/aus bleibt unverändert) |
+| ON/OFF | Klangregelung an/aus (wie Linksklick auf EQ); aus = auch der Preamp wirkt nicht |
+| × oder Esc | Fenster schließen |
 
-Die Punkte können sich nicht überholen; ein Band bleibt immer zwischen seinen Nachbarn.
+Die Punkte dürfen sich überholen; die Felder unter der Kurve ordnen sich immer nach Frequenz.
+Die Felder zeigen „+“ vor Anhebungen, unveränderte Bänder bleiben grau.
+
+> Elf Bänder und Preamp gibt es mit der neuen Engine (`LM_ENGINE=mixer`). Die alte Engine nutzt
+> davon nur die ersten vier Bänder (100 Hz, 400 Hz, 2,5 kHz, 8 kHz) und keinen Preamp; die Analyse
+> bleibt dort leer.
 
 ## DYN-Fenster
 

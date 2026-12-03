@@ -356,6 +356,7 @@ fn strip(id: u32) -> StripState {
         eq: Default::default(),
         sync: false,
         sync_delay_ms: Default::default(),
+        apps: Vec::new(),
     };
     s.gain_db = 0.0;
     s
@@ -666,6 +667,8 @@ struct MixerRig {
     bus_order: Vec<BusId>,
     /// Last full State event.
     state: Option<lm_protocol::AppState>,
+    /// Spectrum frames received by `pump` (newest last).
+    spectra: Vec<lm_protocol::SpectrumFrame>,
 }
 
 impl MixerRig {
@@ -688,7 +691,7 @@ impl MixerRig {
         }
         assert_eq!(engine_nodes(&rig), Vec::<String>::new(), "graph not clean before the test");
         let engine = spawn();
-        let mut m = Self { rig, engine, stopped: false, bus_order: Vec::new(), state: None };
+        let mut m = Self { rig, engine, stopped: false, bus_order: Vec::new(), state: None, spectra: Vec::new() };
         m.pump(800);
         assert!(!m.bus_order.is_empty(), "engine never reported its state (graph not built?)");
         m
@@ -707,6 +710,7 @@ impl MixerRig {
                         self.bus_order = s.buses.iter().map(|b| b.id).collect();
                         self.state = Some(s);
                     }
+                    EngineEvent::Spectrum(f) => self.spectra.push(f),
                     _ => {}
                 }
             }
@@ -927,6 +931,73 @@ fn mixer_eq_band_raises_the_level() {
     m.send(EngineCommand::SetEqParams { strip: SYSTEM, params: eq });
     let l = m.wait_level("+6 dB EQ band at 1 kHz", |m| m.strip_level(SYSTEM, 400)[0], |l| l > -3.0);
     assert!((l - -0.02).abs() < 1.0, "expected ≈0 dBFS, got {l:.2}");
+    m.stop();
+}
+
+/// The EQ preamp (LSP `g_in`) scales the whole strip: −12 dB moves the
+/// −6.02 dBFS tone to −18.
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn mixer_eq_preamp_moves_the_level() {
+    let mut m = MixerRig::new();
+    m.play_into_system();
+    let eq = EqParams { enabled: true, preamp_db: -12.0, ..EqParams::default() };
+    m.send(EngineCommand::SetEqParams { strip: SYSTEM, params: eq });
+    let l = m.wait_level("EQ preamp −12 dB", |m| m.strip_level(SYSTEM, 400)[0], |l| l < -15.0);
+    assert!((l - -18.02).abs() < 0.5, "expected −18.02 dBFS, got {l:.2}");
+    m.stop();
+}
+
+/// The seven extra panel bands live at indices 8–14, which only exist on the
+/// 16-band EQ: a +6 dB bell at 1 kHz on band 12 must be audible.
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn mixer_eq_extra_bands_take_effect() {
+    let mut m = MixerRig::new();
+    m.play_into_system();
+    let mut eq = EqParams::default();
+    eq.enabled = true;
+    eq.bands[12] = EqBand { kind: lm_protocol::EqBandKind::Peak, freq_hz: 1000.0, gain_db: 6.0, q: 1.0 };
+    m.send(EngineCommand::SetEqParams { strip: SYSTEM, params: eq });
+    let l = m.wait_level("+6 dB on band 12 at 1 kHz", |m| m.strip_level(SYSTEM, 400)[0], |l| l > -3.0);
+    assert!((l - -0.02).abs() < 1.0, "expected ≈0 dBFS, got {l:.2}");
+    m.stop();
+}
+
+/// Live analysis for the EQ panel: the 1 kHz tone shows at −6 dBFS before
+/// the EQ and at ≈0 after a +6 dB bell; nothing at 100 Hz; switching the
+/// analyzer off stops the frames.
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn mixer_analyzer_shows_the_spectrum_before_and_after_the_eq() {
+    let mut m = MixerRig::new();
+    m.play_into_system();
+    let mut eq = EqParams::default();
+    eq.enabled = true;
+    eq.bands[1] = EqBand { kind: lm_protocol::EqBandKind::Peak, freq_hz: 1000.0, gain_db: 6.0, q: 1.0 };
+    m.send(EngineCommand::SetEqParams { strip: SYSTEM, params: eq });
+    m.send(EngineCommand::SetAnalyzer { strip: Some(SYSTEM) });
+    m.pump(800);
+    let f = m.spectra.last().cloned().expect("no spectrum frames while the analyzer is on");
+    assert_eq!(f.strip, SYSTEM);
+    assert_eq!((f.pre.len(), f.post.len()), (lm_protocol::SPECTRUM_POINTS, lm_protocol::SPECTRUM_POINTS));
+    let near = |hz: f32| {
+        (0..lm_protocol::SPECTRUM_POINTS)
+            .min_by(|&a, &b| {
+                (lm_protocol::spectrum_freq(a) / hz).ln().abs().total_cmp(&(lm_protocol::spectrum_freq(b) / hz).ln().abs())
+            })
+            .unwrap()
+    };
+    let (pre, post) = (f.pre[near(1000.0)], f.post[near(1000.0)]);
+    assert!((-7.6..=-5.5).contains(&pre), "pre-EQ at 1 kHz: {pre:.2} dBFS, expected ≈ −6");
+    assert!((post - (pre + 6.0)).abs() < 1.0, "post-EQ must be ≈6 dB above pre: pre {pre:.2}, post {post:.2}");
+    assert!(f.pre[near(100.0)] < -50.0 && f.post[near(100.0)] < -50.0, "nothing at 100 Hz");
+
+    m.send(EngineCommand::SetAnalyzer { strip: None });
+    m.pump(300);
+    m.spectra.clear();
+    m.pump(500);
+    assert!(m.spectra.is_empty(), "analyzer off must stop the frames");
     m.stop();
 }
 

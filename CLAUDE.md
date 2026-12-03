@@ -208,10 +208,19 @@ Gain commands intentionally emit no `State` event from the engine for the same r
 
 ### EQ band layout
 
-Eight EQ bands per strip, split by owner: **bands 0–3** are the user-facing EQ panel,
-**bands 4–7** belong to the voice-color XY pad (voice-tuned corners at 300 Hz / 400 Hz /
-3 kHz / 3.5 kHz, `EqParams::color_defaults`). The two never touch each other's indices.
-`persist::sanitize` migrates older 4-band profiles up to 8.
+Fifteen EQ bands per strip, split by owner: **bands 0–3 and 8–14** (`EQ_USER_BANDS`, 11) are
+the user-facing EQ panel, **bands 4–7** belong to the voice-color XY pad (voice-tuned corners
+at 300 Hz / 400 Hz / 3 kHz / 3.5 kHz, `EqParams::color_defaults`). The two never touch each
+other's indices. `persist::sanitize` migrates older 4- and 8-band profiles up to 15 (new
+bands flat). `EqParams.preamp_db` drives LSP `g_in`. The single-node engine needs the 16-band
+LSP EQ (`para_equalizer_x16_stereo`, preferred by `Host::eq_uri`); the filter-chain engine
+still loads x8 and only realises bands 0–7, without preamp.
+
+The EQ panel's live analysis: `EngineCommand::SetAnalyzer` points the RT tap
+(`dsp::Analyzer`, mono atomics before the EQ plugin and after the chain) at one strip;
+the 30 Hz tick turns it into an `EngineEvent::Spectrum` (`mixer/spectrum.rs`, own radix-2
+FFT, 4096 points, 160 log-spaced dBFS values). gui2 sends `SetAnalyzer` only while an EQ
+panel is open.
 
 ### Persistence
 

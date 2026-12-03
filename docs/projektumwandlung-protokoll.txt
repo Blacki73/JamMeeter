@@ -983,3 +983,188 @@ Reglerbewegung, danach formatiert („+34“) – Wert ist in beiden Fällen üb
 Datum: 2026-12-03 – DELAY-Regler: Abnahme durch den Nutzer
 Nutzer: „der regler funktioniert, sync klingt jetzt gut“
 Ergebnis: DELAY-Regler und SYNC auf dem Nutzersystem abgenommen. Keine Code-Änderung.
+
+---
+
+Datum: 2026-12-03 – Programme pro virtuellem Kanal anzeigen und per Drag & Drop verschieben
+Auftrag Nutzer: Unter dem Color-Pad der virtuellen Kanäle die aktuell darauf ausgegebenen
+Anwendungen anzeigen; per Drag & Drop zwischen virtuellen Kanälen verschiebbar.
+Ursache: neue Funktion (kein Fehler).
+Lösung:
+- lm-protocol: StripState.apps: Vec<StripApp { name, streams }> (Laufzeitwert, serde default);
+  EngineCommand::MoveStreams { streams, strip }. Roundtrip-Test ergänzt. src/lib/types.ts mitgezogen.
+- lm-engine registry: NodeInfo.app_name (application.name).
+- lm-engine engine.rs: strip_apps() (reine Funktion über GraphModel: alle Stream/Output/Audio-Knoten
+  mit Link in den Sink des Kanals, nach Programm gruppiert); refresh_apps() bei Link-Neuanlage und
+  global_remove, sendet nur bei Änderung einen State (publish_state ohne Profil-dirty).
+  move_streams(): wie „pactl move-sink-input“ – target.object (Serial) und target.node (ID) des
+  Streams in den „default“-Metadaten; WirePlumber verbindet um. Ohne Session-Manager Warnung.
+- persist::sanitize leert apps.
+- gui2: App-Liste unter dem Color-Pad (APPS_HEIGHT 58, Hardware-Kanäle gleich hohe Lücke),
+  Chip-Druck startet Ziehen; während des Ziehens Abo auf Mausbewegung/Loslassen, Vorschau-Chip
+  folgt der Maus, virtuelle Kanäle sind Ablageziele (Rahmen amber); Loslassen über anderem
+  virtuellen Kanal → MoveStreams; Esc / Loslassen anderswo bricht ab.
+- Manual/Kanalbedienung.md: Abschnitt „Programme zwischen Kanälen verschieben“.
+Betroffene Komponenten: crates/lm-protocol, crates/lm-engine/src/{registry.rs, engine.rs, persist.rs},
+crates/gui2/src/{app.rs, state/mixer.rs, components/input_strip.rs, components/strip_rack.rs},
+src/lib/types.ts, Manual.
+Tests: cargo test lm-engine apps_tests 2/2 (Gruppierung, nur Streams, Fallback-Name),
+lm-protocol 20/20, gui2 17/17. Xvfb mit privatem PipeWire + WirePlumber + pipewire-pulse in einer
+D-Bus-Sitzung (ohne D-Bus verbindet WirePlumber 0.4 im Container keine Streams): drei paplay-Streams
+(„Spieler A“ ×2, „Spieler B“) in lm.strip.2 → Music zeigt „Spieler A (2)“, „Spieler B“; Chip auf Chat
+gezogen → Chat amber umrandet, Vorschau-Chip; nach Loslassen pactl: beide Spieler-A-Streams auf
+lm.strip.3, Spieler B bleibt auf lm.strip.2; GUI zeigt das entsprechend.
+Unbestätigt: Verhalten mit WirePlumber 0.5 / PipeWire 1.6 auf dem Nutzersystem (target.object ist
+dort der dokumentierte Weg, sollte gleich funktionieren); Programme mit gesetztem node.dont-move
+lassen sich nicht verschieben.
+
+---
+
+Datum: 2026-12-03 – Lautstärkeregler pro Programm unter dem Programmnamen
+Auftrag Nutzer: Unter den Anwendungsnamen horizontale Lautstärkeregler, die die Lautstärke der
+Anwendungen direkt regeln.
+Ursache: neue Funktion (kein Fehler).
+Lösung:
+- lm-protocol: StripApp.volume: Option<f32> (linear, Laufzeit); EngineCommand::SetStreamVolume
+  { streams, volume }; Roundtrip-Test ergänzt. types.ts mitgezogen. StripApp nicht mehr Eq (f32).
+- lm-engine params.rs: channel_volumes_n (beliebige Kanalzahl), parse_channel_volumes (Props-Pod →
+  Mittelwert, Kanalzahl); Test channel_volumes_round_trip.
+- engine.rs: mit neuer Engine wird jeder Stream/Output/Audio-Knoten gebunden (watch_stream) und
+  seine Props abonniert; Listener schreibt Lautstärke in stream_volume und setzt ein Dirty-Flag,
+  der 30-Hz-Tick veröffentlicht dann die Programmliste neu (externe Änderungen, z. B. pavucontrol,
+  erscheinen sofort). set_stream_volume setzt channelVolumes mit der gemeldeten Kanalzahl (wie
+  wpctl). Aufräumen in global_remove.
+- gui2: Regler 0–100 % (kubisch wie pavucontrol, state::mixer::{volume_to_percent,
+  percent_to_volume}, Test) + Prozentanzeige je Programm; APPS_HEIGHT 84. Während des Ziehens
+  gilt der eigene Wert (Engine-Echos werden für dieses Programm ignoriert), beim Loslassen bleibt
+  er lokal stehen bis zur Bestätigung.
+- Manual ergänzt.
+Betroffene Komponenten: crates/lm-protocol, crates/lm-engine/src/{params.rs, engine.rs},
+crates/gui2/src/{app.rs, state/mixer.rs, components/input_strip.rs}, src/lib/types.ts, Manual.
+Tests: lm-engine lib 79/79, lm-protocol 20/20, gui2 18/18, Audio-Tests mixer (s. u.). Xvfb mit
+PipeWire + WirePlumber + pipewire-pulse (D-Bus-Sitzung), zwei paplay-Streams in Music: Regler
+zeigen 100 %; Spieler-A-Regler gezogen → Anzeige 49 %, pactl meldet für Spieler A 49 % / −18,59 dB,
+Spieler B unverändert; umgekehrt pactl set-sink-input-volume 30 % → GUI-Regler zeigt 30 %.
+Unbestätigt: Regler über 100 % (Verstärkung) bewusst nicht angeboten; ein in pavucontrol über
+100 % gestelltes Programm zeigt den Prozentwert korrekt, der Regler steht am rechten Ende.
+
+---
+
+Datum: 2026-12-03 – Fadenkreuz-Mauszeiger im ganzen Fenster
+Meldung Nutzer: Im Fenster wird ein „+“ als Mauszeiger verwendet; der Standardzeiger soll bleiben.
+Ursache: color_pad.rs mouse_interaction gab immer Interaction::Crosshair zurück, ohne zu prüfen,
+ob der Cursor über dem Pad ist. iced fragt alle Canvas-Widgets ab und nimmt den „stärksten“
+Zeiger → Fadenkreuz überall.
+Lösung: Zeiger nur bei cursor.is_over(bounds), und dann Pointer (wie Fader/Knob/Meter); sonst
+Interaction::default() (Standardzeiger).
+Betroffene Komponenten: crates/gui2/src/components/color_pad.rs.
+Tests: cargo build/test gui2; Xvfb-Prüfung des Cursors s. u.
+
+---
+
+Datum: 2026-12-03 – Knöpfe in der Titelzeile oben links ausgerichtet
+Meldung Nutzer: Die Knöpfe in der Titelzeile sind noch oben links ausgerichtet.
+Ursache: Einstellungen (⚙) und Fensterknöpfe (— □ ×) haben feste Größe 28×24, der Text darin
+hatte keine Ausrichtung (iced: oben links). DEFAULT OUT/AUTOSTART waren bereits zentriert
+(Eintrag „zentrierte Knopfbeschriftungen“), Profilknopf nur über align_y der Zeile.
+Lösung: text(...).width(Fill).height(Fill).center() in top_bar.rs (⚙, Profilname und „⌄“) und
+window_controls.rs (control_button).
+Betroffene Komponenten: crates/gui2/src/components/{top_bar.rs, window_controls.rs}.
+Tests: cargo build gui2; Xvfb-Screenshots mit Hover (Hintergrund sichtbar): ⚙, —, × mittig im
+Knopf; vorher saß ⚙ ca. 6 px weiter links.
+
+---
+
+Datum: 2026-12-03 – EQ-Fenster: Knöpfe rechtsbündig, 11 Bänder, Preamp, Live-Analyse
+Auftrag Nutzer: Schließen/ON/RESET rechtsbündig; ca. 11 Bereiche und ein Preamp-Regler; Analyse
+der Live-Ausgabe. Entscheidungen (AskUserQuestion): „Parametrisch, 11 Punkte“; Analyse „Vor und
+nach dem EQ“.
+Ursache: neue Funktion (kein Fehler).
+Lösung:
+- lm-protocol: EqParams.preamp_db (serde default), EQ_USER_BANDS = [0..3, 8..14], EQ_BAND_COUNT 15,
+  EQ_PREAMP_MIN/MAX (−24/+12), extra_defaults() (32, 60, 200, 700, 1300, 4500, 16000 Hz – füllen
+  die Lücken der alten vier Bänder, flach), default_band(i); SpectrumFrame, EngineEvent::Spectrum,
+  SPECTRUM_POINTS 160 (20 Hz–20 kHz log), EngineCommand::SetAnalyzer. Bandindizes bewusst
+  stabil: alte Profile behalten Bänder 0–3 und Color 4–7 unverändert.
+- persist::sanitize: 4- und 8-Band-Profile → 15 Bänder (neue flach). Tests.
+- params::eq_controls(e, bands, preamp): Mixer x16 alle 15 + g_in; Filter-Chain unverändert x8,
+  Bänder 0–7, ohne Preamp (dort nicht prüfbar, Filter-Chain-Audiotests scheitern im Container
+  bekanntermaßen).
+- lm-host: eq_uri bevorzugt x16; Chain::process_tapped (Abgriff vor Plugin i, RT-sicher).
+- mixer/dsp.rs: Analyzer (Mono-Ringe 8192 Atomics vor EQ-Plugin / nach Kette, pre-fader,
+  Schreibzähler); Dsp.eq_index. mixer/spectrum.rs: eigene Radix-2-FFT (keine neue Abhängigkeit),
+  Hann 4096, Skalierung Sinus-Amplitude → dBFS, Reduktion auf 160 Punkte (Max je Bereich,
+  Interpolation unten). Engine: SetAnalyzer → Strip-Index ins RT, 30-Hz-Tick sendet Spectrum nur
+  bei neuen Samples und nur bei meters_on (Fenster sichtbar); nach Kanal hinzufügen/entfernen
+  neu angewendet.
+- gui2 eqpanel: Kopf mit Abstandshalter → RESET/ON/× rechtsbündig; Canvas 736×240 mit Analyse
+  (vor EQ grau, nach EQ grün, Skala −20/−40/−60 dBFS), Kurve inkl. Preamp, 11 Handles; Bänder
+  dürfen sich überholen (vorher Nachbarschranke, mit 11 Bändern und migrierten Profilen nicht
+  sinnvoll); Chips nach Frequenz sortiert (Art/Frequenz/Gain); Preamp-Regler (Strg+Klick = 0);
+  Detailzeile des gewählten Bands; Legende. App: SetAnalyzer nur bei offenem EQ-Fenster (Tick
+  vergleicht), Ballistik (Anstieg sofort, Abfall 1,5 dB/Frame, Test), RESET setzt 11 Bänder +
+  Preamp zurück.
+- src-tauri: Spectrum-Ereignis ignoriert. types.ts, Manual, CLAUDE.md (EQ band layout), Plan §.
+Betroffene Komponenten: crates/lm-protocol, crates/lm-host/src/lib.rs, crates/lm-engine/src/{engine.rs,
+params.rs, persist.rs, mixer/{dsp.rs, spectrum.rs, mod.rs}}, crates/lm-engine/tests/audio.rs,
+crates/gui2/src/{app.rs, components/eqpanel/mod.rs}, src-tauri/src/main.rs, src/lib/types.ts,
+Manual/Kanalbedienung.md, CLAUDE.md, docs/PlanEngineEinzelnode.md.
+Tests: lm-engine lib 83 (u. a. FFT-Impuls, −6-dBFS-Sinus, 50-Hz-Auflösung, Migration 8→15,
+eq_controls-Schlüssel), lm-protocol 21, gui2 19. Audio (privater Daemon, echte LSP-Plugins) mixer
+15/15, neu: Preamp −12 dB → −18,02 dBFS; Band 12 (nur x16) +6 dB → ≈0 dBFS; Analyse: 1-kHz-Ton
+vor EQ ≈ −6 dBFS, nach +6-dB-Glocke ≈6 dB höher, 100 Hz < −50, nach SetAnalyzer None keine
+Frames mehr. Xvfb mit WirePlumber-Sitzung, rosa Rauschen + 440 Hz in Music: Fenster mit Analyse,
+Knöpfe rechts; EQ ein, 1,3-kHz-Band auf +13,5, 32-Hz-Band auf −10,6 → grüne Analyse über bzw.
+unter der grauen, Chips und Detailzeile stimmen.
+Unbestätigt: Darstellung bei schmalem Fenster (Panel ist 760 px breit; bei nur einem Kanal ist das
+Fenster schmaler und das Panel wird beschnitten); CPU-Last der Analyse auf dem Nutzersystem (nur
+bei offenem Fenster, 2 FFTs à 4096 Punkte, 30/s).
+
+---
+
+Datum: 2026-12-03 – EQ-Presets im EQ-Fenster
+Auftrag Nutzer: Über dem Pegel-Chart ein Dropdown mit Presets: Normal, Classical, Dance, Heavy
+Metal, Hip Hop, Jazz, Pop, Rock, Acoustic, Vocal Boost, Bass Boost, Treble Boost, R&B, Reggae,
+Country, K-Pop sowie Manual bei eigenen Einstellungen.
+Ursache: neue Funktion (kein Fehler).
+Lösung:
+- gui2 utils/eq_presets.rs: EqPreset (16 Presets + Manual), Pegel je Preset an den 11
+  Werksfrequenzen (BANDS_BY_FREQ = Panel-Bänder nach Frequenz), apply() setzt Werksfrequenz/
+  -art/-güte + Pegel der Panel-Bänder (Preamp, Color-Pad unberührt), detect() leitet das aktive
+  Preset aus den Bändern ab (Toleranz 0,05 dB), sonst Manual. Kein Protokoll-/Profilfeld nötig:
+  der Zustand steckt in den Bändern, ist damit automatisch gespeichert und konsistent.
+  Tests: Reihenfolge = Panel-Bänder aufsteigend; jedes Preset nach apply erkannt und Preamp/
+  Color unberührt; Presets paarweise verschieden, Werks-EQ = Normal; jede eigene Änderung →
+  Manual, Manual wählen ändert nichts.
+- eqpanel: Zeile „PRESET“ + pick_list über dem Canvas; EqPanelMsg::Preset. app.rs: Preset
+  anwenden, EQ einschalten (außer Normal), SetEqParams senden; Manual = keine Aktion.
+- Pegelwerte sind eigene Annäherungen an übliche Player-Presets (unbestätigt als „gängig“ im
+  Detail; bewusst moderat, max. +5 dB, da Preamp unverändert bleibt).
+- Manual ergänzt.
+Betroffene Komponenten: crates/gui2/src/{utils/eq_presets.rs, utils/mod.rs,
+components/eqpanel/mod.rs, app.rs}, Manual/Kanalbedienung.md.
+Tests: gui2 23/23. Xvfb (WirePlumber-Sitzung, Rauschen in Music): Dropdown zeigt „Normal“,
+geöffnet alle 17 Einträge; „Rock“ gewählt → Bänder 32 Hz +3 … 16 kHz +1, EQ schaltet auf ON,
+Kurve/Analyse folgen; Mausrad (Güte) → Dropdown zeigt „Manual“.
+
+---
+
+Datum: 2026-12-03 – Geräte-Dropdowns brechen lange Namen mehrzeilig um
+Meldung Nutzer: Die Dropdowns der Ausgabekanäle (A1, A2 …) brechen den Text nach der Auswahl um,
+im Dropdown steht dann mehrzeiliger Text. Gewünscht: einzeilig, Überstehendes nicht anzeigen.
+Ursache: iced 0.14 pick_list zeichnet den gewählten Eintrag (und den Platzhalter) fest mit
+text::Wrapping::default() (Wortumbruch, pick_list.rs draw); es gibt keine Einstellung dafür.
+Lösung (device_select.rs, gilt für Bus- und Hardware-Eingangs-Dropdowns): Dropdown ohne eigene
+Anzeige (keine Auswahl, leerer Platzhalter), darüber per stack ein einzeiliger Text
+(Wrapping::None) in einem inneren Container mit clip, der 18 px vor dem Pfeil endet; Farben aus
+dem pick_list-Standardstil (Auswahl: background.weak.text, Platzhalter: secondary.base.color).
+Text fängt keine Mausereignisse ab → Klicks erreichen das Dropdown. Deaktivierte Variante
+(Button) ebenfalls Wrapping::None + clip.
+Betroffene Komponenten: crates/gui2/src/components/device_select.rs.
+Tests: cargo build gui2. Xvfb mit WirePlumber-Sitzung und langen Gerätenamen („Starship/Matisse
+HD Audio Controller Analog Stereo“, „JBL Flip 5 Bluetooth Lautsprecher (A2DP Sink)“): Namen
+einzeilig, vor dem Pfeil abgeschnitten; A1 per Dropdown umgestellt → Anzeige wechselt, pw-link
+zeigt bus.a1 → card_b.
+Hinweis: Die Einträge der aufgeklappten Liste bleiben ebenfalls einzeilig und werden am
+Listenrand abgeschnitten (iced-Verhalten); die aktuelle Auswahl wird in der Liste nicht mehr
+hervorgehoben, weil das Dropdown intern keine Auswahl mehr kennt.

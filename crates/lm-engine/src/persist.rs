@@ -78,12 +78,14 @@ fn sanitize(p: &mut Profile) {
     for s in &mut p.strips {
         s.solo = false;
         s.sync_delay_ms.clear(); // runtime value, recomputed by the engine
+        s.apps.clear(); // runtime value
         // `online` is recomputed against the live registry at build time.
         s.online = s.kind == StripKind::Virtual;
-        // Migrate pre-color-pad profiles (4 bands) to 8 bands.
-        while s.eq.bands.len() < 8 {
-            let i = s.eq.bands.len() - 4;
-            s.eq.bands.push(lm_protocol::EqParams::color_defaults()[i.min(3)]);
+        // Migrate pre-color-pad profiles (4 bands) to 8 bands, then 8-band
+        // profiles to the 11-band panel (bands 8–14, flat).
+        while s.eq.bands.len() < lm_protocol::EQ_BAND_COUNT {
+            let i = s.eq.bands.len();
+            s.eq.bands.push(lm_protocol::EqParams::default_band(i));
         }
     }
     for b in &mut p.buses {
@@ -128,6 +130,7 @@ mod tests {
             eq: EqParams::default(),
             sync: false,
             sync_delay_ms: Default::default(),
+            apps: Vec::new(),
         }
     }
 
@@ -182,8 +185,25 @@ mod tests {
         sanitize(&mut p);
 
         let bands = &p.strips[0].eq.bands;
-        assert_eq!(bands.len(), 8);
-        assert_eq!(&bands[4..], &EqParams::color_defaults()[..], "color bands must be the voice-tuned defaults");
+        assert_eq!(bands.len(), lm_protocol::EQ_BAND_COUNT);
+        assert_eq!(&bands[4..8], &EqParams::color_defaults()[..], "color bands must be the voice-tuned defaults");
+    }
+
+    /// 8-band profiles (before the 11-band panel) get the seven extra panel
+    /// bands, flat, and keep everything they had.
+    #[test]
+    fn sanitize_migrates_eight_band_profiles_to_the_eleven_band_panel() {
+        let mut s = strip(1, StripKind::Virtual);
+        s.eq.bands.truncate(8);
+        s.eq.bands[5].gain_db = 3.0;
+        let mut p = profile(vec![s]);
+        sanitize(&mut p);
+        let bands = &p.strips[0].eq.bands;
+        assert_eq!(bands.len(), 15);
+        assert_eq!(bands[5].gain_db, 3.0);
+        assert_eq!(&bands[8..], &EqParams::extra_defaults()[..]);
+        assert!(bands[8..].iter().all(|b| b.gain_db == 0.0));
+        assert_eq!(p.strips[0].eq.preamp_db, 0.0);
     }
 
     #[test]
@@ -283,7 +303,7 @@ releaseMs = 50.0
         assert_eq!(back.strips[0].label, "System");
         assert_eq!(back.strips[0].gain_db, -6.0);
         sanitize(&mut back);
-        assert_eq!(back.strips[0].eq.bands.len(), 8, "defaults then migration give a full band set");
+        assert_eq!(back.strips[0].eq.bands.len(), lm_protocol::EQ_BAND_COUNT, "defaults then migration give a full band set");
     }
 
     #[test]

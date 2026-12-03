@@ -39,7 +39,18 @@ export interface EqBand {
 
 export interface EqParams {
   enabled: boolean;
+  /** 15 bands: 0–3 and 8–14 = EQ panel (11), 4–7 = color pad. */
   bands: EqBand[];
+  /** Gain before the bands, dB (−24…+12). */
+  preampDb?: number;
+}
+
+/** Live spectrum before/after a strip's EQ (native GUI only). */
+export interface SpectrumFrame {
+  strip: StripId;
+  /** dBFS per point, 160 log-spaced points 20 Hz–20 kHz. */
+  pre: number[];
+  post: number[];
 }
 
 export interface StripState {
@@ -60,6 +71,17 @@ export interface StripState {
   sync?: boolean;
   /** Applied sync delay per bus, ms (runtime). */
   syncDelayMs?: Partial<Record<BusId, number>>;
+  /** Applications playing into this virtual strip (runtime). */
+  apps?: StripApp[];
+}
+
+/** One application playing into a virtual strip. */
+export interface StripApp {
+  name: string;
+  /** Transient PipeWire global ids of its playback streams. */
+  streams: number[];
+  /** Current linear volume of its streams; absent while unknown. */
+  volume?: number | null;
 }
 
 export interface BusState {

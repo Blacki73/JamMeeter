@@ -186,10 +186,16 @@ where
     fn mouse_interaction(
         &self,
         _state: &Self::State,
-        _bounds: Rectangle,
-        _cursor: mouse::Cursor,
+        bounds: Rectangle,
+        cursor: mouse::Cursor,
     ) -> mouse::Interaction {
-        mouse::Interaction::Crosshair
+        // Nur über dem Pad einen eigenen Zeiger melden – iced fragt jedes
+        // Canvas ab, sonst gälte er im ganzen Fenster.
+        if cursor.is_over(bounds) {
+            mouse::Interaction::Pointer
+        } else {
+            mouse::Interaction::default()
+        }
     }
 }
 

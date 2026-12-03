@@ -46,6 +46,28 @@ pub fn channel_volumes(volume: f32) -> Vec<u8> {
     }])
 }
 
+/// Props pod setting `channels` channels to the same linear volume.
+pub fn channel_volumes_n(volume: f32, channels: usize) -> Vec<u8> {
+    props_object(vec![Property {
+        key: libspa::sys::SPA_PROP_channelVolumes,
+        flags: PropertyFlags::empty(),
+        value: Value::ValueArray(ValueArray::Float(vec![volume; channels.max(1)])),
+    }])
+}
+
+/// `channelVolumes` of a Props pod: (mean linear volume, channel count).
+pub fn parse_channel_volumes(pod: &libspa::pod::Pod) -> Option<(f32, usize)> {
+    use libspa::pod::deserialize::PodDeserializer;
+    let (_, value) = PodDeserializer::deserialize_any_from(pod.as_bytes()).ok()?;
+    let Value::Object(obj) = value else { return None };
+    obj.properties.iter().find_map(|p| match (&p.key, &p.value) {
+        (&libspa::sys::SPA_PROP_channelVolumes, Value::ValueArray(ValueArray::Float(v))) if !v.is_empty() => {
+            Some((v.iter().sum::<f32>() / v.len() as f32, v.len()))
+        }
+        _ => None,
+    })
+}
+
 /// Props pod setting mute.
 pub fn mute(muted: bool) -> Vec<u8> {
     props_object(vec![Property {
@@ -106,11 +128,15 @@ pub fn limiter_controls(l: &lm_protocol::LimiterParams) -> Vec<(String, f32)> {
 /// filter-chain sets the same values in its node `control` block.
 pub const LIMITER_FIXED: &[(&str, f32)] = &[("alr", 0.0), ("boost", 0.0)];
 
-/// Bands 0–7 only: x8 has no more, and on x16 bands 8–15 stay at their
-/// default "Off".
-pub fn eq_controls(e: &lm_protocol::EqParams) -> Vec<(String, f32)> {
+/// The first `bands` bands (8 for the x8 EQ of the filter-chain engine, 15
+/// on x16 – band 15 stays at its default "Off"); `preamp` adds `g_in`.
+pub fn eq_controls(e: &lm_protocol::EqParams, bands: usize, preamp: bool) -> Vec<(String, f32)> {
     let mut v = vec![("enabled".into(), e.enabled as u32 as f32)];
-    for (i, band) in e.bands.iter().enumerate().take(8) {
+    if preamp {
+        let db = e.preamp_db.clamp(lm_protocol::EQ_PREAMP_MIN_DB, lm_protocol::EQ_PREAMP_MAX_DB);
+        v.push(("g_in".into(), db_to_linear(db)));
+    }
+    for (i, band) in e.bands.iter().enumerate().take(bands) {
         v.push((format!("ft_{i}"), band.kind.lsp_filter_type()));
         v.push((format!("f_{i}"), band.freq_hz.clamp(10.0, 24000.0)));
         v.push((format!("g_{i}"), db_to_linear(band.gain_db)));
@@ -121,6 +147,16 @@ pub fn eq_controls(e: &lm_protocol::EqParams) -> Vec<(String, f32)> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn channel_volumes_round_trip() {
+        let bytes = channel_volumes_n(0.25, 3);
+        let pod = libspa::pod::Pod::from_bytes(&bytes).unwrap();
+        assert_eq!(parse_channel_volumes(pod), Some((0.25, 3)));
+        let pod_mute = mute(true);
+        assert_eq!(parse_channel_volumes(libspa::pod::Pod::from_bytes(&pod_mute).unwrap()), None);
+    }
+
     use super::*;
     use libspa::pod::deserialize::PodDeserializer;
 
@@ -226,7 +262,11 @@ mod tests {
         assert_eq!(keys(gate_controls(&Default::default())), ["enabled", "gt", "at", "rt", "hold"]);
         assert_eq!(keys(comp_controls(&Default::default())), ["enabled", "al", "cr", "at", "rt", "mk"]);
         assert_eq!(keys(limiter_controls(&Default::default())), ["enabled", "th", "rt"]);
-        let eq = keys(eq_controls(&Default::default()));
+        let mixer_eq = keys(eq_controls(&Default::default(), lm_protocol::EQ_BAND_COUNT, true));
+        assert_eq!(mixer_eq.len(), 2 + 15 * 4, "enabled + g_in + 15 bands");
+        assert_eq!(mixer_eq[1], "g_in");
+        assert_eq!(mixer_eq.last().map(String::as_str), Some("q_14"));
+        let eq = keys(eq_controls(&Default::default(), 8, false));
         assert_eq!(eq.len(), 1 + 8 * 4, "enabled + 8 bands × (ft, f, g, q)");
         assert_eq!(&eq[1..5], ["ft_0", "f_0", "g_0", "q_0"]);
         assert_eq!(eq.last().map(String::as_str), Some("q_7"));

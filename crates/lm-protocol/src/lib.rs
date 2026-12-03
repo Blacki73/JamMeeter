@@ -99,9 +99,34 @@ pub struct EqBand {
 pub struct EqParams {
     pub enabled: bool,
     pub bands: Vec<EqBand>,
+    /// Gain before the EQ bands, dB (LSP `g_in`). Bypassed with the EQ.
+    #[serde(default)]
+    pub preamp_db: f32,
 }
 
+/// Band indices shown in the EQ panel, 11 in all: 0–3 (the original four)
+/// and 8–14; 4–7 belong to the color pad. Fixed so profiles stay compatible.
+pub const EQ_USER_BANDS: [usize; 11] = [0, 1, 2, 3, 8, 9, 10, 11, 12, 13, 14];
+/// Total bands per strip (needs the 16-band LSP EQ; the 8-band one only
+/// realises 0–7).
+pub const EQ_BAND_COUNT: usize = 15;
+/// Preamp range, dB.
+pub const EQ_PREAMP_MIN_DB: f32 = -24.0;
+pub const EQ_PREAMP_MAX_DB: f32 = 12.0;
+
 impl EqParams {
+    /// Defaults of the seven panel bands at 8–14: they fill the gaps between
+    /// the four original bands (100 / 400 / 2500 / 8000 Hz), flat.
+    pub fn extra_defaults() -> [EqBand; 7] {
+        let peak = |freq_hz| EqBand { kind: EqBandKind::Peak, freq_hz, gain_db: 0.0, q: 1.0 };
+        [peak(32.0), peak(60.0), peak(200.0), peak(700.0), peak(1300.0), peak(4500.0), peak(16000.0)]
+    }
+
+    /// Default of band index `i` (0..EQ_BAND_COUNT).
+    pub fn default_band(i: usize) -> EqBand {
+        Self::default().bands.get(i).copied().unwrap_or(Self::extra_defaults()[0])
+    }
+
     /// Bands 4..8 are reserved for the voice-color pad (voice-tuned corners),
     /// independent of the four user-facing EQ-panel bands.
     pub fn color_defaults() -> [EqBand; 4] {
@@ -123,7 +148,8 @@ impl Default for EqParams {
             EqBand { kind: EqBandKind::HighShelf, freq_hz: 8000.0, gain_db: 0.0, q: 0.7 },
         ];
         bands.extend(Self::color_defaults());
-        Self { enabled: false, bands }
+        bands.extend(Self::extra_defaults());
+        Self { enabled: false, bands, preamp_db: 0.0 }
     }
 }
 
@@ -167,6 +193,25 @@ pub struct StripState {
     /// only buses with a delay > 0). Runtime information, not a setting.
     #[serde(default)]
     pub sync_delay_ms: BTreeMap<BusId, f32>,
+    /// Applications currently playing into this (virtual) strip, grouped by
+    /// application. Runtime information, not a setting.
+    #[serde(default)]
+    pub apps: Vec<StripApp>,
+}
+
+/// One application playing into a virtual strip.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StripApp {
+    /// `application.name`, else the stream's description / node name.
+    pub name: String,
+    /// PipeWire global ids of its playback streams on this strip (transient:
+    /// only for `MoveStreams` right away, never persisted).
+    pub streams: Vec<u32>,
+    /// Current linear volume of its streams (first stream that reported
+    /// one), `None` while unknown.
+    #[serde(default)]
+    pub volume: Option<f32>,
 }
 
 impl StripState {
@@ -300,6 +345,14 @@ pub enum EngineCommand {
     /// Rename a strip. For a virtual strip the system device ("LM <label>")
     /// follows immediately when nothing plays into it, otherwise at next start.
     SetStripLabel { strip: StripId, label: String },
+    /// Move playback streams (global ids from `StripApp::streams`) into a
+    /// virtual strip, like `pactl move-sink-input`.
+    MoveStreams { streams: Vec<u32>, strip: StripId },
+    /// Linear volume of playback streams (an application's volume, like
+    /// pavucontrol); 1.0 = unchanged.
+    SetStreamVolume { streams: Vec<u32>, volume: f32 },
+    /// Live spectrum analysis (single-node engine) for one strip, or off.
+    SetAnalyzer { strip: Option<StripId> },
     /// Output sync on/off for a strip (single-node engine).
     SetStripSync { strip: StripId, on: bool },
     /// Extra delay of a bus in ms for output-sync strips.
@@ -321,6 +374,28 @@ pub enum EngineEvent {
     /// Full snapshot; sent on startup and after any state-affecting change.
     State(AppState),
     Meters(MeterFrame),
+    /// Live spectrum of the strip whose analyzer is on (see `SetAnalyzer`).
+    Spectrum(SpectrumFrame),
+}
+
+/// Points per spectrum, log-spaced from [`SPECTRUM_FMIN`] to [`SPECTRUM_FMAX`].
+pub const SPECTRUM_POINTS: usize = 160;
+pub const SPECTRUM_FMIN: f32 = 20.0;
+pub const SPECTRUM_FMAX: f32 = 20_000.0;
+
+/// Frequency of spectrum point `i`.
+pub fn spectrum_freq(i: usize) -> f32 {
+    SPECTRUM_FMIN * (SPECTRUM_FMAX / SPECTRUM_FMIN).powf(i as f32 / (SPECTRUM_POINTS - 1) as f32)
+}
+
+/// Spectrum before and after a strip's EQ, dBFS per point (a full-scale sine
+/// reads 0 dB), [`SPECTRUM_POINTS`] each.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpectrumFrame {
+    pub strip: StripId,
+    pub pre: Vec<f32>,
+    pub post: Vec<f32>,
 }
 
 #[cfg(test)]
@@ -343,6 +418,7 @@ mod tests {
             eq: EqParams::default(),
             sync: false,
             sync_delay_ms: Default::default(),
+            apps: Vec::new(),
         }
     }
 
@@ -513,11 +589,26 @@ mod tests {
     /// Four user-facing EQ bands plus four reserved for the color pad. The pad
     /// drives indices 4..7 by number, so the count is load-bearing.
     #[test]
-    fn eq_defaults_to_eight_bands_split_four_and_four() {
+    fn eq_defaults_to_fifteen_bands_panel_and_color() {
         let eq = EqParams::default();
-        assert_eq!(eq.bands.len(), 8);
-        assert_eq!(&eq.bands[4..], &EqParams::color_defaults()[..]);
+        assert_eq!(eq.bands.len(), EQ_BAND_COUNT);
+        assert_eq!(&eq.bands[4..8], &EqParams::color_defaults()[..]);
         assert!(!eq.enabled);
+        assert_eq!(eq.preamp_db, 0.0);
+        // The 11 panel bands are all distinct frequencies, flat.
+        let mut f: Vec<f32> = EQ_USER_BANDS.iter().map(|&i| eq.bands[i].freq_hz).collect();
+        f.sort_by(f32::total_cmp);
+        assert!(f.windows(2).all(|w| w[0] < w[1]), "{f:?}");
+        assert!(EQ_USER_BANDS.iter().all(|&i| eq.bands[i].gain_db == 0.0));
+        assert!(EQ_USER_BANDS.iter().all(|i| !(4..8).contains(i)), "color bands are not panel bands");
+    }
+
+    #[test]
+    fn eq_preamp_is_optional_in_old_profiles() {
+        let json = r#"{"enabled":true,"bands":[]}"#;
+        let eq: EqParams = serde_json::from_str(json).unwrap();
+        assert_eq!(eq.preamp_db, 0.0);
+        assert!(serde_json::to_string(&EqParams::default()).unwrap().contains("\"preampDb\""));
     }
 
     #[test]
@@ -576,6 +667,10 @@ mod tests {
             EngineCommand::RemoveStrip { strip: 7 },
             EngineCommand::SetStripLabel { strip: 2, label: "Spiele".into() },
             EngineCommand::SetStripSync { strip: 2, on: true },
+            EngineCommand::MoveStreams { streams: vec![41, 42], strip: 3 },
+            EngineCommand::SetAnalyzer { strip: Some(2) },
+            EngineCommand::SetAnalyzer { strip: None },
+            EngineCommand::SetStreamVolume { streams: vec![41], volume: 0.5 },
             EngineCommand::SetBusExtraDelay { bus: BusId::A2, ms: 120.0 },
         ] {
             let json = serde_json::to_string(&cmd).unwrap();

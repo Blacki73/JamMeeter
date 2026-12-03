@@ -4,3 +4,4 @@
 
 pub mod dsp;
 pub mod node;
+pub mod spectrum;

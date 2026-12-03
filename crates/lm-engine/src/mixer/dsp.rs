@@ -81,6 +81,53 @@ pub struct MixControls {
     /// Timing statistics written by the RT callback, drained by the engine
     /// for the diagnostic log (BUG-018).
     pub stats: RtStats,
+    /// Spectrum analysis tap (one strip at a time).
+    pub analyzer: Analyzer,
+}
+
+/// Samples kept per analyzer signal (≥ the FFT size).
+pub const ANALYZER_LEN: usize = 8192;
+
+/// Mono history of one strip before and after its EQ, written by the RT
+/// callback, read by the engine thread for the spectrum. Samples are
+/// atomics: a reader racing the writer sees a few new samples among old
+/// ones, which a spectrum does not mind.
+pub struct Analyzer {
+    /// Strip index being analysed, `u32::MAX` = off.
+    pub strip: AtomicU32,
+    pre: Box<[AtomicU32]>,
+    post: Box<[AtomicU32]>,
+    /// Samples written so far (both signals advance together).
+    pub written: AtomicU64,
+}
+
+impl Default for Analyzer {
+    fn default() -> Self {
+        let buf = || (0..ANALYZER_LEN).map(|_| AtomicU32::new(0)).collect::<Vec<_>>().into_boxed_slice();
+        Self { strip: AtomicU32::new(u32::MAX), pre: buf(), post: buf(), written: AtomicU64::new(0) }
+    }
+}
+
+impl Analyzer {
+    fn push(ring: &[AtomicU32], start: u64, l: &[f32], r: &[f32]) {
+        for (i, (a, b)) in l.iter().zip(r).enumerate() {
+            let at = (start as usize + i) % ANALYZER_LEN;
+            ring[at].store((0.5 * (a + b)).to_bits(), Ordering::Relaxed);
+        }
+    }
+
+    /// Copy the newest `pre.len()` samples of both signals (oldest first).
+    /// Returns the write counter they end at.
+    pub fn read(&self, pre: &mut [f32], post: &mut [f32]) -> u64 {
+        let end = self.written.load(Ordering::Acquire);
+        let n = pre.len().min(post.len()).min(ANALYZER_LEN);
+        for i in 0..n {
+            let at = ((end as usize + ANALYZER_LEN - n + i) % ANALYZER_LEN) as usize;
+            pre[i] = f32::from_bits(self.pre[at].load(Ordering::Relaxed));
+            post[i] = f32::from_bits(self.post[at].load(Ordering::Relaxed));
+        }
+        end
+    }
 }
 
 /// What the RT callback observes about its own cycles. Counters are drained
@@ -153,6 +200,9 @@ pub struct Dsp {
     pub rate: u32,
     /// One per strip, same order as [`MixControls::strips`].
     pub strips: Vec<Chain>,
+    /// Per strip: index of the EQ plugin in its chain (analyzer "pre" tap);
+    /// `None` = no EQ, pre = post. Missing entries count as `None`.
+    pub eq_index: Vec<Option<usize>>,
     /// One per bus, [`lm_protocol::BusId::ALL`] order.
     pub buses: Vec<Chain>,
 }
@@ -250,6 +300,7 @@ impl MixControls {
             rate: AtomicU32::new(0),
             dsp: DspMailbox::default(),
             stats: RtStats::default(),
+            analyzer: Analyzer::default(),
         }
     }
 }
@@ -409,9 +460,27 @@ impl MixCore {
             }
 
             // Strip DSP, pre-fader: thresholds do not move with the fader.
-            if let Some(chain) = self.dsp.as_mut().and_then(|d| d.strips.get_mut(s)) {
-                let [l, r] = &mut self.strip_buf;
-                chain.process([&mut l[..n], &mut r[..n]], n);
+            let analyzed = controls.analyzer.strip.load(Ordering::Relaxed) == s as u32;
+            let an = &controls.analyzer;
+            let start_at = if analyzed { an.written.load(Ordering::Relaxed) } else { 0 };
+            if let Some(dsp) = self.dsp.as_mut() {
+                let eq_at = dsp.eq_index.get(s).copied().flatten().unwrap_or(usize::MAX);
+                if let Some(chain) = dsp.strips.get_mut(s) {
+                    let [l, r] = &mut self.strip_buf;
+                    if analyzed {
+                        chain.process_tapped([&mut l[..n], &mut r[..n]], n, eq_at, |a, b| Analyzer::push(&an.pre, start_at, a, b));
+                    } else {
+                        chain.process([&mut l[..n], &mut r[..n]], n);
+                    }
+                } else if analyzed {
+                    Analyzer::push(&an.pre, start_at, &self.strip_buf[0][..n], &self.strip_buf[1][..n]);
+                }
+            } else if analyzed {
+                Analyzer::push(&an.pre, start_at, &self.strip_buf[0][..n], &self.strip_buf[1][..n]);
+            }
+            if analyzed {
+                Analyzer::push(&an.post, start_at, &self.strip_buf[0][..n], &self.strip_buf[1][..n]);
+                an.written.store(start_at + n as u64, Ordering::Release);
             }
 
             // Strip gain: one ramp shared by both channels.
@@ -755,7 +824,7 @@ mod tests {
     }
 
     fn empty_dsp(rate: u32) -> Box<Dsp> {
-        Box::new(Dsp { rate, strips: Vec::new(), buses: Vec::new() })
+        Box::new(Dsp { rate, strips: Vec::new(), eq_index: Vec::new(), buses: Vec::new() })
     }
 
     /// The handoff contract: RT installs an offer, parks the replaced set for
@@ -790,7 +859,7 @@ mod tests {
     fn process_reports_the_graph_rate_and_installs_dsp() {
         let ctl = Arc::new(MixControls::new(1));
         let mut core = MixCore::new(ctl.clone());
-        ctl.dsp.offer(Box::new(Dsp { rate: RATE, strips: vec![Chain::new(Vec::new())], buses: Vec::new() })).unwrap();
+        ctl.dsp.offer(Box::new(Dsp { rate: RATE, strips: vec![Chain::new(Vec::new())], eq_index: Vec::new(), buses: Vec::new() })).unwrap();
         run(&mut core, 1, &sine(0.5, 256), 1);
         assert_eq!(ctl.rate.load(Ordering::Relaxed), RATE);
         assert!(!ctl.dsp.is_pending(), "offer must be picked up on the next cycle");

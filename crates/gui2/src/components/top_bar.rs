@@ -100,9 +100,11 @@ pub fn view<'a>(
     // Profil-Button
     let profile = button(
         row![
-            text(state.profile_name.as_str()).size(12),
+            text(state.profile_name.as_str()).size(12).height(Length::Fill).center(),
             text("⌄")
                 .size(12)
+                .height(Length::Fill)
+                .center()
                 .color(palette::TEXT_3),
         ]
         .spacing(6)
@@ -137,7 +139,7 @@ pub fn view<'a>(
     .align_y(iced::Alignment::Center);
 
     // Einstellungen
-    let settings = button(text("⚙").size(16))
+    let settings = button(text("⚙").size(16).width(Length::Fill).height(Length::Fill).center())
         .width(28)
         .height(24)
         .padding(0)
