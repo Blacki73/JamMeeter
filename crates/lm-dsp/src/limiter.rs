@@ -1,4 +1,4 @@
-//! Lookahead peak limiter for the buses, stereo linked. No sample leaves it
+//! Lookahead peak limiter for the buses, linked over all channels. No sample leaves it
 //! above the ceiling (`threshold_db`).
 //!
 //! Per sample the gain needed to keep the incoming peak under the ceiling is
@@ -11,7 +11,7 @@
 
 use lm_protocol::LimiterParams;
 
-use crate::{db_to_lin, time_coef, MAX_RATE};
+use crate::{db_to_lin, frames, peak_at, time_coef, MAX_CHANNELS, MAX_RATE};
 
 /// Lookahead in milliseconds.
 pub const LOOKAHEAD_MS: f32 = 1.5;
@@ -28,8 +28,8 @@ pub struct Limiter {
     ceil: f32,
     rel: f32,
     la: usize,
-    /// Audio delay line per channel.
-    delay: [Vec<f32>; 2],
+    /// Audio delay line per channel (all [`MAX_CHANNELS`] preallocated).
+    delay: [Vec<f32>; MAX_CHANNELS],
     dpos: usize,
     /// Monotonic queue of (sample index, required gain): sliding minimum.
     q_idx: Vec<u64>,
@@ -53,7 +53,7 @@ impl Limiter {
             ceil: 1.0,
             rel: 0.0,
             la: 1,
-            delay: [vec![0.0; CAP], vec![0.0; CAP]],
+            delay: std::array::from_fn(|_| vec![0.0; CAP]),
             dpos: 0,
             q_idx: vec![0; CAP],
             q_val: vec![1.0; CAP],
@@ -136,10 +136,19 @@ impl Limiter {
 
     /// In place on one stereo block. RT-safe.
     pub fn process(&mut self, l: &mut [f32], r: &mut [f32]) {
+        self.process_multi(&mut [l, r]);
+    }
+
+    /// In place on one block of up to [`MAX_CHANNELS`] channels (more are
+    /// left untouched), one gain for all of them. RT-safe.
+    pub fn process_multi(&mut self, ch: &mut [&mut [f32]]) {
         let on = self.params.enabled;
         let la = self.la;
-        for (a, b) in l.iter_mut().zip(r.iter_mut()) {
-            let peak = a.abs().max(b.abs());
+        let nch = ch.len().min(MAX_CHANNELS);
+        let ch = &mut ch[..nch];
+        let n = frames(ch);
+        for i in 0..n {
+            let peak = peak_at(ch, i);
             let req = if on && peak > self.ceil { self.ceil / peak } else { 1.0 };
             let m = self.push_min(req);
             self.sum += m as f64 - self.boxbuf[self.bpos] as f64;
@@ -148,21 +157,19 @@ impl Limiter {
             let target = (self.sum / la as f64) as f32;
             self.gain = if target < self.gain { target } else { target + (self.gain - target) * self.rel };
 
-            let (da, db) = (self.delay[0][self.dpos], self.delay[1][self.dpos]);
-            self.delay[0][self.dpos] = *a;
-            self.delay[1][self.dpos] = *b;
-            self.dpos = (self.dpos + 1) % la;
-            *a = da * self.gain;
-            *b = db * self.gain;
-            if on {
-                // Rounding of the running sum must never let a sample through.
-                *a = a.clamp(-self.ceil, self.ceil);
-                *b = b.clamp(-self.ceil, self.ceil);
+            for (c, x) in ch.iter_mut().enumerate() {
+                let d = std::mem::replace(&mut self.delay[c][self.dpos], x[i]);
+                x[i] = d * self.gain;
+                if on {
+                    // Rounding of the running sum must never let a sample through.
+                    x[i] = x[i].clamp(-self.ceil, self.ceil);
+                }
             }
+            self.dpos = (self.dpos + 1) % la;
             self.n += 1;
         }
         // Rebuild the running sum now and then against float drift.
-        if self.n % 65_536 < l.len() as u64 {
+        if self.n % 65_536 < n as u64 {
             self.sum = self.boxbuf[..la].iter().map(|v| *v as f64).sum();
         }
     }

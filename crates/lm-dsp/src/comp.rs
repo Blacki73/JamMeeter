@@ -9,7 +9,7 @@
 
 use lm_protocol::CompParams;
 
-use crate::{db_to_lin, flush, lin_to_db, time_coef};
+use crate::{db_to_lin, flush, frames, lin_to_db, peak_at, scale_at, time_coef};
 
 /// Makeup and switching on/off glide over this time (no clicks).
 const MAKEUP_GLIDE_MS: f32 = 10.0;
@@ -92,14 +92,20 @@ impl Compressor {
 
     /// In place on one stereo block. RT-safe.
     pub fn process(&mut self, l: &mut [f32], r: &mut [f32]) {
+        self.process_multi(&mut [l, r]);
+    }
+
+    /// In place on one block of any number of channels, linked (the loudest
+    /// channel sets the reduction for all). RT-safe.
+    pub fn process_multi(&mut self, ch: &mut [&mut [f32]]) {
         let p = self.params;
         if !p.enabled && self.gr_db == 0.0 && self.makeup_db == 0.0 {
             self.env = 0.0;
             return;
         }
         let makeup_target = if p.enabled { p.makeup_db } else { 0.0 };
-        for (a, b) in l.iter_mut().zip(r.iter_mut()) {
-            let x = a.abs().max(b.abs());
+        for i in 0..frames(ch) {
+            let x = peak_at(ch, i);
             self.env = if x > self.env { x } else { self.env * self.rel };
             let target = if p.enabled { reduction(&p, lin_to_db(self.env)) } else { 0.0 };
             // Down: attack. Up: the detector already releases smoothly; the
@@ -120,8 +126,7 @@ impl Compressor {
                 self.last_db = db;
                 self.gain_lin = db_to_lin(db);
             }
-            *a *= self.gain_lin;
-            *b *= self.gain_lin;
+            scale_at(ch, i, self.gain_lin);
         }
         self.env = flush(self.env);
     }

@@ -4,7 +4,7 @@
 
 use lm_protocol::{GateParams, GATE_RANGE_MIN_DB};
 
-use crate::{db_to_lin, flush, time_coef};
+use crate::{db_to_lin, flush, frames, peak_at, scale_at, time_coef};
 
 /// The gate closes this far below the threshold (no chatter around it).
 pub const HYSTERESIS_DB: f32 = 3.0;
@@ -98,6 +98,12 @@ impl Gate {
 
     /// In place on one stereo block. RT-safe.
     pub fn process(&mut self, l: &mut [f32], r: &mut [f32]) {
+        self.process_multi(&mut [l, r]);
+    }
+
+    /// In place on one block of any number of channels, linked: the loudest
+    /// channel opens the gate for all of them. RT-safe.
+    pub fn process_multi(&mut self, ch: &mut [&mut [f32]]) {
         let enabled = self.params.enabled;
         if !enabled && self.gain_db == 0.0 {
             // Off and settled: nothing to do. Start closed-detection afresh.
@@ -107,8 +113,8 @@ impl Gate {
         }
         let closed_db = range(&self.params);
         let silent = closed_db <= GATE_RANGE_MIN_DB;
-        for (a, b) in l.iter_mut().zip(r.iter_mut()) {
-            let x = a.abs().max(b.abs());
+        for i in 0..frames(ch) {
+            let x = peak_at(ch, i);
             self.env = if x > self.env { x } else { self.env * self.det_rel };
             let target = if enabled {
                 if self.env >= self.thr_open {
@@ -140,8 +146,7 @@ impl Gate {
                     db_to_lin(self.gain_db)
                 };
             }
-            *a *= self.gain_lin;
-            *b *= self.gain_lin;
+            scale_at(ch, i, self.gain_lin);
         }
         self.env = flush(self.env);
     }

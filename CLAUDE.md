@@ -199,6 +199,10 @@ reloads when the generation moved. Order: gate → compressor → EQ → fader; 
 The limiter's 1.5 ms lookahead delays every bus, also when it is off; matrix unit tests therefore
 build the core without limiters (`plain()`). The gate's depth is `GateParams.range_db` (default
 −24 dB, the former LSP behaviour; −90 = silent).
+Every effect also has `process_multi` for up to `lm_protocol::MAX_CHANNELS` (9) channels,
+linked; `process(l, r)` is `process_multi([l, r])` and bit-identical to the old stereo code.
+`lm_dsp::upmix` (stereo → bus layout: off/copy/simple/psd) and `lm_dsp::downmix` (BS.775
+matrices) exist for surround (`docs/PlanMehrkanal.md`) but the engine is still stereo-only.
 
 The EQ panel's live analysis: `EngineCommand::SetAnalyzer` points the RT tap
 (`dsp::Analyzer`, mono atomics before the EQ and after it) at one strip;

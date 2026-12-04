@@ -241,6 +241,184 @@ impl Default for EqParams {
     }
 }
 
+// ---- channel layouts (surround, docs/PlanMehrkanal.md) -------------------
+
+/// Most channels a strip or bus can have (7.2).
+pub const MAX_CHANNELS: usize = 9;
+
+/// A speaker position, named like PipeWire/SPA (`audio.channel`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "UPPERCASE")]
+pub enum Channel {
+    Mono,
+    FL,
+    FR,
+    FC,
+    LFE,
+    RL,
+    RR,
+    SL,
+    SR,
+    LFE2,
+}
+
+impl Channel {
+    /// SPA name as in port properties (`audio.channel`): "FL", "LFE", "MONO".
+    pub fn spa_name(&self) -> &'static str {
+        match self {
+            Channel::Mono => "MONO",
+            Channel::FL => "FL",
+            Channel::FR => "FR",
+            Channel::FC => "FC",
+            Channel::LFE => "LFE",
+            Channel::RL => "RL",
+            Channel::RR => "RR",
+            Channel::SL => "SL",
+            Channel::SR => "SR",
+            Channel::LFE2 => "LFE2",
+        }
+    }
+
+    /// Low-frequency effects channel (LFE, LFE2)?
+    pub fn is_lfe(&self) -> bool {
+        matches!(self, Channel::LFE | Channel::LFE2)
+    }
+}
+
+/// Channel format of a strip or bus. Positions in PipeWire's default order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub enum ChannelLayout {
+    #[serde(rename = "1.0")]
+    Mono,
+    #[default]
+    #[serde(rename = "2.0")]
+    Stereo,
+    #[serde(rename = "2.1")]
+    S2_1,
+    #[serde(rename = "4.0")]
+    Quad,
+    #[serde(rename = "4.1")]
+    S4_1,
+    #[serde(rename = "5.1")]
+    S5_1,
+    /// 5.1 with side instead of rear surrounds.
+    #[serde(rename = "5.1-side")]
+    S5_1Side,
+    #[serde(rename = "7.1")]
+    S7_1,
+    #[serde(rename = "7.2")]
+    S7_2,
+}
+
+impl ChannelLayout {
+    pub const ALL: [ChannelLayout; 9] = [
+        ChannelLayout::Mono,
+        ChannelLayout::Stereo,
+        ChannelLayout::S2_1,
+        ChannelLayout::Quad,
+        ChannelLayout::S4_1,
+        ChannelLayout::S5_1,
+        ChannelLayout::S5_1Side,
+        ChannelLayout::S7_1,
+        ChannelLayout::S7_2,
+    ];
+
+    pub fn positions(&self) -> &'static [Channel] {
+        use Channel::*;
+        match self {
+            ChannelLayout::Mono => &[Mono],
+            ChannelLayout::Stereo => &[FL, FR],
+            ChannelLayout::S2_1 => &[FL, FR, LFE],
+            ChannelLayout::Quad => &[FL, FR, RL, RR],
+            ChannelLayout::S4_1 => &[FL, FR, LFE, RL, RR],
+            ChannelLayout::S5_1 => &[FL, FR, FC, LFE, RL, RR],
+            ChannelLayout::S5_1Side => &[FL, FR, FC, LFE, SL, SR],
+            ChannelLayout::S7_1 => &[FL, FR, FC, LFE, RL, RR, SL, SR],
+            ChannelLayout::S7_2 => &[FL, FR, FC, LFE, RL, RR, SL, SR, LFE2],
+        }
+    }
+
+    pub fn channels(&self) -> usize {
+        self.positions().len()
+    }
+
+    /// Index of `ch` in [`Self::positions`].
+    pub fn index_of(&self, ch: Channel) -> Option<usize> {
+        self.positions().iter().position(|c| *c == ch)
+    }
+
+    /// Display name: "2.0", "5.1", "5.1 (Side)".
+    pub fn label(&self) -> &'static str {
+        match self {
+            ChannelLayout::Mono => "1.0",
+            ChannelLayout::Stereo => "2.0",
+            ChannelLayout::S2_1 => "2.1",
+            ChannelLayout::Quad => "4.0",
+            ChannelLayout::S4_1 => "4.1",
+            ChannelLayout::S5_1 => "5.1",
+            ChannelLayout::S5_1Side => "5.1 (Side)",
+            ChannelLayout::S7_1 => "7.1",
+            ChannelLayout::S7_2 => "7.2",
+        }
+    }
+}
+
+/// How a bus spreads sources with fewer channels over its own (upmix).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum UpmixMethod {
+    /// Front left/right only (the behaviour before surround support).
+    #[default]
+    Off,
+    /// Surrounds get copies of left/right.
+    Copy,
+    /// Like PipeWire's `simple`: centre from L+R, LFE low-passed, surrounds copied.
+    Simple,
+    /// Passive surround decoding, like PipeWire's `psd`: centre from L+R,
+    /// surrounds from L−R (low-passed, delayed), LFE low-passed.
+    Psd,
+}
+
+/// Upmix (and downmix) settings of a bus. Defaults follow PipeWire's
+/// `channelmix.*` (lfe-cutoff 150 Hz, fc-cutoff 12 kHz, rear-delay 12 ms).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct UpmixParams {
+    pub method: UpmixMethod,
+    /// Level of the centre derived from L+R (dB).
+    pub center_db: f32,
+    /// Level of the surrounds (dB).
+    pub surround_db: f32,
+    /// Level of the LFE derived from L+R (dB).
+    pub lfe_db: f32,
+    pub lfe_cutoff_hz: f32,
+    /// Upper limit of the derived centre (Hz).
+    pub fc_cutoff_hz: f32,
+    /// Delay of the surrounds in [`UpmixMethod::Psd`] (ms, ≤ [`UPMIX_MAX_REAR_DELAY_MS`]).
+    pub rear_delay_ms: f32,
+    /// Downmix: mix the LFE of a source into the fronts (−10 dB) when the bus
+    /// has no LFE. Off = dropped, as ITU-R BS.775 does.
+    pub downmix_lfe: bool,
+}
+
+/// Longest surround delay of the upmix.
+pub const UPMIX_MAX_REAR_DELAY_MS: f32 = 50.0;
+
+impl Default for UpmixParams {
+    fn default() -> Self {
+        Self {
+            method: UpmixMethod::Off,
+            center_db: -3.0,
+            surround_db: -3.0,
+            lfe_db: 0.0,
+            lfe_cutoff_hz: 150.0,
+            fc_cutoff_hz: 12_000.0,
+            rear_delay_ms: 12.0,
+            downmix_lfe: false,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LimiterParams {
@@ -948,6 +1126,31 @@ mod tests {
     fn gate_and_comp_default_to_bypassed() {
         assert!(!GateParams::default().enabled);
         assert!(!CompParams::default().enabled);
+    }
+
+    /// Layouts carry PipeWire's channel names and order; serde names are the
+    /// labels people know ("5.1"); upmix defaults are PipeWire's.
+    #[test]
+    fn channel_layouts_follow_pipewire() {
+        let names: Vec<&str> = ChannelLayout::S7_2.positions().iter().map(Channel::spa_name).collect();
+        assert_eq!(names, ["FL", "FR", "FC", "LFE", "RL", "RR", "SL", "SR", "LFE2"]);
+        assert_eq!(ChannelLayout::S5_1.channels(), 6);
+        assert_eq!(ChannelLayout::S5_1Side.index_of(Channel::SL), Some(4));
+        assert_eq!(ChannelLayout::Stereo.index_of(Channel::FC), None);
+        assert!(ChannelLayout::ALL.iter().all(|l| l.channels() <= MAX_CHANNELS));
+        assert_eq!(ChannelLayout::ALL.iter().map(|l| l.channels()).max(), Some(MAX_CHANNELS));
+        assert_eq!(ChannelLayout::default(), ChannelLayout::Stereo);
+        assert_eq!(serde_json::to_string(&ChannelLayout::S5_1).unwrap(), r#""5.1""#);
+        assert_eq!(serde_json::from_str::<ChannelLayout>(r#""5.1-side""#).unwrap(), ChannelLayout::S5_1Side);
+        assert_eq!(serde_json::to_string(&Channel::LFE2).unwrap(), r#""LFE2""#);
+        assert!(Channel::LFE2.is_lfe() && !Channel::FC.is_lfe());
+
+        let u = UpmixParams::default();
+        assert_eq!(u.method, UpmixMethod::Off);
+        assert_eq!((u.lfe_cutoff_hz, u.fc_cutoff_hz, u.rear_delay_ms), (150.0, 12_000.0, 12.0));
+        // Missing fields fall back to the defaults (older or hand-written profiles).
+        let partial: UpmixParams = serde_json::from_str(r#"{"method":"psd"}"#).unwrap();
+        assert_eq!(partial, UpmixParams { method: UpmixMethod::Psd, ..UpmixParams::default() });
     }
 
     #[test]

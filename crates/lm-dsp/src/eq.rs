@@ -10,7 +10,7 @@
 
 use lm_protocol::{EqBand, EqBandKind, EqParams, EQ_BAND_COUNT, EQ_PREAMP_MAX_DB, EQ_PREAMP_MIN_DB};
 
-use crate::{db_to_lin, flush};
+use crate::{db_to_lin, flush, frames, MAX_CHANNELS};
 
 /// Coefficient glide after a change (and when switching on/off).
 pub const GLIDE_MS: f32 = 5.0;
@@ -133,13 +133,14 @@ struct Band {
     to: Coef,
     cur: Coef,
     a: (f32, f32, f32),
-    state: [Svf; 2],
+    /// Filter state per channel.
+    state: [Svf; MAX_CHANNELS],
 }
 
 impl Band {
     fn flat() -> Self {
         let c = Coef { g: 0.1, k: 1.0, m0: 1.0, m1: 0.0, m2: 0.0 };
-        let mut b = Band { from: c, to: c, cur: c, a: (0.0, 0.0, 0.0), state: [Svf::default(); 2] };
+        let mut b = Band { from: c, to: c, cur: c, a: (0.0, 0.0, 0.0), state: [Svf::default(); MAX_CHANNELS] };
         b.derive();
         b
     }
@@ -206,7 +207,7 @@ impl Equalizer {
         if enabled && !self.active {
             // Coming out of bypass: start from flat with fresh state.
             for b in &mut self.bands {
-                b.state = [Svf::default(); 2];
+                b.state = [Svf::default(); MAX_CHANNELS];
                 b.cur = Coef { m0: 1.0, m1: 0.0, m2: 0.0, ..b.cur };
             }
             self.pre = 1.0;
@@ -223,7 +224,7 @@ impl Equalizer {
     /// Clear the filter state and jump to the current values (no glide).
     pub fn reset(&mut self) {
         for b in &mut self.bands {
-            b.state = [Svf::default(); 2];
+            b.state = [Svf::default(); MAX_CHANNELS];
         }
         self.update(false);
     }
@@ -239,7 +240,7 @@ impl Equalizer {
             };
             if b.cur.is_identity() && !target.is_identity() {
                 // A flat band's state was not kept up to date.
-                b.state = [Svf::default(); 2];
+                b.state = [Svf::default(); MAX_CHANNELS];
                 b.cur = Coef { m0: 1.0, m1: 0.0, m2: 0.0, ..target };
             }
             b.from = b.cur;
@@ -266,11 +267,18 @@ impl Equalizer {
 
     /// In place on one stereo block. RT-safe.
     pub fn process(&mut self, l: &mut [f32], r: &mut [f32]) {
+        self.process_multi(&mut [l, r]);
+    }
+
+    /// In place on one block of up to [`MAX_CHANNELS`] channels (more are
+    /// left untouched), the same curve on every channel. RT-safe.
+    pub fn process_multi(&mut self, ch: &mut [&mut [f32]]) {
         if !self.active {
             return;
         }
         let used = self.used;
-        for (x, y) in l.iter_mut().zip(r.iter_mut()) {
+        let nch = ch.len().min(MAX_CHANNELS);
+        for i in 0..frames(ch) {
             if self.glide_left > 0 {
                 self.glide_left -= 1;
                 let t = 1.0 - self.glide_left as f32 / self.glide_len as f32;
@@ -293,22 +301,27 @@ impl Equalizer {
                     }
                 }
             }
-            let mut vl = *x * self.pre;
-            let mut vr = *y * self.pre;
+            let mut v = [0.0f32; MAX_CHANNELS];
+            for (v, x) in v.iter_mut().zip(ch.iter()) {
+                *v = x[i] * self.pre;
+            }
             for b in &mut self.bands[..used] {
                 if b.cur.is_identity() {
                     continue;
                 }
                 let (a1, a2, a3) = b.a;
-                vl = b.state[0].tick(vl, a1, a2, a3, &b.cur);
-                vr = b.state[1].tick(vr, a1, a2, a3, &b.cur);
+                for (v, s) in v[..nch].iter_mut().zip(b.state.iter_mut()) {
+                    *v = s.tick(*v, a1, a2, a3, &b.cur);
+                }
             }
-            *x = vl;
-            *y = vr;
+            for (x, v) in ch.iter_mut().zip(v) {
+                x[i] = v;
+            }
         }
         for b in &mut self.bands[..used] {
-            b.state[0].flush();
-            b.state[1].flush();
+            for s in &mut b.state[..nch] {
+                s.flush();
+            }
         }
     }
 }

@@ -2385,3 +2385,41 @@ Tests:
   Knopfspalte A1 A2 A3 B1 B2 B3 M S SYNC passt; System auf A3 → Pegel auf A3; × B3 zweimal →
   entfernt, 1156×696; Neustart mit gespeichertem A3 startet direkt 1156×696; kompakt 1156×426.
 - Bekannt: Das × kürzt lange Busnamen („Headphone…“), wie bei Kanälen.
+
+---
+
+Datum: 2026-12-04 – Plan Mehrkanal/Surround und Upmix (nur Plan)
+Anlass (Nutzerwunsch): Geräte mit Mehrkanal-Audio (2.1 … 7.1/7.2) berücksichtigen; Format pro
+Kanal wählbar, Upmix auf Ausgabegeräten mit verschiedenen Methoden.
+Lösung: docs/PlanMehrkanal.md – Formate (SPA-Positionen), Ist-Zustand (Stereo fest in Ports,
+virtuellen Geräten, Mixkern, lm-dsp, Metern, DeviceInfo.channels = 2), eigener Up-/Downmix in
+lm-dsp (Kopie, Einfach, PSD; BS.775-Downmix), Format pro Kanal/Bus (Auto/fest), Phasen 0–5,
+Risiken, offene Entscheidungen. Auf dem System geprüft: PipeWire-Upmix-Optionen (none/simple/psd,
+lfe-cutoff 150, fc-cutoff 12000, rear-delay 12) in /usr/share/pipewire/*.conf, LFE2 in
+spa/param/audio/raw.h. Nicht geprüft (Phase 0): Wirkung von channelmix auf Port-Links,
+Positionen realer 5.1/7.1-Sinks, LFE2 auf echter Hardware.
+Betroffene Komponenten: nur docs (PlanMehrkanal.md, dieses Protokoll); kein Code geändert.
+Tests: keine (Plan).
+
+---
+
+Datum: 2026-12-04 – Mehrkanal Phase 0 (Klärung) und Phase 1 (lm-dsp)
+Anlass (Nutzerwunsch): „beginne mit Phase 0 und 1“ (docs/PlanMehrkanal.md).
+Phase 0 (Container, PipeWire 1.4.2 + WirePlumber, privater Daemon; Ergebnisse im Plan):
+- Stereo-Programm in einen 5.1-Null-Sink: nur FL/FR, Rest stumm – PipeWire mischt standardmäßig
+  nicht hoch; direkte Port-Links ebenso nicht. → eigener Upmix nötig.
+- 5.1-Programm kommt kanalgenau an; Ports tragen audio.channel.
+- Ohne Session-Manager braucht ein virtuelles 5.1-Gerät audio.channels = 6 (sonst ein Port).
+- Nicht geprüft: echte Surround-Hardware, PipeWire 1.6, LFE2.
+Phase 1:
+- lm-protocol: Channel, ChannelLayout (1.0…7.2), MAX_CHANNELS = 9, UpmixMethod, UpmixParams
+  (+ Test channel_layouts_follow_pipewire). Noch an nichts angeschlossen.
+- lm-dsp: Gate/Comp/EQ/Limiter mit process_multi (N Kanäle, verkoppelt); process(l, r) ruft es
+  auf. Stereo-Ausgabe bitgleich (Prüfsumme vorher/nachher, Debug und Release; Hilfstest danach
+  entfernt). EQ-Schleife: Bänder außen, Kanäle innen (Last 0,87 % statt 0,84 %).
+- Neu lm_dsp::upmix::Upmixer (off/copy/simple/psd, gleitende Pegel, LFE-Tiefpass 24 dB/Okt,
+  PSD-Surround 7 kHz + Verzögerung) und lm_dsp::downmix (BS.775-Matrizen, apply).
+Betroffene Komponenten: crates/lm-protocol/src/lib.rs, crates/lm-dsp/src/{lib,gate,comp,eq,
+limiter,upmix,downmix}.rs, docs/PlanMehrkanal.md, CLAUDE.md. Engine und GUI unverändert.
+Tests: cargo test --workspace grün (lm-dsp 46, davon neu: 9 upmix, 6 downmix, 4 Mehrkanal);
+clippy für die neuen Dateien sauber. Audiotests nicht nötig (Engine unverändert).
