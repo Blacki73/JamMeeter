@@ -3,7 +3,7 @@
 //! Panel-Bänder (Preamp und Color-Pad bleiben unberührt); welches Preset
 //! gerade gilt, wird aus den Bändern abgeleitet – passt keines: „Manual“.
 
-use lm_protocol::{EqParams, EQ_USER_BANDS};
+use lm_protocol::EqParams;
 
 /// Panel-Bandindizes nach Werksfrequenz sortiert:
 /// 32, 60, 100 (LOW), 200, 400, 700, 1.3k, 2.5k, 4.5k, 8k (HIGH), 16k Hz.
@@ -136,6 +136,7 @@ impl std::fmt::Display for EqPreset {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use lm_protocol::EQ_USER_BANDS;
 
     #[test]
     fn bands_by_freq_are_the_panel_bands_in_ascending_order() {

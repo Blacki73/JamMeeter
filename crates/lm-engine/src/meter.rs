@@ -24,10 +24,10 @@ pub struct MeterAccum {
 impl MeterAccum {
     pub(crate) fn accumulate(&self, ch: usize, peak: f32, sum_sq: f64, n: u64) {
         // CAS-max on the peak.
-        let _ = self.peak[ch].fetch_update(Ordering::Relaxed, Ordering::Relaxed, |cur| {
+        let _ = self.peak[ch].try_update(Ordering::Relaxed, Ordering::Relaxed, |cur| {
             (peak > f32::from_bits(cur)).then(|| peak.to_bits())
         });
-        let _ = self.sum_sq[ch].fetch_update(Ordering::Relaxed, Ordering::Relaxed, |cur| {
+        let _ = self.sum_sq[ch].try_update(Ordering::Relaxed, Ordering::Relaxed, |cur| {
             Some((f64::from_bits(cur) + sum_sq).to_bits())
         });
         self.samples[ch].fetch_add(n, Ordering::Relaxed);

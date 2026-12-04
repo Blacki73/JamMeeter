@@ -110,17 +110,11 @@ impl From<&MeterState> for MeterSnapshot {
 pub struct MeterManager {
     states: HashMap<MeterKey, MeterState>,
     last_tick: Option<Instant>,
-    active: bool,
 }
 
 impl MeterManager {
     pub fn new() -> Self {
         Self::default()
-    }
-
-    pub fn get(&mut self, key: MeterKey) -> MeterSnapshot {
-        let state = self.states.entry(key).or_default();
-        MeterSnapshot::from(&*state)
     }
 
     pub fn snapshot(&self, key: &MeterKey) -> MeterSnapshot {
@@ -173,7 +167,6 @@ impl MeterManager {
         }
 
         if moved {
-            self.active = true;
             self.last_tick = Some(Instant::now());
         }
     }
@@ -183,7 +176,6 @@ impl MeterManager {
             if state.clip {
                 state.clip = false;
                 state.dirty = true;
-                self.active = true;
                 return true;
             }
         }
@@ -202,10 +194,6 @@ impl MeterManager {
             }
         }
 
-        if changed {
-            self.active = true;
-        }
-
         changed
     }
 
@@ -222,7 +210,6 @@ impl MeterManager {
         self.last_tick = Some(now);
 
         let mut redraw = false;
-        let mut moving = false;
 
         for state in self.states.values_mut() {
             if state.dirty {
@@ -233,25 +220,9 @@ impl MeterManager {
             if advance(state, dt, now) {
                 redraw = true;
             }
-
-            if is_moving(state) {
-                moving = true;
-            }
         }
 
-        self.active = moving;
         redraw
-    }
-
-    /// Ob der App-Timer weitere Ticks benötigt.
-    pub fn is_active(&self) -> bool {
-        self.active
-    }
-
-    /// Wird nach Änderungen durch Backend oder Clip-Interaktionen aufgerufen.
-    pub fn wake(&mut self) {
-        self.active = true;
-        self.last_tick = Some(Instant::now());
     }
 }
 
@@ -356,20 +327,3 @@ fn advance(
 }
 
 
-fn is_moving(state: &MeterState) -> bool {
-    for ch in 0..CH {
-        if (state.target_peak[ch] - state.peak[ch]).abs() >= EPSILON_DB {
-            return true;
-        }
-
-        if (state.target_rms[ch] - state.rms[ch]).abs() >= EPSILON_DB {
-            return true;
-        }
-
-        if state.peak[ch] < state.hold[ch] {
-            return true;
-        }
-    }
-
-    false
-}

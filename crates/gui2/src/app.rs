@@ -670,7 +670,7 @@ impl App {
                             return iced::widget::operation::focus(fxpanel::SEARCH_ID);
                         }
                     }
-                    RackMessage::BusStrip(BusStripMessage::OpenNet { .. }) => {
+                    RackMessage::BusStrip(BusStripMessage::OpenNet) => {
                         self.settings_tab = SettingsTab::Network;
                         return self.update_top_bar(TopBarMessage::OpenSettings);
                     }
@@ -1392,27 +1392,6 @@ impl App {
 
     fn update_input(&mut self, message: InputStripMessage) {
         match message {
-            InputStripMessage::DeviceChanged {
-                strip_id,
-                node_name,
-            } => {
-                if let Some(strip) = self.strip_mut(&strip_id) {
-                    strip.hw_key = Some(node_name.clone());
-                    // Ein VBAN-Stream bringt nur seine Kanalzahl mit: Format
-                    // „Auto“, sonst bliebe z. B. ein 5.1-Stream an einem
-                    // Stereo-Kanal unverbunden (docs/PlanNetzwerkAudio.md).
-                    let vban = node_name.starts_with("vban:") && !strip.layout_auto;
-                    let id = strip.id;
-                    engine::send(EngineCommand::SetStripDevice {
-                        strip: id,
-                        hw_key: node_name,
-                    });
-                    if vban {
-                        engine::send(EngineCommand::SetStripLayout { strip: id, layout: None });
-                    }
-                }
-            }
-
             // Ziehen wird in `update` behandelt.
             InputStripMessage::AppDragStart { .. }
             | InputStripMessage::AppToggleExpand { .. }
@@ -1477,60 +1456,7 @@ impl App {
                 }
             }
 
-            InputStripMessage::GainDragStarted { .. }
-            | InputStripMessage::GainDragEnded { .. } => {}
-
-            InputStripMessage::GateThresholdChanged {
-                strip_id,
-                threshold_db,
-            } => {
-                if let Some(strip) = self.strip_mut(&strip_id) {
-                    strip.gate.threshold_db = threshold_db;
-                    engine::send(EngineCommand::SetGateParams {
-                        strip: strip.id,
-                        params: strip.gate,
-                    });
-                }
-            }
-
-            InputStripMessage::GateEnabledChanged {
-                strip_id,
-                enabled,
-            } => {
-                if let Some(strip) = self.strip_mut(&strip_id) {
-                    strip.gate.enabled = enabled;
-                    engine::send(EngineCommand::SetGateParams {
-                        strip: strip.id,
-                        params: strip.gate,
-                    });
-                }
-            }
-
-            InputStripMessage::CompressorThresholdChanged {
-                strip_id,
-                threshold_db,
-            } => {
-                if let Some(strip) = self.strip_mut(&strip_id) {
-                    strip.comp.threshold_db = threshold_db;
-                    engine::send(EngineCommand::SetCompParams {
-                        strip: strip.id,
-                        params: strip.comp,
-                    });
-                }
-            }
-
-            InputStripMessage::CompressorEnabledChanged {
-                strip_id,
-                enabled,
-            } => {
-                if let Some(strip) = self.strip_mut(&strip_id) {
-                    strip.comp.enabled = enabled;
-                    engine::send(EngineCommand::SetCompParams {
-                        strip: strip.id,
-                        params: strip.comp,
-                    });
-                }
-            }
+            InputStripMessage::GainDragStarted | InputStripMessage::GainDragEnded => {}
 
             InputStripMessage::Knob(
                 strip_id,
@@ -1757,21 +1683,6 @@ impl App {
 
     fn update_bus(&mut self, message: BusStripMessage) {
         match message {
-            BusStripMessage::DeviceChanged {
-                bus_id,
-                node_name,
-            } => {
-                if let Some(bus) = parse_bus(&bus_id) {
-                    if let Some(b) = self.bus_mut(bus) {
-                        b.target_hw_key = Some(node_name.clone());
-                        engine::send(EngineCommand::SetBusTarget {
-                            bus,
-                            hw_key: node_name,
-                        });
-                    }
-                }
-            }
-
             // Umbenennen wird in `update` behandelt (braucht Fokus-Tasks).
             BusStripMessage::Header(
                 _,
@@ -1814,7 +1725,7 @@ impl App {
                 }
             }
 
-            BusStripMessage::RetryOutput { bus_id, .. } => {
+            BusStripMessage::RetryOutput { bus_id } => {
                 if let Some(bus) = parse_bus(&bus_id) {
                     if let Some(b) = self.bus_mut(bus) {
                         if let Some(node) = b.target_hw_key.clone() {
@@ -1836,38 +1747,7 @@ impl App {
                 }
             }
 
-            BusStripMessage::GainDragStarted { .. }
-            | BusStripMessage::GainDragEnded { .. } => {}
-
-            BusStripMessage::LimiterThresholdChanged {
-                bus_id,
-                threshold_db,
-            } => {
-                if let Some(bus) = parse_bus(&bus_id) {
-                    if let Some(b) = self.bus_mut(bus) {
-                        b.limiter.threshold_db = threshold_db;
-                        engine::send(EngineCommand::SetLimiterParams {
-                            bus,
-                            params: b.limiter,
-                        });
-                    }
-                }
-            }
-
-            BusStripMessage::LimiterEnabledChanged {
-                bus_id,
-                enabled,
-            } => {
-                if let Some(bus) = parse_bus(&bus_id) {
-                    if let Some(b) = self.bus_mut(bus) {
-                        b.limiter.enabled = enabled;
-                        engine::send(EngineCommand::SetLimiterParams {
-                            bus,
-                            params: b.limiter,
-                        });
-                    }
-                }
-            }
+            BusStripMessage::GainDragStarted | BusStripMessage::GainDragEnded => {}
 
             BusStripMessage::Knob(
                 bus_id,
@@ -1976,7 +1856,7 @@ impl App {
                     }
                 }
             }
-            BusStripMessage::OpenNet { .. } => {}
+            BusStripMessage::OpenNet => {}
 
             // Enter: Eingabe abschließen, Feld zeigt den übernommenen Wert.
             BusStripMessage::ExtraDelaySubmit { bus_id } => {

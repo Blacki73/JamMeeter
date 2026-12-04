@@ -9,15 +9,6 @@ use iced::{
     Size, Theme,
 };
 
-const TILT_DB: f32 = 10.0;
-const PRESENCE_DB: f32 = 10.0;
-const MUD_DB: f32 = 5.0;
-
-const LOW_TILT: usize = 8;
-const MUD: usize = 9;
-const PRESENCE: usize = 10;
-const HIGH_TILT: usize = 11;
-
 const PAD_HEIGHT: f32 = 56.0;
 const DOT_SIZE: f32 = 9.0;
 
@@ -33,39 +24,9 @@ pub struct ColorPadState {
 }
 
 impl ColorPadState {
-    pub fn from_eq_bands(bands: &[EqBand]) -> Self {
-        let low = bands
-            .get(LOW_TILT)
-            .map(|band| band.gain_db)
-            .unwrap_or(0.0);
-
-        let high = bands
-            .get(HIGH_TILT)
-            .map(|band| band.gain_db)
-            .unwrap_or(0.0);
-
-        let presence = bands
-            .get(PRESENCE)
-            .map(|band| band.gain_db)
-            .unwrap_or(0.0);
-
-        Self {
-            x: ((high - low) / (2.0 * TILT_DB)).clamp(-1.0, 1.0),
-            y: (presence / PRESENCE_DB).clamp(-1.0, 1.0),
-        }
-    }
-
     pub fn neutral(self) -> bool {
         self.x.abs() < 0.02 && self.y.abs() < 0.02
     }
-}
-
-/// Minimaler Adapter für die EQ-Daten.
-/// Falls dein Mixer-Modell bereits einen EQ-Band-Typ besitzt,
-/// diesen Typ hier durch den bestehenden Typ ersetzen.
-#[derive(Debug, Clone, Copy)]
-pub struct EqBand {
-    pub gain_db: f32,
 }
 
 /// Erstellt das Color-Pad für einen Strip.
@@ -298,37 +259,4 @@ fn draw_pad(
                 .with_width(1.0),
         );
     }
-}
-
-/// Aktualisiert die vier Voice-EQ-Bänder.
-///
-/// Die restlichen Bänder bleiben unverändert. Die Rückgabe kann
-/// direkt an den EQ-Service des Mixers übergeben werden.
-pub fn apply_to_bands(
-    bands: &mut [EqBand],
-    x: f32,
-    y: f32,
-) {
-    let x = x.clamp(-1.0, 1.0);
-    let y = y.clamp(-1.0, 1.0);
-
-    if let Some(band) = bands.get_mut(LOW_TILT) {
-        band.gain_db = round_tenth(-x * TILT_DB);
-    }
-
-    if let Some(band) = bands.get_mut(HIGH_TILT) {
-        band.gain_db = round_tenth(x * TILT_DB);
-    }
-
-    if let Some(band) = bands.get_mut(PRESENCE) {
-        band.gain_db = round_tenth(y * PRESENCE_DB);
-    }
-
-    if let Some(band) = bands.get_mut(MUD) {
-        band.gain_db = round_tenth(-y * MUD_DB);
-    }
-}
-
-fn round_tenth(value: f32) -> f32 {
-    (value * 10.0).round() / 10.0
 }

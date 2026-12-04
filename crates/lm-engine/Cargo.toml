@@ -14,7 +14,6 @@ lm-dsp = { path = "../lm-dsp" }
 # LV2 host for the user plugins per strip.
 lm-host = { path = "../lm-host" }
 toml.workspace = true
-thiserror.workspace = true
 tracing.workspace = true
 
 [features]

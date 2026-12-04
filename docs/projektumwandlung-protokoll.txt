@@ -2728,3 +2728,39 @@ Tests:
   - Rechtsklick auf NET;
   - Kompaktansicht mit Scrollen;
   - Esc schließt.
+
+---
+
+Datum: 2026-12-04 – Build-Warnungen bereinigt
+Anlass (Nutzerwunsch): „lass uns die warnungen beim build ansehen und entscheiden welche sinnvoll
+zu beheben sind“; Vorschlag 1–6 vom Nutzer mit „ok“ bestätigt.
+Lösung:
+1. crates/gui2/Cargo.toml: `[profile.release]` entfernt. Cargo ignorierte es; es gilt das
+   Workspace-Profil (lto thin, panic abort). Am Build ändert sich nichts.
+2. lm-engine: unbenutzte Abhängigkeit thiserror entfernt, ebenso im Workspace.
+3. lm-engine/src/meter.rs: fetch_update → try_update (nur umbenannt).
+4./5. Tote Reste der Portierung entfernt:
+   - components/mixer_strip.rs und models/ (darin die f32-Rückfall-Warnung);
+   - MuteSoloButtons;
+   - die alten Color-Pad-Funktionen mit den Bändern 8–11 (heute gehören dem Pad die Bänder 4–7;
+     ein Aufruf hätte den Nutzer-EQ verstellt);
+   - fmt_db, db_to_linear, linear_to_db, power_sum (utils/db.rs);
+   - MeterManager::get/is_active/wake samt nie gelesenem active-Flag;
+   - Typ-Aliase in state/mixer.rs;
+   - Import EQ_USER_BANDS nur noch im Testmodul.
+6. Nie gesendete Nachrichten samt ihren Zweigen in app.rs entfernt:
+   - InputStripMessage: DeviceChanged, Gate-/CompressorThreshold- und -EnabledChanged;
+   - BusStripMessage: DeviceChanged, LimiterThreshold-/LimiterEnabledChanged;
+   - ungelesene Felder: GainDragStarted/-Ended ohne ID, RetryOutput ohne node_name, OpenNet ohne
+     bus_id.
+- Bewusst nicht behoben: 2× try_next deprecated in vendor/iced_winit. Fremdcode; try_recv meldet
+  einen geschlossenen Kanal anders, deshalb erst beim nächsten iced-Update.
+Betroffene Komponenten: Cargo.toml, Cargo.lock, crates/gui2/Cargo.toml, crates/gui2/src (app, main,
+components/{bus_strip,input_strip,color_pad,mute_solo_buttons,mod}, state/{meters,mixer},
+utils/{db,eq_presets}), crates/lm-engine/{Cargo.toml,src/meter.rs}; gelöscht:
+components/mixer_strip.rs, models/.
+Tests:
+- cargo check --workspace --all-targets: nur noch die 2 Vendor-Warnungen;
+- cargo test --workspace grün;
+- make test-audio 33/33;
+- Xvfb-Start ohne Panic (Fader ziehen, Rechtsklick auf NET).

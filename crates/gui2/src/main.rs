@@ -3,7 +3,6 @@ mod diag;
 mod components;
 mod engine;
 mod message;
-mod models;
 mod services;
 mod state;
 mod theme;

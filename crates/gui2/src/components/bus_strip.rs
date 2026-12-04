@@ -40,19 +40,14 @@ mod palette {
 /// Aktionen, die der Bus-Strip an die Anwendung meldet.
 #[derive(Debug, Clone)]
 pub enum BusStripMessage {
-    DeviceChanged { bus_id: String, node_name: String },
-
-    RetryOutput { bus_id: String, node_name: String },
+    /// „Retry“ beim fehlenden Link zum Ausgabegerät.
+    RetryOutput { bus_id: String },
 
     GainChanged { bus_id: String, gain_db: f32 },
 
-    GainDragStarted { bus_id: String },
-
-    GainDragEnded { bus_id: String },
-
-    LimiterThresholdChanged { bus_id: String, threshold_db: f32 },
-
-    LimiterEnabledChanged { bus_id: String, enabled: bool },
+    /// Fader angefasst / losgelassen (der Wert kommt über `GainChanged`).
+    GainDragStarted,
+    GainDragEnded,
 
     MuteChanged { bus_id: String, muted: bool },
 
@@ -72,7 +67,7 @@ pub enum BusStripMessage {
     ToggleNet { bus_id: String },
 
     /// Rechtsklick auf NET: Einstellungen (Netzwerk-Audio) öffnen.
-    OpenNet { bus_id: String },
+    OpenNet,
 
     Header(String, strip_header::StripHeaderMessage),
     Meter(String, meter::MeterMessage),
@@ -143,12 +138,9 @@ pub fn view<'a>(
                     button(text("Retry").size(10))
                         .padding(Padding::from([3, 6]))
                         .style(warning_button_style)
-                        .on_press_maybe(bus.target_hw_key.clone().map(|node_name| {
-                            BusStripMessage::RetryOutput {
-                                bus_id: bus.id.clone(),
-                                node_name,
-                            }
-                        })),
+                        .on_press_maybe(
+                            bus.target_hw_key.is_some().then(|| BusStripMessage::RetryOutput { bus_id: bus.id.clone() }),
+                        ),
                 ]
                 .spacing(6),
             )
@@ -172,16 +164,12 @@ pub fn view<'a>(
     let scale_widget = scale::Scale::view();
 
     let fader_widget = fader::view(bus.gain_db).map(move |message| match message {
-        fader::FaderMessage::Start(_) => BusStripMessage::GainDragStarted {
-            bus_id: bus.id.clone(),
-        },
+        fader::FaderMessage::Start(_) => BusStripMessage::GainDragStarted,
         fader::FaderMessage::Changed(gain_db) => BusStripMessage::GainChanged {
             bus_id: bus.id.clone(),
             gain_db,
         },
-        fader::FaderMessage::End => BusStripMessage::GainDragEnded {
-            bus_id: bus.id.clone(),
-        },
+        fader::FaderMessage::End => BusStripMessage::GainDragEnded,
     });
 
     let meter_fader = row![meter_widget, scale_widget, fader_widget,]
@@ -266,7 +254,7 @@ pub fn view<'a>(
                 .style(move |_t: &Theme, status| upmix_button_style(lit, status))
                 .on_press(BusStripMessage::ToggleNet { bus_id: bus.id.clone() }),
         )
-        .on_right_press(BusStripMessage::OpenNet { bus_id: bus.id.clone() })
+        .on_right_press(BusStripMessage::OpenNet)
         .interaction(iced::mouse::Interaction::Pointer);
         let mut tip = format!("Netzwerk (VBAN): {}", if n.active { "sendet" } else if n.enabled { "sendet nicht" } else { "aus" });
         for t in &n.targets {

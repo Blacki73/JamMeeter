@@ -183,8 +183,3 @@ pub struct NetBadge {
     /// Netzwerk-Audio ist im Einstellungsdialog ausgeschaltet.
     pub master_off: bool,
 }
-
-/// Kompatibilität mit den vorhandenen Komponenten.
-pub type Bus = BusState;
-pub type StripState = Strip;
-pub type DeviceInfo = Device;

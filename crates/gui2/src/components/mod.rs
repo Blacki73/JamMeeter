@@ -12,7 +12,6 @@ pub mod input_strip;
 pub mod knob;
 pub mod meter;
 pub mod resize_frame;
-pub mod mixer_strip;
 pub mod mute_solo_buttons;
 pub mod network_settings;
 pub mod settings_dialog;

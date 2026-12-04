@@ -50,43 +50,14 @@ mod palette {
 
 #[derive(Debug, Clone)]
 pub enum InputStripMessage {
-    DeviceChanged {
-        strip_id: String,
-        node_name: String,
-    },
-
     GainChanged {
         strip_id: String,
         gain_db: f32,
     },
 
-    GainDragStarted {
-        strip_id: String,
-    },
-
-    GainDragEnded {
-        strip_id: String,
-    },
-
-    GateThresholdChanged {
-        strip_id: String,
-        threshold_db: f32,
-    },
-
-    GateEnabledChanged {
-        strip_id: String,
-        enabled: bool,
-    },
-
-    CompressorThresholdChanged {
-        strip_id: String,
-        threshold_db: f32,
-    },
-
-    CompressorEnabledChanged {
-        strip_id: String,
-        enabled: bool,
-    },
+    /// Fader angefasst / losgelassen (der Wert kommt über `GainChanged`).
+    GainDragStarted,
+    GainDragEnded,
 
     /// Linksklick auf EQ: EQ ein-/ausschalten.
     ToggleEq {
@@ -238,16 +209,12 @@ pub fn view<'a>(
     let scale_widget = scale::Scale::view();
 
     let fader_widget = fader::view_with_width(strip.gain_db, FADER_WIDTH).map(move |message| match message {
-        fader::FaderMessage::Start(_) => InputStripMessage::GainDragStarted {
-            strip_id: strip.id.clone(),
-        },
+        fader::FaderMessage::Start(_) => InputStripMessage::GainDragStarted,
         fader::FaderMessage::Changed(gain_db) => InputStripMessage::GainChanged {
             strip_id: strip.id.clone(),
             gain_db,
         },
-        fader::FaderMessage::End => InputStripMessage::GainDragEnded {
-            strip_id: strip.id.clone(),
-        },
+        fader::FaderMessage::End => InputStripMessage::GainDragEnded,
     });
 
 
