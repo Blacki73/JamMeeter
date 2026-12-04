@@ -292,6 +292,7 @@ struct MixerRig {
     /// Plugin catalog, once the engine's LV2 scan is done.
     catalog: Option<Vec<lm_protocol::PluginInfo>>,
     plugin_errors: Vec<String>,
+    profile_errors: Vec<String>,
 }
 
 impl MixerRig {
@@ -313,7 +314,7 @@ impl MixerRig {
         }
         assert_eq!(engine_nodes(&rig), Vec::<String>::new(), "graph not clean before the test");
         let engine = spawn();
-        let mut m = Self { rig, engine, stopped: false, bus_order: Vec::new(), state: None, spectra: Vec::new(), dynamics: Vec::new(), catalog: None, plugin_errors: Vec::new() };
+        let mut m = Self { rig, engine, stopped: false, bus_order: Vec::new(), state: None, spectra: Vec::new(), dynamics: Vec::new(), catalog: None, plugin_errors: Vec::new(), profile_errors: Vec::new() };
         m.pump(800);
         assert!(!m.bus_order.is_empty(), "engine never reported its state (graph not built?)");
         m
@@ -336,6 +337,7 @@ impl MixerRig {
                     EngineEvent::Dynamics(f) => self.dynamics.push(f),
                     EngineEvent::PluginCatalog(c) => self.catalog = Some(c),
                     EngineEvent::PluginError { message, .. } => self.plugin_errors.push(message),
+                    EngineEvent::ProfileError { message } => self.profile_errors.push(message),
                     EngineEvent::PluginParam { .. } | EngineEvent::PluginUi { .. } | EngineEvent::PluginLoad(_) => {}
                 }
             }
@@ -932,6 +934,88 @@ impl MixerRig {
 fn plugins_marker() -> std::path::PathBuf {
     std::path::Path::new(&std::env::var("XDG_CONFIG_HOME").expect("set by the harness"))
         .join("linuxmeeter/plugins-running")
+}
+
+impl MixerRig {
+    fn profile(&self) -> (String, Vec<String>) {
+        let s = self.state.as_ref().expect("state");
+        (s.profile_name.clone(), s.profiles.clone())
+    }
+
+    fn system_peak(&mut self) -> f32 {
+        self.strip_level(SYSTEM, 400)[0]
+    }
+}
+
+/// Profiles at runtime: new (factory configuration), switch, copy, rename,
+/// delete. Each switch rebuilds the mixer from the profile; the tone keeps
+/// playing into the System strip's device because it stays the same device
+/// (same node name, same system name) across the switch.
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn mixer_profiles_switch_at_runtime() {
+    let mut m = MixerRig::new();
+    assert_eq!(m.profile(), ("Default".into(), vec!["Default".into()]));
+    m.play_into_system();
+    m.send(EngineCommand::SetGain { target: Target::Strip { strip: SYSTEM }, db: -12.0 });
+    m.wait_level("Default: −12 dB", MixerRig::system_peak, |l| (l - -18.06).abs() < 0.3);
+
+    m.send(EngineCommand::NewProfile { name: "Zwei".into() });
+    m.pump(600);
+    assert_eq!(m.profile(), ("Zwei".into(), vec!["Default".into(), "Zwei".into()]));
+    m.wait_level("new profile: factory gain 0 dB, tone still playing", MixerRig::system_peak, |l| (l - -6.02).abs() < 0.3);
+
+    m.send(EngineCommand::SwitchProfile { name: "Default".into() });
+    m.wait_level("back to Default: −12 dB kept", MixerRig::system_peak, |l| (l - -18.06).abs() < 0.3);
+    assert_eq!(m.profile().0, "Default");
+
+    m.send(EngineCommand::CopyProfile { from: "Default".into(), to: "Kopie".into() });
+    m.pump(600);
+    assert_eq!(m.profile().0, "Kopie");
+    m.wait_level("copy has the −12 dB", MixerRig::system_peak, |l| (l - -18.06).abs() < 0.3);
+
+    m.send(EngineCommand::RenameProfile { from: "Kopie".into(), to: "Abend".into() });
+    m.pump(300);
+    assert_eq!(m.profile(), ("Abend".into(), vec!["Abend".into(), "Default".into(), "Zwei".into()]));
+
+    // Refused: taken name, unusable name, unknown profile.
+    for cmd in [
+        EngineCommand::NewProfile { name: "Zwei".into() },
+        EngineCommand::NewProfile { name: "a/b".into() },
+        EngineCommand::RenameProfile { from: "Abend".into(), to: " ".into() },
+        EngineCommand::SwitchProfile { name: "gibt es nicht".into() },
+    ] {
+        m.send(cmd);
+    }
+    m.pump(300);
+    assert_eq!(m.profile_errors.len(), 4, "{:?}", m.profile_errors);
+
+    // Deleting the active profile switches to another one (the first).
+    m.send(EngineCommand::DeleteProfile { name: "Abend".into() });
+    m.pump(600);
+    assert_eq!(m.profile(), ("Default".into(), vec!["Default".into(), "Zwei".into()]));
+    m.wait_level("after deleting the active one: Default", MixerRig::system_peak, |l| (l - -18.06).abs() < 0.3);
+    m.send(EngineCommand::DeleteProfile { name: "Zwei".into() });
+    m.pump(300);
+    m.send(EngineCommand::DeleteProfile { name: "Default".into() });
+    m.pump(300);
+    assert_eq!(m.profile(), ("Default".into(), vec!["Default".into()]));
+    assert_eq!(m.profile_errors.len(), 5, "the last profile stays: {:?}", m.profile_errors);
+
+    // One engine node and one device per virtual strip, no leftovers.
+    let nodes = engine_nodes(&m.rig);
+    assert_eq!(nodes.iter().filter(|n| *n == "lm.engine").count(), 1, "{nodes:?}");
+    let mut dedup = nodes.clone();
+    dedup.sort();
+    dedup.dedup();
+    assert_eq!(dedup.len(), nodes.len(), "duplicate nodes: {nodes:?}");
+
+    // The active profile is the one started next time.
+    m.send(EngineCommand::NewProfile { name: "Start".into() });
+    m.pump(600);
+    m.restart();
+    assert_eq!(m.profile().0, "Start");
+    m.stop();
 }
 
 /// Safe start (docs/PlanEigenePlugins.md, step 5): the marker exists while

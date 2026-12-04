@@ -2023,3 +2023,62 @@ Tests:
   Unterschied).
 Nicht geprüft: Mono-Plugins anderer Hersteller; Rauschunterdrücker beim Nutzer (welche er
 nutzt, ist unbekannt).
+
+---
+
+Datum: 2026-12-04 – Aufgabenliste des Nutzers (1–4): Profile, Fensterbreite, Kanaltausch Arctis, Starthöhe
+Auftrag Nutzer: vier Aufgaben gesammelt, dann „ok, fahre fort“. Offene Rückfragen (Grundkonfiguration,
+Umbenennen, Einstellung pro App oder Profil) unbeantwortet → die vorgeschlagenen Standards umgesetzt:
+Grundkonfiguration = Werkszustand des ersten Starts, Umbenennen ja, ↔ gilt für die ganze App.
+
+Aufgabe 4 – Starthöhe
+- Ursache: feste Rack-Höhe 800 + 104 = 904 px.
+- Lösung: strip_rack::WINDOW_HEIGHT 566 → Fenster 670 px (über der Mindesthöhe 600).
+- Tests: window_starts_670_high_and_above_the_minimum; Xvfb: Fenster 670 hoch, alle festen
+  Elemente sichtbar, nur die Fader kürzer.
+
+Aufgabe 2 – Fensterbreite automatisch / fest (↔ in der Titelleiste)
+- gui2/src/services/window_prefs.rs (neu): window.json { auto_width (Standard an), width },
+  startup_size.
+- main.rs: Startbreite aus window.json bei fester Breite. app.rs: resize_window tut bei fester Breite
+  nichts; gezogene Breite wird gemerkt (1 s nach dem letzten Resized gespeichert); Einschalten passt
+  sofort an. top_bar.rs: Knopf ↔ links vom Zahnrad, Akzentfarbe = an, Tooltip.
+- Tests: Unit (Startgröße, Mindestbreite, alte/leere Datei). Xvfb: an → 1028; aus + auf 800
+  gezogen → Kanal hinzufügen bleibt 800, Neustart 800; wieder an → sofort 1156 (4 Kanäle).
+
+Aufgabe 3 – Links/rechts auf dem Arctis Nova vertauscht (BUG-019)
+- Ursache (Vermutung, unbestätigt): Pro-Audio-Profil des Arctis, Kanäle AUX0/AUX1; der Notfallweg
+  von match_ports paarte nach globaler Port-ID.
+- Lösung: Notfallweg sortiert nach Kanalposition bzw. AUX-Nummer, dann port.id (PortInfo.index neu),
+  dann globaler ID. Sonderfall „beide Seiten UNK“ (dokumentierte vorübergehende Kreuzverbindung)
+  unverändert.
+- Tests: aux_channels_pair_in_channel_order_not_by_global_id, unknown_channels_pair_by_port_index.
+  Nicht geprüft: echtes Gerät im Pro-Audio-Profil; beim Nutzer `pw-link -lI | grep -i -A2 arctis`
+  erfragt.
+
+Aufgabe 1 – Umschaltbare Profile im Dropdown der Titelleiste
+- persist.rs: list_profiles, profile_exists, delete_profile, rename_profile, clean_profile_name
+  (1–40 Zeichen, keine / \, kein Punkt am Anfang, keine Steuerzeichen).
+- Protokoll + types.ts: AppState.profiles; EngineCommand SwitchProfile, NewProfile, CopyProfile,
+  RenameProfile, DeleteProfile; EngineEvent::ProfileError. EngineCommand ist jetzt PartialEq (für
+  die reinen Menü-Tests).
+- engine.rs: build_graph aufgeteilt in adopt_profile und factory_profile (Werkszustand, auch für
+  NewProfile); switch_to baut den Mixer zur Laufzeit um: lm.engine weg, virtuelle Geräte mit gleichem
+  Node-Namen und gleicher Beschreibung bleiben (Programme spielen weiter), Routen neu, Plugins und
+  Fenster neu, DEFAULT OUT nach dem neuen Profil. Löschen des aktiven Profils schaltet auf das erste
+  andere; das letzte Profil bleibt. links.rs: clear_routes.
+- gui2: components/profile_menu.rs (Liste mit KOPIEREN/UMBENENNEN/×, Neu, Namenseingabe mit Fokus,
+  Rückfrage vor dem Löschen, Fehlermeldung der Engine); Menü als Ebene unter der Titelleiste,
+  Klick daneben oder Esc schließt; Kanal-Fenster schließen beim Profilwechsel.
+- Doku: Manual/Titelleiste.md (neu), Manual/README.md, CLAUDE.md (Routing, Persistence).
+- Tests:
+  - Unit: Namensprüfung; Menü-Logik (Umschalten schließt, Namenseingabe, Fehler lässt Eingabe
+    stehen, Löschen nur nach Rückfrage); Protokoll-Roundtrip.
+  - make test-audio 22/22, neu mixer_profiles_switch_at_runtime: −12 dB in Default; Neu → 0 dB bei
+    weiterlaufendem Ton (Gerät behalten); zurück → −12 dB; Kopie hat −12 dB; Umbenennen; vier
+    abgelehnte Befehle; Löschen des aktiven → Default; letztes Profil bleibt; ein lm.engine, keine
+    doppelten Nodes; Neustart startet das zuletzt aktive Profil.
+  - Xvfb: Menü, Neu „Abend“, doppelter Name → rote Meldung, Kopie „Abend 2“, Löschen mit Rückfrage,
+    Umschalten auf Default (Kanäle, FX, laufendes Programm wieder da).
+- Nicht geprüft: Umschalten unter WirePlumber auf dem Nutzersystem (Standardausgabe, verschobene
+  Programme); Profile mit Hardware-Kanälen, deren Gerät fehlt.

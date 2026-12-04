@@ -366,36 +366,54 @@ impl Engine {
         }
         let profile_name = crate::persist::load_config().last_profile;
         if let Some(p) = crate::persist::load_profile(&profile_name) {
-            self.app.strips = p.strips;
-            self.app.buses = p.buses;
-            self.app.take_default_output = p.take_default_output;
-            self.app.profile_name = profile_name;
-            self.app_strips = p.app_strips;
+            self.adopt_profile(profile_name, p);
             self.check_plugins_marker();
-            // Applications already playing: back to their strips.
-            let streams: Vec<u32> = self.model.nodes.keys().copied().collect();
-            for id in streams {
-                self.queue_app_move(id);
-            }
-            for s in &mut self.app.strips {
-                if s.kind == StripKind::Hardware {
-                    s.online = s
-                        .hw_key
-                        .as_deref()
-                        .is_some_and(|k| self.model.nodes.values().any(|n| n.name == k));
-                }
-            }
             self.finish_build();
             return;
         }
+        let Some(p) = self.factory_profile() else {
+            tracing::warn!("no audio sink found yet; deferring graph build");
+            return;
+        };
+        self.adopt_profile("Default".into(), p);
+        self.finish_build();
+    }
+
+    /// Take over a profile's state (graph not touched): strips, buses,
+    /// remembered applications. Streams already playing are queued for their
+    /// remembered strips; hardware strips are marked online as present.
+    fn adopt_profile(&mut self, name: String, p: crate::persist::Profile) {
+        self.app.strips = p.strips;
+        self.app.buses = p.buses;
+        self.app.take_default_output = p.take_default_output;
+        self.app.profile_name = name;
+        self.app_strips = p.app_strips;
+        self.app_pending.clear();
+        // Applications already playing: back to their strips.
+        let streams: Vec<u32> = self.model.nodes.keys().copied().collect();
+        for id in streams {
+            self.queue_app_move(id);
+        }
+        for s in &mut self.app.strips {
+            if s.kind == StripKind::Hardware {
+                s.online = s
+                    .hw_key
+                    .as_deref()
+                    .is_some_and(|k| self.model.nodes.values().any(|n| n.name == k));
+            }
+        }
+    }
+
+    /// The factory configuration (first start, `NewProfile`): the default
+    /// source as "Mic", three virtual strips, A1/A2 on the hardware outputs,
+    /// safe routes only (the mic never feeds the speakers). None while no
+    /// audio sink exists yet.
+    fn factory_profile(&self) -> Option<crate::persist::Profile> {
         let default_sink = self
             .default_sink
             .clone()
             .or_else(|| self.first_node("Audio/Sink"));
-        let Some(default_sink) = default_sink else {
-            tracing::warn!("no audio sink found yet; deferring graph build");
-            return;
-        };
+        let default_sink = default_sink?;
         let default_source = self.default_source.clone().or_else(|| self.first_node("Audio/Source"));
         let second_sink = self
             .model
@@ -460,28 +478,28 @@ impl Engine {
             bus(BusId::B1, "Stream Mic", None),
             bus(BusId::B2, "Aux", None),
         ];
-        self.app.strips = strips;
-        self.app.buses = buses;
-        self.app.profile_name = "Default".into();
-        self.finish_build();
+        Some(crate::persist::Profile { take_default_output: false, strips, buses, app_strips: BTreeMap::new() })
     }
 
     /// Builds the engine node, devices and routes for whatever `self.app` describes.
     fn finish_build(&mut self) {
-        self.build_mixer();
+        self.build_mixer(HashMap::new());
         self.built = true;
         self.reconcile();
         if self.app.take_default_output {
             self.apply_default_output(true);
         }
-        self.send_state();
         self.save_now(); // ensure the profile file exists from first launch
+        self.app.profiles = crate::persist::list_profiles();
+        self.send_state();
         tracing::info!("graph built: {} strips, {} buses", self.app.strips.len(), self.app.buses.len());
     }
 
     // ---- single-node mixer ----------------------------------------------------
 
-    fn build_mixer(&mut self) {
+    /// `keep`: virtual devices of the previous profile that are reused (same
+    /// node name and description), so applications playing into them stay.
+    fn build_mixer(&mut self, mut keep: HashMap<String, Node>) {
         // With a session manager (its "default" metadata exists) WirePlumber
         // configures the ports of our virtual devices, as for any null sink;
         // configuring them ourselves as well races its session-item
@@ -495,12 +513,18 @@ impl Engine {
         );
         let mut devices = HashMap::new();
         for s in self.app.strips.clone().iter().filter(|s| s.kind == StripKind::Virtual) {
-            if let Some(n) = self.create_strip_device(s) {
+            if let Some(n) = keep.remove(&s.node_base()) {
+                devices.insert(s.node_base(), n);
+            } else if let Some(n) = self.create_strip_device(s) {
                 devices.insert(s.node_base(), n);
             }
         }
         let own_ports = self.own_device_ports();
         for b in self.app.buses.iter().filter(|b| b.target_hw_key.is_none()) {
+            if let Some(n) = keep.remove(&b.node_base()) {
+                devices.insert(b.node_base(), n);
+                continue;
+            }
             match virtual_device(&self.core, &b.node_base(), &format!("LM {}", b.label), DeviceClass::Source, own_ports) {
                 Ok(n) => {
                     devices.insert(b.node_base(), n);
@@ -517,6 +541,154 @@ impl Engine {
             self.links.set_endpoint_route(Endpoint::ports(ENGINE_NODE, &bus_port_prefix(b.id)), bus_sink(b), true);
         }
         self.mixer_install_node(devices);
+    }
+
+    // ---- profiles -------------------------------------------------------------
+
+    fn profile_error(&self, message: String) {
+        tracing::warn!("profile: {message}");
+        let _ = self.evt_tx.send(EngineEvent::ProfileError { message });
+    }
+
+    /// Replace the running mixer with profile `p` (saved as `name`). The old
+    /// profile must already be saved. Virtual devices whose node name and
+    /// system name stay the same are kept (applications playing into them
+    /// keep playing); everything else is rebuilt as at start.
+    fn switch_to(&mut self, name: String, p: crate::persist::Profile) {
+        if !self.built {
+            return;
+        }
+        tracing::info!("switch profile {:?} -> {name:?}", self.app.profile_name);
+        let was_default_out = self.app.take_default_output;
+        let old = device_descriptions(&self.app.strips, &self.app.buses);
+        let new = device_descriptions(&p.strips, &p.buses);
+        let mut keep = HashMap::new();
+        if let Some(mut m) = self.mixer.take() {
+            m.node = None; // the engine node first, then the devices not kept
+            for (k, n) in m.devices.drain() {
+                if old.get(&k).is_some_and(|d| new.get(&k) == Some(d)) {
+                    keep.insert(k, n);
+                }
+            }
+        }
+        self.uis.clear();
+        self.live_inserts.clear();
+        self.insert_queue.clear();
+        self.links.clear_routes();
+        self.analyzer_strip = None; // the GUI asks again for an open panel
+        self.adopt_profile(name, p);
+        self.build_mixer(keep);
+        self.reconcile();
+        if self.app.take_default_output {
+            self.apply_default_output(true);
+        } else if was_default_out {
+            self.apply_default_output(false);
+        }
+        self.save_now(); // also makes it the last profile in config.toml
+        self.app.profiles = crate::persist::list_profiles();
+        self.send_state();
+    }
+
+    fn cmd_switch_profile(&mut self, name: &str) {
+        if name == self.app.profile_name {
+            return;
+        }
+        let Some(p) = crate::persist::load_profile(name) else {
+            return self.profile_error(format!("Profil „{name}“ konnte nicht gelesen werden."));
+        };
+        self.save_now();
+        self.switch_to(name.to_string(), p);
+    }
+
+    /// A new, unused profile name, or the message why not.
+    fn free_profile_name(&self, name: &str) -> Result<String, String> {
+        let name = crate::persist::clean_profile_name(name).map_err(str::to_string)?;
+        if crate::persist::profile_exists(&name) || name == self.app.profile_name {
+            return Err(format!("Ein Profil „{name}“ gibt es schon."));
+        }
+        Ok(name)
+    }
+
+    fn cmd_new_profile(&mut self, name: &str) {
+        let name = match self.free_profile_name(name) {
+            Ok(n) => n,
+            Err(e) => return self.profile_error(e),
+        };
+        let Some(p) = self.factory_profile() else {
+            return self.profile_error("Kein Audioausgang gefunden; die Grundkonfiguration braucht einen.".into());
+        };
+        self.save_now();
+        if let Err(e) = crate::persist::save_profile(&name, &p) {
+            return self.profile_error(format!("Profil „{name}“ konnte nicht gespeichert werden: {e}"));
+        }
+        self.switch_to(name, p);
+    }
+
+    fn cmd_copy_profile(&mut self, from: &str, to: &str) {
+        let to = match self.free_profile_name(to) {
+            Ok(n) => n,
+            Err(e) => return self.profile_error(e),
+        };
+        if from == self.app.profile_name {
+            self.save_now(); // the copy is the profile as it is now
+        }
+        let Some(p) = crate::persist::load_profile(from) else {
+            return self.profile_error(format!("Profil „{from}“ konnte nicht gelesen werden."));
+        };
+        if let Err(e) = crate::persist::save_profile(&to, &p) {
+            return self.profile_error(format!("Profil „{to}“ konnte nicht gespeichert werden: {e}"));
+        }
+        if from != self.app.profile_name {
+            self.save_now();
+        }
+        self.switch_to(to, p);
+    }
+
+    fn cmd_rename_profile(&mut self, from: &str, to: &str) {
+        let to = match self.free_profile_name(to) {
+            Ok(n) => n,
+            Err(e) => return self.profile_error(e),
+        };
+        let active = from == self.app.profile_name;
+        if active {
+            self.save_now();
+        }
+        if let Err(e) = crate::persist::rename_profile(from, &to) {
+            return self.profile_error(format!("Profil „{from}“ konnte nicht umbenannt werden: {e}"));
+        }
+        tracing::info!("rename profile {from:?} -> {to:?}");
+        if active {
+            self.app.profile_name = to;
+            self.save_now(); // config.toml follows
+        }
+        self.app.profiles = crate::persist::list_profiles();
+        self.send_state();
+    }
+
+    fn cmd_delete_profile(&mut self, name: &str) {
+        let profiles = crate::persist::list_profiles();
+        if !profiles.iter().any(|p| p == name) {
+            return self.profile_error(format!("Profil „{name}“ gibt es nicht."));
+        }
+        let Some(other) = profiles.iter().find(|p| *p != name).cloned() else {
+            return self.profile_error("Das letzte Profil kann nicht gelöscht werden.".into());
+        };
+        // The active one: switch away first (without saving it again).
+        let switch = (name == self.app.profile_name).then(|| crate::persist::load_profile(&other));
+        if let Some(None) = switch {
+            return self.profile_error(format!("Profil „{other}“ konnte nicht gelesen werden."));
+        }
+        if let Err(e) = crate::persist::delete_profile(name) {
+            return self.profile_error(format!("Profil „{name}“ konnte nicht gelöscht werden: {e}"));
+        }
+        tracing::info!("delete profile {name:?}");
+        match switch {
+            Some(Some(p)) => self.switch_to(other, p),
+            _ => {
+                self.app.profiles = crate::persist::list_profiles();
+                self.send_state();
+            }
+        }
     }
 
     fn own_device_ports(&self) -> bool {
@@ -1223,6 +1395,11 @@ impl Engine {
                 }
                 self.send_state();
             }
+            EngineCommand::SwitchProfile { name } => self.cmd_switch_profile(&name),
+            EngineCommand::NewProfile { name } => self.cmd_new_profile(&name),
+            EngineCommand::CopyProfile { from, to } => self.cmd_copy_profile(&from, &to),
+            EngineCommand::RenameProfile { from, to } => self.cmd_rename_profile(&from, &to),
+            EngineCommand::DeleteProfile { name } => self.cmd_delete_profile(&name),
             EngineCommand::DismissPluginsSafeMode => {
                 if self.app.plugins_safe_mode {
                     self.app.plugins_safe_mode = false;
@@ -1644,6 +1821,17 @@ impl Engine {
             self.inserts_rate = rate;
         }
     }
+}
+
+/// System name ("LM <label>") of every virtual device a profile has, by node
+/// name: virtual strips and B buses without a hardware target.
+fn device_descriptions(strips: &[StripState], buses: &[BusState]) -> HashMap<String, String> {
+    strips
+        .iter()
+        .filter(|s| s.kind == StripKind::Virtual)
+        .map(|s| (s.node_base(), format!("LM {}", s.label)))
+        .chain(buses.iter().filter(|b| b.target_hw_key.is_none()).map(|b| (b.node_base(), format!("LM {}", b.label))))
+        .collect()
 }
 
 fn routes(on: &[BusId]) -> std::collections::BTreeMap<BusId, bool> {

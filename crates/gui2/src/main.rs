@@ -72,8 +72,10 @@ fn startup_window_size() -> iced::Size {
             strip_rack::window_size(&strips, &buses)
         }
     };
-    tracing::info!("startup window target {target:?} (profile {name})");
-    target
+    let prefs = services::window_prefs::load();
+    let size = prefs.startup_size(target, strip_rack::MIN_WINDOW_SIZE.width);
+    tracing::info!("startup window {size:?}, content {target:?} (profile {name}, auto width {})", prefs.auto_width);
+    size
 }
 
 /// SIGTERM (Abmelden, `kill`), SIGINT (Strg+C) und SIGHUP beenden wie das

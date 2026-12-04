@@ -13,6 +13,8 @@ pub struct TopBarState {
     pub profile_name: String,
     pub take_default_output: bool,
     pub autostart: bool,
+    /// Fensterbreite folgt automatisch dem Inhalt.
+    pub auto_width: bool,
 }
 
 impl Default for TopBarState {
@@ -21,6 +23,7 @@ impl Default for TopBarState {
             profile_name: "Default".to_owned(),
             take_default_output: false,
             autostart: false,
+            auto_width: true,
         }
     }
 }
@@ -32,6 +35,8 @@ pub enum TopBarMessage {
     ToggleDefaultOutput,
     ToggleAutostart,
     OpenSettings,
+    /// Fensterbreite automatisch an alle Kanäle anpassen an/aus.
+    ToggleAutoWidth,
     /// Klick auf freie Fläche der Leiste: Fenster anwühlen (drag).
     DragStarted,
     Window(WindowControlMessage),
@@ -146,6 +151,39 @@ pub fn view<'a>(
         .style(icon_button_style)
         .on_press(TopBarMessage::OpenSettings);
 
+    // Breite automatisch anpassen (an = Akzentfarbe)
+    let auto_width = iced::widget::tooltip(
+        button(
+            text("↔")
+                .size(15)
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .center()
+                .color(if state.auto_width { palette::ACCENT } else { palette::TEXT_3 }),
+        )
+        .width(28)
+        .height(24)
+        .padding(0)
+        .style(icon_button_style)
+        .on_press(TopBarMessage::ToggleAutoWidth),
+        container(
+            text(if state.auto_width {
+                "Breite passt sich automatisch an alle Kanäle an (an)"
+            } else {
+                "Breite bleibt, wie sie gezogen wurde (automatisch: aus)"
+            })
+            .size(10)
+            .color(palette::TEXT_1),
+        )
+        .padding(6)
+        .style(|_t: &Theme| container::Style {
+            background: Some(Background::Color(palette::BG_3)),
+            border: Border { color: palette::BORDER, width: 1.0, radius: 3.0.into() },
+            ..container::Style::default()
+        }),
+        iced::widget::tooltip::Position::Bottom,
+    );
+
     // Eigenständige Fenstersteuerung
     let window_controls = window_controls::view()
         .map(TopBarMessage::Window);
@@ -156,6 +194,7 @@ pub fn view<'a>(
         space().width(Length::Fill),
         center_controls,
         space().width(Length::Fill),
+        auto_width,
         settings,
         window_controls,
     ]

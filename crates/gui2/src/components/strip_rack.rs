@@ -9,7 +9,9 @@ use crate::components::input_strip;
 use crate::components::meter;
 use crate::state::mixer::{BusState, Device, Strip};
 
-const WINDOW_HEIGHT: f32 = 800.0;
+/// Rack-Höhe beim Start; mit [`WINDOW_EXTRA_HEIGHT`] ein 670 px hohes Fenster
+/// (Nutzerwunsch 2026-12-04, vorher 904). Mehr Höhe gibt nur dem Fader Platz.
+const WINDOW_HEIGHT: f32 = 566.0;
 const RACK_PADDING: f32 = 16.0;
 const GROUP_GAP: f32 = 16.0;
 const STRIP_GAP: f32 = 8.0;
@@ -71,7 +73,7 @@ pub struct RackSize {
 /// Berechnet die benötigte Fensterbreite aus der Anzahl
 /// der Strips und Busse.
 ///
-/// Die Fensterhöhe bleibt wie in der Svelte-Komponente bei 800 px.
+/// Die Höhe ist fest ([`WINDOW_HEIGHT`]); das Fenster startet 670 px hoch.
 pub fn desired_size(strips: &[Strip], buses: &[BusState]) -> RackSize {
     let hardware_count = strips
         .iter()
@@ -124,6 +126,18 @@ pub fn window_size(strips: &[Strip], buses: &[BusState]) -> iced::Size {
 pub fn window_size_for_counts(hardware_count: usize, virtual_count: usize, bus_count: usize) -> iced::Size {
     let rack = size_for_counts(hardware_count, virtual_count, bus_count);
     iced::Size::new(rack.width, rack.height + WINDOW_EXTRA_HEIGHT)
+}
+
+#[cfg(test)]
+mod size_tests {
+    use super::*;
+
+    #[test]
+    fn window_starts_670_high_and_above_the_minimum() {
+        let s = window_size_for_counts(1, 3, 4);
+        assert_eq!(s.height, 670.0);
+        assert!(s.height >= MIN_WINDOW_SIZE.height);
+    }
 }
 
 fn group_width(count: usize, strip_width: f32) -> f32 {

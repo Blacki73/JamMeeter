@@ -136,9 +136,11 @@ computes the full wanted set and diffs — it does not apply incremental deltas,
 port arrival is racy. Links are created with `object.linger=false`, so dropping the proxy
 tears the link down.
 
-`match_ports` is channel-strict (FL→FL) with two deliberate fallbacks: index pairing when
-both sides report `UNK` (streams before format negotiation), and mono fan-out only for a
-*single*-port output. Do not loosen the fan-out rule — a stereo node briefly has one port
+`match_ports` is channel-strict (FL→FL) with two deliberate fallbacks: pairing in channel
+order when no channel matches (one side `UNK` before format negotiation, or a "Pro Audio"
+device with AUX0/AUX1: `channel_order` = speaker position or AUX number, then the
+node-local `port.id` (`PortInfo.index`), then the global id — never the global id alone,
+BUG-019), and mono fan-out only for a *single*-port output. Do not loosen the fan-out rule — a stereo node briefly has one port
 during arrival, and fanning out then cross-links FL→FR.
 
 ### Parameters
@@ -302,6 +304,19 @@ application, and on profile load every running one (`app_pending`). The 30 Hz ti
 them until they are linked there (`app_move_step`, at most 5 tries). Serial-based
 `target.object` alone does not survive a restart, because `lm.strip.*` gets a new serial each
 time.
+
+Profiles switch at runtime (`SwitchProfile`, `NewProfile` from `factory_profile()` — the
+first-start configuration —, `CopyProfile`, `RenameProfile`, `DeleteProfile`;
+`AppState.profiles` lists them, failures come as `EngineEvent::ProfileError`). `switch_to`
+saves nothing itself (callers save the old profile first), destroys `lm.engine`, keeps the
+virtual devices whose node name *and* description ("LM <label>") are unchanged (apps keep
+playing into them), clears all routes, then `adopt_profile` + `build_mixer(keep)` as at
+start. gui2: `components/profile_menu.rs` under the profile button.
+
+gui2's own window settings live in `window.json` (`services/window_prefs.rs`): `auto_width`
+(↔ in the title bar; off = `resize_window` never resizes, the dragged width is kept and used
+at start) and that width. The start height is fixed (`strip_rack::WINDOW_HEIGHT` 566 + 104 =
+670 px).
 
 ## Conventions and gotchas
 

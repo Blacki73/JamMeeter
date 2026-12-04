@@ -323,6 +323,9 @@ pub struct AppState {
     /// Shown until [`EngineCommand::DismissPluginsSafeMode`].
     #[serde(default)]
     pub plugins_safe_mode: bool,
+    /// Names of all saved profiles (sorted); `profile_name` is the active one.
+    #[serde(default)]
+    pub profiles: Vec<String>,
 }
 
 // ---- user plugins (LV2) -----------------------------------------------------
@@ -417,7 +420,7 @@ pub enum Target {
 }
 
 /// Commands into the engine thread.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum EngineCommand {
     SetGain { target: Target, db: f32 },
     SetMute { target: Target, mute: bool },
@@ -479,6 +482,17 @@ pub enum EngineCommand {
     OpenPluginUi { strip: StripId, slot: u32 },
     /// The user read the safe-mode notice (`AppState::plugins_safe_mode`).
     DismissPluginsSafeMode,
+    /// Switch to a saved profile. The current one is saved first.
+    SwitchProfile { name: String },
+    /// Create a profile from the factory configuration (as on first start)
+    /// and switch to it.
+    NewProfile { name: String },
+    /// Copy profile `from` (the active one: as it is now) to `to` and switch to it.
+    CopyProfile { from: String, to: String },
+    RenameProfile { from: String, to: String },
+    /// Delete a profile. Deleting the active one switches to another first;
+    /// the last profile cannot be deleted.
+    DeleteProfile { name: String },
     ClosePluginUi { strip: StripId, slot: u32 },
     Shutdown,
 }
@@ -506,6 +520,8 @@ pub enum EngineEvent {
     PluginUi { strip: StripId, slot: u32, open: bool },
     /// Processing load of every running user plugin, ~3 times a second.
     PluginLoad(Vec<PluginLoad>),
+    /// A profile command failed (name taken, invalid …); message for the user.
+    ProfileError { message: String },
 }
 
 /// How much of the audio's duration a user plugin took to process it, at
@@ -638,10 +654,12 @@ mod tests {
             take_default_output: true,
             can_edit_strips: false,
             plugins_safe_mode: false,
+            profiles: vec!["Default".into()],
         })
         .expect("serialize");
 
         assert!(json.get("profileName").is_some());
+        assert_eq!(json["profiles"], serde_json::json!(["Default"]));
         assert!(json.get("takeDefaultOutput").is_some());
         assert!(json.get("profile_name").is_none(), "snake_case would break the frontend");
 
@@ -700,6 +718,9 @@ mod tests {
             EngineCommand::SetEqParams { strip: 2, params: EqParams::default() },
             EngineCommand::SetDefaultOutput { on: true },
             EngineCommand::SetMetersEnabled { on: false },
+            EngineCommand::SwitchProfile { name: "Streaming".into() },
+            EngineCommand::CopyProfile { from: "Default".into(), to: "Kopie".into() },
+            EngineCommand::DeleteProfile { name: "Alt".into() },
             EngineCommand::Shutdown,
         ];
         for cmd in cmds {

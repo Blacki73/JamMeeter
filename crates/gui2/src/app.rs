@@ -18,6 +18,7 @@ use crate::components::color_pad::ColorPadState;
 use crate::components::dynpanel::{self, DynPanelMsg};
 use crate::components::eqpanel::{self, EqPanelMsg, SpectrumView};
 use crate::components::fxpanel::{self, FxPanelMsg};
+use crate::components::profile_menu::{self, ProfileMenu, ProfileMenuMsg};
 use crate::components::input_strip::InputStripMessage;
 use crate::components::knob::{KnobId, KnobMessage};
 use crate::components::meter::{self, MeterSnapshot};
@@ -76,6 +77,7 @@ pub enum Message {
     ResizeWindow(iced::window::Direction),
     /// Hinweis „abgesicherter Start“ gelesen.
     DismissSafeMode,
+    ProfileMenu(ProfileMenuMsg),
 }
 
 pub struct App {
@@ -126,10 +128,19 @@ pub struct App {
     /// Aktuelle Fenstergröße laut letztem `Resized`-Event (vom Nutzer gezogen).
     pub window_size: Option<Size>,
 
+    /// Fenster-Einstellungen (Breite automatisch / feste Breite), window.json.
+    pub window_prefs: crate::services::window_prefs::WindowPrefs,
+    /// Feste Breite geändert, noch nicht gespeichert: seit wann (1 s Ruhe).
+    pub window_prefs_dirty: Option<Instant>,
+
     /// Engine erlaubt Kanäle hinzuzufügen/zu entfernen (sobald ihr Zustand da ist).
     pub can_edit_strips: bool,
     /// Abgesicherter Start: eigene Plugins nach unsauberem Ende ausgeschaltet.
     pub plugins_safe_mode: bool,
+    /// Alle gespeicherten Profile (Engine-State); das aktive steht in `top_bar`.
+    pub profiles: Vec<String>,
+    /// Offenes Profil-Menü unter dem Profil-Knopf.
+    pub profile_menu: Option<ProfileMenu>,
     /// Last je laufendem Plugin (Strip, Slot) → Anteil der Audiodauer.
     pub plugin_load: HashMap<(u32, u32), f32>,
     /// Installierte LV2-Plugins (leer, bis der Scan der Engine fertig ist).
@@ -376,8 +387,11 @@ impl App {
         engine::start();
         engine::send(EngineCommand::SetMetersEnabled { on: true });
 
+        let prefs = crate::services::window_prefs::load();
         let mut app = Self {
-            top_bar: TopBarState::default(),
+            top_bar: TopBarState { auto_width: prefs.auto_width, ..TopBarState::default() },
+            window_prefs: prefs,
+            window_prefs_dirty: None,
             strips: Vec::new(),
             buses: Vec::new(),
             devices: Vec::new(),
@@ -402,6 +416,8 @@ impl App {
             can_edit_strips: false,
             plugins_safe_mode: false,
             plugin_load: HashMap::new(),
+            profiles: Vec::new(),
+            profile_menu: None,
             plugin_catalog: Vec::new(),
             plugin_error: None,
             fx_selected: None,
@@ -653,7 +669,25 @@ impl App {
                 engine::send(EngineCommand::DismissPluginsSafeMode);
                 Task::none()
             }
+            Message::ProfileMenu(msg) => {
+                let Some(menu) = &mut self.profile_menu else { return Task::none() };
+                let out = menu.update(msg, &self.top_bar.profile_name);
+                if out.close {
+                    self.profile_menu = None;
+                }
+                if let Some(cmd) = out.command {
+                    engine::send(cmd);
+                }
+                if out.focus {
+                    let id = profile_menu::NAME_ID;
+                    return Task::batch([iced::widget::operation::focus(id), iced::widget::operation::select_all(id)]);
+                }
+                Task::none()
+            }
             Message::Escape => {
+                if self.profile_menu.take().is_some() {
+                    return Task::none();
+                }
                 if self.app_drag.take().is_some() {
                     self.drop_hover = None;
                     self.drag_cursor = None;
@@ -674,6 +708,17 @@ impl App {
             Message::Engine(event) => {
                 match event {
                     EngineEvent::State(state) => {
+                        // Anderes Profil: Kanal-Fenster gehören zum alten (Kanal-IDs).
+                        if state.profile_name != self.top_bar.profile_name
+                            && matches!(self.panel, Some(Panel::Eq(_) | Panel::Dyn(_) | Panel::Fx(_)))
+                        {
+                            self.panel = None;
+                            self.fx_selected = None;
+                        }
+                        if let Some(menu) = &mut self.profile_menu {
+                            menu.on_state();
+                        }
+                        self.profiles = state.profiles;
                         self.strips = state.strips;
                         self.buses = state.buses;
                         self.devices = state.devices;
@@ -756,6 +801,10 @@ impl App {
                         self.plugin_load = loads.into_iter().map(|l| ((l.strip, l.slot), l.load)).collect();
                         Task::none()
                     }
+                    EngineEvent::ProfileError { message } => {
+                        self.profile_menu.get_or_insert_with(ProfileMenu::default).on_error(message);
+                        Task::none()
+                    }
                     EngineEvent::PluginCatalog(catalog) => {
                         self.plugin_catalog = catalog;
                         Task::none()
@@ -787,6 +836,10 @@ impl App {
             }
 
             Message::Tick(now) => {
+                if self.window_prefs_dirty.is_some_and(|t| now.duration_since(t) > Duration::from_secs(1)) {
+                    self.window_prefs_dirty = None;
+                    crate::services::window_prefs::save(&self.window_prefs);
+                }
                 // Analyse nur, solange ein EQ- oder DYN-Fenster offen ist.
                 let wanted = match &self.panel {
                     Some(Panel::Eq(id) | Panel::Dyn(id)) => Some(id.clone()),
@@ -825,6 +878,11 @@ impl App {
                     iced::window::Event::Resized(size) => {
                         tracing::info!("window resized to {size:?}");
                         self.window_size = Some(size);
+                        // Feste Breite: die gezogene Breite gilt auch beim nächsten Start.
+                        if !self.window_prefs.auto_width && self.window_prefs.width != Some(size.width) {
+                            self.window_prefs.width = Some(size.width);
+                            self.window_prefs_dirty = Some(Instant::now());
+                        }
                     }
                     _ => {}
                 }
@@ -986,6 +1044,21 @@ impl App {
         .height(Length::Fill)
         .into();
 
+        // Profil-Menü unter der Titelleiste; ein Klick daneben schließt es.
+        let window: Element<'_, Message> = match &self.profile_menu {
+            Some(menu) => stack![
+                window,
+                iced::widget::mouse_area(iced::widget::space().width(Length::Fill).height(Length::Fill))
+                    .on_press(Message::ProfileMenu(ProfileMenuMsg::Close)),
+                container(profile_menu::view(menu, &self.profiles, &self.top_bar.profile_name).map(Message::ProfileMenu))
+                    .width(Length::Fill)
+                    .align_x(Alignment::Center)
+                    .padding(iced::Padding { top: 34.0, ..iced::Padding::ZERO }),
+            ]
+            .into(),
+            None => window,
+        };
+
         // Ohne Systemdekoration: eigener Rahmen zum Ziehen an Kanten/Ecken.
         let framed = resize_frame::view(window, Message::ResizeWindow);
 
@@ -1009,7 +1082,31 @@ impl App {
 
     fn update_top_bar(&mut self, message: TopBarMessage) -> Task<Message> {
         match message {
-            TopBarMessage::ProfilePressed => Task::none(),
+            TopBarMessage::ProfilePressed => {
+                self.profile_menu = match self.profile_menu {
+                    Some(_) => None,
+                    None => Some(ProfileMenu::default()),
+                };
+                Task::none()
+            }
+
+            TopBarMessage::ToggleAutoWidth => {
+                let on = !self.window_prefs.auto_width;
+                self.window_prefs.auto_width = on;
+                self.top_bar.auto_width = on;
+                if !on {
+                    self.window_prefs.width = self.window_size.map(|s| s.width).or(self.window_prefs.width);
+                }
+                crate::services::window_prefs::save(&self.window_prefs);
+                self.window_prefs_dirty = None;
+                if on {
+                    // Sofort an den Inhalt anpassen, nicht erst beim nächsten Kanal.
+                    self.window_target = None;
+                    self.resize_window()
+                } else {
+                    Task::none()
+                }
+            }
 
             TopBarMessage::DragStarted => match self.window_id {
                 Some(id) => iced::window::drag::<Message>(id),
@@ -2129,6 +2226,12 @@ impl App {
     fn resize_window(&mut self) -> Task<Message> {
         // Inhaltsgröße: der ganze Rack ohne Scrollen sichtbar.
         let target = strip_rack::window_size(&self.view_strips, &self.view_buses);
+
+        // Feste Breite (Schalter ↔ aus): das Fenster bleibt, wie es ist.
+        if !self.window_prefs.auto_width {
+            self.window_target = Some(target);
+            return Task::none();
+        }
 
         // Jeder Engine-State (z. B. nach Auswahl einer Audioquelle) landet hier.
         // Ändert sich die Anzahl der Strips/Busse nicht, bleibt das Fenster, wie

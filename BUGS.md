@@ -833,3 +833,27 @@
   Kopfzeile (Test last_pw_top_keeps_the_whole_last_measurement).
 - Aussetzer: weiter ungeklärt; pw-top-Daten (jetzt korrekt erfasst) ausstehend.
 - Tests: nächste Logdateien vom Nutzersystem ausstehend.
+
+## BUG-019 - Links und rechts auf dem Arctis Nova vertauscht
+
+- Status: Fix auf Vermutung angewendet (2026-12-04), Bestätigung auf dem Nutzersystem ausstehend.
+- Priorität: Mittel
+- Beschreibung (Nutzer): Bei Ausgabe auf das Arctis-Nova-Headset sind die Kanäle vertauscht;
+  laut qpwgraph werden die Verbindungen nur bei diesem Gerät über Kreuz gelegt.
+- Ursache (Vermutung, unbestätigt):
+  - Das Arctis läuft im Profil „Pro Audio“ (`…Arctis_Nova_7-00.pro-output-0`, siehe BUG-010).
+    Dort heißen die Kanäle AUX0/AUX1 statt FL/FR.
+  - match_ports (links.rs) findet für FL/FR keinen gleichnamigen Kanal und paart im Notfallweg
+    der Reihe nach, sortiert nach der globalen PipeWire-ID. Laufen die IDs der Geräteports
+    nicht in Kanalreihenfolge, landet FL auf AUX1.
+  - Bestätigen ließe sich das mit `pw-link -lI | grep -i -A2 arctis` (Kanalnamen und IDs der
+    Ports, unsere Verbindungen) – beim Nutzer erfragt.
+- Lösung: Der Notfallweg sortiert beide Seiten nach Kanalposition (MONO, FL, FR, FC … in
+  SPA-Reihenfolge; AUX<n> nach n), dann nach `port.id` (gerätelokaler Index, neu in
+  PortInfo.index), dann nach der globalen ID. Der dokumentierte Sonderfall „beide Seiten UNK“
+  (vorübergehende Kreuzverbindung) bleibt unverändert.
+- Betroffene Komponenten: crates/lm-engine/src/links.rs (match_ports, channel_order),
+  crates/lm-engine/src/registry.rs (PortInfo.index aus `port.id`).
+- Tests: links.rs aux_channels_pair_in_channel_order_not_by_global_id (FL/FR gegen
+  AUX1/AUX0 mit umgekehrten IDs; AUX10 nach AUX9), unknown_channels_pair_by_port_index.
+  Nicht geprüft: echtes Arctis bzw. ein Gerät im Pro-Audio-Profil.

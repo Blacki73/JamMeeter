@@ -31,6 +31,9 @@ pub struct PortInfo {
     /// `audio.channel` — "FL", "FR", "MONO", …
     pub channel: String,
     pub name: String,
+    /// `port.id`: the port's index within its node and direction (channel
+    /// order); global ids need not follow it.
+    pub index: Option<u32>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -110,6 +113,7 @@ pub mod parse {
             direction,
             channel: props.get("audio.channel").unwrap_or("UNK").to_string(),
             name: props.get("port.name").unwrap_or("").to_string(),
+            index: props.get("port.id").and_then(|v| v.parse().ok()),
         })
     }
 

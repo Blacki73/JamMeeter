@@ -66,6 +66,12 @@ impl LinkManager {
         self.desired.retain(|(_, i)| i != input);
     }
 
+    /// Drop every desired route (profile switch: the new profile sets its own).
+    /// Held links go at the next reconcile.
+    pub fn clear_routes(&mut self) {
+        self.desired.clear();
+    }
+
     /// Drop every desired route whose output is `output` (e.g. an A bus's old target).
     pub fn clear_routes_from(&mut self, output: &Endpoint) {
         self.desired.retain(|(o, _)| o != output);
@@ -143,10 +149,13 @@ impl LinkManager {
 
 /// Channel-strict matching: FL→FL / FR→FR. Fallbacks, in order:
 /// - no channel matched at all but both sides have ports (streams expose
-///   `UNK` channels before format negotiation): pair by sorted index —
-///   pre-negotiation port order is creation order, which is channel order;
+///   `UNK` channels before format negotiation; a device in the "Pro Audio"
+///   profile names its channels AUX0, AUX1 …): pair in channel order
+///   ([`channel_order`]), not in global id order — global ids of a device's
+///   ports need not follow its channels, and pairing by them crossed L/R;
 /// - a *single* output port with no matching input channel (a true mono
 ///   source: MONO/AUX0) fans out to every input port.
+///
 /// Never fans out multi-port outputs — during port arrival a stereo node
 /// briefly has one port, and fanning out then cross-links FL→FR.
 fn match_ports<'a>(outs: &[&'a PortInfo], ins: &[&'a PortInfo]) -> Vec<(&'a PortInfo, &'a PortInfo)> {
@@ -160,9 +169,25 @@ fn match_ports<'a>(outs: &[&'a PortInfo], ins: &[&'a PortInfo]) -> Vec<(&'a Port
         }
     }
     if pairs.is_empty() && !outs.is_empty() && outs.len() == ins.len() {
-        pairs.extend(outs.iter().zip(ins.iter()).map(|(o, i)| (*o, *i)));
+        let mut outs = outs.to_vec();
+        let mut ins = ins.to_vec();
+        outs.sort_by_key(|p| channel_order(p));
+        ins.sort_by_key(|p| channel_order(p));
+        pairs.extend(outs.into_iter().zip(ins));
     }
     pairs
+}
+
+/// Sort key for pairing ports by position: known speaker positions in SPA
+/// order (FL, FR, FC, …), `AUX<n>` by n, then the node-local `port.id`, then
+/// the global id (ports created in order, as before negotiation).
+fn channel_order(p: &PortInfo) -> (u32, u32, u32) {
+    const POSITIONS: [&str; 11] = ["MONO", "FL", "FR", "FC", "LFE", "SL", "SR", "FLC", "FRC", "RL", "RR"];
+    let rank = match POSITIONS.iter().position(|c| *c == p.channel) {
+        Some(i) => i as u32,
+        None => p.channel.strip_prefix("AUX").and_then(|n| n.parse::<u32>().ok()).unwrap_or(u32::MAX),
+    };
+    (rank, p.index.unwrap_or(u32::MAX), p.id)
 }
 
 #[cfg(test)]
@@ -170,7 +195,7 @@ mod tests {
     use super::*;
 
     fn port(id: u32, direction: PortDirection, channel: &str) -> PortInfo {
-        PortInfo { id, node_id: 1, direction, channel: channel.into(), name: channel.into() }
+        PortInfo { id, node_id: 1, direction, channel: channel.into(), name: channel.into(), index: None }
     }
 
     fn out(id: u32, channel: &str) -> PortInfo {
@@ -188,6 +213,33 @@ mod tests {
         let mut v: Vec<(u32, u32)> = match_ports(&o, &i).into_iter().map(|(a, b)| (a.id, b.id)).collect();
         v.sort_unstable();
         v
+    }
+
+    /// Arctis Nova 7 in the "Pro Audio" profile (unconfirmed which numbers it
+    /// really gets): our FL/FR meet AUX0/AUX1 whose global ids run the other
+    /// way. Left must still reach AUX0.
+    #[test]
+    fn aux_channels_pair_in_channel_order_not_by_global_id() {
+        let outs = [out(10, "FL"), out(11, "FR")];
+        let ins = [inp(20, "AUX1"), inp(21, "AUX0")];
+        assert_eq!(pairs(&outs, &ins), vec![(10, 21), (11, 20)]);
+        // More than ten: AUX10 after AUX9, not after AUX1.
+        let outs: Vec<PortInfo> = (0..12).map(|n| out(100 + n, &format!("AUX{n}"))).collect();
+        let ins: Vec<PortInfo> = (0..12).rev().map(|n| inp(300 - n, &format!("AUX{n}"))).collect();
+        assert_eq!(pairs(&outs, &ins).len(), 12);
+    }
+
+    /// Unknown channels on one side: its node-local `port.id` decides, then
+    /// the global id.
+    #[test]
+    fn unknown_channels_pair_by_port_index() {
+        let mut a = inp(20, "UNK");
+        let mut b = inp(21, "UNK");
+        a.index = Some(1);
+        b.index = Some(0);
+        let outs = [out(10, "FL"), out(11, "FR")];
+        assert_eq!(pairs(&outs, &[a, b]), vec![(10, 21), (11, 20)]);
+        assert_eq!(pairs(&outs, &[inp(20, "UNK"), inp(21, "UNK")]), vec![(10, 20), (11, 21)]);
     }
 
     #[test]
@@ -295,10 +347,10 @@ mod tests {
     #[test]
     fn port_prefix_narrows_a_route_to_one_port_group() {
         let engine_in = [
-            PortInfo { id: 20, node_id: 2, direction: PortDirection::In, channel: "FL".into(), name: "strip.1.FL".into() },
-            PortInfo { id: 21, node_id: 2, direction: PortDirection::In, channel: "FR".into(), name: "strip.1.FR".into() },
-            PortInfo { id: 22, node_id: 2, direction: PortDirection::In, channel: "FL".into(), name: "strip.2.FL".into() },
-            PortInfo { id: 23, node_id: 2, direction: PortDirection::In, channel: "FR".into(), name: "strip.2.FR".into() },
+            PortInfo { id: 20, node_id: 2, direction: PortDirection::In, channel: "FL".into(), name: "strip.1.FL".into(), index: None },
+            PortInfo { id: 21, node_id: 2, direction: PortDirection::In, channel: "FR".into(), name: "strip.1.FR".into(), index: None },
+            PortInfo { id: 22, node_id: 2, direction: PortDirection::In, channel: "FL".into(), name: "strip.2.FL".into(), index: None },
+            PortInfo { id: 23, node_id: 2, direction: PortDirection::In, channel: "FR".into(), name: "strip.2.FR".into(), index: None },
         ];
         let ep = Endpoint::ports("lm.engine", "strip.2.");
         let ins: Vec<&PortInfo> = engine_in.iter().filter(|p| ep.matches(p)).collect();
@@ -308,7 +360,7 @@ mod tests {
         v.sort_unstable();
         assert_eq!(v, vec![(10, 22), (11, 23)]);
         // "strip.1" must not swallow "strip.10.*": the prefix carries the dot.
-        let p10 = PortInfo { id: 30, node_id: 2, direction: PortDirection::In, channel: "FL".into(), name: "strip.10.FL".into() };
+        let p10 = PortInfo { id: 30, node_id: 2, direction: PortDirection::In, channel: "FL".into(), name: "strip.10.FL".into(), index: None };
         assert!(!Endpoint::ports("lm.engine", "strip.1.").matches(&p10));
     }
 

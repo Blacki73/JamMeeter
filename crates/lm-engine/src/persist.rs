@@ -79,8 +79,64 @@ pub fn save_config(config: &Config) -> io::Result<()> {
     atomic_write(&config_dir().join("config.toml"), &toml)
 }
 
+fn profile_path(name: &str) -> PathBuf {
+    config_dir().join("profiles").join(format!("{name}.toml"))
+}
+
+/// Longest profile name (characters).
+pub const PROFILE_NAME_MAX: usize = 40;
+
+/// A usable profile name: trimmed, 1–40 characters, usable as a file name
+/// (no path separators, no leading dot, no control characters). The error
+/// is for the user (German, like the GUI).
+pub fn clean_profile_name(name: &str) -> Result<String, &'static str> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err("Der Name ist leer.");
+    }
+    if name.chars().count() > PROFILE_NAME_MAX {
+        return Err("Der Name ist zu lang (höchstens 40 Zeichen).");
+    }
+    if name.starts_with('.') || name.chars().any(|c| c == '/' || c == '\\' || c.is_control()) {
+        return Err("Der Name darf nicht mit einem Punkt beginnen und keine / oder \\ enthalten.");
+    }
+    Ok(name.to_string())
+}
+
+/// Names of all saved profiles, sorted case-insensitively.
+pub fn list_profiles() -> Vec<String> {
+    let mut v: Vec<String> = fs::read_dir(config_dir().join("profiles"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| {
+            let name = e.file_name().into_string().ok()?;
+            let stem = name.strip_suffix(".toml")?;
+            (!stem.is_empty() && clean_profile_name(stem).is_ok()).then(|| stem.to_string())
+        })
+        .collect();
+    v.sort_by_key(|n| n.to_lowercase());
+    v
+}
+
+pub fn profile_exists(name: &str) -> bool {
+    profile_path(name).is_file()
+}
+
+pub fn delete_profile(name: &str) -> io::Result<()> {
+    fs::remove_file(profile_path(name))
+}
+
+/// Rename a profile file; fails if `to` exists already.
+pub fn rename_profile(from: &str, to: &str) -> io::Result<()> {
+    if profile_exists(to) {
+        return Err(io::Error::new(io::ErrorKind::AlreadyExists, format!("{to} exists")));
+    }
+    fs::rename(profile_path(from), profile_path(to))
+}
+
 pub fn load_profile(name: &str) -> Option<Profile> {
-    let path = config_dir().join("profiles").join(format!("{name}.toml"));
+    let path = profile_path(name);
     let text = fs::read_to_string(&path).ok()?;
     match toml::from_str::<Profile>(&text) {
         Ok(mut p) => {
@@ -96,10 +152,8 @@ pub fn load_profile(name: &str) -> Option<Profile> {
 }
 
 pub fn save_profile(name: &str, profile: &Profile) -> io::Result<()> {
-    let dir = config_dir().join("profiles");
-    fs::create_dir_all(&dir)?;
     let toml = toml::to_string_pretty(profile).map_err(io::Error::other)?;
-    atomic_write(&dir.join(format!("{name}.toml")), &toml)
+    atomic_write(&profile_path(name), &toml)
 }
 
 /// Reset transient runtime state that should never survive a restart.
@@ -142,6 +196,20 @@ fn atomic_write(path: &std::path::Path, contents: &str) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn profile_names_must_be_usable_file_names() {
+        assert_eq!(clean_profile_name("  Streaming "), Ok("Streaming".to_string()));
+        assert_eq!(clean_profile_name("Spiel & Chat (Abend)"), Ok("Spiel & Chat (Abend)".to_string()));
+        assert!(clean_profile_name("").is_err());
+        assert!(clean_profile_name("   ").is_err());
+        assert!(clean_profile_name("a/b").is_err());
+        assert!(clean_profile_name("a\\b").is_err());
+        assert!(clean_profile_name(".hidden").is_err());
+        assert!(clean_profile_name("zeile\num").is_err());
+        assert!(clean_profile_name(&"x".repeat(40)).is_ok());
+        assert!(clean_profile_name(&"ä".repeat(41)).is_err(), "characters, not bytes");
+    }
     use lm_protocol::{BusId, BusState, EqBand, EqBandKind, EqParams, GateParams, LimiterParams, StripState};
     use std::collections::BTreeMap;
 

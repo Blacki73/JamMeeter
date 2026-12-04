@@ -134,6 +134,8 @@ export interface AppState {
   canEditStrips?: boolean;
   /** Unclean shutdown with user plugins: all switched off until re-enabled. */
   pluginsSafeMode?: boolean;
+  /** Names of all saved profiles (sorted); `profileName` is the active one. */
+  profiles?: string[];
 }
 
 /** Processing load of one running user plugin (1.0 = as long as the audio lasts). */
