@@ -14,6 +14,7 @@ use lm_protocol::{
 
 use crate::components::audio_settings::{self, AudioEnv, AudioServicesStatus, AudioSettings};
 use crate::components::network_settings;
+use crate::components::settings_dialog::{self, SettingsTab};
 use crate::components::bus_strip::BusStripMessage;
 use crate::components::color_pad::ColorPadState;
 use crate::components::dynpanel::{self, DynPanelMsg};
@@ -67,6 +68,7 @@ pub enum Message {
     FxPanel(FxPanelMsg),
     UpmixPanel(UpmixPanelMsg),
     Network(network_settings::NetMsg),
+    SettingsDialog(settings_dialog::DialogMsg),
     AudioSettings(audio_settings::Message),
     /// Ergebnis von `pw-metadata -n settings`.
     AudioEnvLoaded(Result<AudioEnv, String>),
@@ -164,6 +166,8 @@ pub struct App {
     pub network_status: lm_protocol::NetworkStatus,
     /// Entwürfe der Textfelder im Netzwerk-Teil (bis Enter).
     pub network_drafts: network_settings::Drafts,
+    /// Offene Seite des Einstellungsdialogs (bleibt bis zum nächsten Öffnen).
+    pub settings_tab: SettingsTab,
     /// FX-Fenster: gewählter Slot, Plugin-Auswahl offen, Suchtexte.
     pub fx_selected: Option<u32>,
 
@@ -465,6 +469,7 @@ impl App {
             network: Default::default(),
             network_status: Default::default(),
             network_drafts: Default::default(),
+            settings_tab: SettingsTab::default(),
             fx_selected: None,
             upmix_last: HashMap::new(),
             fx_browsing: false,
@@ -666,6 +671,7 @@ impl App {
                         }
                     }
                     RackMessage::BusStrip(BusStripMessage::OpenNet { .. }) => {
+                        self.settings_tab = SettingsTab::Network;
                         return self.update_top_bar(TopBarMessage::OpenSettings);
                     }
                     RackMessage::BusStrip(message) => self.update_bus(message),
@@ -705,6 +711,14 @@ impl App {
             Message::UpmixPanel(message) => {
                 self.update_upmix_panel(message);
                 self.rebuild_view_data();
+                Task::none()
+            }
+
+            Message::SettingsDialog(message) => {
+                match message {
+                    settings_dialog::DialogMsg::Tab(tab) => self.settings_tab = tab,
+                    settings_dialog::DialogMsg::Close => self.panel = None,
+                }
                 Task::none()
             }
 
@@ -1144,51 +1158,26 @@ impl App {
                 })
             }
             Some(Panel::Settings) => {
-                let device_count = self
-                    .devices
-                    .iter()
-                    .filter(|d| matches!(d.media_class.as_str(), "Audio/Source" | "Audio/Sink"))
-                    .count();
-                let incoming = self
-                    .devices
-                    .iter()
-                    .filter(|d| d.node_name.starts_with("vban:"))
-                    .map(|d| network_settings::Incoming {
-                        label: d.description.clone(),
-                        channels: d.channels,
-                        used_by: self
-                            .strips
+                let page = match self.settings_tab {
+                    SettingsTab::Audio => {
+                        let device_count = self
+                            .devices
                             .iter()
-                            .filter(|s| s.hw_key.as_deref() == Some(d.node_name.as_str()))
-                            .map(|s| s.label.clone())
-                            .collect(),
-                    })
-                    .collect();
-                let network = network_settings::view(network_settings::NetView {
-                    enabled: self.network_enabled,
-                    net: &self.network,
-                    status: &self.network_status,
-                    buses: self
-                        .buses
-                        .iter()
-                        .map(|b| network_settings::BusChoice { id: b.id, label: b.label.clone() })
-                        .collect(),
-                    incoming,
-                    error: self.network_error.as_deref(),
-                    drafts: &self.network_drafts,
-                })
-                .map(Message::Network);
-                let panels = column![
-                    self.audio_settings.view(device_count).map(Message::AudioSettings),
-                    network,
-                ]
-                .spacing(10)
-                .align_x(Alignment::Center);
-                Some(scrim(
-                    container(iced::widget::scrollable(panels).height(Length::Shrink).spacing(6))
-                        .max_height(self.window_size.map_or(640.0, |s| s.height - 40.0))
-                        .into(),
-                ))
+                            .filter(|d| matches!(d.media_class.as_str(), "Audio/Source" | "Audio/Sink"))
+                            .count();
+                        self.audio_settings.view(device_count).map(Message::AudioSettings)
+                    }
+                    SettingsTab::Network => self.network_page(),
+                };
+                Some(scrim(settings_dialog::view(
+                    self.settings_tab,
+                    settings_dialog::Badges {
+                        network_on: self.network_enabled,
+                        network_error: self.network_error.is_some(),
+                    },
+                    page,
+                    Message::SettingsDialog,
+                )))
             }
             None => None,
         };
@@ -1349,10 +1338,6 @@ impl App {
         use audio_settings::Message as M;
         let s = &mut self.audio_settings;
         match message {
-            M::Close => {
-                self.panel = None;
-                Task::none()
-            }
             M::SetRate(choice) => {
                 s.rate = choice.value;
                 s.editing = true;
@@ -2571,6 +2556,35 @@ impl App {
                 net: self.net_badge(bus.id),
             })
             .collect()
+    }
+
+    /// Seite „Network (VBAN)“ des Einstellungsdialogs.
+    fn network_page(&self) -> Element<'_, Message> {
+        let incoming = self
+            .devices
+            .iter()
+            .filter(|d| d.node_name.starts_with("vban:"))
+            .map(|d| network_settings::Incoming {
+                label: d.description.clone(),
+                channels: d.channels,
+                used_by: self
+                    .strips
+                    .iter()
+                    .filter(|s| s.hw_key.as_deref() == Some(d.node_name.as_str()))
+                    .map(|s| s.label.clone())
+                    .collect(),
+            })
+            .collect();
+        network_settings::view(network_settings::NetView {
+            enabled: self.network_enabled,
+            net: &self.network,
+            status: &self.network_status,
+            buses: self.buses.iter().map(|b| network_settings::BusChoice { id: b.id, label: b.label.clone() }).collect(),
+            incoming,
+            error: self.network_error.as_deref(),
+            drafts: &self.network_drafts,
+        })
+        .map(Message::Network)
     }
 
     /// NET-Knopf eines Busses: nur, wenn er Netzwerk-Sender hat.

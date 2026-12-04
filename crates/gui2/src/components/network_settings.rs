@@ -11,7 +11,7 @@
 use std::collections::HashMap;
 use std::fmt;
 
-use iced::widget::{button, checkbox, column, container, pick_list, row, text, text_input, toggler, Space};
+use iced::widget::{button, checkbox, column, pick_list, row, text, text_input, toggler, Space};
 use iced::{Alignment, Border, Element, Length, Padding, Theme};
 use lm_protocol::{BusId, EngineCommand, NetworkConfig, NetworkStatus, VbanFormat, VbanReceiver, VbanSend};
 
@@ -273,7 +273,7 @@ pub fn view(v: NetView<'_>) -> Element<'_, NetMsg> {
         }
     }
 
-    container(content.padding(12).width(Length::Fixed(560.0))).style(panel_style).into()
+    content.width(Length::Fill).into()
 }
 
 fn send_row<'a>(v: &NetView<'a>, s: &'a VbanSend) -> Element<'a, NetMsg> {
@@ -390,7 +390,6 @@ fn small_button(label: &str, accent: bool) -> button::Button<'_, NetMsg> {
 mod palette {
     use iced::Color;
 
-    pub const BG_2: Color = Color { r: 0x17 as f32 / 255.0, g: 0x18 as f32 / 255.0, b: 0x1D as f32 / 255.0, a: 1.0 };
     pub const BG_3: Color = Color { r: 0x1E as f32 / 255.0, g: 0x20 as f32 / 255.0, b: 0x26 as f32 / 255.0, a: 1.0 };
     pub const BG_4: Color = Color { r: 0x26 as f32 / 255.0, g: 0x29 as f32 / 255.0, b: 0x32 as f32 / 255.0, a: 1.0 };
     pub const BORDER_1: Color = Color { r: 0x34 as f32 / 255.0, g: 0x37 as f32 / 255.0, b: 0x3F as f32 / 255.0, a: 1.0 };
@@ -401,15 +400,6 @@ mod palette {
     pub const ERROR: Color = Color { r: 0xFF as f32 / 255.0, g: 0x5C as f32 / 255.0, b: 0x5C as f32 / 255.0, a: 1.0 };
     /// Hinweis (wie die Format-Warnung im Kanalkopf).
     pub const WARN: Color = Color { r: 0xE0 as f32 / 255.0, g: 0x9A as f32 / 255.0, b: 0x3A as f32 / 255.0, a: 1.0 };
-}
-
-fn panel_style(_t: &Theme) -> container::Style {
-    container::Style {
-        background: Some(iced::Background::Color(palette::BG_2)),
-        border: Border { color: palette::BORDER_1, width: 1.0, radius: 6.0.into() },
-        text_color: Some(palette::TEXT_1),
-        ..container::Style::default()
-    }
 }
 
 fn input_style(theme: &Theme, status: text_input::Status, changed: bool) -> text_input::Style {

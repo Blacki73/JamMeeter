@@ -356,7 +356,9 @@ resolves that key, so hardware strips keep it as `hw_key` and survive a sender r
 as a device ("VBAN: <stream> von <ip>"); its `UNK` ports (≥ 3 channels) count like AUX ports.
 Another program's VBAN receiver (`vban_session.*` that is not an `Audio/Source`) sets
 `NetworkStatus.foreign_receiver` plus one hint. `Shutdown` unloads the modules before the graph.
-gui2: `components/network_settings.rs` below the audio settings in the ⚙ dialog (scrollable; text
+gui2: the ⚙ dialog is `components/settings_dialog.rs` (tabs on the left, `SettingsTab`
+Audio | Network, the page scrolls on the right; pages draw only their content); the network page is
+`components/network_settings.rs` (text
 fields are drafts until Enter, `Drafts`; notes stay in the widget tree so focus does not jump), a
 NET button between UPMIX and M on buses with senders (click toggles them, right click opens ⚙),
 picking a `vban:` device sets the strip to Auto. Manual: `Manual/Netzwerk.md`.

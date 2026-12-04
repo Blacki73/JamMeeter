@@ -1,7 +1,7 @@
 # Titelleiste
 
 Von links nach rechts: Name, **Profil**, **DEFAULT OUT**, **AUTOSTART**, **↕** (Kompaktansicht),
-**↔** (Fensterbreite), **⚙** (Audio-Einstellungen und Netzwerk-Audio, siehe [Netzwerk](Netzwerk.md)) und
+**↔** (Fensterbreite), **⚙** (Einstellungen mit den Seiten Audio und Netzwerk-Audio, siehe [Netzwerk](Netzwerk.md)) und
 die Fensterknöpfe.
 
 ## Profile

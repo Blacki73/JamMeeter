@@ -6,7 +6,7 @@
 
 use std::fmt;
 
-use iced::widget::{button, checkbox, column, container, pick_list, row, text, Space};
+use iced::widget::{button, checkbox, column, pick_list, row, text, Space};
 use iced::{Alignment, Border, Element, Length, Padding, Theme};
 
 /// Live-Umgebung der Einstellungsseite, gelesen aus dem PipeWire-Metadatum `settings`.
@@ -68,7 +68,6 @@ impl fmt::Display for Choice {
 
 #[derive(Debug, Clone)]
 pub enum Message {
-    Close,
     SetRate(Choice),
     SetQuantum(Choice),
     SetApplyOnStartup(bool),
@@ -124,10 +123,6 @@ impl AudioSettings {
                 .padding(Padding::from([4, 10]))
                 .style(panel_button(false))
                 .on_press(Message::Refresh),
-            button(text("X").size(11))
-                .padding(Padding::from([4, 8]))
-                .style(panel_button(false))
-                .on_press(Message::Close),
         ]
         .spacing(6)
         .align_y(Alignment::Center);
@@ -220,10 +215,7 @@ impl AudioSettings {
         ]
         .spacing(8);
 
-        let mut content = column![header, readouts, services, advanced]
-            .spacing(14)
-            .padding(12)
-            .width(Length::Fixed(420.0));
+        let mut content = column![header, readouts, services, advanced].spacing(14).width(Length::Fill);
 
         if let Some(error) = &self.error {
             content = content.push(text(error.clone()).size(11).color(palette::ERROR));
@@ -232,7 +224,7 @@ impl AudioSettings {
             content = content.push(text(status.clone()).size(11).color(palette::TEXT_2));
         }
 
-        container(content).style(panel_style).into()
+        content.into()
     }
 }
 
@@ -244,24 +236,13 @@ fn section(label: &str) -> Element<'_, Message> {
 mod palette {
     use iced::Color;
 
-    pub const BG_2: Color = Color { r: 0x17 as f32 / 255.0, g: 0x18 as f32 / 255.0, b: 0x1D as f32 / 255.0, a: 1.0 };
     pub const BG_3: Color = Color { r: 0x1E as f32 / 255.0, g: 0x20 as f32 / 255.0, b: 0x26 as f32 / 255.0, a: 1.0 };
     pub const BG_4: Color = Color { r: 0x26 as f32 / 255.0, g: 0x29 as f32 / 255.0, b: 0x32 as f32 / 255.0, a: 1.0 };
     pub const BORDER_1: Color = Color { r: 0x34 as f32 / 255.0, g: 0x37 as f32 / 255.0, b: 0x3F as f32 / 255.0, a: 1.0 };
-    pub const TEXT_1: Color = Color { r: 0xE8 as f32 / 255.0, g: 0xEA as f32 / 255.0, b: 0xED as f32 / 255.0, a: 1.0 };
     pub const TEXT_2: Color = Color { r: 0x9B as f32 / 255.0, g: 0xA1 as f32 / 255.0, b: 0xAB as f32 / 255.0, a: 1.0 };
     pub const TEXT_3: Color = Color { r: 0x5C as f32 / 255.0, g: 0x61 as f32 / 255.0, b: 0x6B as f32 / 255.0, a: 1.0 };
     pub const ACCENT: Color = Color { r: 0xFF as f32 / 255.0, g: 0xB0 as f32 / 255.0, b: 0x20 as f32 / 255.0, a: 1.0 };
     pub const ERROR: Color = Color { r: 0xFF as f32 / 255.0, g: 0x5C as f32 / 255.0, b: 0x5C as f32 / 255.0, a: 1.0 };
-}
-
-fn panel_style(_t: &Theme) -> container::Style {
-    container::Style {
-        background: Some(iced::Background::Color(palette::BG_2)),
-        border: Border { color: palette::BORDER_1, width: 1.0, radius: 6.0.into() },
-        text_color: Some(palette::TEXT_1),
-        ..container::Style::default()
-    }
 }
 
 fn panel_button(accent: bool) -> impl Fn(&Theme, button::Status) -> button::Style {

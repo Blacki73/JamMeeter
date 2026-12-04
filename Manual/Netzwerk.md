@@ -13,8 +13,9 @@ und lädt nichts.
 
 ## Einschalten
 
-**⚙** (Titelleiste) öffnet die Einstellungen. Unter den Audio-Einstellungen folgt der Abschnitt
-**NETWORK AUDIO (VBAN)**; bei kleinem Fenster nach unten scrollen.
+**⚙** (Titelleiste) öffnet die Einstellungen. Links stehen die Seiten **Audio** und
+**Network (VBAN)**; ein Rechtsklick auf **NET** in einem Bus öffnet gleich die Netzwerkseite. Hinter
+dem Tab steht **ON**, solange Netzwerk-Audio an ist, und ein roter Punkt bei einer offenen Meldung.
 
 - Der Schalter oben rechts schaltet Netzwerk-Audio an oder aus.
 - Der Schalter gilt für **alle Profile**.

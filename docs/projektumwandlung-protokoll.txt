@@ -2699,3 +2699,32 @@ BUILD.md, CLAUDE.md, Manual/README.md.
 Tests: cargo test --workspace, make test-audio; Start unter Xvfb ohne Option, mit -v und --debug
 (9 / 153 / 230 Zeilen).
 
+---
+
+Datum: 2026-12-04 – Einstellungsdialog mit Tabs
+Anlass (Nutzerwunsch): „Die Config seite müssen wir noch überarbeiten. Aktuell sind quasi 2
+fenster unter einander. Mir würden da Tabs links besser gefallen. Audio Settings, Network
+Audio(VBAN) …“.
+Lösung:
+- Neuer Dialog crates/gui2/src/components/settings_dialog.rs, 780 px breit, höchstens 600 px
+  hoch:
+  - Titelzeile SETTINGS mit X;
+  - links die Tabs „Audio“ und „Network (VBAN)“: ON, solange Netzwerk-Audio an ist, roter Punkt
+    bei offener Meldung;
+  - rechts die Seite mit eigenem Scrollbereich.
+- audio_settings und network_settings zeichnen nur noch ihren Inhalt, ohne eigenen Rahmen und
+  ohne feste Breite; das X der Audio-Seite ist ins Dialog gewandert.
+- Der Tab bleibt bis zum nächsten Öffnen; Rechtsklick auf NET öffnet direkt die Netzwerkseite.
+- Die Dialoghöhe folgt dem verfügbaren Platz, nicht `window_size`: In der Kompaktansicht war der
+  gemerkte Wert beim ersten Test veraltet, und der Dialog ragte unten aus dem Fenster.
+- Eine Seite für RTP/AES67 oder ROC gibt es nicht; das ist nur als optionale Phase 5 im Plan.
+Betroffene Komponenten: crates/gui2/src/app.rs,
+crates/gui2/src/components/{settings_dialog,audio_settings,network_settings,mod}.rs,
+Manual/{Netzwerk,Titelleiste}.md, CLAUDE.md.
+Tests:
+- cargo test -p gui2;
+- Xvfb:
+  - beide Tabs;
+  - Rechtsklick auf NET;
+  - Kompaktansicht mit Scrollen;
+  - Esc schließt.
