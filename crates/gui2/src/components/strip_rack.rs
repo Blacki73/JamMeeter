@@ -294,7 +294,8 @@ fn bus_group<'a>(
             let snapshot = snapshots.get(&bus.id).cloned().unwrap_or_default();
 
             let latency = edit.latency_edit.filter(|(id, _)| *id == bus.id.as_str()).map(|(_, t)| t);
-            bus_strip::view(bus, devices, snapshot, latency, edit.compact).map(RackMessage::BusStrip)
+            let rename = edit.renaming.filter(|(id, _)| *id == bus.id.as_str()).map(|(_, v)| v);
+            bus_strip::view(bus, devices, snapshot, latency, rename, edit.compact).map(RackMessage::BusStrip)
         })
         .collect::<Vec<_>>();
 

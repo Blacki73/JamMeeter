@@ -484,8 +484,13 @@ impl App {
         match message {
             Message::TopBar(message) => self.update_top_bar(message),
 
-            Message::Rack(RackMessage::InputStrip(InputStripMessage::Header(strip_id, StripHeaderMessage::RenameStart))) => {
-                let Some(current) = self.strips.iter().find(|s| s.id.to_string() == strip_id).map(|s| s.label.clone()) else {
+            // Umbenennen von Kanälen und Bussen: ein gemeinsames Namensfeld,
+            // `renaming.0` ist die Kanal-Id („1“) oder die Bus-Id („A1“).
+            Message::Rack(
+                RackMessage::InputStrip(InputStripMessage::Header(strip_id, StripHeaderMessage::RenameStart))
+                | RackMessage::BusStrip(BusStripMessage::Header(strip_id, StripHeaderMessage::RenameStart)),
+            ) => {
+                let Some(current) = self.label_of(&strip_id) else {
                     return Task::none();
                 };
                 self.remove_armed = None;
@@ -495,20 +500,31 @@ impl App {
                 Task::batch([iced::widget::operation::focus(id), iced::widget::operation::select_all(id)])
             }
 
-            Message::Rack(RackMessage::InputStrip(InputStripMessage::Header(_, StripHeaderMessage::RenameInput(value)))) => {
+            Message::Rack(
+                RackMessage::InputStrip(InputStripMessage::Header(_, StripHeaderMessage::RenameInput(value)))
+                | RackMessage::BusStrip(BusStripMessage::Header(_, StripHeaderMessage::RenameInput(value))),
+            ) => {
                 if let Some((_, text)) = self.renaming.as_mut() {
                     *text = value;
                 }
                 Task::none()
             }
 
-            Message::Rack(RackMessage::InputStrip(InputStripMessage::Header(_, StripHeaderMessage::RenameSubmit))) => {
+            Message::Rack(
+                RackMessage::InputStrip(InputStripMessage::Header(_, StripHeaderMessage::RenameSubmit))
+                | RackMessage::BusStrip(BusStripMessage::Header(_, StripHeaderMessage::RenameSubmit)),
+            ) => {
                 if let Some((strip_id, label)) = self.renaming.take() {
                     let label = label.trim().to_owned();
                     if let Some(strip) = self.strips.iter_mut().find(|s| s.id.to_string() == strip_id) {
                         if !label.is_empty() && strip.label != label {
                             strip.label = label.clone();
                             engine::send(EngineCommand::SetStripLabel { strip: strip.id, label });
+                        }
+                    } else if let Some(bus) = parse_bus(&strip_id).and_then(|id| self.bus_mut(id)) {
+                        if !label.is_empty() && bus.label != label {
+                            bus.label = label.clone();
+                            engine::send(EngineCommand::SetBusLabel { bus: bus.id, label });
                         }
                     }
                     self.rebuild_view_data();
@@ -769,11 +785,7 @@ impl App {
                         {
                             self.remove_armed = None;
                         }
-                        if self
-                            .renaming
-                            .as_ref()
-                            .is_some_and(|(id, _)| !self.strips.iter().any(|s| &s.id.to_string() == id))
-                        {
+                        if self.renaming.as_ref().is_some_and(|(id, _)| self.label_of(id).is_none()) {
                             self.renaming = None;
                         }
 
@@ -1621,7 +1633,8 @@ impl App {
                 }
             }
 
-            // Busse haben keinen Entfernen-Knopf und sind nicht umbenennbar.
+            // Busse haben keinen Entfernen-Knopf; Umbenennen wird in `update`
+            // behandelt (braucht Fokus-Tasks).
             BusStripMessage::Header(
                 _,
                 StripHeaderMessage::RemoveClicked
@@ -2170,6 +2183,15 @@ impl App {
     fn strip_mut(&mut self, id: &str) -> Option<&mut ProtoStrip> {
         let id: u32 = id.parse().ok()?;
         self.strips.iter_mut().find(|strip| strip.id == id)
+    }
+
+    /// Aktueller Name eines Kanals („1“) oder Busses („A1“).
+    fn label_of(&self, id: &str) -> Option<String> {
+        self.strips
+            .iter()
+            .find(|s| s.id.to_string() == id)
+            .map(|s| s.label.clone())
+            .or_else(|| parse_bus(id).and_then(|b| self.buses.iter().find(|bus| bus.id == b)).map(|b| b.label.clone()))
     }
 
     fn bus_mut(&mut self, id: BusId) -> Option<&mut ProtoBus> {

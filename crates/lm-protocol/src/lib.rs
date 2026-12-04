@@ -475,6 +475,10 @@ pub enum EngineCommand {
     /// Rename a strip. For a virtual strip the system device ("LM <label>")
     /// follows immediately when nothing plays into it, otherwise at next start.
     SetStripLabel { strip: StripId, label: String },
+    /// Rename a bus. For a B bus the virtual microphone ("LM <label>")
+    /// follows immediately when nothing records from it, otherwise at next
+    /// start; A buses only change the label.
+    SetBusLabel { bus: BusId, label: String },
     /// Move playback streams (global ids from `StripApp::streams`) into a
     /// virtual strip, like `pactl move-sink-input`. `remember`: the strip
     /// becomes the application's place (its later streams, restarts); false
@@ -888,6 +892,7 @@ mod tests {
             EngineCommand::AddStrip { kind: StripKind::Hardware },
             EngineCommand::RemoveStrip { strip: 7 },
             EngineCommand::SetStripLabel { strip: 2, label: "Spiele".into() },
+            EngineCommand::SetBusLabel { bus: BusId::B1, label: "Stream".into() },
             EngineCommand::SetStripSync { strip: 2, on: true },
             EngineCommand::MoveStreams { streams: vec![41, 42], strip: 3, remember: true },
             EngineCommand::MoveStreams { streams: vec![41], strip: 3, remember: false },

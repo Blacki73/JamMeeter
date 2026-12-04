@@ -793,6 +793,44 @@ fn mixer_rename_updates_idle_device_and_spares_busy_one() {
     m.stop();
 }
 
+/// Renaming buses: an A bus only changes its label; an idle B bus's virtual
+/// mic takes the new system name at once and still carries audio (recorded
+/// through a capture stream); one being recorded from keeps its old name.
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn mixer_bus_rename_updates_idle_mic_and_spares_busy_one() {
+    let mut m = MixerRig::new();
+    m.send(EngineCommand::SetBusLabel { bus: BusId::A1, label: " Boxen ".into() });
+    m.send(EngineCommand::SetBusLabel { bus: BusId::B1, label: "Stream".into() });
+    m.pump(1200);
+    let st = m.state.clone().unwrap();
+    let label = |st: &lm_protocol::AppState, id| st.buses.iter().find(|b| b.id == id).unwrap().label.clone();
+    assert_eq!(label(&st, BusId::A1), "Boxen");
+    assert_eq!(label(&st, BusId::B1), "Stream");
+    assert_eq!(m.rig.node_description("lm.bus.b1").as_deref(), Some("LM Stream"));
+
+    // Audio still reaches the recreated mic: strip 1 on B1, the engine's
+    // B1 meter and a recording link out of lm.bus.b1.
+    m.send(EngineCommand::SetRoute { strip: 1, bus: BusId::B1, on: true });
+    m.rig.tone("lm.test.tone", 1000.0, 0.5);
+    m.rig.settle(200);
+    m.rig.route("lm.test.tone", "lm.strip.1", true);
+    let b1 = m.wait_level("renamed B1", |m| m.bus_level(BusId::B1, 400)[0], |l| (l + 6.02).abs() < 0.5);
+    assert!((b1 + 6.02).abs() < 0.5, "renamed B1: {b1:.2}");
+
+    // Busy: something takes audio out of lm.bus.b1 (the daemon's null sink
+    // stands in for a recording app).
+    m.rig.route("lm.bus.b1", SINK, true);
+    m.wait_level("B1 linked out", |m| { m.rig.settle(100); m.pump(100); m.rig.link_count("lm.bus.b1", SINK) as f32 }, |n| n >= 1.0);
+    assert!(m.rig.link_count("lm.bus.b1", SINK) >= 1, "no link out of lm.bus.b1");
+    m.send(EngineCommand::SetBusLabel { bus: BusId::B1, label: "Podcast".into() });
+    m.pump(1200);
+    let st = m.state.clone().unwrap();
+    assert_eq!(label(&st, BusId::B1), "Podcast");
+    assert_eq!(m.rig.node_description("lm.bus.b1").as_deref(), Some("LM Stream"), "busy mic must not be recreated");
+    m.stop();
+}
+
 /// Output sync: a strip on A1 and A2 with sync on, A1 with +300 ms extra
 /// delay (the test sinks report no latency; in real life the automatic part
 /// comes from a slow Bluetooth sink). A1 must start ~300 ms after A2 — at the

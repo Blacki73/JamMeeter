@@ -22,9 +22,7 @@ pub const RENAME_INPUT_ID: &str = "strip-rename";
 /// Wie der Name im Kopf angezeigt wird.
 #[derive(Debug, Clone, Copy)]
 pub enum NameEdit<'a> {
-    /// Nur Anzeige (Busse, Hardware-Kanäle).
-    Fixed,
-    /// Anzeige; Doppelklick beginnt das Umbenennen (virtuelle Kanäle).
+    /// Anzeige; Doppelklick beginnt das Umbenennen (alle Kanäle und Busse).
     Renamable,
     /// Textfeld mit dem aktuellen Eingabetext.
     Editing(&'a str),

@@ -2284,3 +2284,29 @@ Tests:
 - Xvfb: 1028×670 → ↕ → 1028×400 (nur Kopf, Fader, Pegel, Ausgänge, M/S, SYNC; Tooltip) → ↕ →
   1028×670; window.json speichert compact.
 - Nicht geprüft: Start direkt in der Kompaktansicht auf dem Nutzersystem (Wayland).
+
+---
+
+Datum: 2026-12-04 – Hardware-Kanäle und Busse umbenennen
+Anlass (Nutzermeldung): Nur virtuelle Kanäle ließen sich umbenennen, Hardware-Kanäle und Busse
+nicht.
+Ursache: gui2 zeigte bei Hardware-Kanälen und Bussen den Namen fest an (NameEdit::Fixed); für
+Busse gab es keinen Engine-Befehl. Die Engine konnte Hardware-Kanäle über SetStripLabel schon
+umbenennen.
+Lösung:
+- lm-protocol: EngineCommand::SetBusLabel { bus, label } (+ Serde-Roundtrip-Test).
+- Engine: rename_bus wie rename_strip: Name bereinigt (clean_label), im Profil gespeichert. Beim
+  B-Bus wird das virtuelle Mikrofon („LM <Name>“) unter gleichem node.name neu angelegt, nur wenn
+  kein Link aus ihm herausführt (niemand nimmt auf). A-Busse ändern nur den Namen.
+  create_bus_device aus build_mixer herausgezogen.
+- gui2: Doppelklick auf jeden Kanal- und Busnamen; ein gemeinsames Namensfeld
+  (renaming = Kanal-Id oder Bus-Id, label_of); NameEdit::Fixed entfällt.
+- src/lib/types.ts: nicht angepasst; das Legacy-Frontend kennt auch SetStripLabel nicht.
+Betroffene Komponenten: lm-protocol, lm-engine (engine.rs, tests/audio.rs), gui2 (app.rs,
+strip_rack.rs, input_strip.rs, bus_strip.rs, strip_header.rs), Manual/Kanalbedienung.md.
+Tests:
+- Audio: mixer_bus_rename_updates_idle_mic_and_spares_busy_one (A1 nur Name; freier B1 heißt
+  sofort „LM Stream“ und führt weiter Audio −6,02 dBFS; mit Link aus lm.bus.b1 bleibt der
+  Systemname); Suite 26/26.
+- Xvfb: Hardware-Kanal „Input 4“ → „Mikro“, A1 „Speakers“ → „Boxen“, B1 „Stream Mic“ →
+  „Stream“, Esc bei B2 bricht ab; Profil enthält die neuen Namen.

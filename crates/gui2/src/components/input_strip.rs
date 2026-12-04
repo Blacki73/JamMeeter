@@ -221,10 +221,9 @@ pub fn view<'a>(
         device_options,
         !is_hardware,
         remove,
-        match (rename, is_hardware) {
-            (Some(value), _) => strip_header::NameEdit::Editing(value),
-            (None, false) => strip_header::NameEdit::Renamable,
-            (None, true) => strip_header::NameEdit::Fixed,
+        match rename {
+            Some(value) => strip_header::NameEdit::Editing(value),
+            None => strip_header::NameEdit::Renamable,
         },
     )
     .map(move |message| InputStripMessage::Header(strip.id.clone(), message));

@@ -28,18 +28,22 @@ alles, was in den Mixer hineingeht –, rechts unter „Buses“ die **Ausgänge
   unterbrochen (Bruchteil einer Sekunde).
 - Busse (A1, A2, B1, B2) sind fest; weitere Busse sind geplant.
 
-## Virtuelle Kanäle umbenennen
+## Kanäle und Busse umbenennen
 
-- **Doppelklick** auf den Namen eines virtuellen Kanals (z. B. „Music“) öffnet ein Eingabefeld,
-  der alte Name ist markiert.
+- **Doppelklick** auf den Namen eines Kanals (Hardware oder virtuell, z. B. „Music“) oder eines
+  Busses (z. B. „Speakers“; das Kürzel A1 bleibt) öffnet ein Eingabefeld, der alte Name ist
+  markiert.
 - **Enter** übernimmt den neuen Namen, **Esc** bricht ab. Leere Namen werden ignoriert, Namen
   sind höchstens 32 Zeichen lang.
 - Der Name im Mixer ändert sich sofort und wird im Profil gespeichert.
-- Der Name des Ausgabegeräts im System („LM Music“ → „LM Spiele“):
+- Virtuelle Kanäle: Der Name des Ausgabegeräts im System folgt („LM Music“ → „LM Spiele“):
   - Spielt gerade **kein** Programm in den Kanal, ändert er sich sofort.
   - Spielt ein Programm hinein, bleibt der alte Systemname bis zum nächsten Start von
     LinuxMeeter – sonst würde das Programm vom Gerät getrennt.
-- Hardware-Kanäle und Busse lassen sich nicht umbenennen.
+- B-Busse: Ebenso folgt der Name des virtuellen Mikrofons („LM Stream Mic“ → „LM Stream“), sofort,
+  wenn gerade **kein** Programm davon aufnimmt, sonst beim nächsten Start.
+- Hardware-Kanäle und A-Busse: Nur der Name im Mixer ändert sich; die Geräte (Mikrofon,
+  Lautsprecher) behalten ihren Systemnamen.
 
 ## Programme zwischen Kanälen verschieben
 

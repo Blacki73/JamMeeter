@@ -613,11 +613,8 @@ impl Engine {
                 devices.insert(b.node_base(), n);
                 continue;
             }
-            match virtual_device(&self.core, &b.node_base(), &format!("LM {}", b.label), DeviceClass::Source, own_ports) {
-                Ok(n) => {
-                    devices.insert(b.node_base(), n);
-                }
-                Err(e) => tracing::error!("virtual mic for bus {:?} failed: {e}", b.id),
+            if let Some(n) = self.create_bus_device(b, own_ports) {
+                devices.insert(b.node_base(), n);
             }
         }
         for s in &self.app.strips {
@@ -783,6 +780,17 @@ impl Engine {
         self.metadata.is_none()
     }
 
+    /// Virtual microphone of a B bus ("LM <label>", `Audio/Source/Virtual`).
+    fn create_bus_device(&self, b: &BusState, own_ports: bool) -> Option<Node> {
+        match virtual_device(&self.core, &b.node_base(), &format!("LM {}", b.label), DeviceClass::Source, own_ports) {
+            Ok(n) => Some(n),
+            Err(e) => {
+                tracing::error!("virtual mic for bus {:?} failed: {e}", b.id);
+                None
+            }
+        }
+    }
+
     fn create_strip_device(&self, s: &StripState) -> Option<Node> {
         match virtual_device(&self.core, &s.node_base(), &format!("LM {}", s.label), DeviceClass::Sink, self.own_device_ports()) {
             Ok(n) => Some(n),
@@ -880,6 +888,44 @@ impl Engine {
     /// metadata relink it) — but only while no app plays into it, because
     /// recreating it would drop those streams onto another sink. Otherwise,
     /// and in the filter-chain engine, the device name follows at next start.
+    /// `SetBusLabel`, like [`Self::rename_strip`]: a B bus's virtual mic is
+    /// recreated under the same node name only while nothing records from
+    /// it (recreating would cut the recording app off); A buses feed a
+    /// hardware sink and have no device of their own.
+    fn rename_bus(&mut self, id: BusId, label: &str) {
+        let label = clean_label(label);
+        if label.is_empty() {
+            return;
+        }
+        let Some(bus) = self.app.buses.iter_mut().find(|b| b.id == id) else { return };
+        if bus.label == label {
+            return;
+        }
+        tracing::info!("rename bus {id:?}: {:?} -> {label:?}", bus.label);
+        bus.label = label;
+        let bus = bus.clone();
+        if bus.target_hw_key.is_some() {
+            return;
+        }
+        let name = bus.node_base();
+        let busy = self.model.node_by_name(&name).is_some_and(|n| {
+            let nid = n.id;
+            self.model.links.values().any(|l| l.output_node == nid)
+        });
+        if busy {
+            tracing::info!("device {name} is in use; its system name changes at next start");
+            return;
+        }
+        if let Some(m) = self.mixer.as_mut() {
+            m.devices.remove(&name); // destroy first, then recreate under the same name
+        }
+        if let Some(n) = self.create_bus_device(&bus, self.own_device_ports()) {
+            if let Some(m) = self.mixer.as_mut() {
+                m.devices.insert(name, n);
+            }
+        }
+    }
+
     fn rename_strip(&mut self, id: StripId, label: &str) {
         let label = clean_label(label);
         if label.is_empty() {
@@ -1401,6 +1447,10 @@ impl Engine {
             }
             EngineCommand::SetStripLabel { strip, label } => {
                 self.rename_strip(strip, &label);
+                self.send_state();
+            }
+            EngineCommand::SetBusLabel { bus, label } => {
+                self.rename_bus(bus, &label);
                 self.send_state();
             }
             EngineCommand::MoveStreams { streams, strip, remember } => {
