@@ -2886,3 +2886,21 @@ Entscheidungen des Nutzers: neutraler Name, voller Umfang (inkl. Ellbogen-Rahmen
 mitliefern.
 Betroffene Komponenten: docs/PlanThemes.md.
 Tests: keine (Plan).
+
+---
+
+Datum: 2026-12-04 – Themes Phase 5a: Formsatz (Radien, Randstärke)
+Anlass (Nutzerwunsch): „ja bitte, erstelle aber zuvor ein git tag mit dem namen simple theme um den
+aktuellen stand zu markieren.“ Der Tag heißt simple-theme (Git erlaubt keine Leerzeichen) und
+steht auf 6df4392.
+Lösung:
+- theme/shapes.rs: Shapes mit radius_small/mid/large/dialog und border; SHAPES_DEFAULT = heutige
+  Werte.
+- theme::s() und set(tokens, shapes). Jedes Theme trägt Formen; eigene Themes erben sie von base.
+- 85 feste Radien/Randstärken in 19 Komponenten auf s() umgestellt. Slider, Fader-Bahn,
+  Drop-Ziel und Logo bleiben bis 5c/5d fest.
+Betroffene Komponenten: crates/gui2/src/theme/{shapes,mod,presets,user}.rs,
+crates/gui2/src/components/* (19 Dateien), CLAUDE.md, docs/PlanThemes.md.
+Tests:
+- gui2 72 (neu: classic_themes_keep_the_default_shapes);
+- Bildvergleich aller 11 Ansichten gegen baed14b: pixelgenau gleich (AE 0).

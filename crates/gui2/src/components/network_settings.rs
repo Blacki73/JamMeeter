@@ -391,7 +391,7 @@ fn small_button(label: &str, accent: bool) -> button::Button<'_, NetMsg> {
 fn input_style(theme: &Theme, status: text_input::Status, changed: bool) -> text_input::Style {
     let mut s = text_input::default(theme, status);
     s.background = iced::Background::Color(t().panel_surface);
-    s.border = Border { color: if changed { t().accent } else { t().panel_border }, width: 1.0, radius: 2.0.into() };
+    s.border = Border { color: if changed { t().accent } else { t().panel_border }, width: crate::theme::s().border, radius: crate::theme::s().radius_small.into() };
     s.value = t().panel_text_1;
     s
 }
@@ -409,7 +409,7 @@ fn panel_button(accent: bool) -> impl Fn(&Theme, button::Status) -> button::Styl
             } else {
                 t().panel_text_2
             },
-            border: Border { color: if accent && !disabled { t().accent } else { t().panel_border }, width: 1.0, radius: 2.0.into() },
+            border: Border { color: if accent && !disabled { t().accent } else { t().panel_border }, width: crate::theme::s().border, radius: crate::theme::s().radius_small.into() },
             ..button::Style::default()
         }
     }

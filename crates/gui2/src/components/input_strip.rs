@@ -407,7 +407,7 @@ pub fn view<'a>(
             border: Border {
                 color: if drop_target { crate::theme::t().accent } else { t().border },
                 width: if drop_target { 2.0 } else { 1.0 },
-                radius: 4.0.into(),
+                radius: crate::theme::s().radius_large.into(),
             },
             text_color: Some(t().text_1),
             ..container::Style::default()
@@ -448,8 +448,8 @@ fn panel_button(
                     } else {
                         t().border
                     },
-                    width: 1.0,
-                    radius: 2.0.into(),
+                    width: crate::theme::s().border,
+                    radius: crate::theme::s().radius_small.into(),
                 },
                 ..iced::widget::button::Style::default()
             }
@@ -498,8 +498,8 @@ fn sync_button_style(on: bool, enabled: bool, status: button::Status) -> button:
         text_color,
         border: Border {
             color: if on && enabled { crate::theme::t().accent } else { t().border },
-            width: 1.0,
-            radius: 3.0.into(),
+            width: crate::theme::s().border,
+            radius: crate::theme::s().radius_mid.into(),
         },
         ..button::Style::default()
     }
@@ -597,7 +597,7 @@ fn stream_row<'a>(strip: &'a Strip, d: &'a crate::state::mixer::StreamChip) -> E
 fn stream_chip_style(_theme: &Theme) -> container::Style {
     container::Style {
         background: Some(Background::Color(t().surface)),
-        border: Border { color: t().border, width: 1.0, radius: 2.0.into() },
+        border: Border { color: t().border, width: crate::theme::s().border, radius: crate::theme::s().radius_small.into() },
         ..container::Style::default()
     }
 }
@@ -645,7 +645,7 @@ fn app_volume_style(_theme: &Theme, status: iced::widget::slider::Status) -> ice
 pub fn app_chip_style(_theme: &Theme) -> container::Style {
     container::Style {
         background: Some(Background::Color(t().surface_hover)),
-        border: Border { color: t().border, width: 1.0, radius: 3.0.into() },
+        border: Border { color: t().border, width: crate::theme::s().border, radius: crate::theme::s().radius_mid.into() },
         ..container::Style::default()
     }
 }
@@ -656,7 +656,7 @@ fn hint<'a>(content: Element<'a, InputStripMessage>, tip: &'static str) -> Eleme
         content,
         container(text(tip).size(10).color(t().text_1)).padding(6).style(|_t: &Theme| container::Style {
             background: Some(iced::Background::Color(t().surface)),
-            border: iced::Border { color: t().border, width: 1.0, radius: 3.0.into() },
+            border: iced::Border { color: t().border, width: crate::theme::s().border, radius: crate::theme::s().radius_mid.into() },
             ..container::Style::default()
         }),
         iced::widget::tooltip::Position::Top,

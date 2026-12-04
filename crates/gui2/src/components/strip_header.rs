@@ -231,7 +231,7 @@ fn format_select<'a>(format: &Format) -> Element<'a, StripHeaderMessage> {
             .padding(6)
             .style(|_t: &Theme| container::Style {
                 background: Some(Background::Color(t().surface)),
-                border: Border { color: t().border, width: 1.0, radius: 3.0.into() },
+                border: Border { color: t().border, width: crate::theme::s().border, radius: crate::theme::s().radius_mid.into() },
                 ..container::Style::default()
             }),
         tooltip::Position::Top,
@@ -249,8 +249,8 @@ fn remove_button_style(armed: bool, status: button::Status) -> button::Style {
         },
         border: Border {
             color: if armed { t().alert } else { Color::TRANSPARENT },
-            width: 1.0,
-            radius: 3.0.into(),
+            width: crate::theme::s().border,
+            radius: crate::theme::s().radius_mid.into(),
         },
         ..button::Style::default()
     }
@@ -262,8 +262,8 @@ fn rename_input_style(_theme: &Theme, status: text_input::Status) -> text_input:
         background: Background::Color(t().surface_hover),
         border: Border {
             color: if focused { crate::theme::t().accent } else { t().surface },
-            width: 1.0,
-            radius: 3.0.into(),
+            width: crate::theme::s().border,
+            radius: crate::theme::s().radius_mid.into(),
         },
         icon: t().text_dim,
         placeholder: t().text_dim,

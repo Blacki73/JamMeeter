@@ -18,6 +18,7 @@ use std::path::{Path, PathBuf};
 use iced::Color;
 
 use super::presets::{self, BUILTIN};
+use super::shapes::{Shapes, SHAPES_DEFAULT};
 use super::tokens::Tokens;
 
 /// Kennungen eigener Themes beginnen hiermit (`user:<Dateiname ohne .toml>`).
@@ -31,6 +32,8 @@ pub struct UserTheme {
     pub file: PathBuf,
     /// `None`: nicht lesbar (TOML-Syntaxfehler).
     pub tokens: Option<&'static Tokens>,
+    /// Formen (von `base`).
+    pub shapes: &'static Shapes,
     /// „Zeile n: …“
     pub errors: Vec<String>,
 }
@@ -40,6 +43,7 @@ pub struct UserTheme {
 pub struct Parsed {
     pub name: Option<String>,
     pub tokens: Option<Tokens>,
+    pub shapes: &'static Shapes,
     pub errors: Vec<String>,
 }
 
@@ -66,7 +70,7 @@ pub fn scan(dir: &Path) -> Vec<UserTheme> {
             let stem = file.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
             let parsed = match std::fs::read_to_string(&file) {
                 Ok(text) => parse(&text),
-                Err(e) => Parsed { name: None, tokens: None, errors: vec![e.to_string()] },
+                Err(e) => Parsed { name: None, tokens: None, shapes: &SHAPES_DEFAULT, errors: vec![e.to_string()] },
             };
             UserTheme {
                 id: format!("{ID_PREFIX}{stem}"),
@@ -75,6 +79,7 @@ pub fn scan(dir: &Path) -> Vec<UserTheme> {
                 // Bleibt bis zum Programmende: ein paar KiB pro Neuladen, dafür
                 // braucht `t()` keine Lebensdauer-Verwaltung.
                 tokens: parsed.tokens.map(|t| &*Box::leak(Box::new(t))),
+                shapes: parsed.shapes,
                 errors: parsed.errors,
             }
         })
@@ -87,7 +92,7 @@ pub fn parse(text: &str) -> Parsed {
         Ok(t) => t,
         Err(e) => {
             let at = e.span().map(|s| format!("Zeile {}: ", line_of(text, s.start))).unwrap_or_default();
-            return Parsed { name: None, tokens: None, errors: vec![format!("{at}{}", e.message())] };
+            return Parsed { name: None, tokens: None, shapes: &SHAPES_DEFAULT, errors: vec![format!("{at}{}", e.message())] };
         }
     };
     let mut errors = Vec::new();
@@ -104,10 +109,14 @@ pub fn parse(text: &str) -> Parsed {
     };
 
     let mut tokens = presets::BUILTIN[0].tokens.to_owned();
+    let mut shapes = presets::BUILTIN[0].shapes;
     match table.get("base") {
         None => {}
         Some(toml::Value::String(id)) => match presets::by_id(id) {
-            Some(b) => tokens = *b.tokens,
+            Some(b) => {
+                tokens = *b.tokens;
+                shapes = b.shapes;
+            }
             None => {
                 let known: Vec<_> = BUILTIN.iter().map(|b| b.id).collect();
                 errors.push(format!(
@@ -142,7 +151,7 @@ pub fn parse(text: &str) -> Parsed {
         Some(_) => errors.push(format!("{}colors muss eine Tabelle sein ([colors])", at(key_line(None, "colors")))),
     }
 
-    Parsed { name, tokens: Some(tokens), errors }
+    Parsed { name, tokens: Some(tokens), shapes, errors }
 }
 
 /// `#RRGGBB` / `#RRGGBBAA` (Groß-/Kleinschreibung egal).

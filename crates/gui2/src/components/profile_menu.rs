@@ -254,7 +254,7 @@ pub fn view<'a>(menu: &'a ProfileMenu, profiles: &'a [String], active: &'a str) 
         .padding(10)
         .style(|_t: &Theme| container::Style {
             background: Some(Background::Color(t().panel_bg)),
-            border: Border { color: t().panel_border, width: 1.0, radius: 4.0.into() },
+            border: Border { color: t().panel_border, width: crate::theme::s().border, radius: crate::theme::s().radius_large.into() },
             text_color: Some(t().panel_text_1),
             ..container::Style::default()
         })
@@ -272,7 +272,7 @@ fn row_button(_t: &Theme, status: button::Status, active: bool) -> button::Style
             t().panel_surface
         })),
         text_color: t().panel_text_1,
-        border: Border { radius: 2.0.into(), ..Border::default() },
+        border: Border { radius: crate::theme::s().radius_small.into(), ..Border::default() },
         ..button::Style::default()
     }
 }
@@ -286,7 +286,7 @@ fn small_button(_t: &Theme, status: button::Status) -> button::Style {
     button::Style {
         background: Some(Background::Color(bg)),
         text_color: fg,
-        border: Border { color: t().panel_border, width: 1.0, radius: 2.0.into() },
+        border: Border { color: t().panel_border, width: crate::theme::s().border, radius: crate::theme::s().radius_small.into() },
         ..button::Style::default()
     }
 }

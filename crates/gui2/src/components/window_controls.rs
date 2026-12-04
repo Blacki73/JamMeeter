@@ -43,7 +43,7 @@ fn control_button(
                     crate::theme::t().text_2
                 },
                 border: Border {
-                    radius: 2.0.into(),
+                    radius: crate::theme::s().radius_small.into(),
                     ..Border::default()
                 },
                 ..button::Style::default()

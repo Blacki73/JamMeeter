@@ -132,8 +132,8 @@ pub fn view<'a>(
             .style(|_theme: &Theme| container::Style {
                 border: Border {
                     color: t().alert,
-                    width: 1.0,
-                    radius: 3.0.into(),
+                    width: crate::theme::s().border,
+                    radius: crate::theme::s().radius_mid.into(),
                 },
                 ..container::Style::default()
             }),
@@ -290,8 +290,8 @@ pub fn view<'a>(
             background: Some(Background::Color(t().strip_bg)),
             border: Border {
                 color: t().border,
-                width: 1.0,
-                radius: 4.0.into(),
+                width: crate::theme::s().border,
+                radius: crate::theme::s().radius_large.into(),
             },
             text_color: Some(t().text_1),
             ..container::Style::default()
@@ -363,8 +363,8 @@ fn upmix_button_style(active: bool, status: iced::widget::button::Status) -> ice
         },
         border: Border {
             color: if active { crate::theme::t().accent } else { t().border },
-            width: 1.0,
-            radius: 2.0.into(),
+            width: crate::theme::s().border,
+            radius: crate::theme::s().radius_small.into(),
         },
         ..iced::widget::button::Style::default()
     }
@@ -385,8 +385,8 @@ fn warning_button_style(
         text_color: t().alert,
         border: Border {
             color: t().alert,
-            width: 1.0,
-            radius: 3.0.into(),
+            width: crate::theme::s().border,
+            radius: crate::theme::s().radius_mid.into(),
         },
         ..iced::widget::button::Style::default()
     }
@@ -415,8 +415,8 @@ fn latency_row<'a>(bus: &'a BusState, edit: Option<&'a str>) -> Element<'a, BusS
                 background: Background::Color(t().surface),
                 border: Border {
                     color: if focused { crate::theme::t().accent } else { t().border },
-                    width: 1.0,
-                    radius: 3.0.into(),
+                    width: crate::theme::s().border,
+                    radius: crate::theme::s().radius_mid.into(),
                 },
                 icon: t().text_2,
                 placeholder: t().text_2,
@@ -449,7 +449,7 @@ fn hint<'a>(content: Element<'a, BusStripMessage>, tip: &'static str) -> Element
         content,
         container(text(tip).size(10).color(t().text_1)).padding(6).style(|_t: &Theme| container::Style {
             background: Some(Background::Color(t().surface)),
-            border: Border { color: t().border, width: 1.0, radius: 3.0.into() },
+            border: Border { color: t().border, width: crate::theme::s().border, radius: crate::theme::s().radius_mid.into() },
             ..container::Style::default()
         }),
         iced::widget::tooltip::Position::Top,
@@ -463,7 +463,7 @@ fn hint_owned<'a>(content: Element<'a, BusStripMessage>, tip: String) -> Element
         content,
         container(text(tip).size(10).color(t().text_1)).padding(6).style(|_t: &Theme| container::Style {
             background: Some(Background::Color(t().surface)),
-            border: Border { color: t().border, width: 1.0, radius: 3.0.into() },
+            border: Border { color: t().border, width: crate::theme::s().border, radius: crate::theme::s().radius_mid.into() },
             ..container::Style::default()
         }),
         iced::widget::tooltip::Position::Top,

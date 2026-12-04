@@ -48,8 +48,8 @@ fn build(
                     text_color: crate::theme::t().text_on_color,
                     border: iced::Border {
                         color: crate::theme::t().mute,
-                        width: 1.0,
-                        radius: 2.0.into(),
+                        width: crate::theme::s().border,
+                        radius: crate::theme::s().radius_small.into(),
                     },
                     ..iced::widget::button::Style::default()
                 }
@@ -61,8 +61,8 @@ fn build(
                     text_color: crate::theme::t().button_text,
                     border: iced::Border {
                         color: crate::theme::t().button_border,
-                        width: 1.0,
-                        radius: 2.0.into(),
+                        width: crate::theme::s().border,
+                        radius: crate::theme::s().radius_small.into(),
                     },
                     ..iced::widget::button::Style::default()
                 }
@@ -86,8 +86,8 @@ fn build(
                         text_color: crate::theme::t().text_on_color,
                         border: iced::Border {
                             color: crate::theme::t().solo,
-                            width: 1.0,
-                            radius: 2.0.into(),
+                            width: crate::theme::s().border,
+                            radius: crate::theme::s().radius_small.into(),
                         },
                         ..iced::widget::button::Style::default()
                     }
@@ -99,8 +99,8 @@ fn build(
                         text_color: crate::theme::t().button_text,
                         border: iced::Border {
                             color: crate::theme::t().button_border,
-                            width: 1.0,
-                            radius: 2.0.into(),
+                            width: crate::theme::s().border,
+                            radius: crate::theme::s().radius_small.into(),
                         },
                         ..iced::widget::button::Style::default()
                     }

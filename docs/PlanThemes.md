@@ -407,6 +407,25 @@ blauviolett.
    - `Manual/Themes.md`: Formfelder.
    - CLAUDE.md: Regel „Radien/Ränder nur über `s()`“, analog zu den Farben.
 
+#### Ergebnisse 5a (2026-12-04)
+
+- **`theme/shapes.rs`:** `Shapes` mit `radius_small` (2), `radius_mid` (3), `radius_large` (4),
+  `radius_dialog` (6) und `border` (1); dazu `SHAPES_DEFAULT`.
+  - Die Stilfelder (`button`, `frame` …) kommen erst mit ihren Schritten, ohne vorab totes
+    Feld.
+- **Weitere Anpassungen:**
+  - `theme::s()` liest den aktiven Formsatz, `set(tokens, shapes)` setzt beide.
+  - `Builtin.shapes`; eigene Themes erben die Formen ihrer Basis (`UserTheme.shapes`).
+- **Umgestellt:** 85 Stellen in 19 Komponenten, darunter die Canvas-Pfade von Reglerbeschriftung
+  und Upmix-Lautsprecher.
+- **Bewusst noch fest:**
+  - Slider-Schienen (1,5) und -Griffe, die Fader-Bahn (halbe Breite) und der doppelte Rand des
+    Drop-Ziels: Sie bekommen in 5c/5d eigene Varianten.
+  - Die Logo-Marke (1) und die Kacheln im Reiter Themes: Die zeigen ab 5e die Formen ihres
+    eigenen Themes.
+- **Bildvergleich gegen `baed14b`:** alle 11 Ansichten pixelgenau gleich (AE 0, ohne Toleranz).
+- **Test:** `classic_themes_keep_the_default_shapes`.
+
 #### Risiken
 
 - **Ellbogen in 120 px:** Der Platz ist knapp. Liegt der Kanalname im Balken, wird er kürzer

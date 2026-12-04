@@ -115,7 +115,7 @@ pub fn view<'a, M: Clone + 'a>(
 fn panel_style(_t: &Theme) -> container::Style {
     container::Style {
         background: Some(iced::Background::Color(t().panel_bg)),
-        border: Border { color: t().panel_border, width: 1.0, radius: 6.0.into() },
+        border: Border { color: t().panel_border, width: crate::theme::s().border, radius: crate::theme::s().radius_dialog.into() },
         text_color: Some(t().panel_text_1),
         ..container::Style::default()
     }
@@ -124,7 +124,7 @@ fn panel_style(_t: &Theme) -> container::Style {
 fn sidebar_style(_t: &Theme) -> container::Style {
     container::Style {
         background: Some(iced::Background::Color(t().panel_side)),
-        border: Border { radius: iced::border::Radius::default().bottom_left(6.0), ..Border::default() },
+        border: Border { radius: iced::border::Radius::default().bottom_left(crate::theme::s().radius_dialog), ..Border::default() },
         ..container::Style::default()
     }
 }
@@ -148,8 +148,8 @@ fn tab_button(active: bool) -> impl Fn(&Theme, button::Status) -> button::Style 
             text_color: if active { t().accent } else { t().panel_text_2 },
             border: Border {
                 color: if active { t().accent } else { iced::Color::TRANSPARENT },
-                width: 1.0,
-                radius: 3.0.into(),
+                width: crate::theme::s().border,
+                radius: crate::theme::s().radius_mid.into(),
             },
             ..button::Style::default()
         }
@@ -161,7 +161,7 @@ fn close_button(_t: &Theme, status: button::Status) -> button::Style {
     button::Style {
         background: Some(iced::Background::Color(if hovered { t().panel_hover } else { t().panel_surface })),
         text_color: t().panel_text_2,
-        border: Border { color: t().panel_border, width: 1.0, radius: 2.0.into() },
+        border: Border { color: t().panel_border, width: crate::theme::s().border, radius: crate::theme::s().radius_small.into() },
         ..button::Style::default()
     }
 }

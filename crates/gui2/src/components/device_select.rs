@@ -61,7 +61,7 @@ pub fn view<'a, Message: Clone + 'a>(
                 .style(|_t: &Theme, _s| iced::widget::button::Style {
                     background: Some(Background::Color(t().field_off_bg)),
                     text_color: t().field_off_text,
-                    border: Border { radius: 2.0.into(), ..Border::default() },
+                    border: Border { radius: crate::theme::s().radius_small.into(), ..Border::default() },
                     ..iced::widget::button::Style::default()
                 }),
         )
@@ -121,7 +121,7 @@ pub fn view<'a, Message: Clone + 'a>(
             .padding(6)
             .style(|_t: &Theme| container::Style {
                 background: Some(Background::Color(t().surface)),
-                border: Border { color: t().border, width: 1.0, radius: 3.0.into() },
+                border: Border { color: t().border, width: crate::theme::s().border, radius: crate::theme::s().radius_mid.into() },
                 ..container::Style::default()
             }),
         tooltip::Position::Top,

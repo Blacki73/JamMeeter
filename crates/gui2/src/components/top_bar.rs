@@ -152,7 +152,7 @@ pub fn view<'a>(
         .padding(6)
         .style(|_t: &Theme| container::Style {
             background: Some(Background::Color(t().surface)),
-            border: Border { color: t().border, width: 1.0, radius: 3.0.into() },
+            border: Border { color: t().border, width: crate::theme::s().border, radius: crate::theme::s().radius_mid.into() },
             ..container::Style::default()
         }),
         iced::widget::tooltip::Position::Bottom,
@@ -185,7 +185,7 @@ pub fn view<'a>(
         .padding(6)
         .style(|_t: &Theme| container::Style {
             background: Some(Background::Color(t().surface)),
-            border: Border { color: t().border, width: 1.0, radius: 3.0.into() },
+            border: Border { color: t().border, width: crate::theme::s().border, radius: crate::theme::s().radius_mid.into() },
             ..container::Style::default()
         }),
         iced::widget::tooltip::Position::Bottom,
@@ -282,8 +282,8 @@ fn toggle_button(
                 } else {
                     t().border
                 },
-                width: 1.0,
-                radius: 2.0.into(),
+                width: crate::theme::s().border,
+                radius: crate::theme::s().radius_small.into(),
             },
             ..button::Style::default()
         }
@@ -308,8 +308,8 @@ fn chip_style(
         text_color: t().text_1,
         border: Border {
             color: t().border,
-            width: 1.0,
-            radius: 2.0.into(),
+            width: crate::theme::s().border,
+            radius: crate::theme::s().radius_small.into(),
         },
         ..button::Style::default()
     }
@@ -328,7 +328,7 @@ fn icon_button_style(
         },
         text_color: t().text_2,
         border: Border {
-            radius: 2.0.into(),
+            radius: crate::theme::s().radius_small.into(),
             ..Border::default()
         },
         ..button::Style::default()

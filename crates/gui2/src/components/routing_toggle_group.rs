@@ -75,8 +75,8 @@ fn route_button<'a>(
                 },
                 border: Border {
                     color: if active { t().control } else { t().border },
-                    width: 1.0,
-                    radius: 2.0.into(),
+                    width: crate::theme::s().border,
+                    radius: crate::theme::s().radius_small.into(),
                 },
                 ..iced::widget::button::Style::default()
             }

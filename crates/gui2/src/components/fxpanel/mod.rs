@@ -516,7 +516,7 @@ fn placeholder<'a>(msg: &'static str) -> Element<'a, FxPanelMsg> {
 fn panel_style(_t: &Theme) -> container::Style {
     container::Style {
         background: Some(Background::Color(t().panel_bg)),
-        border: Border { color: t().panel_border, width: 1.0, radius: 6.0.into() },
+        border: Border { color: t().panel_border, width: crate::theme::s().border, radius: crate::theme::s().radius_dialog.into() },
         text_color: Some(t().panel_text_1),
         ..container::Style::default()
     }
@@ -545,7 +545,7 @@ fn enbtn(active: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
             } else {
                 t().panel_text_2
             },
-            border: Border { color: if active { t().accent } else { t().panel_border }, width: 1.0, radius: 2.0.into() },
+            border: Border { color: if active { t().accent } else { t().panel_border }, width: crate::theme::s().border, radius: crate::theme::s().radius_small.into() },
             ..button::Style::default()
         }
     }
@@ -563,7 +563,7 @@ fn row_button(selected: bool) -> impl Fn(&Theme, button::Status) -> button::Styl
                 t().panel_surface
             })),
             text_color: t().panel_text_1,
-            border: Border { color: if selected { t().accent } else { t().panel_surface }, width: 1.0, radius: 2.0.into() },
+            border: Border { color: if selected { t().accent } else { t().panel_surface }, width: crate::theme::s().border, radius: crate::theme::s().radius_small.into() },
             ..button::Style::default()
         }
     }

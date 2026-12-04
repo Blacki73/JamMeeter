@@ -299,7 +299,7 @@ fn divider_style(_t: &Theme) -> container::Style {
 fn panel_style(_t: &Theme) -> container::Style {
     container::Style {
         background: Some(iced::Background::Color(t().panel_bg)),
-        border: Border { color: t().panel_border, width: 1.0, radius: 6.0.into() },
+        border: Border { color: t().panel_border, width: crate::theme::s().border, radius: crate::theme::s().radius_dialog.into() },
         text_color: Some(t().panel_text_1),
         ..container::Style::default()
     }
@@ -313,8 +313,8 @@ fn enbtn_button(active: bool) -> impl Fn(&Theme, button::Status) -> button::Styl
             text_color: if active { t().accent } else { t().panel_text_3 },
             border: Border {
                 color: if active { t().accent } else { t().panel_border },
-                width: 1.0,
-                radius: 2.0.into(),
+                width: crate::theme::s().border,
+                radius: crate::theme::s().radius_small.into(),
             },
             ..button::Style::default()
         }

@@ -249,8 +249,8 @@ fn panel_button(accent: bool) -> impl Fn(&Theme, button::Status) -> button::Styl
             },
             border: Border {
                 color: if accent && !disabled { t().accent } else { t().panel_border },
-                width: 1.0,
-                radius: 2.0.into(),
+                width: crate::theme::s().border,
+                radius: crate::theme::s().radius_small.into(),
             },
             ..button::Style::default()
         }

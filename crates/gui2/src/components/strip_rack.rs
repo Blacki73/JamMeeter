@@ -372,7 +372,7 @@ fn bus_group_header(enabled: bool) -> Element<'static, RackMessage> {
                 .padding(6)
                 .style(|_t: &Theme| container::Style {
                     background: Some(Background::Color(t().surface)),
-                    border: iced::Border { color: t().border_soft, width: 1.0, radius: 3.0.into() },
+                    border: iced::Border { color: t().border_soft, width: crate::theme::s().border, radius: crate::theme::s().radius_mid.into() },
                     ..container::Style::default()
                 }),
             iced::widget::tooltip::Position::Bottom,
@@ -406,7 +406,7 @@ fn plus_button_style(_theme: &Theme, status: button::Status) -> button::Style {
     };
     button::Style {
         background: bg,
-        border: iced::Border { color: iced::Color::TRANSPARENT, width: 0.0, radius: 3.0.into() },
+        border: iced::Border { color: iced::Color::TRANSPARENT, width: 0.0, radius: crate::theme::s().radius_mid.into() },
         ..button::Style::default()
     }
 }

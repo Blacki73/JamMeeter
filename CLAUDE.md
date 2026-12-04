@@ -390,7 +390,10 @@ too; toggling resizes the window by that amount). The start height is fixed
   `#RRGGBB[AA]`, partial files fill from `base`; errors per line, only a TOML syntax error makes
   a file unusable), id `user:<file stem>`, read at start, on opening the tab and by RELOAD;
   EXPORT writes the current theme complete (`Tokens::DOCS` as comments). Manual: `Manual/Themes.md`.
-  `App::theme()` builds iced's palette from the tokens (`base_*`).
+  `App::theme()` builds iced's palette from the tokens (`base_*`). Shapes likewise: radii and
+  border widths come only from `crate::theme::s()` (`theme/shapes.rs`, `radius_small` 2 /
+  `radius_mid` 3 / `radius_large` 4 / `radius_dialog` 6, `border` 1; `SHAPES_DEFAULT` = the
+  classic look, every classic theme uses it). Shapes never change geometry (sizes, paddings).
 - The window self-sizes its width to the strip/bus population
   (`strip_rack::window_size`, `App::resize_window`) unless ↔ is off; it is resizable with
   a minimum size (BUG-008).

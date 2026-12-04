@@ -320,7 +320,7 @@ impl<Message> KnobCanvas<Message> {
             let bg = Path::rounded_rectangle(
                 Point::new((size.width - width) / 2.0, KNOB_SIZE + LABEL_GAP),
                 Size::new(width, LABEL_HEIGHT),
-                2.0.into(),
+                crate::theme::s().radius_small.into(),
             );
             frame.fill(&bg, t().knob_hover);
         }

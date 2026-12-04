@@ -6,6 +6,7 @@
 //! wird er nur auf dem GUI-Thread (`set`), gelesen über `t()`.
 
 pub mod presets;
+pub mod shapes;
 pub mod user;
 pub mod tokens;
 
@@ -13,9 +14,11 @@ use std::sync::RwLock;
 
 use iced::Theme;
 
+pub use shapes::{Shapes, SHAPES_DEFAULT};
 pub use tokens::{alpha, Tokens, DARK_AMBER};
 
 static CURRENT: RwLock<&'static Tokens> = RwLock::new(&DARK_AMBER);
+static CURRENT_SHAPES: RwLock<&'static Shapes> = RwLock::new(&SHAPES_DEFAULT);
 /// Kennung des aktiven Themes (leer = Standard).
 static CURRENT_ID: RwLock<String> = RwLock::new(String::new());
 /// Zuletzt gelesene eigene Themes (`user::scan`).
@@ -29,9 +32,15 @@ pub fn t() -> &'static Tokens {
     *CURRENT.read().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Setzt den aktiven Farbsatz (GUI-Thread).
-pub fn set(tokens: &'static Tokens) {
+/// Der aktive Formsatz.
+pub fn s() -> &'static Shapes {
+    *CURRENT_SHAPES.read().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Setzt Farb- und Formsatz (GUI-Thread).
+pub fn set(tokens: &'static Tokens, shapes: &'static Shapes) {
     *CURRENT.write().unwrap_or_else(|e| e.into_inner()) = tokens;
+    *CURRENT_SHAPES.write().unwrap_or_else(|e| e.into_inner()) = shapes;
 }
 
 /// Setzt das Theme mit Kennung `id` (eingebaut oder `user:…`); unbekannt
@@ -39,18 +48,23 @@ pub fn set(tokens: &'static Tokens) {
 /// zurück.
 pub fn select(id: &str) -> String {
     if let Some(b) = presets::by_id(id) {
-        set(b.tokens);
+        set(b.tokens, b.shapes);
         set_id(b.id);
         return b.id.to_string();
     }
-    let found = USER.read().unwrap_or_else(|e| e.into_inner()).iter().find(|u| u.id == id).and_then(|u| u.tokens);
-    if let Some(tokens) = found {
-        set(tokens);
+    let found = USER
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .find(|u| u.id == id)
+        .and_then(|u| u.tokens.map(|t| (t, u.shapes)));
+    if let Some((tokens, shapes)) = found {
+        set(tokens, shapes);
         set_id(id);
         return id.to_string();
     }
     tracing::warn!("Theme {id:?} unbekannt oder nicht lesbar, nehme Dark Amber");
-    set(&DARK_AMBER);
+    set(&DARK_AMBER, &SHAPES_DEFAULT);
     set_id(DEFAULT_ID);
     DEFAULT_ID.to_string()
 }

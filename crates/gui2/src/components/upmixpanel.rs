@@ -303,7 +303,7 @@ impl<M> canvas::Program<M> for Room {
             let lit = ((db.max(-60.0) + 60.0) / 60.0).clamp(0.0, 1.0);
             let size = Size::new(30.0, 20.0);
             let top_left = Point::new(center.x - size.width / 2.0, center.y - size.height / 2.0);
-            let body = Path::rounded_rectangle(top_left, size, 3.0.into());
+            let body = Path::rounded_rectangle(top_left, size, crate::theme::s().radius_mid.into());
             f.fill(&body, t().panel_hover);
             if lit > 0.0 {
                 f.fill(&body, Color { a: 0.15 + 0.65 * lit, ..level_color(peak) });
@@ -336,7 +336,7 @@ impl<M> canvas::Program<M> for Room {
 fn room_style(_t: &Theme) -> container::Style {
     container::Style {
         background: Some(iced::Background::Color(t().panel_surface)),
-        border: Border { color: t().panel_border, width: 1.0, radius: 3.0.into() },
+        border: Border { color: t().panel_border, width: crate::theme::s().border, radius: crate::theme::s().radius_mid.into() },
         ..container::Style::default()
     }
 }
@@ -351,7 +351,7 @@ fn divider_style(_t: &Theme) -> container::Style {
 fn panel_style(_t: &Theme) -> container::Style {
     container::Style {
         background: Some(iced::Background::Color(t().panel_bg)),
-        border: Border { color: t().panel_border, width: 1.0, radius: 6.0.into() },
+        border: Border { color: t().panel_border, width: crate::theme::s().border, radius: crate::theme::s().radius_dialog.into() },
         text_color: Some(t().panel_text_1),
         ..container::Style::default()
     }
@@ -365,8 +365,8 @@ fn enbtn_button(active: bool) -> impl Fn(&Theme, button::Status) -> button::Styl
             text_color: if active { t().accent } else { t().panel_text_3 },
             border: Border {
                 color: if active { t().accent } else { t().panel_border },
-                width: 1.0,
-                radius: 2.0.into(),
+                width: crate::theme::s().border,
+                radius: crate::theme::s().radius_small.into(),
             },
             ..button::Style::default()
         }

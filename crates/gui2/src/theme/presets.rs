@@ -8,6 +8,7 @@
 
 use iced::Color;
 
+use super::shapes::{Shapes, SHAPES_DEFAULT};
 use super::tokens::{hex, hexa, Tokens, DARK_AMBER};
 
 /// Ein eingebautes Theme.
@@ -17,14 +18,15 @@ pub struct Builtin {
     /// Anzeigename.
     pub name: &'static str,
     pub tokens: &'static Tokens,
+    pub shapes: &'static Shapes,
 }
 
 pub const BUILTIN: &[Builtin] = &[
-    Builtin { id: "dark-amber", name: "Dark Amber", tokens: &DARK_AMBER },
-    Builtin { id: "dark-blue", name: "Dark Blue", tokens: &DARK_BLUE },
-    Builtin { id: "graphite-green", name: "Graphite Green", tokens: &GRAPHITE_GREEN },
-    Builtin { id: "light", name: "Light", tokens: &LIGHT },
-    Builtin { id: "high-contrast", name: "High Contrast", tokens: &HIGH_CONTRAST },
+    Builtin { id: "dark-amber", name: "Dark Amber", tokens: &DARK_AMBER, shapes: &SHAPES_DEFAULT },
+    Builtin { id: "dark-blue", name: "Dark Blue", tokens: &DARK_BLUE, shapes: &SHAPES_DEFAULT },
+    Builtin { id: "graphite-green", name: "Graphite Green", tokens: &GRAPHITE_GREEN, shapes: &SHAPES_DEFAULT },
+    Builtin { id: "light", name: "Light", tokens: &LIGHT, shapes: &SHAPES_DEFAULT },
+    Builtin { id: "high-contrast", name: "High Contrast", tokens: &HIGH_CONTRAST, shapes: &SHAPES_DEFAULT },
 ];
 
 /// Eingebautes Theme nach Kennung.
@@ -354,6 +356,14 @@ mod tests {
                 let overlay = matches!(*name, "accent_glow" | "scrim");
                 assert!(if overlay { a > 0.0 && a < 1.0 } else { a == 1.0 }, "{}: {name} a={a}", b.id);
             }
+        }
+    }
+
+    /// Phase 5: Die bisherigen Themes behalten das heutige Aussehen.
+    #[test]
+    fn classic_themes_keep_the_default_shapes() {
+        for id in ["dark-amber", "dark-blue", "graphite-green", "light", "high-contrast"] {
+            assert_eq!(*by_id(id).unwrap().shapes, SHAPES_DEFAULT, "{id}");
         }
     }
 
