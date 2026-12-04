@@ -6,6 +6,9 @@
 //!   route <strip> <bus> 0|1  e.g. `route 1 a1 0`: strip 1 off speakers
 //!   gain <strip> <dB>        strip fader
 //!   mute <strip> 0|1
+//!   layout <strip|bus> <fmt>  channel format: 1.0 2.0 2.1 4.0 4.1 5.1 5.1-side
+//!                            7.1 7.2, or auto (e.g. `layout a1 5.1`, `layout 1 auto`)
+//!   upmix <bus> <method>     off copy simple psd
 //!   meters 0|1               print peak levels once a second
 //!   q                        quit (the engine removes every lm.* node)
 //!
@@ -16,7 +19,7 @@ use std::io::BufRead;
 use std::time::{Duration, Instant};
 
 use lm_engine::engine::spawn;
-use lm_protocol::{AppState, BusId, EngineCommand, EngineEvent, Target};
+use lm_protocol::{AppState, BusId, ChannelLayout, EngineCommand, EngineEvent, Target, UpmixMethod, UpmixParams};
 
 fn bus_id(s: &str) -> Option<BusId> {
     BusId::parse(s)
@@ -27,16 +30,26 @@ fn print_state(s: &AppState) {
     for st in &s.strips {
         let on: Vec<String> = st.routes.iter().filter(|(_, on)| **on).map(|(b, _)| format!("{b:?}")).collect();
         println!(
-            "  strip {} {:<12} {:>6.1} dB{} -> {}",
+            "  strip {} {:<12} {}{} {:>6.1} dB{} -> {}",
             st.id,
             st.label,
+            st.layout.label(),
+            if st.layout_auto { " (auto)" } else { "" },
             st.gain_db,
             if st.mute { " MUTE" } else { "" },
             on.join(" ")
         );
     }
     for b in &s.buses {
-        println!("  bus {:?} {:<12} -> {}", b.id, b.label, b.target_hw_key.as_deref().unwrap_or(&b.node_base()));
+        println!(
+            "  bus {:?} {:<12} {}{} upmix {:?} -> {}",
+            b.id,
+            b.label,
+            b.layout.label(),
+            if b.layout_auto { " (auto)" } else { "" },
+            b.upmix.method,
+            b.target_hw_key.as_deref().unwrap_or(&b.node_base())
+        );
     }
 }
 
@@ -58,6 +71,27 @@ fn parse(line: &str) -> Result<Option<EngineCommand>, String> {
         }
         ["gain", _, _] => Some(EngineCommand::SetGain { target: Target::Strip { strip: strip(1)? }, db: num(2)? }),
         ["mute", _, _] => Some(EngineCommand::SetMute { target: Target::Strip { strip: strip(1)? }, mute: flag(2)? }),
+        ["layout", t, f] => {
+            let layout = match *f {
+                "auto" => None,
+                f => Some(
+                    ChannelLayout::ALL
+                        .into_iter()
+                        .find(|l| serde_json::to_value(l).ok().and_then(|v| v.as_str().map(|s| s == f)) == Some(true))
+                        .ok_or("format: 1.0 2.0 2.1 4.0 4.1 5.1 5.1-side 7.1 7.2 auto")?,
+                ),
+            };
+            match bus_id(t) {
+                Some(bus) => Some(EngineCommand::SetBusLayout { bus, layout }),
+                None => Some(EngineCommand::SetStripLayout { strip: strip(1)?, layout }),
+            }
+        }
+        ["upmix", b, m] => {
+            let bus = bus_id(b).ok_or("bus: a1 a2 b1 b2")?;
+            let method: UpmixMethod = serde_json::from_value(serde_json::Value::String(m.to_string()))
+                .map_err(|_| "method: off copy simple psd")?;
+            Some(EngineCommand::SetBusUpmix { bus, params: UpmixParams { method, ..UpmixParams::default() } })
+        }
         _ => return Err(format!("unknown command: {line}")),
     })
 }

@@ -32,7 +32,8 @@ chmod 700 "$DIR/run"
 
 # Drop-in over the distro's stock pipewire.conf: fixed clock (so metering maths
 # are predictable) plus one null sink named alsa_output.* — the engine only
-# treats alsa_/bluez_ nodes as real devices.
+# treats alsa_/bluez_ nodes as real devices — and a 5.1 null sink for the
+# surround tests.
 cat > "$DIR/config/pipewire/pipewire.conf.d/10-linuxmeeter-test.conf" <<'EOF'
 context.properties = {
     default.clock.rate        = 48000
@@ -58,6 +59,29 @@ context.objects = [
         adapter.auto-port-config = {
             mode     = dsp
             monitor  = false
+            control  = false
+            position = preserve
+        }
+      }
+    }
+    # A 5.1 device for the surround tests (docs/PlanMehrkanal.md). Not named
+    # alsa_*, so the engine never picks it on its own (first sink, new A
+    # buses); tests point a bus or a hardware strip at it by name. Its
+    # monitor ports let a hardware strip measure every channel it receives.
+    { factory = adapter
+      args = {
+        factory.name     = support.null-audio-sink
+        node.name        = "test_output.surround51"
+        node.description = "linuxmeeter test 5.1 sink"
+        media.class      = Audio/Sink
+        audio.position   = [ FL FR FC LFE RL RR ]
+        audio.format     = F32P
+        audio.rate       = 48000
+        audio.channels   = 6
+        object.linger    = true
+        adapter.auto-port-config = {
+            mode     = dsp
+            monitor  = true
             control  = false
             position = preserve
         }

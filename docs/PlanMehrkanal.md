@@ -1,6 +1,6 @@
 # Plan: Mehrkanal-Audio (Surround) und Upmix
 
-Stand: 2026-12-04. Phase 0, 1 und 2 erledigt (Ergebnisse unten); weiter mit Phase 3. Punkte mit **[ungeprüft]** sind Annahmen,
+Stand: 2026-12-04. Phase 0 bis 3 erledigt (Ergebnisse unten); weiter mit Phase 4 (Oberfläche). Punkte mit **[ungeprüft]** sind Annahmen,
 die in Phase 0 geklärt werden.
 
 ## Ziel
@@ -119,6 +119,63 @@ Folgerungen:
   - Mehrkanal-Effekte: verkoppelte Dynamik, gleiche EQ-Kurve auf jedem Kanal,
     Limiter-Decke auf 9 Kanälen, stille Zusatzkanäle ändern das Stereo-Paar nicht.
 
+## Ergebnisse Phase 3 (2026-12-04)
+
+- **Virtuelle Geräte im gewählten Format**:
+  - `virtual_device(.., layout)` setzt `audio.position` und eine feste `audio.channels`.
+  - Ein 5.1-Kanal erscheint im System als 6-Kanal-Sink mit 6 Monitor-Ports, ein B-Bus
+    entsprechend als Quelle.
+  - Formatwechsel (Entscheidung 4: sofort): Das Gerät wird unter demselben Namen neu angelegt.
+    Streams, die hineinspielten, werden vorgemerkt (`app_pending`) und zurückgelegt, sobald
+    das Gerät da ist.
+  - Geprüft mit WirePlumber in einer privaten Sitzung: `pw-play` hängt danach wieder an „LM
+    System“, das jetzt 6 Ports hat.
+  - Ein B-Mikrofon verliert beim Formatwechsel kurz seine aufnehmenden Programme; der
+    Session-Manager verschiebt sie.
+  - Beim Profilwechsel wird ein Gerät nur noch wiederverwendet, wenn Name **und** Format
+    gleich sind.
+- **Auto** (nur Hardware-Kanäle und A-Busse):
+  - `SetStripLayout`/`SetBusLayout` mit `layout: None` setzen `layout_auto`. Für virtuelle
+    Kanäle und B-Busse wird das abgelehnt (Warnung im Log).
+  - Erkennung über die `audio.channel` der Geräte-Ports (`ChannelLayout::from_channels`):
+    gleiche Positionen in beliebiger Reihenfolge; AUX-Geräte nach Kanalzahl (1, 2, 3, 4, 5, 6,
+    8 oder 9 Kanäle).
+  - Ein erkanntes Format gilt erst nach 15 stabilen Takten (0,5 s), weil Ports einzeln
+    ankommen.
+  - Wechselt das Ziel eines Auto-A-Busses auf ein Stereo-Gerät, wird der Bus von selbst 2.0;
+    5.1-Kanäle werden dann heruntergemischt.
+  - `DeviceInfo.layout` zeigt das erkannte Format (für die Formatwahl in Phase 4).
+- **Pro Audio (AUX)**:
+  - Benannte Positionen gegen `AUX<n>` werden auch bei unterschiedlicher Anzahl verbunden:
+    die k-te Position in Layout-Reihenfolge geht an `AUX<k>`. Ein Port, der noch nicht da
+    ist, verschiebt die anderen nicht.
+  - `channel_order` folgt jetzt der PipeWire-Reihenfolge (… RL RR SL SR LFE2) statt der
+    SPA-Aufzählung.
+  - Welcher AUX-Kanal einer echten Karte welcher Lautsprecher ist, ist **[ungeprüft]**.
+    Abhilfe ist ein festes Format; eine eigene Zuordnung käme in Phase 5.
+- **Plugin-Latenz der Nebenkanäle** (offen aus Phase 2): Die Kanäle außer FL/FR eines
+  Surround-Kanals werden um die Latenz der eigenen Plugins verzögert
+  (`StripControls.side_delay`), zusätzlich zur SYNC-Verzögerung und mit derselben
+  Überblendung.
+- **Testdaemon**: Zweiter Null-Sink `test_output.surround51` (5.1, mit Monitor). Er heißt
+  nicht `alsa_*`, damit die Engine ihn nie selbst wählt.
+- **Tests**:
+  - Unit:
+    - `from_channels` (auch AUX, UNK, Lücken);
+    - AUX-Zuordnung (`positions_meet_aux_by_number_whatever_the_counts`);
+    - Nebenkanal-Verzögerung (`side_channels_wait_for_the_plugin_latency`).
+  - Audio:
+    - `mixer_surround_bus_reaches_every_channel_of_a_51_device`: Ein A-Bus in 5.1 mit
+      Simple-Upmix erreicht das 5.1-Gerät über 6 Links; ein 5.1-Hardware-Kanal am Monitor
+      misst FL −6, FC −9, LFE still und RL/RR −9 dB. Mit Auto bleibt der Bus 5.1; nach dem
+      Wechsel auf den Stereo-Sink wird er 2.0. `DeviceInfo.layout` stimmt.
+    - `mixer_51_strip_into_stereo_bus_is_downmixed`: Die Kette Stereo → A2 5.1 (Kopie) →
+      5.1-Sink → 5.1-Kanal → A1 Stereo ergibt −2,50 dBFS (BS.775). Ein virtueller
+      5.1-System-Kanal hat 6 Geräteports und wird nicht hochgemischt (A1 −6,02). Auto wird für
+      virtuelle Kanäle abgelehnt.
+- **REPL** (`make graph`): neue Befehle `layout <kanal|bus> <format|auto>` und
+  `upmix <bus> <methode>`.
+
 ## Ergebnisse Phase 2 (2026-12-04)
 
 - **Protokoll und Profil**:
@@ -141,8 +198,8 @@ Folgerungen:
   - Stereo → Stereo bleibt sampelgleich, die bisherigen Matrix-Tests laufen unverändert.
   - Eigene Plugins bearbeiten nur FL/FR (Entscheidung 2). Bei einem Mono-Kanal bekommt das
     Plugin den Kanal doppelt.
-  - **Offen:** Die übrigen Kanäle sind noch nicht um die Plugin-Latenz verzögert. Das kommt
-    mit Phase 3/4.
+  - Die übrigen Kanäle waren hier noch nicht um die Plugin-Latenz verzögert; erledigt in
+    Phase 3.
 - **Node** (`mixer/node.rs`): Für jede Position des Formats gibt es einen Port, z. B.
   `strip.1.FC` oder `bus.a1.LFE`. Ein Formatwechsel baut die Node neu auf, die virtuellen
   Geräte bleiben.
@@ -167,12 +224,8 @@ Folgerungen:
     - Einfach: Center −9 dBFS;
     - System-Kanal 5.1: 6 Eingangsports, vorne −6,02 dB, der Rest still;
     - zurück auf 2.0 gibt 2 Ports.
-- **Noch nicht** (Phase 3):
-  - Virtuelle Geräte und B-Mikrofone sind weiter Stereo; ein 5.1-Kanal bekommt nur FL/FR
-    vom Gerät.
-  - Formatwechsel samt Zurücklegen der Streams.
-  - `channel_order` für Pro-Audio-Geräte.
-  - Format „Auto“.
+- Die Punkte für Phase 3 sind dort erledigt: virtuelle Geräte im Format, Zurücklegen der
+  Streams, AUX-Zuordnung, Auto und die Plugin-Latenz der Nebenkanäle.
 - **Noch nicht** (Phase 4): gui2 zeigt die zusätzlichen Kanäle nicht an und hat keine
   Formatwahl.
 

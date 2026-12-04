@@ -87,6 +87,9 @@ pub struct StripControls {
     pub fx_bypass: AtomicBool,
     /// Channel format (fixed per node: a change recreates the node).
     pub layout: ChannelLayout,
+    /// Extra delay (samples) of the channels beyond the front pair: the
+    /// latency of the user plugins, which run on FL/FR only.
+    pub side_delay: AtomicU32,
 }
 
 pub struct BusControls {
@@ -256,6 +259,7 @@ impl MixControls {
                     inserts: Mailbox::default(),
                     fx_bypass: AtomicBool::new(false),
                     layout,
+                    side_delay: AtomicU32::new(0),
                 })
                 .collect(),
             buses: buses
@@ -384,6 +388,8 @@ pub struct MixCore {
     ring_pos: usize,
     /// `[strip][bus]` delay in effect (samples).
     cur_delay: Vec<[u32; BUSES]>,
+    /// Per strip: side-channel delay in effect (see `StripControls::side_delay`).
+    cur_side: Vec<u32>,
 }
 
 /// Input of one strip for one cycle, one entry per channel of its layout
@@ -450,6 +456,7 @@ impl MixCore {
             ring: controls.strips.iter().map(|c| vec![vec![0.0; RING_LEN]; c.layout.channels()]).collect(),
             ring_pos: 0,
             cur_delay,
+            cur_side: vec![0; strips],
             controls,
         }
     }
@@ -591,11 +598,16 @@ impl MixCore {
                 ring[..n - first].copy_from_slice(&src[first..n]);
             }
 
+            // Channels beyond the front pair wait for the user plugins.
+            let old_side = self.cur_side[s];
+            let new_side = if nch > 2 { ctl.side_delay.load(Ordering::Relaxed) } else { 0 };
+            self.cur_side[s] = new_side;
+
             // Matrix: add the post-fader strip into every routed bus.
             for b in 0..buses {
-                let new_d = ctl.delay[b].load(Ordering::Relaxed).min(MAX_DELAY_SAMPLES as u32);
-                let old_d = self.cur_delay[s][b];
-                self.cur_delay[s][b] = new_d;
+                let bus_new = ctl.delay[b].load(Ordering::Relaxed).min(MAX_DELAY_SAMPLES as u32);
+                let bus_old = self.cur_delay[s][b];
+                self.cur_delay[s][b] = bus_new;
                 let start = self.route[s][b];
                 if start.steady() == Some(0.0) {
                     continue;
@@ -603,6 +615,12 @@ impl MixCore {
                 let mut end = start;
                 let mut added = false;
                 for i in 0..nch {
+                    let (old_d, new_d) = if i >= 2 {
+                        let cap = MAX_DELAY_SAMPLES as u32;
+                        ((bus_old + old_side).min(cap), (bus_new + new_side).min(cap))
+                    } else {
+                        (bus_old, bus_new)
+                    };
                     let src: &[f32] = if old_d == 0 && new_d == 0 {
                         &self.strip_buf[i][..n]
                     } else {
@@ -1216,6 +1234,26 @@ mod tests {
         let [fc, lfe, rl, ..] = [extra[0], extra[1], extra[2], extra[3]];
         assert!(fc[0] < -80.0 && lfe[0] < -80.0, "copy: no centre/LFE");
         assert!((rl[0] - (-9.03)).abs() < 0.1, "RL {rl:?}");
+    }
+
+    /// User plugins run on FL/FR only: the other channels of a surround
+    /// strip are delayed by their latency, on top of any SYNC delay.
+    #[test]
+    fn side_channels_wait_for_the_plugin_latency() {
+        let n = 512;
+        let mut core = surround_core(&[L::S5_1], &[L::S5_1], None);
+        core.controls().strips[0].side_delay.store(100, Ordering::Relaxed);
+        core.controls().strips[0].delay[0].store(20, Ordering::Relaxed);
+        let mut impulse = vec![0.0; n];
+        impulse[10] = 1.0;
+        let input = vec![impulse; 6];
+        // The first cycle crossfades from no delay to the new one; the second is steady.
+        let out = run_layouts(&mut core, std::slice::from_ref(&input), 2);
+        let at = |c: Channel| ch(&out[0], L::S5_1, c).iter().position(|x| *x > 0.5);
+        assert_eq!(at(Channel::FL), Some(30), "front: SYNC only");
+        assert_eq!(at(Channel::FR), Some(30));
+        assert_eq!(at(Channel::FC), Some(130), "side: SYNC + plugin latency");
+        assert_eq!(at(Channel::RR), Some(130));
     }
 
     #[test]

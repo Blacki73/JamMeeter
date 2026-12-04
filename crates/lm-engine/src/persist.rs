@@ -258,6 +258,7 @@ mod tests {
             fx_bypass: false,
             plugin_latency_ms: 0.0,
             layout: Default::default(),
+            layout_auto: false,
         }
     }
 
@@ -277,6 +278,7 @@ mod tests {
                 extra_delay_ms: 0.0,
                 device_latency_ms: None,
                 layout: Default::default(),
+                layout_auto: false,
                 upmix: Default::default(),
             }],
             app_strips: BTreeMap::new(),

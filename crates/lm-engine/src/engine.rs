@@ -99,6 +99,8 @@ struct Engine {
     app_strips: BTreeMap<String, StripId>,
     /// Streams still to be moved to their remembered strip, by global id.
     app_pending: HashMap<u32, AppMove>,
+    /// Auto layouts waiting to settle: target → (detected layout, ticks).
+    auto_layout_wait: HashMap<String, (ChannelLayout, u32)>,
     /// Single streams moved out of their group (`MoveStreams` without
     /// `remember`) and their successors after a reload.
     stream_rules: crate::stream_rules::StreamRules,
@@ -164,6 +166,10 @@ const FRESH_TITLE_TICKS: u8 = 15;
 const APP_MOVE_ATTEMPTS: u8 = 5;
 /// First look after the stream appears (~100 ms), then between attempts (~0.5 s).
 const APP_MOVE_FIRST_WAIT: u8 = 3;
+
+/// Ticks (30 Hz) a detected device layout must hold before an Auto strip or
+/// bus follows it (ports arrive one by one).
+const AUTO_LAYOUT_TICKS: u32 = 15;
 const APP_MOVE_RETRY_WAIT: u8 = 15;
 
 /// Single-node engine state (see `crate::mixer`). Field order is drop order:
@@ -186,6 +192,23 @@ fn device_channels(model: &GraphModel, node: &crate::registry::NodeInfo) -> u32 
         0 => 2,
         n => n as u32,
     }
+}
+
+/// Layout of a device from the `audio.channel` of its playback (sink) or
+/// capture (source) ports, or — for a sink used as a capture source — its
+/// monitor ports (`ChannelLayout::from_channels`).
+fn device_layout(model: &GraphModel, node: &crate::registry::NodeInfo) -> Option<ChannelLayout> {
+    let dir = if node.media_class == "Audio/Sink" { PortDirection::In } else { PortDirection::Out };
+    let names: Vec<&str> = model.node_ports(node.id, dir).iter().map(|p| p.channel.as_str()).collect();
+    ChannelLayout::from_channels(&names)
+}
+
+/// Layout of the ports of node `name` in one direction: Out for a capture
+/// source (a sink's monitor), In for an output device.
+fn ports_layout(model: &GraphModel, name: &str, dir: PortDirection) -> Option<ChannelLayout> {
+    let node = model.node_by_name(name)?;
+    let names: Vec<&str> = model.node_ports(node.id, dir).iter().map(|p| p.channel.as_str()).collect();
+    ChannelLayout::from_channels(&names)
 }
 
 fn bus_index(buses: &[BusState], id: BusId) -> Option<usize> {
@@ -439,6 +462,7 @@ impl Engine {
                 media_class: n.media_class.clone(),
                 serial: n.serial,
                 channels: device_channels(&self.model, n),
+                layout: device_layout(&self.model, n),
             })
             .collect();
         devices.sort_by(|a, b| a.node_name.cmp(&b.node_name));
@@ -540,6 +564,7 @@ impl Engine {
                 fx_bypass: false,
                 plugin_latency_ms: 0.0,
                 layout: Default::default(),
+                layout_auto: false,
             });
             next_id += 1;
         }
@@ -565,6 +590,7 @@ impl Engine {
                 fx_bypass: false,
                 plugin_latency_ms: 0.0,
                 layout: Default::default(),
+                layout_auto: false,
             });
             next_id += 1;
         }
@@ -796,7 +822,7 @@ impl Engine {
 
     /// Virtual microphone of a B bus ("LM <label>", `Audio/Source/Virtual`).
     fn create_bus_device(&self, b: &BusState, own_ports: bool) -> Option<Node> {
-        match virtual_device(&self.core, &b.node_base(), &format!("LM {}", b.label), DeviceClass::Source, own_ports) {
+        match virtual_device(&self.core, &b.node_base(), &format!("LM {}", b.label), DeviceClass::Source, own_ports, b.layout) {
             Ok(n) => Some(n),
             Err(e) => {
                 tracing::error!("virtual mic for bus {:?} failed: {e}", b.id);
@@ -806,7 +832,7 @@ impl Engine {
     }
 
     fn create_strip_device(&self, s: &StripState) -> Option<Node> {
-        match virtual_device(&self.core, &s.node_base(), &format!("LM {}", s.label), DeviceClass::Sink, self.own_device_ports()) {
+        match virtual_device(&self.core, &s.node_base(), &format!("LM {}", s.label), DeviceClass::Sink, self.own_device_ports(), s.layout) {
             Ok(n) => Some(n),
             Err(e) => {
                 tracing::error!("virtual device for strip {} failed: {e}", s.label);
@@ -884,6 +910,7 @@ impl Engine {
             fx_bypass: false,
             plugin_latency_ms: 0.0,
             layout: Default::default(),
+            layout_auto: false,
         };
         tracing::info!("add strip {id} ({kind:?}, {:?})", strip.label);
         let mut devices = self.mixer.as_mut().map(|m| std::mem::take(&mut m.devices)).unwrap_or_default();
@@ -1123,11 +1150,15 @@ impl Engine {
         let Some(m) = &self.mixer else { return };
         let rate = m.controls.rate.load(std::sync::atomic::Ordering::Relaxed);
         let (delays, _) = self.compute_sync_delays();
-        for (delays, ctl) in delays.iter().zip(&m.controls.strips) {
+        for ((delays, ctl), s) in delays.iter().zip(&m.controls.strips).zip(&self.app.strips) {
             for (b, d) in self.app.buses.iter().zip(&ctl.delay) {
                 let ms = delays.get(&b.id).copied().unwrap_or(0.0);
                 d.store((ms * rate as f32 / 1000.0).round() as u32, std::sync::atomic::Ordering::Relaxed);
             }
+            // The user plugins run on the front pair only: the other channels
+            // of a surround strip wait as long as the plugins take.
+            let side = (s.plugin_latency_ms * rate as f32 / 1000.0).round() as u32;
+            ctl.side_delay.store(side, std::sync::atomic::Ordering::Relaxed);
         }
     }
 
@@ -1429,22 +1460,174 @@ impl Engine {
         }
     }
 
-    /// `SetStripLayout` / `SetBusLayout`: the node's ports follow the
-    /// layout, so it is recreated (the virtual devices stay).
-    fn set_layout(&mut self, target: Target, layout: ChannelLayout) {
+    /// `SetStripLayout` / `SetBusLayout`. `None` = Auto, only where a device
+    /// defines the format (hardware strips, A buses): the layout then follows
+    /// the device (`apply_auto_layouts`). The node's ports follow the layout,
+    /// so it is recreated; a virtual device is recreated in the new format.
+    fn set_layout(&mut self, target: Target, choice: Option<ChannelLayout>) {
+        let device = match target {
+            Target::Strip { strip } => {
+                let Some(s) = self.app.strips.iter().find(|s| s.id == strip) else { return };
+                (s.kind == StripKind::Hardware).then(|| s.hw_key.clone()).map(|k| (k, PortDirection::Out))
+            }
+            Target::Bus { bus } => {
+                let Some(b) = self.app.buses.iter().find(|b| b.id == bus) else { return };
+                b.target_hw_key.clone().map(|k| (Some(k), PortDirection::In))
+            }
+        };
+        let auto = choice.is_none();
+        if auto && device.is_none() {
+            tracing::warn!("{target:?}: Auto needs a hardware device; layout unchanged");
+            return;
+        }
+        let flag = match target {
+            Target::Strip { strip } => self.app.strips.iter_mut().find(|s| s.id == strip).map(|s| &mut s.layout_auto),
+            Target::Bus { bus } => self.app.buses.iter_mut().find(|b| b.id == bus).map(|b| &mut b.layout_auto),
+        };
+        if let Some(f) = flag {
+            if *f != auto {
+                *f = auto;
+                self.dirty = true;
+            }
+        }
+        let layout = match choice {
+            Some(l) => Some(l),
+            None => device.and_then(|(key, dir)| key.and_then(|k| ports_layout(&self.model, &k, dir))),
+        };
+        if let Some(layout) = layout {
+            if self.apply_layout(target, layout) {
+                self.reinstall_node();
+            }
+        }
+    }
+
+    /// Sets the layout of a strip or bus and recreates its virtual device
+    /// in that format (the streams playing into a virtual strip are moved
+    /// back once it is there). The caller recreates the engine node. Returns
+    /// whether anything changed.
+    fn apply_layout(&mut self, target: Target, layout: ChannelLayout) -> bool {
         let changed = match target {
             Target::Strip { strip } => self.app.strips.iter_mut().find(|s| s.id == strip).map(|s| std::mem::replace(&mut s.layout, layout)),
             Target::Bus { bus } => self.app.buses.iter_mut().find(|b| b.id == bus).map(|b| std::mem::replace(&mut b.layout, layout)),
         };
         if changed.is_none_or(|old| old == layout) {
-            return;
+            return false;
         }
         tracing::info!("layout of {target:?} → {}", layout.label());
         self.dirty = true;
+        match target {
+            Target::Strip { strip } => {
+                let Some(s) = self.app.strips.iter().find(|s| s.id == strip).cloned() else { return true };
+                if s.kind != StripKind::Virtual {
+                    return true;
+                }
+                // Streams playing into the device now: they come back to it.
+                let name = s.node_base();
+                let playing: Vec<u32> = self.model.node_by_name(&name).map_or(Vec::new(), |dev| {
+                    let mut v: Vec<u32> = self
+                        .model
+                        .links
+                        .values()
+                        .filter(|l| l.input_node == dev.id)
+                        .map(|l| l.output_node)
+                        .filter(|id| self.model.nodes.get(id).is_some_and(|n| n.media_class.starts_with("Stream/Output/Audio")))
+                        .collect();
+                    v.sort_unstable();
+                    v.dedup();
+                    v
+                });
+                if let Some(m) = self.mixer.as_mut() {
+                    m.devices.remove(&name); // destroy first, then recreate under the same name
+                }
+                if let Some(n) = self.create_strip_device(&s) {
+                    if let Some(m) = self.mixer.as_mut() {
+                        m.devices.insert(name, n);
+                    }
+                }
+                for id in playing {
+                    tracing::info!("stream {id}: back to strip {strip} after the format change");
+                    self.app_pending.insert(id, AppMove { strip, attempts: 0, wait: APP_MOVE_FIRST_WAIT });
+                }
+            }
+            Target::Bus { bus } => {
+                let Some(b) = self.app.buses.iter().find(|b| b.id == bus).cloned() else { return true };
+                if b.target_hw_key.is_some() {
+                    return true;
+                }
+                // A recording app loses the microphone for a moment and is
+                // moved by the session manager; there is no way to keep it.
+                let name = b.node_base();
+                if let Some(m) = self.mixer.as_mut() {
+                    m.devices.remove(&name);
+                }
+                if let Some(n) = self.create_bus_device(&b, self.own_device_ports()) {
+                    if let Some(m) = self.mixer.as_mut() {
+                        m.devices.insert(name, n);
+                    }
+                }
+            }
+        }
+        true
+    }
+
+    fn reinstall_node(&mut self) {
         if self.mixer.is_some() {
             let devices = self.mixer.as_mut().map(|m| std::mem::take(&mut m.devices)).unwrap_or_default();
             self.mixer_install_node(devices);
         }
+    }
+
+    /// 30 Hz: Auto layouts follow their device. A detected layout must hold
+    /// for [`AUTO_LAYOUT_TICKS`] first: ports arrive one by one, and a 5.1
+    /// device briefly looks like stereo. Returns whether anything changed.
+    fn apply_auto_layouts(&mut self) -> bool {
+        let mut wanted: Vec<(Target, ChannelLayout)> = Vec::new();
+        for s in &self.app.strips {
+            if s.layout_auto && s.kind == StripKind::Hardware {
+                if let Some(l) = s.hw_key.as_deref().and_then(|k| ports_layout(&self.model, k, PortDirection::Out)) {
+                    wanted.push((Target::Strip { strip: s.id }, l));
+                }
+            }
+        }
+        for b in &self.app.buses {
+            if b.layout_auto {
+                if let Some(l) = b.target_hw_key.as_deref().and_then(|k| ports_layout(&self.model, k, PortDirection::In)) {
+                    wanted.push((Target::Bus { bus: b.id }, l));
+                }
+            }
+        }
+        let current = |e: &Self, t: Target| match t {
+            Target::Strip { strip } => e.app.strips.iter().find(|s| s.id == strip).map(|s| s.layout),
+            Target::Bus { bus } => e.app.buses.iter().find(|b| b.id == bus).map(|b| b.layout),
+        };
+        let mut seen = std::collections::HashSet::new();
+        let mut apply = Vec::new();
+        for (t, l) in wanted {
+            let key = format!("{t:?}");
+            seen.insert(key.clone());
+            if current(self, t) == Some(l) {
+                self.auto_layout_wait.remove(&key);
+                continue;
+            }
+            let entry = self.auto_layout_wait.entry(key).or_insert((l, 0));
+            if entry.0 != l {
+                *entry = (l, 0);
+            }
+            entry.1 += 1;
+            if entry.1 >= AUTO_LAYOUT_TICKS {
+                apply.push((t, l));
+            }
+        }
+        self.auto_layout_wait.retain(|k, _| seen.contains(k));
+        let mut changed = false;
+        for (t, l) in apply {
+            self.auto_layout_wait.remove(&format!("{t:?}"));
+            changed |= self.apply_layout(t, l);
+        }
+        if changed {
+            self.reinstall_node();
+        }
+        changed
     }
 
     fn apply_eq(&self, strip: &StripState) {
@@ -2196,14 +2379,20 @@ impl Engine {
     }
 }
 
-/// System name ("LM <label>") of every virtual device a profile has, by node
-/// name: virtual strips and B buses without a hardware target.
+/// System name ("LM <label>") and layout of every virtual device a profile
+/// has, by node name: virtual strips and B buses without a hardware target.
+/// A device is reused on a profile switch only when both match.
 fn device_descriptions(strips: &[StripState], buses: &[BusState]) -> HashMap<String, String> {
     strips
         .iter()
         .filter(|s| s.kind == StripKind::Virtual)
-        .map(|s| (s.node_base(), format!("LM {}", s.label)))
-        .chain(buses.iter().filter(|b| b.target_hw_key.is_none()).map(|b| (b.node_base(), format!("LM {}", b.label))))
+        .map(|s| (s.node_base(), format!("LM {} [{}]", s.label, s.layout.label())))
+        .chain(
+            buses
+                .iter()
+                .filter(|b| b.target_hw_key.is_none())
+                .map(|b| (b.node_base(), format!("LM {} [{}]", b.label, b.layout.label()))),
+        )
         .collect()
 }
 
@@ -2249,6 +2438,7 @@ fn bus(id: BusId, label: &str, target: Option<String>) -> BusState {
         extra_delay_ms: 0.0,
         device_latency_ms: None,
         layout: Default::default(),
+        layout_auto: false,
         upmix: Default::default(),
     }
 }
@@ -2296,6 +2486,7 @@ fn run(
         diag_ticks: 0,
         app_strips: BTreeMap::new(),
         app_pending: HashMap::new(),
+        auto_layout_wait: HashMap::new(),
         stream_rules: Default::default(),
         fresh_streams: HashMap::new(),
         host: None,
@@ -2521,6 +2712,9 @@ fn run(
                 e.plugin_tick();
                 e.place_fresh_streams();
                 e.apply_app_moves();
+                if e.apply_auto_layouts() {
+                    e.send_state();
+                }
                 if e.stream_volume_dirty.replace(false) && e.refresh_apps() {
                     e.publish_state();
                 }
@@ -2711,6 +2905,7 @@ mod sync_tests {
             fx_bypass: false,
             plugin_latency_ms: 0.0,
             layout: Default::default(),
+            layout_auto: false,
         }
     }
 
@@ -2964,6 +3159,7 @@ mod device_label_tests {
             media_class: media_class.into(),
             serial: 1,
             channels: 2,
+            layout: None,
         }
     }
 

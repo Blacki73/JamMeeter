@@ -320,6 +320,7 @@ pub fn virtual_device(
     description: &str,
     class: DeviceClass,
     configure_ports: bool,
+    layout: lm_protocol::ChannelLayout,
 ) -> Result<Node, pipewire::Error> {
     let media_class = match class {
         DeviceClass::Sink => "Audio/Sink",
@@ -330,11 +331,12 @@ pub fn virtual_device(
         "node.name" => name,
         "node.description" => description,
         "media.class" => media_class,
-        "audio.position" => "[ FL FR ]",
         "node.virtual" => "true",
         "object.linger" => "false",
         "state.restore-props" => "false",
     };
+    let names: Vec<&str> = layout.positions().iter().map(|c| c.spa_name()).collect();
+    props.insert("audio.position", format!("[ {} ]", names.join(" ")));
     if configure_ports {
         // PipeWire ≥ 1.4 applies `position = preserve` only to a fully fixed
         // follower format; with format/rate left open the adapter silently
@@ -343,7 +345,9 @@ pub fn virtual_device(
         // resampled by the adapter. Only this no-session-manager path is affected.
         props.insert("audio.format", "F32P");
         props.insert("audio.rate", "48000");
-        props.insert("audio.channels", "2");
+        // The channel count must be fixed as well, or the adapter falls back
+        // to a single port (Phase 0 of docs/PlanMehrkanal.md).
+        props.insert("audio.channels", layout.channels().to_string());
         props.insert(
             "adapter.auto-port-config",
             "{ mode = dsp monitor = true control = false position = preserve }",

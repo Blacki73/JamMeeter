@@ -872,7 +872,7 @@ fn mixer_layouts_reshape_ports_and_upmix_per_bus() {
     };
     assert_eq!(outs(&m), ["bus.a1.FL", "bus.a1.FR"]);
 
-    m.send(EngineCommand::SetBusLayout { bus: BusId::A1, layout: ChannelLayout::S5_1 });
+    m.send(EngineCommand::SetBusLayout { bus: BusId::A1, layout: Some(ChannelLayout::S5_1) });
     m.send(EngineCommand::SetBusUpmix {
         bus: BusId::A1,
         params: UpmixParams { method: UpmixMethod::Copy, ..UpmixParams::default() },
@@ -905,7 +905,7 @@ fn mixer_layouts_reshape_ports_and_upmix_per_bus() {
     assert!((e[0][0] + 9.03).abs() < 0.5, "centre with simple: {e:?}");
 
     // A 5.1 System strip: fronts still carry the stereo tone, the rest is silent.
-    m.send(EngineCommand::SetStripLayout { strip: SYSTEM, layout: ChannelLayout::S5_1 });
+    m.send(EngineCommand::SetStripLayout { strip: SYSTEM, layout: Some(ChannelLayout::S5_1) });
     m.pump(1500);
     let ins: Vec<String> = m.rig.port_names("lm.engine", PortDirection::In).into_iter().filter(|p| p.starts_with("strip.1.")).collect();
     assert_eq!(ins.len(), 6, "{ins:?}");
@@ -915,9 +915,108 @@ fn mixer_layouts_reshape_ports_and_upmix_per_bus() {
     assert_eq!(frames.last().unwrap().strip_extra[0].len(), 4);
     assert!(frames.last().unwrap().strip_extra[0].iter().all(|c| c[0] < -80.0));
 
-    m.send(EngineCommand::SetBusLayout { bus: BusId::A1, layout: ChannelLayout::Stereo });
+    m.send(EngineCommand::SetBusLayout { bus: BusId::A1, layout: Some(ChannelLayout::Stereo) });
     m.pump(1500);
     assert_eq!(outs(&m), ["bus.a1.FL", "bus.a1.FR"]);
+    m.stop();
+}
+
+/// The test daemon's 5.1 sink (`with-test-daemon.sh`).
+const SURROUND: &str = "test_output.surround51";
+
+/// Surround, Phase 3: a 5.1 A bus feeds all six channels of a 5.1 device;
+/// a 5.1 hardware strip on that device's monitor measures each one. Auto
+/// layouts follow the device, also when the bus moves to a stereo one.
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn mixer_surround_bus_reaches_every_channel_of_a_51_device() {
+    use lm_protocol::{ChannelLayout, StripKind, UpmixMethod, UpmixParams};
+    let mut m = MixerRig::new();
+    m.send(EngineCommand::SetBusTarget { bus: BusId::A1, hw_key: SURROUND.into() });
+    m.send(EngineCommand::SetBusLayout { bus: BusId::A1, layout: Some(ChannelLayout::S5_1) });
+    m.send(EngineCommand::SetBusUpmix { bus: BusId::A1, params: UpmixParams { method: UpmixMethod::Simple, ..UpmixParams::default() } });
+    m.send(EngineCommand::AddStrip { kind: StripKind::Hardware });
+    m.pump(800);
+    let probe = m.state.as_ref().unwrap().strips.iter().map(|s| s.id).max().unwrap();
+    m.send(EngineCommand::SetStripDevice { strip: probe, hw_key: SURROUND.into() });
+    m.send(EngineCommand::SetStripLayout { strip: probe, layout: Some(ChannelLayout::S5_1) });
+    for b in [BusId::A1, BusId::A2, BusId::B1, BusId::B2] {
+        m.send(EngineCommand::SetRoute { strip: probe, bus: b, on: false });
+    }
+    m.pump(1500);
+    assert_eq!(m.rig.link_count("lm.engine", SURROUND), 6, "all six channels linked");
+    assert_eq!(m.rig.link_count(SURROUND, "lm.engine"), 6, "the probe strip takes all six monitors");
+
+    m.play_into_system();
+    let idx = (probe - 1) as usize;
+    let l = m.wait_level("probe FL", |m| m.strip_level(probe, 400)[0], |l| (l + 6.02).abs() < 0.5);
+    assert!((l + 6.02).abs() < 0.5, "FL {l:.2}");
+    let frames = m.pump(500);
+    let e = &frames.last().unwrap().strip_extra[idx]; // FC, LFE, RL, RR
+    // Simple: centre (L+R)/2 −3 dB, 1 kHz is above the LFE cutoff, surrounds −3 dB.
+    assert!((e[0][0] + 9.03).abs() < 0.5, "FC {e:?}");
+    assert!(e[1][0] < -50.0, "LFE {e:?}");
+    assert!((e[2][0] + 9.03).abs() < 0.5 && (e[3][0] + 9.03).abs() < 0.5, "RL/RR {e:?}");
+
+    // Auto: both already match the device; moving A1 to the stereo sink
+    // makes it stereo by itself.
+    m.send(EngineCommand::SetStripLayout { strip: probe, layout: None });
+    m.send(EngineCommand::SetBusLayout { bus: BusId::A1, layout: None });
+    m.pump(1200);
+    let st = m.state.clone().unwrap();
+    assert!(st.buses[0].layout_auto && st.buses[0].layout == ChannelLayout::S5_1);
+    assert_eq!(st.strips[idx].layout, ChannelLayout::S5_1);
+    assert_eq!(st.devices.iter().find(|d| d.node_name == SINK).and_then(|d| d.layout), Some(ChannelLayout::Stereo));
+    m.send(EngineCommand::SetBusTarget { bus: BusId::A1, hw_key: SINK.into() });
+    m.pump(2000);
+    let st = m.state.clone().unwrap();
+    assert_eq!(st.buses[0].layout, ChannelLayout::Stereo, "Auto followed the stereo device");
+    let l = m.wait_level("A1 on the stereo sink", |m| m.bus_level(BusId::A1, 400)[0], |l| (l + 6.02).abs() < 0.5);
+    assert!((l + 6.02).abs() < 0.5, "A1 {l:.2}");
+    m.stop();
+}
+
+/// Surround, Phase 3: a 5.1 strip into a stereo bus is downmixed (BS.775),
+/// upmixing only spreads stereo strips, and a virtual 5.1 strip gets a 5.1
+/// device. Chain: System (stereo tone) → A2 5.1 (copy upmix) → 5.1 sink →
+/// probe strip 5.1 (its monitor) → A1 stereo.
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn mixer_51_strip_into_stereo_bus_is_downmixed() {
+    use lm_protocol::{ChannelLayout, StripKind, UpmixMethod, UpmixParams};
+    let mut m = MixerRig::new();
+    m.send(EngineCommand::SetRoute { strip: SYSTEM, bus: BusId::A1, on: false });
+    m.send(EngineCommand::SetRoute { strip: SYSTEM, bus: BusId::A2, on: true });
+    m.send(EngineCommand::SetBusTarget { bus: BusId::A2, hw_key: SURROUND.into() });
+    m.send(EngineCommand::SetBusLayout { bus: BusId::A2, layout: Some(ChannelLayout::S5_1) });
+    m.send(EngineCommand::SetBusUpmix { bus: BusId::A2, params: UpmixParams { method: UpmixMethod::Copy, ..UpmixParams::default() } });
+    m.send(EngineCommand::AddStrip { kind: StripKind::Hardware });
+    m.pump(800);
+    let probe = m.state.as_ref().unwrap().strips.iter().map(|s| s.id).max().unwrap();
+    m.send(EngineCommand::SetStripDevice { strip: probe, hw_key: SURROUND.into() });
+    m.send(EngineCommand::SetStripLayout { strip: probe, layout: Some(ChannelLayout::S5_1) });
+    for (b, on) in [(BusId::A1, true), (BusId::A2, false), (BusId::B1, false), (BusId::B2, false)] {
+        m.send(EngineCommand::SetRoute { strip: probe, bus: b, on });
+    }
+    m.pump(1500);
+    m.play_into_system();
+    // A1 = FL + 0.707·RL = 0.5 + 0.707·0.354 = 0.75 → −2.50 dBFS.
+    let l = m.wait_level("downmix on A1", |m| m.bus_level(BusId::A1, 400)[0], |l| (l + 2.50).abs() < 0.5);
+    assert!((l + 2.50).abs() < 0.5, "A1 {l:.2}");
+
+    // System as a 5.1 strip: its device becomes 5.1, and a 5.1 strip is not
+    // upmixed (only its fronts carry the tone) → A1 = 0.5 → −6.02.
+    m.send(EngineCommand::SetStripLayout { strip: SYSTEM, layout: Some(ChannelLayout::S5_1) });
+    m.pump(1500);
+    let ins = m.rig.port_names("lm.strip.1", PortDirection::In);
+    assert_eq!(ins.len(), 6, "{ins:?}");
+    assert!(ins.contains(&"playback_LFE".to_string()), "{ins:?}");
+    let l = m.wait_level("5.1 System strip", |m| m.bus_level(BusId::A1, 400)[0], |l| (l + 6.02).abs() < 0.5);
+    assert!((l + 6.02).abs() < 0.5, "A1 {l:.2}");
+    // Auto is refused for a virtual strip: it stays 5.1.
+    m.send(EngineCommand::SetStripLayout { strip: SYSTEM, layout: None });
+    m.pump(300);
+    assert_eq!(m.state.as_ref().unwrap().strips[0].layout, ChannelLayout::S5_1);
     m.stop();
 }
 

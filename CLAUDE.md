@@ -58,7 +58,9 @@ arithmetic, the camelCase serde format of `lm-protocol`, and the fader taper.
 **`make test-audio` — real PipeWire, real samples.** (The `mixer_*plugin*` tests insert
 LSP's parametric EQ as a user plugin and fail if `lsp-plugins-lv2` is missing.)
 `scripts/with-test-daemon.sh` starts a *private* daemon: its own socket in a temp runtime
-dir, one null sink, no session manager, `XDG_CONFIG_HOME` redirected so profiles never
+dir, one stereo null sink (`alsa_output.lm-test-sink`) plus a 5.1 one
+(`test_output.surround51`, with monitor ports; not `alsa_*`, so the engine never picks it by
+itself), no session manager, `XDG_CONFIG_HOME` redirected so profiles never
 touch `~/.config/linuxmeeter`. `crates/lm-engine/tests/audio.rs` then runs the real
 engine thread (`engine::spawn`), plays a tone into a strip, sends `EngineCommand`s as the
 GUI does and asserts on the `MeterFrame`s. A 0.5-amplitude sine must arrive at −6.02 dBFS
@@ -135,8 +137,16 @@ an A bus's target is only a relink (`mixer_relink_strip` / `mixer_relink_bus`).
 live (`BusControls.upmix` ParamBank). In the core, mono/stereo strips feeding a surround bus
 go into its stereo pre-sum (one `lm_dsp::Upmixer` per bus), every other strip→bus pair
 through a `lm_dsp::downmix` matrix (recomputed when the bus's `downmix_lfe` changes).
-Surround is engine-only so far: the virtual devices are still stereo (Phase 3) and gui2
-has no format controls yet (Phase 4).
+Virtual devices are created in their strip's/bus's layout (`virtual_device(.., layout)`:
+`audio.position` + fixed `audio.channels`); a layout change recreates the device under the
+same name and queues the streams that played into a virtual strip for `app_move_step`
+(back once it exists). `layout_auto` (hardware strips, A buses; `SetStripLayout`/`SetBusLayout`
+with `layout: None`) follows the device's port channels (`ChannelLayout::from_channels`,
+`apply_auto_layouts` in the 30 Hz tick, applied after 15 stable ticks because ports arrive
+one by one); `DeviceInfo.layout` is the same detection. Devices are kept on a profile switch
+only if label *and* layout match. User plugins run on FL/FR only; the other channels of a
+surround strip are delayed by `StripControls.side_delay` (= `plugin_latency_ms`) in the send
+path. gui2 has no format controls yet (Phase 4).
 
 ### Routing (`links.rs`)
 
@@ -150,7 +160,10 @@ tears the link down.
 order when no channel matches (one side `UNK` before format negotiation, or a "Pro Audio"
 device with AUX0/AUX1: `channel_order` = speaker position or AUX number, then the
 node-local `port.id` (`PortInfo.index`), then the global id — never the global id alone,
-BUG-019), and mono fan-out only for a *single*-port output. Do not loosen the fan-out rule — a stereo node briefly has one port
+BUG-019), named positions against `AUX<n>` with differing counts (k-th position in
+`channel_order` → `AUX<k>`; a surround bus into a Pro Audio interface), and mono fan-out only
+for a *single*-port output. `channel_order` follows PipeWire's layout order (… RL RR SL SR
+LFE2), not SPA enum order. Do not loosen the fan-out rule — a stereo node briefly has one port
 during arrival, and fanning out then cross-links FL→FR.
 
 ### Parameters

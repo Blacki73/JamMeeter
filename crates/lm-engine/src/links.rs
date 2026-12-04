@@ -154,7 +154,12 @@ impl LinkManager {
 ///   ([`channel_order`]), not in global id order — global ids of a device's
 ///   ports need not follow its channels, and pairing by them crossed L/R;
 /// - a *single* output port with no matching input channel (a true mono
-///   source: MONO/AUX0) fans out to every input port.
+///   source: MONO/AUX0) fans out to every input port;
+/// - one side named positions, the other side `AUX<n>` with a different
+///   count (a 5.1 bus into an 8-channel "Pro Audio" interface): the k-th
+///   position in [`channel_order`] goes to `AUX<k>`, extra channels on
+///   either side stay unlinked. AUX numbers are final names (unlike `UNK`),
+///   so a port that has not arrived yet cannot shift the others.
 ///
 /// Never fans out multi-port outputs — during port arrival a stereo node
 /// briefly has one port, and fanning out then cross-links FL→FR.
@@ -174,15 +179,37 @@ fn match_ports<'a>(outs: &[&'a PortInfo], ins: &[&'a PortInfo]) -> Vec<(&'a Port
         outs.sort_by_key(|p| channel_order(p));
         ins.sort_by_key(|p| channel_order(p));
         pairs.extend(outs.into_iter().zip(ins));
+    } else if pairs.is_empty() && !outs.is_empty() && !ins.is_empty() {
+        let aux = |p: &PortInfo| p.channel.strip_prefix("AUX").and_then(|n| n.parse::<usize>().ok());
+        let named = |p: &PortInfo| p.channel != "UNK" && aux(p).is_none();
+        let by_aux = |positions: &[&'a PortInfo], auxes: &[&'a PortInfo], out_is_aux: bool| {
+            let mut positions = positions.to_vec();
+            positions.sort_by_key(|p| channel_order(p));
+            let mut v = Vec::new();
+            for (k, p) in positions.into_iter().enumerate() {
+                if let Some(a) = auxes.iter().find(|a| aux(a) == Some(k)) {
+                    v.push(if out_is_aux { (*a, p) } else { (p, *a) });
+                }
+            }
+            v
+        };
+        if ins.iter().all(|p| aux(p).is_some()) && outs.iter().all(|p| named(p)) {
+            pairs = by_aux(outs, ins, false);
+        } else if outs.iter().all(|p| aux(p).is_some()) && ins.iter().all(|p| named(p)) {
+            pairs = by_aux(ins, outs, true);
+        }
     }
     pairs
 }
 
-/// Sort key for pairing ports by position: known speaker positions in SPA
-/// order (FL, FR, FC, …), `AUX<n>` by n, then the node-local `port.id`, then
-/// the global id (ports created in order, as before negotiation).
+/// Sort key for pairing ports by position: known speaker positions in
+/// PipeWire's layout order (FL, FR, FC, LFE, RL, RR, SL, SR, LFE2 — the
+/// order of `ChannelLayout::positions`, so a 7.1 bus meets AUX0…AUX7 as
+/// FL…SR; which AUX a real interface wires to which speaker is
+/// [ungeprüft]), `AUX<n>` by n, then the node-local `port.id`, then the
+/// global id (ports created in order, as before negotiation).
 fn channel_order(p: &PortInfo) -> (u32, u32, u32) {
-    const POSITIONS: [&str; 11] = ["MONO", "FL", "FR", "FC", "LFE", "SL", "SR", "FLC", "FRC", "RL", "RR"];
+    const POSITIONS: [&str; 12] = ["MONO", "FL", "FR", "FC", "LFE", "RL", "RR", "SL", "SR", "LFE2", "FLC", "FRC"];
     let rank = match POSITIONS.iter().position(|c| *c == p.channel) {
         Some(i) => i as u32,
         None => p.channel.strip_prefix("AUX").and_then(|n| n.parse::<u32>().ok()).unwrap_or(u32::MAX),
@@ -287,6 +314,32 @@ mod tests {
         let outs = [out(10, "FL"), out(11, "FR")];
         let ins = [inp(20, "UNK"), inp(21, "UNK")];
         assert_eq!(pairs(&outs, &ins), vec![(10, 20), (11, 21)]);
+    }
+
+    /// A 5.1 bus into an 8-channel Pro Audio interface: positions in layout
+    /// order onto AUX0…AUX5, even while some AUX ports are still missing;
+    /// and the other way round (capture from AUX into a stereo strip).
+    #[test]
+    fn positions_meet_aux_by_number_whatever_the_counts() {
+        let outs: Vec<PortInfo> =
+            ["RR", "FL", "LFE", "FR", "RL", "FC"].iter().enumerate().map(|(i, c)| out(10 + i as u32, c)).collect();
+        let ins: Vec<PortInfo> = (0..8).map(|n| inp(30 + n, &format!("AUX{n}"))).collect();
+        // FL=11 FR=13 FC=15 LFE=12 RL=14 RR=10 → AUX0…AUX5 = 30…35
+        assert_eq!(pairs(&outs, &ins), vec![(10, 35), (11, 30), (12, 33), (13, 31), (14, 34), (15, 32)]);
+        // AUX2 not there yet: the others keep their place.
+        let partial: Vec<PortInfo> = ins.iter().filter(|p| p.channel != "AUX2").cloned().collect();
+        assert!(!pairs(&outs, &partial).contains(&(15, 32)));
+        assert!(pairs(&outs, &partial).contains(&(12, 33)));
+        // Capture: AUX0/AUX1 of a 4-channel interface into a stereo strip.
+        let outs: Vec<PortInfo> = (0..4).map(|n| out(40 + n, &format!("AUX{n}"))).collect();
+        let ins = [inp(50, "FR"), inp(51, "FL")];
+        assert_eq!(pairs(&outs, &ins), vec![(40, 51), (41, 50)]);
+        // UNK on the named side: no guess.
+        assert!(pairs(&[out(10, "UNK"), out(11, "FL")], &ins_aux(3)).is_empty());
+    }
+
+    fn ins_aux(n: u32) -> Vec<PortInfo> {
+        (0..n).map(|k| inp(60 + k, &format!("AUX{k}"))).collect()
     }
 
     /// Index fallback is only safe when the counts agree; guessing otherwise

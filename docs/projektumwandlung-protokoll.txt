@@ -2452,3 +2452,29 @@ crates/lm-engine/src/{engine,meter,persist}.rs, crates/lm-engine/src/mixer/{dsp,
 crates/lm-engine/tests/audio.rs, CLAUDE.md, docs/PlanMehrkanal.md.
 Tests: cargo test --workspace grün (lm-engine 114, lm-dsp 47); Audio-Suite 28/28 (make test-audio,
 neu mixer_layouts_reshape_ports_and_upmix_per_bus).
+
+---
+
+Datum: 2026-12-04 – Mehrkanal Phase 3 (Geräte und Verbindungen)
+Anlass (Nutzerwunsch): „ja, beginne mit Phase 3“ (docs/PlanMehrkanal.md).
+Lösung:
+- Virtuelle Geräte im Format des Kanals/B-Busses (audio.position + feste audio.channels);
+  Formatwechsel legt das Gerät neu an, spielende Streams werden zurückgelegt (app_pending).
+  Profilwechsel behält Geräte nur bei gleichem Namen und Format.
+- Auto (layout_auto; SetStripLayout/SetBusLayout mit layout: None) für Hardware-Kanäle und
+  A-Busse: Format aus den Port-Kanälen (ChannelLayout::from_channels), 15 Takte entprellt;
+  DeviceInfo.layout. Protokoll: Channel::from_spa, ChannelLayout::from_channels,
+  StripState/BusState.layout_auto, DeviceInfo.layout; Befehle mit Option<ChannelLayout>.
+- links.rs: benannte Positionen ↔ AUX<n> bei ungleicher Anzahl nach AUX-Nummer;
+  channel_order in PipeWire-Layout-Reihenfolge (SL/SR nach RL/RR, LFE2).
+- MixCore: Nebenkanäle (ab dem dritten) um die Plugin-Latenz verzögert (side_delay).
+- with-test-daemon.sh: zweiter Null-Sink test_output.surround51 (5.1, Monitor).
+- examples/graph.rs: Befehle layout und upmix.
+Manuell (private PipeWire+WirePlumber-Sitzung im Container): pw-play in LM System, „layout 1 5.1“
+→ Gerät mit 6 Ports, pw-play wieder daran verbunden.
+Ungeprüft: Zuordnung AUX ↔ Lautsprecher echter Pro-Audio-Karten; echte Surround-Hardware.
+Betroffene Komponenten: crates/lm-protocol/src/lib.rs, crates/lm-engine/src/{engine,links}.rs,
+crates/lm-engine/src/mixer/{dsp,node}.rs, crates/lm-engine/tests/audio.rs,
+crates/lm-engine/examples/graph.rs, scripts/with-test-daemon.sh, CLAUDE.md, docs/PlanMehrkanal.md.
+Tests: cargo test --workspace grün (lm-engine 116, lm-protocol 21); Audio-Suite 30/30 (make test-audio;
+neu mixer_surround_bus_reaches_every_channel_of_a_51_device, mixer_51_strip_into_stereo_bus_is_downmixed).

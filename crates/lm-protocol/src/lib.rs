@@ -279,6 +279,24 @@ impl Channel {
         }
     }
 
+    /// From an SPA name (`audio.channel` of a port); `None` for AUX and
+    /// positions LinuxMeeter has no layout for.
+    pub fn from_spa(name: &str) -> Option<Channel> {
+        Some(match name {
+            "MONO" => Channel::Mono,
+            "FL" => Channel::FL,
+            "FR" => Channel::FR,
+            "FC" => Channel::FC,
+            "LFE" => Channel::LFE,
+            "RL" => Channel::RL,
+            "RR" => Channel::RR,
+            "SL" => Channel::SL,
+            "SR" => Channel::SR,
+            "LFE2" => Channel::LFE2,
+            _ => return None,
+        })
+    }
+
     /// Low-frequency effects channel (LFE, LFE2)?
     pub fn is_lfe(&self) -> bool {
         matches!(self, Channel::LFE | Channel::LFE2)
@@ -345,6 +363,40 @@ impl ChannelLayout {
     /// Index of `ch` in [`Self::positions`].
     pub fn index_of(&self, ch: Channel) -> Option<usize> {
         self.positions().iter().position(|c| *c == ch)
+    }
+
+    /// The layout of a device from its ports' `audio.channel` names: the
+    /// layout with exactly these positions (any order); a "Pro Audio" device
+    /// (`AUX0`, `AUX1`, …) by channel count, its channels then taken in
+    /// order. `None` when nothing fits (unknown positions, still `UNK`).
+    pub fn from_channels(names: &[&str]) -> Option<ChannelLayout> {
+        if names.is_empty() {
+            return None;
+        }
+        if names.iter().all(|n| n.starts_with("AUX")) {
+            return match names.len() {
+                1 => Some(ChannelLayout::Mono),
+                2 => Some(ChannelLayout::Stereo),
+                3 => Some(ChannelLayout::S2_1),
+                4 => Some(ChannelLayout::Quad),
+                5 => Some(ChannelLayout::S4_1),
+                6 => Some(ChannelLayout::S5_1),
+                8 => Some(ChannelLayout::S7_1),
+                9 => Some(ChannelLayout::S7_2),
+                _ => None,
+            };
+        }
+        let mut chans: Vec<Channel> = names.iter().map(|n| Channel::from_spa(n)).collect::<Option<_>>()?;
+        chans.sort_by_key(|c| *c as u8);
+        chans.dedup();
+        if chans.len() != names.len() {
+            return None;
+        }
+        ChannelLayout::ALL.into_iter().find(|l| {
+            let mut p = l.positions().to_vec();
+            p.sort_by_key(|c| *c as u8);
+            p == chans
+        })
     }
 
     /// Display name: "2.0", "5.1", "5.1 (Side)".
@@ -481,6 +533,9 @@ pub struct StripState {
     /// Default 2.0, so older profiles load unchanged.
     #[serde(default)]
     pub layout: ChannelLayout,
+    /// Hardware strips: `layout` follows the capture device ("Auto").
+    #[serde(default)]
+    pub layout_auto: bool,
 }
 
 /// One user plugin in a strip's chain.
@@ -577,6 +632,9 @@ pub struct BusState {
     /// Channel format of the bus. Default 2.0.
     #[serde(default)]
     pub layout: ChannelLayout,
+    /// A buses: `layout` follows the output device ("Auto").
+    #[serde(default)]
+    pub layout_auto: bool,
     /// How sources with fewer channels (mono, stereo) are spread over a
     /// surround bus, and the downmix's LFE option.
     #[serde(default)]
@@ -597,6 +655,9 @@ pub struct DeviceInfo {
     pub media_class: String,
     pub serial: u64,
     pub channels: u32,
+    /// Layout of the device from its ports (`ChannelLayout::from_channels`).
+    #[serde(default)]
+    pub layout: Option<ChannelLayout>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -757,12 +818,14 @@ pub enum EngineCommand {
     /// follows immediately when nothing records from it, otherwise at next
     /// start; A buses only change the label.
     SetBusLabel { bus: BusId, label: String },
-    /// Channel format of a strip. Recreates the engine node (and for a
-    /// virtual strip its device); playing streams are moved back.
-    SetStripLayout { strip: StripId, layout: ChannelLayout },
-    /// Channel format of a bus (recreates the engine node, and for a B bus
-    /// its virtual microphone).
-    SetBusLayout { bus: BusId, layout: ChannelLayout },
+    /// Channel format of a strip; `None` = Auto (hardware strips: as the
+    /// capture device). Recreates the engine node, and for a virtual strip
+    /// its device; the streams playing into it are moved back.
+    SetStripLayout { strip: StripId, layout: Option<ChannelLayout> },
+    /// Channel format of a bus; `None` = Auto (A buses: as the output
+    /// device). Recreates the engine node, and for a B bus its virtual
+    /// microphone.
+    SetBusLayout { bus: BusId, layout: Option<ChannelLayout> },
     /// Upmix/downmix settings of a bus. Like gains, answered with no `State`.
     SetBusUpmix { bus: BusId, params: UpmixParams },
     /// Move playback streams (global ids from `StripApp::streams`) into a
@@ -925,6 +988,7 @@ mod tests {
             fx_bypass: false,
             plugin_latency_ms: 0.0,
             layout: ChannelLayout::Stereo,
+            layout_auto: false,
         }
     }
 
@@ -941,6 +1005,7 @@ mod tests {
             extra_delay_ms: 0.0,
             device_latency_ms: None,
             layout: ChannelLayout::Stereo,
+            layout_auto: false,
             upmix: UpmixParams::default(),
         }
     }
@@ -984,6 +1049,7 @@ mod tests {
                 media_class: "Audio/Sink".into(),
                 serial: 42,
                 channels: 2,
+                layout: None,
             }],
             profile_name: "Default".into(),
             take_default_output: true,
@@ -1174,6 +1240,21 @@ mod tests {
         assert_eq!(serde_json::from_str::<ChannelLayout>(r#""5.1-side""#).unwrap(), ChannelLayout::S5_1Side);
         assert_eq!(serde_json::to_string(&Channel::LFE2).unwrap(), r#""LFE2""#);
         assert!(Channel::LFE2.is_lfe() && !Channel::FC.is_lfe());
+        assert!(ChannelLayout::ALL.iter().all(|l| l.positions().iter().all(|c| Channel::from_spa(c.spa_name()) == Some(*c))));
+
+        // Device layouts from port channels: any order; AUX by count.
+        assert_eq!(ChannelLayout::from_channels(&["FR", "FL"]), Some(ChannelLayout::Stereo));
+        assert_eq!(ChannelLayout::from_channels(&["FL", "FR", "FC", "LFE", "RL", "RR"]), Some(ChannelLayout::S5_1));
+        assert_eq!(ChannelLayout::from_channels(&["FL", "FR", "FC", "LFE", "SL", "SR"]), Some(ChannelLayout::S5_1Side));
+        assert_eq!(ChannelLayout::from_channels(&["MONO"]), Some(ChannelLayout::Mono));
+        let aux: Vec<String> = (0..8).map(|n| format!("AUX{n}")).collect();
+        let aux: Vec<&str> = aux.iter().map(String::as_str).collect();
+        assert_eq!(ChannelLayout::from_channels(&aux), Some(ChannelLayout::S7_1));
+        assert_eq!(ChannelLayout::from_channels(&aux[..7]), None);
+        assert_eq!(ChannelLayout::from_channels(&["FL", "UNK"]), None);
+        assert_eq!(ChannelLayout::from_channels(&["FL", "FR", "FC"]), None, "no 3.0 layout");
+        assert_eq!(ChannelLayout::from_channels(&["FL", "FL"]), None);
+        assert_eq!(ChannelLayout::from_channels(&[]), None);
 
         let u = UpmixParams::default();
         assert_eq!(u.method, UpmixMethod::Off);
