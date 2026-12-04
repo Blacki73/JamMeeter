@@ -1,6 +1,6 @@
 # Plan: Themes (Farbschemata, später Gestaltung)
 
-Stand: 2026-12-04. Phase 1 erledigt (Ergebnisse unten).
+Stand: 2026-12-04. Phase 1 und 2 erledigt (Ergebnisse unten).
 
 ## Ziel
 
@@ -184,6 +184,32 @@ Stand: 2026-12-04. Phase 1 erledigt (Ergebnisse unten).
   - Kein Theme lässt eine Rolle leer (ein voll transparenter Wert ist nur bei Hintergrund-Rollen
     erlaubt).
 - Screenshots aller Themes in Hauptfenster, EQ und DYN.
+
+#### Ergebnisse Phase 2 (2026-12-04)
+
+- **`theme/presets.rs`:**
+  - `BUILTIN` mit Kennung, Name und Tokens; dazu `by_id`.
+  - Die Themes DARK_BLUE, GRAPHITE_GREEN, LIGHT und HIGH_CONTRAST. DARK_AMBER bleibt in
+    `tokens.rs`.
+- **Kontrastregeln** (Test `every_theme_keeps_its_contrasts`):
+  - Werte-Text ≥ 7:1, Beschriftung ≥ 4,5:1, Akzente, Fehler, Meterfarben und Reglerbogen ≥ 3:1.
+  - **Hinweistext ≥ 2,5:1 statt der geplanten 3:1:** Dark Amber liegt bei `panel_text_3` selbst
+    bei 2,85:1 und soll unverändert bleiben.
+  - High Contrast zusätzlich: Text ≥ 7:1, Hinweise ≥ 4,5:1.
+  - Weitere Tests: Nur `accent_glow` und `scrim` dürfen durchscheinen; Kennungen sind eindeutig;
+    Dark Amber steht an erster Stelle.
+- **Neue Rollen `field_off_bg` / `field_off_text`** (Gerätefeld eines virtuellen Kanals):
+  - Bisher war das iced's „secondary“-Stil im deaktivierten Zustand: Text halbtransparent, in
+    High Contrast unlesbar.
+  - Jetzt ein eigener Stil. Dark Amber behält die bisherigen Farben (Text #38393D auf #53555B).
+  - Bildvergleich Dark Amber gegen vorher: weiter keine Abweichung über 5 %.
+- **`LM_THEME=<id>`** wählt das Theme beim Start (für Tests und Screenshots, bis Phase 3 die
+  Auswahl bringt).
+- **Screenshots** aller 11 Ansichten in jedem Theme (Xvfb) angesehen:
+  - Light: Raster und Ticks dunkel, Meter- und Akzentfarben dunkler; die Abdunklung hinter
+    Dialogen ist leichter.
+  - High Contrast: kräftige weiße Ränder, gelber Akzent, Bedienung Cyan.
+  - Gefunden und behoben: nur das Gerätefeld (siehe oben).
 
 ### Phase 3 – Reiter „Themes“ und Speichern
 

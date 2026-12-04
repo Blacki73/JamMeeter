@@ -58,7 +58,12 @@ pub fn view<'a, Message: Clone + 'a>(
                 .width(Length::Fill)
                 .clip(true)
                 .padding([3, 6])
-                .style(iced::widget::button::secondary),
+                .style(|_t: &Theme, _s| iced::widget::button::Style {
+                    background: Some(Background::Color(t().field_off_bg)),
+                    text_color: t().field_off_text,
+                    border: Border { radius: 2.0.into(), ..Border::default() },
+                    ..iced::widget::button::Style::default()
+                }),
         )
         .width(Length::Fill)
         .into();

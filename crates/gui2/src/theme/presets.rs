@@ -1,0 +1,369 @@
+//! Die eingebauten Themes (docs/PlanThemes.md, Phase 2). `DARK_AMBER`
+//! (Standard, das frühere Aussehen) steht in `tokens.rs`.
+//!
+//! Kontrastregeln (WCAG-Verhältnis, Test unten): Werte-Text ≥ 7:1,
+//! Beschriftung ≥ 4,5:1, Hinweistext ≥ 2,5:1 (so niedrig, weil
+//! Dark Amber selbst bei 2,85:1 liegt), Akzente ≥ 3:1; High Contrast: Text
+//! ≥ 7:1, Hinweise ≥ 4,5:1.
+
+use iced::Color;
+
+use super::tokens::{hex, hexa, Tokens, DARK_AMBER};
+
+/// Ein eingebautes Theme.
+pub struct Builtin {
+    /// Gespeicherte Kennung (`window.json`).
+    pub id: &'static str,
+    /// Anzeigename.
+    pub name: &'static str,
+    pub tokens: &'static Tokens,
+}
+
+pub const BUILTIN: &[Builtin] = &[
+    Builtin { id: "dark-amber", name: "Dark Amber", tokens: &DARK_AMBER },
+    Builtin { id: "dark-blue", name: "Dark Blue", tokens: &DARK_BLUE },
+    Builtin { id: "graphite-green", name: "Graphite Green", tokens: &GRAPHITE_GREEN },
+    Builtin { id: "light", name: "Light", tokens: &LIGHT },
+    Builtin { id: "high-contrast", name: "High Contrast", tokens: &HIGH_CONTRAST },
+];
+
+/// Eingebautes Theme nach Kennung.
+pub fn by_id(id: &str) -> Option<&'static Builtin> {
+    BUILTIN.iter().find(|b| b.id == id)
+}
+
+/// Dark Amber mit blauem Hauptakzent; die Bedienung (Routing, Regler)
+/// wechselt nach Türkis, damit die beiden Akzente unterscheidbar bleiben.
+pub const DARK_BLUE: Tokens = Tokens {
+    rack_bg: hex(0x181A1E),
+    strip_bg: hex(0x1E2126),
+    surface: hex(0x24272C),
+    surface_hover: hex(0x30343A),
+    border: hex(0x3A3E45),
+    border_soft: hex(0x2E3238),
+    text_1: hex(0xE5E7EB),
+    text_2: hex(0xB0B5BE),
+    text_3: hex(0x7D8490),
+    text_dim: hex(0x6B7078),
+    text_disabled: hex(0x4A4E55),
+    field_off_bg: hex(0x53555B),
+    field_off_text: hex(0x38393D),
+    control: hex(0x3DD6C6),
+    control_glow: hex(0x173B3A),
+    alert: hex(0xF07070),
+    ok: hex(0x5CC87A),
+    knob_body: hex(0x2A2A30),
+    knob_track: hex(0x414149),
+    knob_accent: hex(0x36C2B4),
+    knob_label: hex(0x91949B),
+    knob_hover: hex(0x37373F),
+    fader_slot: hex(0x121419),
+    fader_cap: hex(0x24292F),
+    fader_border: hex(0x4A4F57),
+    scale_zero: hex(0xB9BCC3),
+    scale_tick: hex(0x4B4E55),
+    pad_bg: hex(0x14171C),
+    button_bg: hex(0x303035),
+    button_text: hex(0x9A9AA3),
+    button_border: hex(0x44444C),
+    mute: hex(0xB84248),
+    solo: hex(0xD6A036),
+    text_on_color: hex(0x1A0804),
+    panel_deep: hex(0x0A0B0D),
+    panel_side: hex(0x121317),
+    panel_bg: hex(0x17181D),
+    panel_surface: hex(0x1E2026),
+    panel_hover: hex(0x262932),
+    panel_border: hex(0x34373F),
+    panel_text_1: hex(0xE8EAED),
+    panel_text_2: hex(0x9BA1AB),
+    panel_text_3: hex(0x5C616B),
+    accent: hex(0x4DA3FF),
+    accent_glow: hexa(0x4DA3FF, 0.16),
+    error: hex(0xFF5C5C),
+    danger: hex(0xFF6B5B),
+    warn: hex(0xE8A33D),
+    scrim: hexa(0x0A0B0D, 0.7),
+    meter_low: hex(0x2BD96A),
+    meter_mid: hex(0xF5B800),
+    meter_high: hex(0xFF453A),
+    meter_clip: hex(0xFF2E43),
+    ink: hex(0xFFFFFF),
+    graph_ref: hex(0x9EA6B2),
+    base_bg: hex(0x2B2D31),
+    base_text: Color { r: 0.90, g: 0.90, b: 0.90, a: 1.0 },
+    base_success: hex(0x12664F),
+    base_warning: hex(0xFFC14E),
+    base_danger: hex(0xC3423F),
+};
+
+/// Neutrales Grau, etwas heller; grüner Hauptakzent, sandfarbene Bedienung,
+/// Meter-Grün kühler als der Akzent.
+pub const GRAPHITE_GREEN: Tokens = Tokens {
+    rack_bg: hex(0x202020),
+    strip_bg: hex(0x292929),
+    surface: hex(0x313131),
+    surface_hover: hex(0x3D3D3D),
+    border: hex(0x4B4B4B),
+    border_soft: hex(0x393939),
+    text_1: hex(0xEDEDED),
+    text_2: hex(0xBDBDBD),
+    text_3: hex(0x8E8E8E),
+    text_dim: hex(0x7E7E7E),
+    text_disabled: hex(0x585858),
+    field_off_bg: hex(0x4A4A4A),
+    field_off_text: hex(0x303030),
+    control: hex(0xE6C46A),
+    control_glow: hex(0x3D3524),
+    alert: hex(0xF27C7C),
+    ok: hex(0x6BD48A),
+    knob_body: hex(0x333333),
+    knob_track: hex(0x4F4F4F),
+    knob_accent: hex(0xE6C46A),
+    knob_label: hex(0xA3A3A3),
+    knob_hover: hex(0x424242),
+    fader_slot: hex(0x181818),
+    fader_cap: hex(0x383838),
+    fader_border: hex(0x5C5C5C),
+    scale_zero: hex(0xCFCFCF),
+    scale_tick: hex(0x575757),
+    pad_bg: hex(0x1E1E1E),
+    button_bg: hex(0x3A3A3A),
+    button_text: hex(0xADADAD),
+    button_border: hex(0x525252),
+    mute: hex(0xC64A50),
+    solo: hex(0xD9B042),
+    text_on_color: hex(0x161616),
+    panel_deep: hex(0x121212),
+    panel_side: hex(0x1A1A1A),
+    panel_bg: hex(0x212121),
+    panel_surface: hex(0x2A2A2A),
+    panel_hover: hex(0x353535),
+    panel_border: hex(0x454545),
+    panel_text_1: hex(0xEDEDED),
+    panel_text_2: hex(0xABABAB),
+    panel_text_3: hex(0x7A7A7A),
+    accent: hex(0x4CD07D),
+    accent_glow: hexa(0x4CD07D, 0.16),
+    error: hex(0xFF6B6B),
+    danger: hex(0xFF7A6B),
+    warn: hex(0xE8A84A),
+    scrim: hexa(0x000000, 0.6),
+    meter_low: hex(0x33C7A4),
+    meter_mid: hex(0xE8C200),
+    meter_high: hex(0xFF5040),
+    meter_clip: hex(0xFF2E43),
+    ink: hex(0xFFFFFF),
+    graph_ref: hex(0xA8A8A8),
+    base_bg: hex(0x2A2A2A),
+    base_text: Color { r: 0.90, g: 0.90, b: 0.90, a: 1.0 },
+    base_success: hex(0x2E7D4F),
+    base_warning: hex(0xE8C200),
+    base_danger: hex(0xC3423F),
+};
+
+/// Hell: dunkle Schrift, `ink` schwarz (Raster, Ticks), Meter und Akzente
+/// dunkler gesättigt.
+pub const LIGHT: Tokens = Tokens {
+    rack_bg: hex(0xE6E9EE),
+    strip_bg: hex(0xF5F6F8),
+    surface: hex(0xE2E5EA),
+    surface_hover: hex(0xD2D7DE),
+    border: hex(0xB4BBC6),
+    border_soft: hex(0xCDD2D9),
+    text_1: hex(0x15191E),
+    text_2: hex(0x424A56),
+    text_3: hex(0x5E6673),
+    text_dim: hex(0x6E7682),
+    text_disabled: hex(0x9EA5AF),
+    field_off_bg: hex(0xCDD2D9),
+    field_off_text: hex(0x5E6673),
+    control: hex(0x1A63C4),
+    control_glow: hex(0xD3E3F8),
+    alert: hex(0xC62828),
+    ok: hex(0x237A43),
+    knob_body: hex(0xF2F4F7),
+    knob_track: hex(0xB4BBC6),
+    knob_accent: hex(0x1A63C4),
+    knob_label: hex(0x545C68),
+    knob_hover: hex(0xDCE1E7),
+    fader_slot: hex(0xC4CAD3),
+    fader_cap: hex(0xFFFFFF),
+    fader_border: hex(0x7F8794),
+    scale_zero: hex(0x20252B),
+    scale_tick: hex(0xA6ADB7),
+    pad_bg: hex(0xE4E8ED),
+    button_bg: hex(0xE2E5EA),
+    button_text: hex(0x424A56),
+    button_border: hex(0xB4BBC6),
+    mute: hex(0xE25C62),
+    solo: hex(0xE8B030),
+    text_on_color: hex(0x111111),
+    panel_deep: hex(0xE1E5EA),
+    panel_side: hex(0xE6E9EE),
+    panel_bg: hex(0xF5F6F8),
+    panel_surface: hex(0xE6E9ED),
+    panel_hover: hex(0xD9DEE4),
+    panel_border: hex(0xBEC5CF),
+    panel_text_1: hex(0x15191E),
+    panel_text_2: hex(0x47505C),
+    panel_text_3: hex(0x646C78),
+    accent: hex(0xA85F00),
+    accent_glow: hexa(0xC77700, 0.16),
+    error: hex(0xC62828),
+    danger: hex(0xB83A0C),
+    warn: hex(0x9A5C00),
+    scrim: hexa(0x15191E, 0.35),
+    meter_low: hex(0x15893F),
+    meter_mid: hex(0x9A7400),
+    meter_high: hex(0xD23125),
+    meter_clip: hex(0xB0001A),
+    ink: hex(0x000000),
+    graph_ref: hex(0x5E6673),
+    base_bg: hex(0xF5F6F8),
+    base_text: hex(0x15191E),
+    base_success: hex(0x237A43),
+    base_warning: hex(0x9A5C00),
+    base_danger: hex(0xC62828),
+};
+
+/// Schwarz/Weiß, Akzent Gelb, Bedienung Cyan, kräftige Ränder.
+pub const HIGH_CONTRAST: Tokens = Tokens {
+    rack_bg: hex(0x000000),
+    strip_bg: hex(0x0A0A0A),
+    surface: hex(0x141414),
+    surface_hover: hex(0x2E2E2E),
+    border: hex(0xBFBFBF),
+    border_soft: hex(0x7A7A7A),
+    text_1: hex(0xFFFFFF),
+    text_2: hex(0xF2F2F2),
+    text_3: hex(0xD6D6D6),
+    text_dim: hex(0xC8C8C8),
+    text_disabled: hex(0x8C8C8C),
+    field_off_bg: hex(0x1F1F1F),
+    field_off_text: hex(0xD6D6D6),
+    control: hex(0x00E5FF),
+    control_glow: hex(0x00363D),
+    alert: hex(0xFF6464),
+    ok: hex(0x4CFF88),
+    knob_body: hex(0x000000),
+    knob_track: hex(0x9E9E9E),
+    knob_accent: hex(0x00E5FF),
+    knob_label: hex(0xE6E6E6),
+    knob_hover: hex(0x333333),
+    fader_slot: hex(0x000000),
+    fader_cap: hex(0x2E2E2E),
+    fader_border: hex(0xFFFFFF),
+    scale_zero: hex(0xFFFFFF),
+    scale_tick: hex(0xBFBFBF),
+    pad_bg: hex(0x000000),
+    button_bg: hex(0x000000),
+    button_text: hex(0xFFFFFF),
+    button_border: hex(0xFFFFFF),
+    mute: hex(0xFF3B3B),
+    solo: hex(0xFFD600),
+    text_on_color: hex(0x000000),
+    panel_deep: hex(0x000000),
+    panel_side: hex(0x000000),
+    panel_bg: hex(0x0A0A0A),
+    panel_surface: hex(0x141414),
+    panel_hover: hex(0x2E2E2E),
+    panel_border: hex(0xC8C8C8),
+    panel_text_1: hex(0xFFFFFF),
+    panel_text_2: hex(0xF2F2F2),
+    panel_text_3: hex(0xD6D6D6),
+    accent: hex(0xFFD600),
+    accent_glow: hexa(0xFFD600, 0.22),
+    error: hex(0xFF6464),
+    danger: hex(0xFF8A50),
+    warn: hex(0xFFB000),
+    scrim: hexa(0x000000, 0.8),
+    meter_low: hex(0x00FF66),
+    meter_mid: hex(0xFFD600),
+    meter_high: hex(0xFF3B3B),
+    meter_clip: hex(0xFF0033),
+    ink: hex(0xFFFFFF),
+    graph_ref: hex(0xC8C8C8),
+    base_bg: hex(0x000000),
+    base_text: hex(0xFFFFFF),
+    base_success: hex(0x00C853),
+    base_warning: hex(0xFFD600),
+    base_danger: hex(0xFF3B3B),
+};
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn lum(c: Color) -> f32 {
+        let f = |x: f32| if x <= 0.03928 { x / 12.92 } else { ((x + 0.055) / 1.055).powf(2.4) };
+        0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b)
+    }
+
+    fn contrast(a: Color, b: Color) -> f32 {
+        let (la, lb) = (lum(a), lum(b));
+        (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
+    }
+
+    /// (Vordergründe, Hintergründe, Mindestkontrast).
+    const RULES: &[(&[&str], &[&str], f32)] = &[
+        (&["text_1"], &["strip_bg", "surface", "rack_bg"], 7.0),
+        (&["text_2"], &["strip_bg", "surface", "rack_bg"], 4.5),
+        (&["text_3", "text_dim"], &["strip_bg", "surface"], 2.5),
+        (&["panel_text_1"], &["panel_bg", "panel_surface"], 7.0),
+        (&["panel_text_2"], &["panel_bg", "panel_surface"], 4.5),
+        (&["panel_text_3"], &["panel_bg", "panel_surface"], 2.5),
+        (&["accent", "error"], &["panel_bg", "panel_surface"], 3.0),
+        (&["control"], &["strip_bg", "surface"], 3.0),
+        (&["text_on_color"], &["mute", "solo"], 3.0),
+        (&["meter_low", "meter_mid", "meter_high", "meter_clip"], &["panel_deep"], 3.0),
+        (&["knob_accent", "knob_label"], &["strip_bg"], 3.0),
+        (&["base_text"], &["base_bg"], 7.0),
+    ];
+
+    const HIGH_CONTRAST_RULES: &[(&[&str], &[&str], f32)] = &[
+        (&["text_1", "text_2", "panel_text_1", "panel_text_2"], &["strip_bg", "surface", "panel_bg", "panel_surface"], 7.0),
+        (&["text_3", "text_dim", "panel_text_3"], &["strip_bg", "surface", "panel_bg", "panel_surface"], 4.5),
+        (&["field_off_text"], &["field_off_bg"], 4.5),
+    ];
+
+    #[test]
+    fn every_theme_keeps_its_contrasts() {
+        let mut bad = Vec::new();
+        for b in BUILTIN {
+            let extra: &[_] = if b.id == "high-contrast" { HIGH_CONTRAST_RULES } else { &[] };
+            for (fgs, bgs, min) in RULES.iter().chain(extra) {
+                for fg in *fgs {
+                    for bg in *bgs {
+                        let c = contrast(b.tokens.get(fg).unwrap(), b.tokens.get(bg).unwrap());
+                        if c < *min {
+                            bad.push(format!("{}: {fg} auf {bg} = {c:.2} < {min}", b.id));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(bad.is_empty(), "{bad:#?}");
+    }
+
+    #[test]
+    fn only_overlays_may_be_translucent() {
+        for b in BUILTIN {
+            for name in Tokens::NAMES {
+                let a = b.tokens.get(name).unwrap().a;
+                let overlay = matches!(*name, "accent_glow" | "scrim");
+                assert!(if overlay { a > 0.0 && a < 1.0 } else { a == 1.0 }, "{}: {name} a={a}", b.id);
+            }
+        }
+    }
+
+    #[test]
+    fn ids_are_unique_and_dark_amber_comes_first() {
+        assert_eq!(BUILTIN[0].id, "dark-amber");
+        assert!(std::ptr::eq(BUILTIN[0].tokens, &DARK_AMBER));
+        let mut ids: Vec<_> = BUILTIN.iter().map(|b| b.id).collect();
+        ids.dedup();
+        assert_eq!(ids.len(), BUILTIN.len());
+        assert!(by_id("light").is_some() && by_id("nope").is_none());
+    }
+}

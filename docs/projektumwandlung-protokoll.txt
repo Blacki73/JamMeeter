@@ -2812,3 +2812,22 @@ Tests:
 - gui2 58 Tests;
 - Bildvergleich vorher/nachher in 11 Ansichten (Xvfb): keine Abweichung über 5 %, d. h.
   höchstens rund 12 von 255 Stufen an den zusammengelegten Werten.
+
+---
+
+Datum: 2026-12-04 – Themes Phase 2: vier weitere Themes
+Anlass (Nutzerwunsch): „ja“ (Phase 1 committen, weiter mit Phase 2; docs/PlanThemes.md).
+Lösung:
+- theme/presets.rs mit Dark Blue, Graphite Green, Light und High Contrast, dazu das Verzeichnis
+  BUILTIN und by_id.
+- Kontrasttests nach WCAG für alle Themes. Hinweistext ≥ 2,5:1, weil Dark Amber selbst bei
+  2,85:1 liegt.
+- Neue Rollen field_off_bg/field_off_text: Das Gerätefeld virtueller Kanäle nutzte iced's
+  deaktivierten Stil und war in High Contrast unlesbar. Dark Amber behält die bisherigen Werte.
+- LM_THEME=<id> wählt das Theme beim Start (Testhilfe bis Phase 3).
+Betroffene Komponenten: crates/gui2/src/theme/{mod,tokens,presets}.rs,
+components/device_select.rs, main.rs, CLAUDE.md, docs/PlanThemes.md.
+Tests:
+- gui2 61 (neu: Kontraste, Transparenz, Kennungen);
+- Screenshots aller Ansichten in allen Themes;
+- Bildvergleich Dark Amber gegen vorher: keine Abweichung über 5 %.

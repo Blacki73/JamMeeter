@@ -80,6 +80,9 @@ tokens! {
     text_dim,
     /// Nicht verfügbar.
     text_disabled,
+    /// Festes, nicht wählbares Feld (Gerät eines virtuellen Kanals): Grund, Text.
+    field_off_bg,
+    field_off_text,
     /// Akzent der Bedienung: Routing A1…B2, Regler, Color-Pad, Bus-Kürzel.
     control,
     /// Gedämpfter Grund eines aktiven Control-Knopfs.
@@ -184,6 +187,8 @@ pub const DARK_AMBER: Tokens = Tokens {
     text_3: hex(0x7D8490),
     text_dim: hex(0x6B7078),
     text_disabled: hex(0x4A4E55),
+    field_off_bg: hex(0x53555B),
+    field_off_text: hex(0x38393D),
     control: hex(0x71B8FF),
     control_glow: hex(0x253448),
     alert: hex(0xF07070),

@@ -380,7 +380,10 @@ too; toggling resizes the window by that amount). The start height is fixed
   surface families: main window (`rack_bg`, `strip_bg`, `surface*`, `text_1..3`, accent
   `control` blue) and dialogs (`panel_*`, accent `accent` amber). Never put a color literal into
   a component; a new role needs a value in every theme (`docs/PlanThemes.md`). `DARK_AMBER` is the
-  default and the former look. `App::theme()` builds iced's palette from the tokens (`base_*`).
+  default and the former look; the other built-in themes are in `theme/presets.rs` (`BUILTIN`,
+  ids `dark-amber`, `dark-blue`, `graphite-green`, `light`, `high-contrast`), each held to WCAG
+  contrast rules by its tests. `LM_THEME=<id>` picks one at start (tests, screenshots).
+  `App::theme()` builds iced's palette from the tokens (`base_*`).
 - The window self-sizes its width to the strip/bus population
   (`strip_rack::window_size`, `App::resize_window`) unless ↔ is off; it is resizable with
   a minimum size (BUG-008).

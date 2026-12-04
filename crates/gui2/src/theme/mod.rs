@@ -5,6 +5,7 @@
 //! Style-Funktionen gebraucht, die keinen Zugriff auf `App` haben. Gesetzt
 //! wird er nur auf dem GUI-Thread (`set`), gelesen über `t()`.
 
+pub mod presets;
 pub mod tokens;
 
 use std::sync::RwLock;
@@ -24,7 +25,6 @@ pub fn t() -> &'static Tokens {
 }
 
 /// Setzt den aktiven Farbsatz (GUI-Thread).
-#[allow(dead_code)] // Phase 3: Auswahl im Einstellungsdialog
 pub fn set(tokens: &'static Tokens) {
     *CURRENT.write().unwrap_or_else(|e| e.into_inner()) = tokens;
     GENERATION.fetch_add(1, Ordering::Relaxed);
@@ -34,6 +34,17 @@ pub fn set(tokens: &'static Tokens) {
 #[allow(dead_code)] // Phase 3: Canvas-Caches
 pub fn generation() -> u64 {
     GENERATION.load(Ordering::Relaxed)
+}
+
+/// Theme vor dem ersten Frame: `LM_THEME=<id>` (z. B. `light`) übersteuert
+/// für Tests und Screenshots; sonst Dark Amber. (Phase 3: aus `window.json`.)
+pub fn apply_startup() {
+    if let Ok(id) = std::env::var("LM_THEME") {
+        match presets::by_id(&id) {
+            Some(b) => set(b.tokens),
+            None => tracing::warn!("LM_THEME={id:?}: unbekanntes Theme, bleibe bei Dark Amber"),
+        }
+    }
 }
 
 /// iced-Theme aus dem aktiven Farbsatz: Auswahllisten, Scrollbalken,
