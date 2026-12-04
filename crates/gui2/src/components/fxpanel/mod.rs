@@ -7,10 +7,11 @@
 //! Plugins: Regler für Zahlen, Schalter, Auswahllisten.
 
 use crate::theme::t;
-use iced::widget::{button, column, container, mouse_area, pick_list, row, scrollable, slider, space, text, text_input};
+use iced::widget::{button, column, container, mouse_area, pick_list, row, scrollable, slider, space, text_input};
 use iced::{Alignment, Background, Border, Element, Length, Padding, Theme};
 
 use lm_protocol::{ParamInfo, ParamKind, PluginInfo, PluginSlot};
+use crate::theme::{label, text};
 
 
 /// Suchfeld der Plugin-Auswahl (bekommt beim Öffnen den Fokus).
@@ -101,7 +102,7 @@ pub fn safe_mode_banner<'a, M: Clone + 'a>(ok: M) -> Element<'a, M> {
             .size(11)
             .color(t().danger)
             .width(Length::Fill),
-            button(text("OK").size(10)).padding(Padding::from([2, 10])).style(enbtn(false)).on_press(ok),
+            button(label("OK").size(10)).padding(Padding::from([2, 10])).style(enbtn(false)).on_press(ok),
         ]
         .spacing(10)
         .align_y(Alignment::Center),
@@ -203,7 +204,7 @@ pub fn matching<'a>(catalog: &'a [PluginInfo], search: &str) -> Vec<&'a PluginIn
 
 pub fn view<'a>(v: FxView<'a>) -> Element<'a, FxPanelMsg> {
     let header = row![
-        text("EFFECTS").size(12),
+        label("EFFECTS").size(12),
         text(v.strip_label.to_string()).size(12).color(t().panel_text_2),
         space().width(Length::Fill),
         text(if v.chain_latency_ms > 0.05 {
@@ -217,7 +218,7 @@ pub fn view<'a>(v: FxView<'a>) -> Element<'a, FxPanelMsg> {
             .padding(Padding::from([4, 10]))
             .style(enbtn(!v.bypass))
             .on_press(FxPanelMsg::ToggleBypass),
-        button(text("×").size(12).color(t().panel_text_2))
+        button(label("×").size(12).color(t().panel_text_2))
             .padding(Padding::from([2, 8]))
             .style(enbtn(false))
             .on_press(FxPanelMsg::Close),
@@ -230,7 +231,7 @@ pub fn view<'a>(v: FxView<'a>) -> Element<'a, FxPanelMsg> {
         body = body.push(
             row![
                 text(err.to_string()).size(11).color(t().danger).width(Length::Fill),
-                button(text("OK").size(10)).padding(Padding::from([2, 8])).style(enbtn(false)).on_press(FxPanelMsg::DismissError),
+                button(label("OK").size(10)).padding(Padding::from([2, 8])).style(enbtn(false)).on_press(FxPanelMsg::DismissError),
             ]
             .spacing(8)
             .align_y(Alignment::Center),
@@ -335,7 +336,7 @@ fn chain<'a>(v: &FxView<'a>) -> Element<'a, FxPanelMsg> {
         .style(enbtn(v.browsing))
         .on_press(FxPanelMsg::Browse);
     column![
-        text("KETTE (nach dem EQ, vor dem Fader)").size(9).color(t().panel_text_3),
+        label("KETTE (nach dem EQ, vor dem Fader)").size(9).color(t().panel_text_3),
         scrollable(list).height(Length::Fill),
         add,
     ]
@@ -344,7 +345,7 @@ fn chain<'a>(v: &FxView<'a>) -> Element<'a, FxPanelMsg> {
 }
 
 fn browser<'a>(catalog: &'a [PluginInfo], search: &'a str) -> Element<'a, FxPanelMsg> {
-    let search_box = text_input("Plugin suchen (Name, Art, Hersteller) …", search)
+    let search_box = text_input("Plugin suchen (Name, Art, Hersteller) …", search).font(crate::theme::font_or_default())
         .id(SEARCH_ID)
         .on_input(FxPanelMsg::Search)
         .size(11)
@@ -402,14 +403,14 @@ fn params_view<'a>(
     // Eigene Oberfläche des Plugins (eigenes Fenster), wenn es eine hat.
     if info.is_some_and(|i| i.ui) && !slot.missing {
         title = title.push(
-            button(text("OBERFLÄCHE").size(10))
+            button(label("OBERFLÄCHE").size(10))
                 .padding(Padding::from([3, 10]))
                 .style(enbtn(ui_open))
                 .on_press(FxPanelMsg::ToggleUi(id)),
         );
     }
     let title = title.push(
-        button(text("RESET").size(10)).padding(Padding::from([3, 10])).style(enbtn(false)).on_press(FxPanelMsg::ResetPlugin(id)),
+        button(label("RESET").size(10)).padding(Padding::from([3, 10])).style(enbtn(false)).on_press(FxPanelMsg::ResetPlugin(id)),
     );
     let Some(info) = info else {
         return column![title, placeholder("Dieses Plugin ist nicht installiert. Es bleibt in der Kette und leitet den Ton unverändert durch.")]
@@ -436,7 +437,7 @@ fn params_view<'a>(
             ParamKind::Enum => {
                 let choices: Vec<Choice> = p.choices.iter().map(|c| Choice { value: c.value, label: c.label.clone() }).collect();
                 let current = choices.iter().find(|c| (c.value - value).abs() < 1e-3).cloned();
-                pick_list(choices, current, move |c: Choice| FxPanelMsg::SetParam(id, symbol.clone(), c.value))
+                pick_list(choices, current, move |c: Choice| FxPanelMsg::SetParam(id, symbol.clone(), c.value)).font(crate::theme::font_or_default())
                     .text_size(10)
                     .padding([2, 6])
                     .width(Length::Fill)
@@ -484,7 +485,7 @@ fn params_view<'a>(
             .align_y(Alignment::Center),
         );
     }
-    let search_box = text_input("Parameter suchen …", search).on_input(FxPanelMsg::ParamSearch).size(11).padding(5);
+    let search_box = text_input("Parameter suchen …", search).font(crate::theme::font_or_default()).on_input(FxPanelMsg::ParamSearch).size(11).padding(5);
     let count = text(format!("{shown} von {} Parametern", info.params.len())).size(9).color(t().panel_text_3);
     column![title, search_box, count, scrollable(list.padding(Padding { right: 12.0, ..Padding::ZERO })).height(Length::Fill)]
         .spacing(6)

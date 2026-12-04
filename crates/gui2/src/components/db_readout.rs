@@ -1,5 +1,6 @@
-use iced::widget::{container, text};
+use iced::widget::{container};
 use iced::{Alignment, Element, Font, Length};
+use crate::theme::text;
 
 /// dB-Anzeige unter dem Fader.
 pub fn view<Message: 'static>(value: f32) -> Element<'static, Message> {

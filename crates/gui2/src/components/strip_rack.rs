@@ -1,5 +1,5 @@
 use crate::theme::t;
-use iced::widget::{button, column, container, row, text};
+use iced::widget::{button, column, container, row};
 use iced::{Background, Element, Length, Padding, Theme};
 
 use std::collections::HashMap;
@@ -10,6 +10,7 @@ use crate::components::input_strip;
 use crate::components::meter;
 use crate::state::mixer::{BusState, Device, Strip};
 use lm_protocol::{BusKind, MAX_BUSES};
+use crate::theme::text;
 
 /// Rack-Höhe beim Start; mit [`WINDOW_EXTRA_HEIGHT`] ein 670 px hohes Fenster
 /// (Nutzerwunsch 2026-12-04, vorher 904). Mehr Höhe gibt nur dem Fader Platz.
@@ -347,7 +348,7 @@ fn bus_group<'a>(
 /// die Engine ihren ersten Zustand gemeldet hat.
 fn group_header(label: &'static str, kind: &'static str, enabled: bool) -> Element<'static, RackMessage> {
     let plus_color = if enabled { t().text_2 } else { t().text_disabled };
-    let plus = button(text("+").size(12).color(plus_color))
+    let plus = button(crate::theme::label("+").size(12).color(plus_color))
         .padding(Padding::from([0, 5]))
         .style(plus_button_style)
         .on_press_maybe(enabled.then_some(RackMessage::AddStrip(kind)));

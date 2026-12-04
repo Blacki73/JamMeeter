@@ -1287,7 +1287,7 @@ impl App {
                 } else {
                     drag.name.clone()
                 };
-                let chip = container(iced::widget::text(label).size(10))
+                let chip = container(crate::theme::text(label).size(10))
                     .padding(iced::Padding::from([2, 6]))
                     .style(crate::components::input_strip::app_chip_style);
                 let floating = container(chip).padding(iced::Padding { top: p.y + 10.0, left: p.x + 12.0, ..iced::Padding::ZERO });

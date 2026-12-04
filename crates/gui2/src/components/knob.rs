@@ -310,7 +310,7 @@ impl<Message> KnobCanvas<Message> {
         let (content, font, text_size) = if show_value {
             (self.value_text.clone(), Font::MONOSPACE, VALUE_SIZE)
         } else {
-            (self.label.clone(), Font::default(), LABEL_SIZE)
+            (self.label.clone(), crate::theme::font_or_default(), LABEL_SIZE)
         };
 
         // Hover-Hintergrund nur für den klickbaren An/Aus-Schalter.

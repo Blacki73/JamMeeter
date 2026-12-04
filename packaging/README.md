@@ -2,7 +2,9 @@
 
 All packages contain the native Rust GUI (`crates/gui2`, built as
 `target/release/gui2`) installed as `linuxmeeter`, plus desktop entry, icons
-and the license. The file list lives in one place, `stage.sh`, which
+and the license. The binary embeds the Antonio font (SIL Open Font License,
+`crates/gui2/assets/fonts/`); its license is installed as
+`share/doc/linuxmeeter/fonts/Antonio-OFL.txt`. The file list lives in one place, `stage.sh`, which
 `make install-app`, every package format and the PKGBUILD use.
 
 ## Building

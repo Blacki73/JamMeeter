@@ -2904,3 +2904,24 @@ crates/gui2/src/components/* (19 Dateien), CLAUDE.md, docs/PlanThemes.md.
 Tests:
 - gui2 72 (neu: classic_themes_keep_the_default_shapes);
 - Bildvergleich aller 11 Ansichten gegen baed14b: pixelgenau gleich (AE 0).
+
+---
+
+Datum: 2026-12-04 – Themes Phase 5b: mitgelieferte schmale Schrift
+Anlass (Nutzerwunsch): „ja bitte“ (5a committen, weiter mit 5b). Vorher entschieden: Schrift
+mitliefern.
+Lösung:
+- Antonio (SIL OFL 1.1, variabel, 74 KB) in crates/gui2/assets/fonts, im Binary eingebettet.
+- Shapes.font (System/Condensed) und Shapes.uppercase.
+- theme::text ersetzt iced::widget::text überall; theme::label für feste Beschriftungen.
+  Auswahllisten, Eingabefelder, Checkboxen und Canvas-Texte folgen der Schrift. Zahlen und reine
+  Symbole bleiben in ihrer bisherigen Schrift.
+- Lizenz wird mit allen Paketen installiert (stage.sh).
+Betroffene Komponenten: crates/gui2/assets/fonts/*, crates/gui2/src/theme/{mod,shapes}.rs,
+main.rs, app.rs, components/* (21 Dateien), packaging/{stage.sh,README.md}, CLAUDE.md,
+docs/PlanThemes.md.
+Tests:
+- gui2 74 (neu: Symbolregel, Schriftname);
+- Bildvergleich Standard gegen baed14b: pixelgenau gleich;
+- Probelauf mit Condensed und Großbuchstaben: alle Ansichten lesbar, nichts läuft über;
+- stage.sh legt die Lizenzdatei ab.

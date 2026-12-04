@@ -394,6 +394,12 @@ too; toggling resizes the window by that amount). The start height is fixed
   border widths come only from `crate::theme::s()` (`theme/shapes.rs`, `radius_small` 2 /
   `radius_mid` 3 / `radius_large` 4 / `radius_dialog` 6, `border` 1; `SHAPES_DEFAULT` = the
   classic look, every classic theme uses it). Shapes never change geometry (sizes, paddings).
+  Text: never `iced::widget::text` — use `crate::theme::text` (theme font; pure symbols such as
+  × + ⚙ stay in the system font) and `crate::theme::label` for fixed captions (upper case when
+  `Shapes::uppercase`; names, paths, messages stay as they are). `pick_list`/`text_input`/
+  `checkbox` and canvas texts take `.font(crate::theme::font_or_default())`; numbers stay
+  `Font::MONOSPACE`. The condensed font (Antonio, SIL OFL, `crates/gui2/assets/fonts/`) is
+  embedded (`theme::FONT_BYTES`); `packaging/stage.sh` installs its license.
 - The window self-sizes its width to the strip/bus population
   (`strip_rack::window_size`, `App::resize_window`) unless ↔ is off; it is resizable with
   a minimum size (BUG-008).

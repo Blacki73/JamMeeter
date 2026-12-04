@@ -7,8 +7,9 @@
 use crate::theme::t;
 use std::fmt;
 
-use iced::widget::{button, checkbox, column, pick_list, row, text, Space};
+use iced::widget::{button, checkbox, column, pick_list, row, Space};
 use iced::{Alignment, Border, Element, Length, Padding, Theme};
+use crate::theme::{label, text};
 
 /// Live-Umgebung der Einstellungsseite, gelesen aus dem PipeWire-Metadatum `settings`.
 #[derive(Debug, Clone, Default)]
@@ -118,9 +119,9 @@ impl AudioSettings {
         };
 
         let header = row![
-            text("AUDIO SETTINGS").size(12),
+            label("AUDIO SETTINGS").size(12),
             Space::new().width(Length::Fill),
-            button(text("REFRESH").size(10))
+            button(label("REFRESH").size(10))
                 .padding(Padding::from([4, 10]))
                 .style(panel_button(false))
                 .on_press(Message::Refresh),
@@ -184,26 +185,26 @@ impl AudioSettings {
         let advanced = column![
             section("PIPEWIRE SESSION OVERRIDES"),
             row![
-                text("Sample rate").size(12).width(Length::Fixed(110.0)),
-                pick_list(rates, Some(Choice::rate(self.rate)), Message::SetRate)
+                label("Sample rate").size(12).width(Length::Fixed(110.0)),
+                pick_list(rates, Some(Choice::rate(self.rate)), Message::SetRate).font(crate::theme::font_or_default())
                     .text_size(12)
                     .width(Length::Fill),
             ]
             .align_y(Alignment::Center),
             row![
-                text("Buffer size").size(12).width(Length::Fixed(110.0)),
-                pick_list(quanta, Some(Choice::quantum(self.quantum)), Message::SetQuantum)
+                label("Buffer size").size(12).width(Length::Fixed(110.0)),
+                pick_list(quanta, Some(Choice::quantum(self.quantum)), Message::SetQuantum).font(crate::theme::font_or_default())
                     .text_size(12)
                     .width(Length::Fill),
             ]
             .align_y(Alignment::Center),
-            checkbox(self.apply_on_startup)
+            checkbox(self.apply_on_startup).font(crate::theme::font_or_default())
                 .label("Apply these overrides when LinuxMeeter starts")
                 .text_size(12)
                 .on_toggle(Message::SetApplyOnStartup),
             row![
                 Space::new().width(Length::Fill),
-                button(text("FOLLOW PIPEWIRE").size(10))
+                button(label("FOLLOW PIPEWIRE").size(10))
                     .padding(Padding::from([4, 10]))
                     .style(panel_button(false))
                     .on_press_maybe(can_apply.then_some(Message::FollowPipeWire)),

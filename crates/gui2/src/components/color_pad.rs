@@ -4,11 +4,12 @@ use iced::mouse;
 use iced::widget::canvas::{
     self, Cache, Canvas, Frame, Geometry, Path, Stroke,
 };
-use iced::widget::{column, container, text};
+use iced::widget::{column, container};
 use iced::{
     Element, Length, Point, Rectangle, Renderer,
     Size, Theme,
 };
+use crate::theme::label;
 
 const PAD_HEIGHT: f32 = 56.0;
 const DOT_SIZE: f32 = 9.0;
@@ -44,7 +45,7 @@ pub fn view(
     column![
         pad,
         container(
-            text("COLOR")
+            label("COLOR")
                 .size(10)
                 .color(t().text_2),
         )

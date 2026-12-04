@@ -1,6 +1,7 @@
 
-use iced::widget::{button, column, row, text};
+use iced::widget::{button, column, row};
 use iced::{Element, Length};
+use crate::theme::label;
 
 /// Nachrichten des frei nutzbaren `view`-Helpers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -35,7 +36,7 @@ fn build(
     show_solo: bool,
     vertical: bool,
 ) -> Element<'static, MuteSoloMessage> {
-    let mute_button = button(text("M").size(10).width(Length::Fill).height(Length::Fill).center())
+    let mute_button = button(label("M").size(10).width(Length::Fill).height(Length::Fill).center())
         .width(Length::Fill)
         .height(22)
         .padding(0)
@@ -73,7 +74,7 @@ fn build(
     let mut buttons: Vec<Element<'static, MuteSoloMessage>> = vec![mute_button.into()];
 
     if show_solo {
-        let solo_button = button(text("S").size(10).width(Length::Fill).height(Length::Fill).center())
+        let solo_button = button(label("S").size(10).width(Length::Fill).height(Length::Fill).center())
             .width(Length::Fill)
             .height(22)
             .padding(0)

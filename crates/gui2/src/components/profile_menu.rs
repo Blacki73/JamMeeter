@@ -6,10 +6,11 @@
 //! und gibt den Engine-Befehl zurück, den die App sendet.
 
 use crate::theme::t;
-use iced::widget::{button, column, container, row, space, text, text_input};
+use iced::widget::{button, column, container, row, space, text_input};
 use iced::{Alignment, Background, Border, Element, Length, Padding, Theme};
 
 use lm_protocol::EngineCommand;
+use crate::theme::{label, text};
 
 
 /// Namensfeld (bekommt beim Öffnen den Fokus).
@@ -191,7 +192,7 @@ pub fn view<'a>(menu: &'a ProfileMenu, profiles: &'a [String], active: &'a str) 
     }
 
     let bottom: Element<'a, ProfileMenuMsg> = match &menu.mode {
-        Mode::List => button(text("+ Neues Profil (Grundkonfiguration)").size(11).center().width(Length::Fill))
+        Mode::List => button(label("+ Neues Profil (Grundkonfiguration)").size(11).center().width(Length::Fill))
             .width(Length::Fill)
             .padding(Padding::from([5, 0]))
             .style(small_button)
@@ -206,15 +207,15 @@ pub fn view<'a>(menu: &'a ProfileMenu, profiles: &'a [String], active: &'a str) 
             column![
                 text(label).size(10).color(t().panel_text_2),
                 row![
-                    text_input("Name", value)
+                    text_input("Name", value).font(crate::theme::font_or_default())
                         .id(NAME_ID)
                         .on_input(ProfileMenuMsg::Input)
                         .on_submit(ProfileMenuMsg::Submit)
                         .size(12)
                         .padding(5)
                         .width(Length::Fill),
-                    button(text("OK").size(10)).padding(Padding::from([5, 10])).style(small_button).on_press(ProfileMenuMsg::Submit),
-                    button(text("Abbrechen").size(10)).padding(Padding::from([5, 10])).style(small_button).on_press(ProfileMenuMsg::Cancel),
+                    button(crate::theme::label("OK").size(10)).padding(Padding::from([5, 10])).style(small_button).on_press(ProfileMenuMsg::Submit),
+                    button(crate::theme::label("Abbrechen").size(10)).padding(Padding::from([5, 10])).style(small_button).on_press(ProfileMenuMsg::Cancel),
                 ]
                 .spacing(4)
                 .align_y(Alignment::Center),
@@ -224,11 +225,11 @@ pub fn view<'a>(menu: &'a ProfileMenu, profiles: &'a [String], active: &'a str) 
         }
         Mode::ConfirmDelete(name) => row![
             text(format!("Profil „{name}“ löschen?")).size(11).color(t().panel_text_1).width(Length::Fill),
-            button(text("Löschen").size(10).color(t().danger))
+            button(label("Löschen").size(10).color(t().danger))
                 .padding(Padding::from([5, 10]))
                 .style(small_button)
                 .on_press(ProfileMenuMsg::ConfirmDelete),
-            button(text("Abbrechen").size(10)).padding(Padding::from([5, 10])).style(small_button).on_press(ProfileMenuMsg::Cancel),
+            button(label("Abbrechen").size(10)).padding(Padding::from([5, 10])).style(small_button).on_press(ProfileMenuMsg::Cancel),
         ]
         .spacing(4)
         .align_y(Alignment::Center)
@@ -237,9 +238,9 @@ pub fn view<'a>(menu: &'a ProfileMenu, profiles: &'a [String], active: &'a str) 
 
     let mut body = column![
         row![
-            text("PROFILE").size(9).color(t().panel_text_3),
+            label("PROFILE").size(9).color(t().panel_text_3),
             space().width(Length::Fill),
-            text("Profile speichern alle Mixer-Einstellungen").size(9).color(t().panel_text_3),
+            label("Profile speichern alle Mixer-Einstellungen").size(9).color(t().panel_text_3),
         ],
         list,
         bottom,

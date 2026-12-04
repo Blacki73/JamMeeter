@@ -2,7 +2,8 @@
 # Lay out the installed files of linuxmeeter under ROOT/PREFIX:
 #   bin/linuxmeeter, share/applications/linuxmeeter.desktop,
 #   share/icons/hicolor/{32x32,128x128,512x512}/apps/linuxmeeter.png,
-#   share/doc/linuxmeeter/copyright
+#   share/doc/linuxmeeter/copyright,
+#   share/doc/linuxmeeter/fonts/Antonio-OFL.txt (license of the built-in font)
 #
 # The single source of the file list: `make install-app`, the .deb, the
 # AppImage and packaging/PKGBUILD all call this.
@@ -33,3 +34,6 @@ install -Dm644 "$icons/icon.png" "$dest/share/icons/hicolor/512x512/apps/linuxme
 install -Dm644 "$icons/128x128.png" "$dest/share/icons/hicolor/128x128/apps/linuxmeeter.png"
 install -Dm644 "$icons/32x32.png" "$dest/share/icons/hicolor/32x32/apps/linuxmeeter.png"
 install -Dm644 "$top/LICENSE" "$dest/share/doc/linuxmeeter/copyright"
+# The binary embeds the Antonio font (crates/gui2/assets/fonts); the SIL OFL
+# requires its license to travel with it.
+install -Dm644 "$top/crates/gui2/assets/fonts/Antonio-OFL.txt" "$dest/share/doc/linuxmeeter/fonts/Antonio-OFL.txt"

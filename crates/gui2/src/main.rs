@@ -186,6 +186,7 @@ fn main() -> iced::Result {
 
     let result = iced::application(App::init, App::update, App::view)
         .title("LinuxMeeter")
+        .font(theme::FONT_BYTES)
         .theme(App::theme)
         .subscription(App::subscription)
         // Eigene Titelleiste via TopBar/window_controls (wie im Original).

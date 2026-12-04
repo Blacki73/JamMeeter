@@ -12,13 +12,14 @@ use std::time::{Duration, Instant};
 
 use iced::mouse;
 use iced::widget::canvas::{self, Canvas, Frame, Geometry, Path, Stroke};
-use iced::widget::{button, column, container, pick_list, row, space, text};
+use iced::widget::{button, column, container, pick_list, row, space};
 use iced::{Alignment, Border, Color, Element, Length, Padding, Point, Rectangle, Renderer, Size, Theme};
 
 use lm_protocol::{CompParams, GateParams, GATE_RANGE_DEFAULT_DB, GATE_RANGE_MIN_DB};
 
 use crate::components::knob::{Knob, KnobColors, KnobId, Taper};
 use crate::utils::dyn_presets::DynPreset;
+use crate::theme::{label, text};
 
 const CW: f32 = 190.0;
 const CH: f32 = 190.0;
@@ -135,10 +136,10 @@ pub fn view<'a>(
     history: Option<&VecDeque<DynLevels>>,
 ) -> Element<'a, DynPanelMsg> {
     let header = row![
-        text("DYNAMICS").size(12),
+        label("DYNAMICS").size(12),
         text(strip_label.to_string()).size(12).color(t().panel_text_2),
         space().width(Length::Fill),
-        button(text("×").size(12).color(t().panel_text_2))
+        button(label("×").size(12).color(t().panel_text_2))
             .padding(Padding::from([2, 8]))
             .style(enbtn_button(false))
             .on_press(DynPanelMsg::Close),
@@ -149,8 +150,8 @@ pub fn view<'a>(
     // Preset-Auswahl wie im EQ-Fenster; „Manual“, sobald Gate und Compressor
     // zu keinem Preset passen.
     let presets = row![
-        text("PRESET").size(10).color(t().panel_text_2),
-        pick_list(DynPreset::ALL, Some(DynPreset::detect(gate, comp)), DynPanelMsg::Preset)
+        label("PRESET").size(10).color(t().panel_text_2),
+        pick_list(DynPreset::ALL, Some(DynPreset::detect(gate, comp)), DynPanelMsg::Preset).font(crate::theme::font_or_default())
             .text_size(11)
             .padding([3, 8])
             .width(Length::Fixed(150.0)),
@@ -169,7 +170,7 @@ pub fn view<'a>(
                 .padding(Padding::from([4, 10]))
                 .style(enbtn_button(enabled))
                 .on_press(toggle),
-            button(text("RESET").size(10))
+            button(label("RESET").size(10))
                 .padding(Padding::from([4, 10]))
                 .style(enbtn_button(false))
                 .on_press(reset),
@@ -269,9 +270,9 @@ fn stage_row<'a>(
         None => "kein Signal".to_string(),
     };
     let legend = row![
-        swatch(alpha(t().graph_ref, 0.22)), text("ein").size(9).color(t().panel_text_3),
-        swatch(alpha(t().meter_low, 0.30)), text("aus").size(9).color(t().panel_text_3),
-        swatch(t().meter_low), text("jetzt").size(9).color(t().panel_text_3),
+        swatch(alpha(t().graph_ref, 0.22)), label("ein").size(9).color(t().panel_text_3),
+        swatch(alpha(t().meter_low, 0.30)), label("aus").size(9).color(t().panel_text_3),
+        swatch(t().meter_low), label("jetzt").size(9).color(t().panel_text_3),
         space().width(Length::Fill),
         text(readout).size(9).color(t().panel_text_2).wrapping(iced::widget::text::Wrapping::None),
     ]
@@ -414,6 +415,7 @@ impl canvas::Program<DynPanelMsg> for StageCanvas {
                     position: Point::new(3.0, y + 2.0),
                     color: t().panel_text_3,
                     size: 9.0.into(),
+                    font: crate::theme::font_or_default(),
                     ..canvas::Text::default()
                 });
             }

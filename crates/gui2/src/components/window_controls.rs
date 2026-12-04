@@ -1,6 +1,7 @@
 
-use iced::widget::{button, row, text};
+use iced::widget::{button, row};
 use iced::{Background, Border, Element, Theme};
+use crate::theme::text;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WindowControlMessage {

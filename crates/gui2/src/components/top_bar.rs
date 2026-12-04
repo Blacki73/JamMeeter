@@ -1,12 +1,13 @@
 
 use crate::theme::t;
-use iced::widget::{button, container, mouse_area, row, space, stack, text};
+use iced::widget::{button, container, mouse_area, row, space, stack};
 use iced::{Background, Border, Element, Length, Padding, Theme};
 
 use crate::components::window_controls::{
     self,
     WindowControlMessage,
 };
+use crate::theme::{label, text};
 
 /// Zustand, den die TopBar zum Rendern benötigt.
 #[derive(Debug, Clone)]
@@ -69,7 +70,7 @@ pub fn view<'a>(
                     ..container::Style::default()
                 }
             }),
-        text("LINUXMEETER")
+        label("LINUXMEETER")
             .size(11)
             .color(t().text_2),
     ]
@@ -80,7 +81,7 @@ pub fn view<'a>(
     let profile = button(
         row![
             text(state.profile_name.as_str()).size(12).height(Length::Fill).center(),
-            text("⌄")
+            label("⌄")
                 .size(12)
                 .height(Length::Fill)
                 .center()
@@ -118,7 +119,7 @@ pub fn view<'a>(
     .align_y(iced::Alignment::Center);
 
     // Einstellungen
-    let settings = button(text("⚙").size(16).width(Length::Fill).height(Length::Fill).center())
+    let settings = button(label("⚙").size(16).width(Length::Fill).height(Length::Fill).center())
         .width(28)
         .height(24)
         .padding(0)
@@ -128,7 +129,7 @@ pub fn view<'a>(
     // Kompaktansicht (an = Akzentfarbe)
     let compact = iced::widget::tooltip(
         button(
-            text("↕")
+            label("↕")
                 .size(15)
                 .width(Length::Fill)
                 .height(Length::Fill)
@@ -161,7 +162,7 @@ pub fn view<'a>(
     // Breite automatisch anpassen (an = Akzentfarbe)
     let auto_width = iced::widget::tooltip(
         button(
-            text("↔")
+            label("↔")
                 .size(15)
                 .width(Length::Fill)
                 .height(Length::Fill)

@@ -16,6 +16,21 @@ pub struct Shapes {
     pub radius_dialog: f32,
     /// Randstärke von Knöpfen, Feldern und Kästen.
     pub border: f32,
+    /// Schrift der Beschriftungen (Zahlen bleiben monospace).
+    pub font: FontStyle,
+    /// Feste Beschriftungen in Großbuchstaben (`theme::label`); Namen,
+    /// Pfade und Meldungen bleiben, wie sie sind.
+    pub uppercase: bool,
+}
+
+/// Schrift eines Themes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FontStyle {
+    /// Die Standardschrift von iced (heute).
+    System,
+    /// Mitgelieferte schmale Schrift (Antonio, `assets/fonts`).
+    #[allow(dead_code)] // 5e: Theme Starship Console
+    Condensed,
 }
 
 /// Das heutige Aussehen; gilt für alle bisherigen Themes.
@@ -25,4 +40,6 @@ pub const SHAPES_DEFAULT: Shapes = Shapes {
     radius_large: 4.0,
     radius_dialog: 6.0,
     border: 1.0,
+    font: FontStyle::System,
+    uppercase: false,
 };

@@ -12,9 +12,10 @@ use crate::theme::t;
 use std::collections::HashMap;
 use std::fmt;
 
-use iced::widget::{button, checkbox, column, pick_list, row, text, text_input, toggler, Space};
+use iced::widget::{button, checkbox, column, pick_list, row, text_input, toggler, Space};
 use iced::{Alignment, Border, Element, Length, Padding, Theme};
 use lm_protocol::{BusId, EngineCommand, NetworkConfig, NetworkStatus, VbanFormat, VbanReceiver, VbanSend};
+use crate::theme::{label, text};
 
 /// Puffer (ms), die zur Wahl stehen (Phase 0: so spät kommt der Ton an).
 pub const LATENCIES: [u32; 10] = [10, 20, 30, 50, 80, 100, 150, 200, 300, 500];
@@ -185,7 +186,7 @@ pub struct NetView<'a> {
 
 pub fn view(v: NetView<'_>) -> Element<'_, NetMsg> {
     let header = row![
-        text("NETWORK AUDIO (VBAN)").size(12),
+        label("NETWORK AUDIO (VBAN)").size(12),
         Space::new().width(Length::Fill),
         toggler(v.enabled).size(16).on_toggle(NetMsg::Enable),
     ]
@@ -228,7 +229,7 @@ pub fn view(v: NetView<'_>) -> Element<'_, NetMsg> {
     // ---- senders ----
     content = content.push(section("SEND"));
     if v.net.sends.is_empty() {
-        content = content.push(text("No bus sends yet.").size(11).color(t().panel_text_3));
+        content = content.push(label("No bus sends yet.").size(11).color(t().panel_text_3));
     }
     for s in &v.net.sends {
         content = content.push(send_row(&v, s));
@@ -285,7 +286,7 @@ fn send_row<'a>(v: &NetView<'a>, s: &'a VbanSend) -> Element<'a, NetMsg> {
     let bus = v.buses.iter().find(|b| b.id == s.bus).cloned();
     let field = |placeholder: &str, field: Field, current: String, width: f32| {
         let changed = v.drafts.send.contains_key(&(id, field));
-        text_input(placeholder, &draft(field, current))
+        text_input(placeholder, &draft(field, current)).font(crate::theme::font_or_default())
             .on_input(move |t| NetMsg::SendText(id, field, t))
             .on_submit(NetMsg::SendSubmit(id))
             .size(12)
@@ -304,21 +305,21 @@ fn send_row<'a>(v: &NetView<'a>, s: &'a VbanSend) -> Element<'a, NetMsg> {
     };
     column![
         row![
-            pick_list(v.buses.clone(), bus, move |b: BusChoice| NetMsg::SendBus(id, b.id)).text_size(12).width(Length::Fixed(120.0)),
+            pick_list(v.buses.clone(), bus, move |b: BusChoice| NetMsg::SendBus(id, b.id)).font(crate::theme::font_or_default()).text_size(12).width(Length::Fixed(120.0)),
             field("Stream name", Field::Name, s.stream_name.clone(), 110.0),
-            text("→").size(12).color(t().panel_text_3),
+            label("→").size(12).color(t().panel_text_3),
             field("IP address", Field::Host, s.host.clone(), 120.0),
-            text(":").size(12).color(t().panel_text_3),
+            label(":").size(12).color(t().panel_text_3),
             field("Port", Field::Port, s.port.to_string(), 52.0),
             small_button("×", false).on_press(NetMsg::RemoveSend(id)),
         ]
         .spacing(4)
         .align_y(Alignment::Center),
         row![
-            pick_list(FormatChoice::ALL, Some(FormatChoice(s.format)), move |f: FormatChoice| NetMsg::SendFormat(id, f.0))
+            pick_list(FormatChoice::ALL, Some(FormatChoice(s.format)), move |f: FormatChoice| NetMsg::SendFormat(id, f.0)).font(crate::theme::font_or_default())
                 .text_size(11)
                 .width(Length::Fixed(90.0)),
-            checkbox(s.enabled).label("on").text_size(11).on_toggle(move |on| NetMsg::SendEnabled(id, on)),
+            checkbox(s.enabled).font(crate::theme::font_or_default()).label("on").text_size(11).on_toggle(move |on| NetMsg::SendEnabled(id, on)),
             Space::new().width(Length::Fill),
             text(if dirty { "Enter applies" } else { "" }).size(10).color(t().accent),
             text(state.0).size(11).color(state.1),
@@ -348,19 +349,19 @@ fn receiver_row<'a>(v: &NetView<'a>, r: &'a VbanReceiver) -> Element<'a, NetMsg>
         ("not running", t().error)
     };
     row![
-        text("UDP port").size(12),
-        text_input("6980", &port)
+        label("UDP port").size(12),
+        text_input("6980", &port).font(crate::theme::font_or_default())
             .on_input(move |t| NetMsg::RecvPort(id, t))
             .on_submit(NetMsg::RecvSubmit(id))
             .size(12)
             .padding(Padding::from([3, 5]))
             .width(Length::Fixed(60.0))
             .style(move |t: &Theme, st| input_style(t, st, changed)),
-        text("buffer").size(12),
-        pick_list(latencies, Some(Latency(r.latency_ms)), move |l: Latency| NetMsg::RecvLatency(id, l.0))
+        label("buffer").size(12),
+        pick_list(latencies, Some(Latency(r.latency_ms)), move |l: Latency| NetMsg::RecvLatency(id, l.0)).font(crate::theme::font_or_default())
             .text_size(12)
             .width(Length::Fixed(80.0)),
-        checkbox(r.enabled).label("on").text_size(11).on_toggle(move |on| NetMsg::RecvEnabled(id, on)),
+        checkbox(r.enabled).font(crate::theme::font_or_default()).label("on").text_size(11).on_toggle(move |on| NetMsg::RecvEnabled(id, on)),
         Space::new().width(Length::Fill),
         text(state.0).size(11).color(state.1),
         small_button("×", false).on_press(NetMsg::RemoveReceiver(id)),

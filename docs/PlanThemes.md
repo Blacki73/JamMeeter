@@ -426,6 +426,34 @@ blauviolett.
 - **Bildvergleich gegen `baed14b`:** alle 11 Ansichten pixelgenau gleich (AE 0, ohne Toleranz).
 - **Test:** `classic_themes_keep_the_default_shapes`.
 
+#### Ergebnisse 5b (2026-12-04)
+
+- **Schrift:**
+  - Antonio als variable Schrift (Gewicht 100–700, 74 KB) in `crates/gui2/assets/fonts/`,
+    mit `Antonio-OFL.txt` und README (Quelle, Lizenz).
+  - Eingebunden per `include_bytes!` (`theme::FONT_BYTES`) und `iced::application(..).font(..)`.
+  - cosmic-text 0.15 setzt die `wght`-Achse selbst; statische Schnitte sind deshalb unnötig.
+- **`Shapes`:** neue Felder `font` (`FontStyle::System` / `Condensed`) und `uppercase`; der
+  Standard ist `System` ohne Großschreibung.
+- **`theme::text`** ersetzt `iced::widget::text` überall (178 Aufrufe):
+  - Setzt die Schrift nur bei `Condensed`; im Standard wird gar keine Schrift gesetzt.
+  - Reine Symbole (×, +, ↕, ⚙, ●, –) bleiben in der Systemschrift. In Antonio waren sie im
+    Probelauf winzig.
+- **`theme::label`** für feste Beschriftungen (113 Literale) setzt bei `uppercase` alles groß.
+  Namen von Kanälen, Geräten und Plugins, Pfade und Meldungen bleiben unverändert.
+- **Auswahllisten, Eingabefelder, Checkboxen** (22) und **Canvas-Texte** (Reglerbeschriftung,
+  EQ-/DYN-Achsen, Upmix-Lautsprecher) bekommen `font_or_default()`.
+  - Zahlen (dB-Anzeige, Skala, Reglerwerte) bleiben monospace.
+- **Packaging:** `stage.sh` installiert `share/doc/linuxmeeter/fonts/Antonio-OFL.txt` für .deb,
+  AppImage, PKGBUILD und `install-app`. `uninstall-app` entfernt den ganzen doc-Ordner.
+- **Probelauf:** Der Standard wurde vorübergehend auf Condensed und Großbuchstaben gestellt,
+  dann wurden Screenshots aller Ansichten gemacht.
+  - Alles passt, nichts läuft über.
+  - **Für 5e:** Texte mit 9–10 px wirken in Antonio klein. Das Theme braucht dafür
+    voraussichtlich einen Größenfaktor für die Schrift (nur Schriftgröße, keine Layoutmaße).
+- **Bildvergleich gegen `baed14b`:** alle 11 Ansichten pixelgenau gleich.
+- **Tests:** Symbolregel; die eingebaute Schrift heißt „Antonio“.
+
 #### Risiken
 
 - **Ellbogen in 120 px:** Der Platz ist knapp. Liegt der Kanalname im Balken, wird er kürzer

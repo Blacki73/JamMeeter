@@ -8,7 +8,7 @@
 use crate::theme::{t, alpha};
 use iced::mouse;
 use iced::widget::canvas::{self, Canvas, Frame, Geometry, Path, Stroke, Text};
-use iced::widget::{button, checkbox, column, container, pick_list, row, space, text};
+use iced::widget::{button, checkbox, column, container, pick_list, row, space};
 use iced::{Alignment, Border, Color, Element, Length, Padding, Point, Rectangle, Renderer, Size, Theme};
 use lm_protocol::{Channel, ChannelLayout, UpmixMethod, UpmixParams};
 
@@ -16,6 +16,7 @@ use crate::components::knob::{Knob, KnobColors, KnobId, Taper};
 use crate::components::meter::MeterSnapshot;
 use crate::components::strip_header::{format_text, FormatOption};
 use crate::state::mixer::Format;
+use crate::theme::{label, text};
 
 const PANEL_W: f32 = 430.0;
 const KNOB_SPACING: f32 = 12.0;
@@ -102,10 +103,10 @@ fn fmt_ms(v: f32) -> String {
 pub fn view<'a>(v: UpmixView<'a>) -> Element<'a, UpmixPanelMsg> {
     let u = v.upmix;
     let header = row![
-        text("UPMIX").size(12),
+        label("UPMIX").size(12),
         text(format!("{} {}", v.bus_id, v.bus_label)).size(12).color(t().panel_text_2),
         space().width(Length::Fill),
-        button(text("×").size(12).color(t().panel_text_2))
+        button(label("×").size(12).color(t().panel_text_2))
             .padding(Padding::from([2, 8]))
             .style(enbtn_button(false))
             .on_press(UpmixPanelMsg::Close),
@@ -121,8 +122,8 @@ pub fn view<'a>(v: UpmixView<'a>) -> Element<'a, UpmixPanelMsg> {
     options.extend(ChannelLayout::ALL.into_iter().map(|l| FormatOption(Some(l))));
     let selected = Some(FormatOption(if v.format.auto { None } else { Some(v.format.layout) }));
     let format_row = row![
-        text("FORMAT").size(10).color(t().panel_text_2),
-        pick_list(options, selected, |o: FormatOption| UpmixPanelMsg::Format(o.0))
+        label("FORMAT").size(10).color(t().panel_text_2),
+        pick_list(options, selected, |o: FormatOption| UpmixPanelMsg::Format(o.0)).font(crate::theme::font_or_default())
             .text_size(11)
             .padding([3, 8])
             .width(Length::Fixed(90.0)),
@@ -135,7 +136,7 @@ pub fn view<'a>(v: UpmixView<'a>) -> Element<'a, UpmixPanelMsg> {
 
     let methods = [UpmixMethod::Off, UpmixMethod::Copy, UpmixMethod::Simple, UpmixMethod::Psd]
         .into_iter()
-        .fold(row![text("METHODE").size(10).color(t().panel_text_2)].spacing(6), |r, m| {
+        .fold(row![label("METHODE").size(10).color(t().panel_text_2)].spacing(6), |r, m| {
             r.push(
                 button(text(method_label(m)).size(10))
                     .padding(Padding::from([4, 10]))
@@ -145,7 +146,7 @@ pub fn view<'a>(v: UpmixView<'a>) -> Element<'a, UpmixPanelMsg> {
         })
         .push(space().width(Length::Fill))
         .push(
-            button(text("RESET").size(10))
+            button(label("RESET").size(10))
                 .padding(Padding::from([4, 10]))
                 .style(enbtn_button(false))
                 .on_press(UpmixPanelMsg::Reset),
@@ -205,19 +206,19 @@ pub fn view<'a>(v: UpmixView<'a>) -> Element<'a, UpmixPanelMsg> {
         );
     }
     notes = notes.push(
-        text("Hochgemischt werden Mono- und Stereo-Kanäle; Kanäle mit eigenem Surround-Format nicht.")
+        label("Hochgemischt werden Mono- und Stereo-Kanäle; Kanäle mit eigenem Surround-Format nicht.")
             .size(10)
             .color(t().panel_text_3),
     );
 
-    let downmix = checkbox(u.downmix_lfe)
+    let downmix = checkbox(u.downmix_lfe).font(crate::theme::font_or_default())
         .label("LFE beim Heruntermischen einmischen (−10 dB)")
         .on_toggle(UpmixPanelMsg::DownmixLfe)
         .size(14)
         .text_size(10);
     let downmix = column![
         downmix,
-        text("Gilt, wenn eine Quelle einen LFE hat und dieser Bus keinen (z. B. 5.1 auf 2.0).")
+        label("Gilt, wenn eine Quelle einen LFE hat und dieser Bus keinen (z. B. 5.1 auf 2.0).")
             .size(10)
             .color(t().panel_text_3),
     ]
@@ -321,6 +322,7 @@ impl<M> canvas::Program<M> for Room {
                 size: 9.0.into(),
                 align_x: iced::widget::text::Alignment::Center,
                 align_y: iced::alignment::Vertical::Center,
+                font: crate::theme::font_or_default(),
                 ..Text::default()
             });
         }

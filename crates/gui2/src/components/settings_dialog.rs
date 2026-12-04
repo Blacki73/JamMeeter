@@ -3,8 +3,9 @@
 //! (`audio_settings`, `network_settings`) zeichnen nur ihren Inhalt.
 
 use crate::theme::t;
-use iced::widget::{button, column, container, row, scrollable, text, Space};
+use iced::widget::{button, column, container, row, scrollable, Space};
 use iced::{Alignment, Border, Element, Length, Padding, Theme};
+use crate::theme::{label, text};
 
 /// Breite des ganzen Dialogs und der Tab-Leiste (px).
 pub const WIDTH: f32 = 780.0;
@@ -55,9 +56,9 @@ pub fn view<'a, M: Clone + 'a>(
     on: impl Fn(DialogMsg) -> M + 'a,
 ) -> Element<'a, M> {
     let title = row![
-        text("SETTINGS").size(12).color(t().panel_text_2),
+        label("SETTINGS").size(12).color(t().panel_text_2),
         Space::new().width(Length::Fill),
-        button(text("X").size(11))
+        button(label("X").size(11))
             .padding(Padding::from([4, 8]))
             .style(close_button)
             .on_press(on(DialogMsg::Close)),
@@ -71,11 +72,11 @@ pub fn view<'a, M: Clone + 'a>(
         let mut label = row![text(page.label()).size(12)].spacing(6).align_y(Alignment::Center);
         if page == SettingsTab::Network {
             if badges.network_error {
-                label = label.push(text("●").size(9).color(t().error));
+                label = label.push(crate::theme::label("●").size(9).color(t().error));
             }
             label = label.push(Space::new().width(Length::Fill));
             if badges.network_on {
-                label = label.push(text("ON").size(9).color(t().accent));
+                label = label.push(crate::theme::label("ON").size(9).color(t().accent));
             }
         }
         tabs = tabs.push(

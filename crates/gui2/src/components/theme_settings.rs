@@ -4,12 +4,13 @@
 //! Darunter die eigenen Themes aus `~/.config/linuxmeeter/themes/` (Phase 4)
 //! mit RELOAD, EXPORT und OPEN FOLDER.
 
-use iced::widget::{button, column, container, row, text, Space};
+use iced::widget::{button, column, container, row, Space};
 use iced::{Alignment, Background, Border, Element, Length, Padding, Theme};
 
 use crate::theme::presets::BUILTIN;
 use crate::theme::user::UserTheme;
 use crate::theme::{alpha, t, Tokens};
+use crate::theme::{label, text};
 
 const TILE_WIDTH: f32 = 160.0;
 const PREVIEW_HEIGHT: f32 = 88.0;
@@ -29,8 +30,8 @@ pub enum ThemeMsg {
 /// der letzten Aktion.
 pub fn view(current: &str, users: Vec<UserTheme>, note: Option<String>) -> Element<'static, ThemeMsg> {
     let header = column![
-        text("THEMES").size(12),
-        text("Colors of the whole window. Applies at once and for all profiles.")
+        label("THEMES").size(12),
+        label("Colors of the whole window. Applies at once and for all profiles.")
             .size(11)
             .color(t().panel_text_2),
     ]
@@ -44,7 +45,7 @@ pub fn view(current: &str, users: Vec<UserTheme>, note: Option<String>) -> Eleme
     let folder = crate::theme::user::dir();
     let user_header = column![
         row![
-            text("USER THEMES").size(12),
+            label("USER THEMES").size(12),
             Space::new().width(Length::Fill),
             action("RELOAD", ThemeMsg::Reload),
             action("EXPORT", ThemeMsg::Export),
@@ -67,7 +68,7 @@ pub fn view(current: &str, users: Vec<UserTheme>, note: Option<String>) -> Eleme
         page = page.push(text(note).size(11).color(t().accent));
     }
     if users.is_empty() {
-        page = page.push(text("No themes of your own yet.").size(11).color(t().panel_text_3));
+        page = page.push(label("No themes of your own yet.").size(11).color(t().panel_text_3));
     } else {
         let tiles = users
             .into_iter()
@@ -123,7 +124,7 @@ fn tile(
 ) -> Element<'static, ThemeMsg> {
     let top: Element<'static, ThemeMsg> = match k {
         Some(k) => preview(k),
-        None => container(text("not readable").size(11).color(t().error))
+        None => container(label("not readable").size(11).color(t().error))
             .center(Length::Fill)
             .height(PREVIEW_HEIGHT)
             .into(),
@@ -206,7 +207,7 @@ fn preview(k: &'static Tokens) -> Element<'static, ThemeMsg> {
     };
     let strip = container(
         column![
-            text("Mic").size(9).color(k.text_1),
+            label("Mic").size(9).color(k.text_1),
             row![meter, fader, column![pill("A1", k.control, k.control_glow), pill("M", k.text_on_color, k.mute)].spacing(3)]
                 .spacing(4)
                 .height(Length::Fill),
@@ -223,8 +224,8 @@ fn preview(k: &'static Tokens) -> Element<'static, ThemeMsg> {
     });
     let panel = container(
         column![
-            text("EQ").size(9).color(k.panel_text_1),
-            text("Preset").size(8).color(k.panel_text_2),
+            label("EQ").size(9).color(k.panel_text_1),
+            label("Preset").size(8).color(k.panel_text_2),
             pill("ON", k.accent, alpha(k.accent, 0.14)),
         ]
         .spacing(3),

@@ -1,5 +1,5 @@
 use crate::theme::t;
-use iced::widget::{button, column, container, mouse_area, row, space, text};
+use iced::widget::{button, column, container, mouse_area, row, space};
 use iced::{Background, Border, Element, Length, Padding, Theme};
 
 use crate::state::mixer::{Device, Strip};
@@ -14,6 +14,7 @@ use crate::components::mute_solo_buttons;
 use crate::components::routing_toggle_group;
 use crate::components::scale;
 use crate::components::strip_header;
+use crate::theme::{label, text};
 
 const STRIP_WIDTH: f32 = 120.0;
 const STRIP_PADDING: f32 = 8.0;
@@ -342,7 +343,7 @@ pub fn view<'a>(
     if !is_hardware {
         let on = strip.sync;
         buttons = buttons.push(
-            button(text("SYNC").size(8).width(Length::Fill).height(Length::Fill).center())
+            button(label("SYNC").size(8).width(Length::Fill).height(Length::Fill).center())
                 .width(Length::Fill)
                 .height(22)
                 .padding(0)
@@ -516,7 +517,7 @@ fn apps_panel<'a>(strip: &'a Strip, is_hardware: bool) -> Element<'a, InputStrip
         return iced::widget::space().height(Length::Fixed(APPS_HEIGHT)).into();
     }
     let content: Element<'a, InputStripMessage> = if strip.apps.is_empty() {
-        container(text("keine Wiedergabe").size(9).color(t().text_3))
+        container(label("keine Wiedergabe").size(9).color(t().text_3))
             .width(Length::Fill)
             .center_x(Length::Fill)
             .padding(Padding::from([4, 0]))

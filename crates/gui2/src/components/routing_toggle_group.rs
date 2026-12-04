@@ -1,8 +1,9 @@
 use crate::theme::t;
-use iced::widget::{button, column, text};
+use iced::widget::{button, column};
 use iced::{Background, Border, Element, Length, Theme};
 
 use crate::state::mixer::Route;
+use crate::theme::text;
 
 /// Umschalter der Bus-Zuordnung (A1 … B2) eines Kanals.
 ///

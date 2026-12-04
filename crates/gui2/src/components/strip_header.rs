@@ -3,12 +3,13 @@ use crate::theme::t;
 use std::fmt;
 
 use iced::widget::text::Wrapping;
-use iced::widget::{button, column, container, mouse_area, pick_list, row, stack, text, text_input, tooltip};
+use iced::widget::{button, column, container, mouse_area, pick_list, row, stack, text_input, tooltip};
 use iced::{Background, Border, Color, Element, Length, Padding, Theme};
 use lm_protocol::ChannelLayout;
 
 use crate::components::device_select::{self, DeviceOption};
 use crate::state::mixer::Format;
+use crate::theme::text;
 
 #[derive(Debug, Clone)]
 pub enum StripHeaderMessage {
@@ -126,7 +127,7 @@ pub fn view<'a>(
     }
 
     let name: Element<'a, StripHeaderMessage> = match name_edit {
-        NameEdit::Editing(value) => text_input("Name", value)
+        NameEdit::Editing(value) => text_input("Name", value).font(crate::theme::font_or_default())
             .id(RENAME_INPUT_ID)
             .size(12)
             .padding(Padding::from([0, 2]))
@@ -206,7 +207,7 @@ fn format_select<'a>(format: &Format) -> Element<'a, StripHeaderMessage> {
         options.push(FormatOption(None));
     }
     options.extend(ChannelLayout::ALL.into_iter().map(|l| FormatOption(Some(l))));
-    let dropdown = pick_list(options, None::<FormatOption>, |o: FormatOption| StripHeaderMessage::FormatChanged(o.0))
+    let dropdown = pick_list(options, None::<FormatOption>, |o: FormatOption| StripHeaderMessage::FormatChanged(o.0)).font(crate::theme::font_or_default())
         .placeholder("")
         .text_size(10)
         .padding([3, 4])

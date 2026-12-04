@@ -8,13 +8,14 @@ use std::time::{Duration, Instant};
 
 use iced::mouse;
 use iced::widget::canvas::{self, Canvas, Frame, Geometry, Path, Stroke};
-use iced::widget::{button, column, container, pick_list, row, slider, space, text};
+use iced::widget::{button, column, container, pick_list, row, slider, space};
 use iced::{Alignment, Border, Element, Length, Padding, Point, Rectangle, Renderer, Size, Theme};
 
 use lm_protocol::{spectrum_freq, EqBand, EqBandKind, EqParams, EQ_PREAMP_MAX_DB, EQ_PREAMP_MIN_DB, EQ_USER_BANDS};
 
 use crate::utils::eq::{freq_to_x, response_curve, x_to_freq, EQ_FMAX, EQ_FMIN};
 use crate::utils::eq_presets::EqPreset;
+use crate::theme::{label, text};
 
 const W: f32 = 736.0;
 const H: f32 = 240.0;
@@ -70,10 +71,10 @@ pub fn view<'a>(
     spectrum: Option<&SpectrumView>,
 ) -> Element<'a, EqPanelMsg> {
     let header = row![
-        text("EQ").size(12),
+        label("EQ").size(12),
         text(strip_label.to_string()).size(12).color(t().panel_text_2),
         space().width(Length::Fill),
-        button(text("RESET").size(10))
+        button(label("RESET").size(10))
             .padding(Padding::from([4, 10]))
             .style(enbtn_button(false))
             .on_press(EqPanelMsg::Reset),
@@ -81,7 +82,7 @@ pub fn view<'a>(
             .padding(Padding::from([4, 10]))
             .style(enbtn_button(eq.enabled))
             .on_press(EqPanelMsg::ToggleEnabled),
-        button(text("×").size(12).color(t().panel_text_2))
+        button(label("×").size(12).color(t().panel_text_2))
             .padding(Padding::from([2, 8]))
             .style(enbtn_button(false))
             .on_press(EqPanelMsg::Close),
@@ -92,8 +93,8 @@ pub fn view<'a>(
     // Preset-Auswahl über der Kurve; „Manual“, sobald die Bänder zu keinem
     // Preset passen.
     let presets = row![
-        text("PRESET").size(10).color(t().panel_text_2),
-        pick_list(EqPreset::ALL, Some(EqPreset::detect(eq)), EqPanelMsg::Preset)
+        label("PRESET").size(10).color(t().panel_text_2),
+        pick_list(EqPreset::ALL, Some(EqPreset::detect(eq)), EqPanelMsg::Preset).font(crate::theme::font_or_default())
             .text_size(11)
             .padding([3, 8])
             .width(Length::Fixed(150.0)),
@@ -141,7 +142,7 @@ pub fn view<'a>(
         .map(|b| format!("{}  {} Hz  {} dB  Q {:.2}", kind_label(b.kind), fmt_freq(b.freq_hz), fmt_gain(b.gain_db), b.q))
         .unwrap_or_default();
     let preamp = row![
-        text("PREAMP").size(10).color(t().panel_text_2),
+        label("PREAMP").size(10).color(t().panel_text_2),
         slider(EQ_PREAMP_MIN_DB..=EQ_PREAMP_MAX_DB, eq.preamp_db, EqPanelMsg::Preamp)
             .step(0.5_f32)
             .default(0.0_f32)
@@ -155,12 +156,12 @@ pub fn view<'a>(
     .align_y(Alignment::Center);
 
     let legend = row![
-        text("■").size(9).color(t().panel_text_3),
-        text("vor EQ").size(9).color(t().panel_text_3),
-        text("■").size(9).color(alpha(t().meter_low, 0.75)),
-        text("nach EQ").size(9).color(t().panel_text_3),
+        label("■").size(9).color(t().panel_text_3),
+        label("vor EQ").size(9).color(t().panel_text_3),
+        label("■").size(9).color(alpha(t().meter_low, 0.75)),
+        label("nach EQ").size(9).color(t().panel_text_3),
         space().width(Length::Fill),
-        text("Ziehen: Frequenz/Pegel · Mausrad: Güte · Doppelklick: 0 dB").size(9).color(t().panel_text_3),
+        label("Ziehen: Frequenz/Pegel · Mausrad: Güte · Doppelklick: 0 dB").size(9).color(t().panel_text_3),
     ]
     .spacing(4)
     .align_y(Alignment::Center);
@@ -328,6 +329,7 @@ impl canvas::Program<EqPanelMsg> for EqCanvas {
                     size: iced::Pixels(8.0),
                     color: t().panel_text_3,
                     position: Point::new(size.width - 18.0, y_for_spectrum(db, size.height) - 10.0),
+                    font: crate::theme::font_or_default(),
                     ..canvas::Text::default()
                 });
             }
@@ -340,6 +342,7 @@ impl canvas::Program<EqPanelMsg> for EqCanvas {
                 size: iced::Pixels(8.0),
                 color: t().panel_text_3,
                 position: Point::new(freq_to_x(f, size.width) + 3.0, size.height - 12.0),
+                font: crate::theme::font_or_default(),
                 ..canvas::Text::default()
             });
         }

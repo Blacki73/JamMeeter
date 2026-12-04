@@ -1,5 +1,5 @@
 use crate::theme::t;
-use iced::widget::{button, column, container, mouse_area, row, space, text};
+use iced::widget::{button, column, container, mouse_area, row, space};
 use iced::{Background, Border, Element, Length, Padding, Theme};
 
 use crate::state::mixer::{BusState, Device};
@@ -12,6 +12,7 @@ use crate::components::meter;
 use crate::components::mute_solo_buttons;
 use crate::components::scale;
 use crate::components::strip_header;
+use crate::theme::{label, text};
 
 const STRIP_WIDTH: f32 = 120.0;
 const STRIP_PADDING: f32 = 8.0;
@@ -116,10 +117,10 @@ pub fn view<'a>(
         Some(
             container(
                 column![
-                    text("No link to the selected output")
+                    label("No link to the selected output")
                         .size(10)
                         .color(t().alert),
-                    button(text("Retry").size(10))
+                    button(label("Retry").size(10))
                         .padding(Padding::from([3, 6]))
                         .style(warning_button_style)
                         .on_press_maybe(
@@ -213,7 +214,7 @@ pub fn view<'a>(
     // UPMIX links neben M: Klick schaltet, Rechtsklick öffnet das Fenster.
     let upmix_on = bus.upmix.method != lm_protocol::UpmixMethod::Off;
     let upmix = mouse_area(
-        button(text("UPMIX").size(9).width(Length::Fill).height(Length::Fill).center())
+        button(label("UPMIX").size(9).width(Length::Fill).height(Length::Fill).center())
             .width(Length::Fill)
             .height(22)
             .padding(0)
@@ -231,7 +232,7 @@ pub fn view<'a>(
     let net = bus.net.as_ref().map(|n| {
         let lit = n.active;
         let button = mouse_area(
-            button(text("NET").size(9).width(Length::Fill).height(Length::Fill).center())
+            button(label("NET").size(9).width(Length::Fill).height(Length::Fill).center())
                 .width(Length::Fill)
                 .height(22)
                 .padding(0)
@@ -402,7 +403,7 @@ fn latency_row<'a>(bus: &'a BusState, edit: Option<&'a str>) -> Element<'a, BusS
     let value = edit.map(str::to_owned).unwrap_or_else(|| format_offset(bus.extra_delay_ms));
     let id = bus.id.clone();
     let id2 = bus.id.clone();
-    let field = iced::widget::text_input("0", &value)
+    let field = iced::widget::text_input("0", &value).font(crate::theme::font_or_default())
         .size(10)
         .width(Length::Fixed(40.0))
         .padding(Padding::from([1, 3]))
@@ -431,7 +432,7 @@ fn latency_row<'a>(bus: &'a BusState, edit: Option<&'a str>) -> Element<'a, BusS
         ),
         space().width(Length::Fill),
         hint(
-            row![field, text("ms").size(9).color(t().text_2)]
+            row![field, label("ms").size(9).color(t().text_2)]
                 .spacing(3)
                 .align_y(iced::Alignment::Center)
                 .into(),

@@ -14,7 +14,7 @@ use std::sync::RwLock;
 
 use iced::Theme;
 
-pub use shapes::{Shapes, SHAPES_DEFAULT};
+pub use shapes::{FontStyle, Shapes, SHAPES_DEFAULT};
 pub use tokens::{alpha, Tokens, DARK_AMBER};
 
 static CURRENT: RwLock<&'static Tokens> = RwLock::new(&DARK_AMBER);
@@ -119,6 +119,52 @@ pub fn apply_startup(saved: &str) {
     select(&id);
 }
 
+/// Die mitgelieferte schmale Schrift (SIL OFL, `assets/fonts/README.md`);
+/// beim Start an iced übergeben (`main.rs`).
+pub const FONT_BYTES: &[u8] = include_bytes!("../../assets/fonts/Antonio-Variable.ttf");
+const CONDENSED: iced::Font = iced::Font::with_name("Antonio");
+
+/// Schrift der Beschriftungen im aktiven Theme. `None`: die Standardschrift
+/// (dann wird gar keine Schrift gesetzt, wie bisher).
+pub fn font() -> Option<iced::Font> {
+    match s().font {
+        FontStyle::System => None,
+        FontStyle::Condensed => Some(CONDENSED),
+    }
+}
+
+/// Wie `font()`, für Stellen, die immer eine Schrift brauchen (Canvas).
+pub fn font_or_default() -> iced::Font {
+    font().unwrap_or_default()
+}
+
+/// Text in der Schrift des Themes; ersetzt `iced::widget::text` überall.
+/// Reine Symbole (×, +, ↕, ⚙ …, kein Buchstabe und keine Ziffer) bleiben in
+/// der Standardschrift: Die schmale Schrift hat sie nicht oder nur winzig.
+pub fn text<'a>(content: impl iced::widget::text::IntoFragment<'a>) -> iced::widget::Text<'a> {
+    let content = content.into_fragment();
+    let symbol = is_symbol(&content);
+    let t = iced::widget::text(content);
+    match font() {
+        Some(f) if !symbol => t.font(f),
+        _ => t,
+    }
+}
+
+/// Kein Buchstabe und keine Ziffer: ein Symbol (×, +, ↕, ⚙, ●, –).
+fn is_symbol(s: &str) -> bool {
+    !s.chars().any(char::is_alphanumeric)
+}
+
+/// Feste Beschriftung: wie `text`, bei `Shapes::uppercase` in Großbuchstaben.
+pub fn label<'a>(content: &'static str) -> iced::widget::Text<'a> {
+    if s().uppercase {
+        text(content.to_uppercase())
+    } else {
+        text(content)
+    }
+}
+
 /// iced-Theme aus dem aktiven Farbsatz: Auswahllisten, Scrollbalken,
 /// Toggler und Texteingaben ohne eigenen Stil folgen damit dem Theme.
 pub fn mixer_theme() -> Theme {
@@ -137,6 +183,25 @@ pub fn mixer_theme() -> Theme {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn symbols_keep_the_default_font() {
+        for s in ["×", "+", "↕", "⚙", "●", "–", " ✓ ", ""] {
+            assert!(is_symbol(s), "{s:?}");
+        }
+        for s in ["+A", "0.0", "A1", "ms", "Ä"] {
+            assert!(!is_symbol(s), "{s:?}");
+        }
+    }
+
+    /// `Font::with_name("Antonio")` findet die eingebaute Schrift nur, wenn
+    /// ihr Familienname so lautet.
+    #[test]
+    fn built_in_font_is_antonio() {
+        assert!(FONT_BYTES.len() > 10_000);
+        assert!(FONT_BYTES.windows(7).any(|w| w == b"Antonio"));
+        assert_eq!(CONDENSED.family, iced::font::Family::Name("Antonio"));
+    }
 
     /// Einziger Test, der das globale Theme verändert.
     #[test]

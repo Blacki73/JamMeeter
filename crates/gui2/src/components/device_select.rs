@@ -3,9 +3,10 @@ use crate::theme::t;
 use std::fmt;
 
 use iced::widget::text::Wrapping;
-use iced::widget::{button, container, pick_list, stack, text, tooltip};
+use iced::widget::{button, container, pick_list, stack, tooltip};
 use super::wide_menu::{self, wide_menu};
 use iced::{Background, Border, Element, Length, Padding, Theme};
+use crate::theme::text;
 
 /// Platz rechts für den Pfeil des Dropdowns.
 const HANDLE_SPACE: f32 = 18.0;
@@ -83,7 +84,7 @@ pub fn view<'a, Message: Clone + 'a>(
     // im Kanalzug schmal), höchstens `wide_menu::MAX_WIDTH`.
     let longest = options.iter().map(|o| o.label.chars().count()).max().unwrap_or(0);
     let menu_width = wide_menu::width_for(longest, 11.0, 6.0);
-    let dropdown = pick_list(options, None::<DeviceOption>, move |option: DeviceOption| on_change(option.value))
+    let dropdown = pick_list(options, None::<DeviceOption>, move |option: DeviceOption| on_change(option.value)).font(crate::theme::font_or_default())
         .placeholder("")
         .text_size(11)
         .padding([3, 6])
@@ -95,7 +96,7 @@ pub fn view<'a, Message: Clone + 'a>(
         text(label)
             .size(11)
             .wrapping(Wrapping::None)
-            .style(move |theme: &Theme| text::Style {
+            .style(move |theme: &Theme| iced::widget::text::Style {
                 color: Some(if is_selected {
                     theme.extended_palette().background.weak.text
                 } else if missing {
@@ -117,7 +118,7 @@ pub fn view<'a, Message: Clone + 'a>(
     }
     tooltip(
         field,
-        container(text("Nicht verbunden – wird wieder verwendet, sobald das Gerät da ist").size(10).color(t().text_1))
+        container(crate::theme::label("Nicht verbunden – wird wieder verwendet, sobald das Gerät da ist").size(10).color(t().text_1))
             .padding(6)
             .style(|_t: &Theme| container::Style {
                 background: Some(Background::Color(t().surface)),
