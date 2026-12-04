@@ -1,6 +1,6 @@
 # Plan: Netzwerk-Audio (VBAN) als zuschaltbares Modul
 
-Stand: 2026-12-04. Phase 0 und 1 erledigt (Ergebnisse unten), Entscheidungen E1–E4 getroffen (am
+Stand: 2026-12-04. Phase 0 bis 2 erledigt (Ergebnisse unten), Entscheidungen E1–E4 getroffen (am
 Ende). Punkte mit **[ungeprüft]** sind weiterhin offen.
 
 ## Ziel
@@ -247,6 +247,57 @@ Weiterhin **[ungeprüft]**:
 - Profilwechsel: Die Module folgen den Einstellungen des neuen Profils (Diff, kein
   Komplett-Neuaufbau).
 - Diagnose (`LM_DIAG`): geladene Module, Argumente, empfangene Streams.
+
+#### Ergebnisse Phase 2 (2026-12-04)
+
+- **`net.rs`:**
+  - `LoadedModule` (FFI-Shim, Drop entlädt).
+  - `Modules` lädt im Diff nach `key` + Argumenten. Ein fehlgeschlagenes Laden wird nicht
+    wiederholt, bis sich die Argumente ändern oder ein Netzwerkbefehl kommt; es kommt einmal
+    als `NetworkError`.
+  - `wanted_modules` (nichts bei ausgeschaltetem Hauptschalter), `send_args`, `recv_args`,
+    `vban_identity`, `is_foreign_vban`.
+- **Sender:**
+  - `node.name = lm.vban.send.<id>`, `Audio/Sink`, `node.autoconnect = false`.
+  - Kanalformat und Positionen kommen vom Bus; auf der Leitung 48 kHz (`WIRE_RATE`).
+  - Die Engine verbindet die Busports mit dem Sender. Ein Wechsel des Busgeräts
+    (`mixer_relink_bus`) behält diese Verbindung.
+- **Empfänger:** eine Auffangregel, wie nach Phase 0 geplant.
+  - Der Knoten heißt `vban_session.<sess>.<ip>.<port>`, die Beschreibung „<sess> from <ip>“.
+  - Die Registry liefert nur `node.name`, `node.description` und `media.class` als globale
+    Eigenschaften; `sess.name`/`vban.ip` sind nur in der Node-Info. Gelesen wird deshalb die
+    Beschreibung.
+  - `NodeInfo::vban_key` liefert `vban:<sess>@<ip>`, `GraphModel::node_by_name` löst den
+    Schlüssel auf. So funktionieren Verbinden, Online-Status, Auto-Format und `SetStripDevice` ohne
+    Sonderfälle.
+- **Geräteliste:**
+  - Ein empfangener Stream erscheint als „VBAN: <sess> von <ip>“ mit `node_name` = Schlüssel.
+  - Ports mit `UNK` (ab 3 Kanälen) zählen wie AUX-Ports nach der Anzahl (`node_layout`); das
+    allgemeine `from_channels` bleibt unverändert.
+- **Fremder Empfänger:** `NetworkStatus.foreign_receiver` und ein einmaliger Hinweis.
+- **Laufzeitstatus:** `AppState.network_status` (`active_sends`, `active_receivers`,
+  `foreign_receiver`).
+- **Beenden:** Die Module werden vor dem Graphen entladen.
+- **Tests:**
+  - net: 3 neue Unit-Tests (Argumente, gewünschte Module, Identität).
+  - Audio: `mixer_vban_round_trip_over_localhost` auf Port 6997.
+    - Aus → keine Knoten.
+    - An → Ton von A1 über VBAN in einen Hardware-Kanal auf A2 mit −6,02 dBFS (±0,5).
+    - Aus → Knoten weg, Kanal offline.
+    - Beenden bei laufendem Netzwerk → keine Reste.
+  - `make test-audio` 32/32.
+- **Manuell mit WirePlumber** (private Sitzung, gui2):
+  - Der Sender hängt nur an `bus.a1`.
+  - Den empfangenen Stream verbindet WirePlumber nicht.
+  - Die Standardgeräte bleiben unverändert.
+  - Nach dem Beenden gibt es null VBAN-Knoten.
+- **Offen/bekannt:**
+  - Ein Stream mit mehr Kanälen als der Kanal (z. B. 5.1 in einen 2.0-Kanal) wird nicht
+    verbunden: unterschiedliche Anzahl, `UNK`. Abhilfe ist Format „Auto“ am Kanal. In Phase 3
+    könnte die GUI beim Wählen eines VBAN-Geräts Auto vorschlagen bzw. setzen.
+  - Der Sender ist ein `Audio/Sink` und erscheint daher in Desktop-Lautstärkereglern als
+    Ausgabegerät.
+  - Echtes LAN und Voicemeeter sind weiter ungeprüft.
 
 ### Phase 3 – Oberfläche (gui2)
 

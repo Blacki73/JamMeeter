@@ -77,6 +77,11 @@ impl LinkManager {
         self.desired.retain(|(o, _)| o != output);
     }
 
+    /// Keep only the desired routes `keep` accepts.
+    pub fn retain_routes(&mut self, keep: impl FnMut(&Route) -> bool) {
+        self.desired.retain(keep);
+    }
+
     pub fn desired(&self) -> impl Iterator<Item = &Route> {
         self.desired.iter()
     }

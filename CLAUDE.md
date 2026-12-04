@@ -336,8 +336,18 @@ global (`config.toml` `network_enabled`, default off), the senders/receivers
 (`NetworkConfig`: `VbanSend` per bus, `VbanReceiver` per UDP port, default one on 6980) belong to
 the profile (`network`). `net::apply` handles the commands (`SetNetworkEnabled`,
 `Add/Update/RemoveVbanSend`, `Add/Update/RemoveVbanReceiver`; refused → `EngineEvent::NetworkError`);
-`RemoveBus` drops that bus's senders. Phase 1: settings only, PipeWire's `vban-send`/`vban-recv`
-modules are loaded in phase 2.
+`RemoveBus` drops that bus's senders. `Engine::net_sync` (in every `send_state`) loads PipeWire's
+`libpipewire-module-vban-send` (per ready sender, node `lm.vban.send.<id>`, the bus's layout, 48 kHz)
+and `-vban-recv` (per receiver, `source.ip` 0.0.0.0, one catch-all `stream.rules` entry: `Audio/Source`,
+no autoconnect, deliberately no `node.name`/`audio.position`) into the engine's own context
+(`net::LoadedModule`, `pw_context_load_module`), only while the switch is on; diffed by args, failed
+loads → `NetworkError` once. It routes each running sender's bus ports into its node; `mixer_relink_bus`
+keeps those routes. A received stream's node (`vban_session.<stream>.<ip>.<port>`, described
+"<stream> from <ip>") gets `NodeInfo::vban_key` = `vban:<stream>@<ip>`; `GraphModel::node_by_name`
+resolves that key, so hardware strips keep it as `hw_key` and survive a sender restart. It is listed
+as a device ("VBAN: <stream> von <ip>"); its `UNK` ports (≥ 3 channels) count like AUX ports.
+Another program's VBAN receiver (`vban_session.*` that is not an `Audio/Source`) sets
+`NetworkStatus.foreign_receiver` plus one hint. `Shutdown` unloads the modules before the graph.
 
 gui2's own window settings live in `window.json` (`services/window_prefs.rs`): `auto_width`
 (↔ in the title bar; off = `resize_window` never resizes, the dragged width is kept and used

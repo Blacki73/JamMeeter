@@ -1627,3 +1627,93 @@ fn mixer_network_settings_follow_the_profile() {
     assert!(!net(&m).0, "off survives a restart too");
     m.stop();
 }
+
+/// Network audio (docs/PlanNetzwerkAudio.md, phase 2), looped over
+/// localhost: A1 sends its output as VBAN, our receiver turns the arriving
+/// stream into a device `vban:LM-A1@127.0.0.1`, a hardware strip picks it
+/// and feeds A2. The tone (−6.02 dBFS on A1) must arrive on A2 at the same
+/// level. Switching network audio off removes every module node; nothing
+/// network-related outlives the engine. Port 6997, not 6980, so a VBAN
+/// receiver in the developer's own session is not disturbed.
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn mixer_vban_round_trip_over_localhost() {
+    use lm_protocol::{StripKind, VbanReceiver, VbanSend};
+    const PORT: u16 = 6997;
+    const KEY: &str = "vban:LM-A1@127.0.0.1";
+    let mut m = MixerRig::new();
+    let vban_nodes = |m: &MixerRig| {
+        let mut v = m.rig.node_names_starting_with("lm.vban.");
+        v.extend(m.rig.node_names_starting_with("vban_session."));
+        v
+    };
+    // Off: no module, even with a sender and a receiver configured.
+    m.send(EngineCommand::AddVbanSend { bus: BusId::A1 });
+    m.pump(300);
+    let send = VbanSend { host: "127.0.0.1".into(), port: PORT, ..m.state.as_ref().unwrap().network.sends[0].clone() };
+    let receiver = VbanReceiver { port: PORT, latency_ms: 20, ..m.state.as_ref().unwrap().network.receivers[0].clone() };
+    m.send(EngineCommand::UpdateVbanSend { send: send.clone() });
+    m.send(EngineCommand::UpdateVbanReceiver { receiver: receiver.clone() });
+    m.pump(500);
+    assert!(vban_nodes(&m).is_empty(), "network audio is off: {:?}", vban_nodes(&m));
+    assert_eq!(m.state.as_ref().unwrap().network_status, Default::default());
+
+    // On: sender node, and once the tone plays, the received stream.
+    m.send(EngineCommand::SetNetworkEnabled { on: true });
+    m.play_into_system();
+    let mut found = false;
+    for _ in 0..40 {
+        m.pump(100);
+        if m.state.as_ref().unwrap().devices.iter().any(|d| d.node_name == KEY) {
+            found = true;
+            break;
+        }
+    }
+    let st = m.state.clone().unwrap();
+    assert!(found, "no device {KEY}: devices {:?}, nodes {:?}, errors {:?}", st.devices, vban_nodes(&m), m.network_errors);
+    assert_eq!(st.network_status.active_sends, vec![send.id]);
+    assert_eq!(st.network_status.active_receivers, vec![receiver.id]);
+    assert!(!st.network_status.foreign_receiver);
+    let dev = st.devices.iter().find(|d| d.node_name == KEY).unwrap();
+    assert_eq!(dev.description, "VBAN: LM-A1 von 127.0.0.1");
+    assert_eq!(dev.media_class, "Audio/Source");
+    assert!(m.network_errors.is_empty(), "{:?}", m.network_errors);
+
+    // A hardware strip on the stream, routed to A2 only.
+    m.send(EngineCommand::AddStrip { kind: StripKind::Hardware });
+    m.pump(800);
+    let probe = m.state.as_ref().unwrap().strips.iter().map(|s| s.id).max().unwrap();
+    m.send(EngineCommand::SetStripDevice { strip: probe, hw_key: KEY.into() });
+    for (b, on) in [(BusId::A1, false), (BusId::A2, true), (BusId::B1, false), (BusId::B2, false)] {
+        m.send(EngineCommand::SetRoute { strip: probe, bus: b, on });
+    }
+    m.send(EngineCommand::SetRoute { strip: SYSTEM, bus: BusId::A2, on: false });
+    m.pump(1000);
+    let s = m.state.as_ref().unwrap().strips.iter().find(|s| s.id == probe).unwrap().clone();
+    assert!(s.online, "the strip found its VBAN device");
+    assert_eq!(s.hw_label.as_deref(), Some("VBAN: LM-A1 von 127.0.0.1"));
+    let l = m.wait_level("tone over VBAN on A2", |m| m.bus_level(BusId::A2, 400)[0], |l| (l + 6.02).abs() < 0.5);
+    assert!((l + 6.02).abs() < 0.5, "A2 {l:.2}");
+
+    // Off: modules and their nodes go, the strip waits offline.
+    m.send(EngineCommand::SetNetworkEnabled { on: false });
+    m.pump(1000);
+    assert!(vban_nodes(&m).is_empty(), "{:?}", vban_nodes(&m));
+    let st = m.state.clone().unwrap();
+    assert!(!st.devices.iter().any(|d| d.node_name == KEY));
+    assert!(!st.strips.iter().find(|s| s.id == probe).unwrap().online);
+    assert_eq!(st.network_status, Default::default());
+
+    // On again, then quit while it runs: nothing is left behind.
+    m.send(EngineCommand::SetNetworkEnabled { on: true });
+    m.pump(1500);
+    assert!(!vban_nodes(&m).is_empty(), "loaded again");
+    m.stop();
+    for _ in 0..40 {
+        if vban_nodes(&m).is_empty() {
+            break;
+        }
+        m.rig.settle(50);
+    }
+    assert!(vban_nodes(&m).is_empty(), "after quitting: {:?}", vban_nodes(&m));
+}

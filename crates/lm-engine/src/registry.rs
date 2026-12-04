@@ -15,6 +15,24 @@ pub struct NodeInfo {
     pub media_class: String,
     /// `application.name` (streams), for showing which app plays where.
     pub app_name: Option<String>,
+    /// A VBAN stream one of our receivers turned into a source: its stable
+    /// key `vban:<stream>@<sender ip>` (`net::vban_identity`). Strips keep
+    /// this as `hw_key`, because the node name changes with every restart of
+    /// the sender.
+    pub vban_key: Option<String>,
+}
+
+impl NodeInfo {
+    /// Whether `key` (a node name or a `vban:` key) names this node.
+    pub fn has_key(&self, key: &str) -> bool {
+        self.name == key || self.vban_key.as_deref() == Some(key)
+    }
+
+    /// The name strips and buses keep for this node: the `vban:` key for
+    /// received VBAN streams, else the node name.
+    pub fn key(&self) -> &str {
+        self.vban_key.as_deref().unwrap_or(&self.name)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -54,8 +72,10 @@ pub struct GraphModel {
 }
 
 impl GraphModel {
+    /// The node named `name`: a node name, or the `vban:` key of a received
+    /// VBAN stream ([`NodeInfo::vban_key`]).
     pub fn node_by_name(&self, name: &str) -> Option<&NodeInfo> {
-        self.nodes.values().find(|n| n.name == name)
+        self.nodes.values().find(|n| n.has_key(name))
     }
 
     /// Ports of a node in a given direction, keyed by channel.
@@ -90,11 +110,14 @@ pub mod parse {
 
     pub fn node(id: u32, props: &DictRef) -> Option<NodeInfo> {
         let name = props.get("node.name")?.to_string();
+        let description = props.get("node.description").unwrap_or(&name).to_string();
+        let media_class = props.get("media.class").unwrap_or("").to_string();
         Some(NodeInfo {
             id,
             serial: props.get("object.serial").and_then(|s| s.parse().ok()).unwrap_or(0),
-            description: props.get("node.description").unwrap_or(&name).to_string(),
-            media_class: props.get("media.class").unwrap_or("").to_string(),
+            vban_key: crate::net::vban_identity(&name, &description, &media_class),
+            description,
+            media_class,
             app_name: props.get("application.name").map(str::to_string),
             name,
         })

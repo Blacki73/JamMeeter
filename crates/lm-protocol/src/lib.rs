@@ -690,6 +690,23 @@ pub struct AppState {
     /// `network_enabled` is off, but then not loaded).
     #[serde(default)]
     pub network: NetworkConfig,
+    /// What of `network` actually runs (runtime, from the engine).
+    #[serde(default)]
+    pub network_status: NetworkStatus,
+}
+
+/// Runtime state of network audio.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NetworkStatus {
+    /// Ids of the senders whose module runs.
+    pub active_sends: Vec<u32>,
+    /// Ids of the receivers whose module runs.
+    pub active_receivers: Vec<u32>,
+    /// Another program's VBAN receiver is in the graph: one of them may get
+    /// the packets meant for the other (two receivers on one port load
+    /// without an error).
+    pub foreign_receiver: bool,
 }
 
 // ---- network audio (VBAN, docs/PlanNetzwerkAudio.md) --------------------------
@@ -1284,6 +1301,7 @@ mod tests {
             profiles: vec!["Default".into()],
             network_enabled: true,
             network: NetworkConfig::default(),
+            network_status: NetworkStatus::default(),
         })
         .expect("serialize");
 

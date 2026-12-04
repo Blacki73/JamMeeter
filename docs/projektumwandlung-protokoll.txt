@@ -2586,3 +2586,33 @@ Betroffene Komponenten: crates/lm-protocol/src/lib.rs, crates/lm-engine/src/{net
 crates/lm-engine/tests/audio.rs, crates/gui2/src/app.rs, CLAUDE.md, docs/PlanNetzwerkAudio.md.
 Tests: cargo test --workspace grün (lm-protocol 25, lm-engine 121, gui2 51); make test-audio 31/31
 (neu mixer_network_settings_follow_the_profile).
+
+---
+
+Datum: 2026-12-04 – Netzwerk-Audio Phase 2 (Engine)
+Anlass (Nutzerwunsch): „ja, committe und beginne mit Phase 2“ (docs/PlanNetzwerkAudio.md).
+Lösung:
+- net.rs: Modul-Shim LoadedModule (pw_context_load_module) und Diff-Lader Modules.
+- Args für vban-send und vban-recv:
+  - Sender lm.vban.send.<id> im Format des Busses;
+  - Empfänger auf 0.0.0.0 mit einer Auffangregel.
+- Engine::net_sync läuft in jedem send_state:
+  - lädt bzw. entlädt nur bei eingeschaltetem Hauptschalter;
+  - verbindet Bus → Sender;
+  - setzt den Laufzeitstatus AppState.network_status.
+- Empfangene Streams:
+  - NodeInfo::vban_key („vban:<sess>@<ip>“, aus der Knotenbeschreibung, weil die Registry
+    sess.name nicht liefert);
+  - node_by_name löst den Schlüssel auf, die Geräteliste zeigt „VBAN: <sess> von <ip>“;
+  - UNK-Ports zählen wie AUX.
+- Fremder VBAN-Empfänger: Hinweis per NetworkError und Status-Flag.
+- mixer_relink_bus behält die Sendeverbindungen; Shutdown entlädt die Module zuerst.
+Betroffene Komponenten: crates/lm-engine/src/{net,registry,links,engine}.rs, crates/lm-protocol/src/lib.rs,
+crates/lm-engine/tests/audio.rs, CLAUDE.md, docs/PlanNetzwerkAudio.md.
+Tests:
+- cargo test --workspace grün (lm-engine 124);
+- make test-audio 32/32, neu mixer_vban_round_trip_over_localhost (Ton von A1 über VBAN
+  zurück in einen Hardware-Kanal, −6,02 dBFS);
+- manuell in privater PipeWire- und WirePlumber-Sitzung mit gui2: keine Auto-Verbindung durch
+  WirePlumber, Standardgeräte unverändert, nach dem Beenden keine Reste.
+Ungeprüft: echtes LAN/WLAN, Voicemeeter als Gegenstelle.

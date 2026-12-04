@@ -53,8 +53,13 @@ pub fn spawn() -> EngineHandle {
 }
 
 struct Engine {
-    /// Keeps the PipeWire context alive as long as the engine.
-    _context: ContextRc,
+    /// Keeps the PipeWire context alive as long as the engine (and is where
+    /// the VBAN modules are loaded).
+    context: ContextRc,
+    /// Loaded VBAN modules (`net_sync`).
+    net_modules: crate::net::Modules,
+    /// The hint about another program's VBAN receiver was sent.
+    net_foreign_warned: bool,
     core: CoreRc,
     evt_tx: mpsc::Sender<EngineEvent>,
     app: AppState,
@@ -199,15 +204,24 @@ fn device_channels(model: &GraphModel, node: &crate::registry::NodeInfo) -> u32 
 /// monitor ports (`ChannelLayout::from_channels`).
 fn device_layout(model: &GraphModel, node: &crate::registry::NodeInfo) -> Option<ChannelLayout> {
     let dir = if node.media_class == "Audio/Sink" { PortDirection::In } else { PortDirection::Out };
-    let names: Vec<&str> = model.node_ports(node.id, dir).iter().map(|p| p.channel.as_str()).collect();
-    ChannelLayout::from_channels(&names)
+    node_layout(model, node, dir)
 }
 
 /// Layout of the ports of node `name` in one direction: Out for a capture
 /// source (a sink's monitor), In for an output device.
 fn ports_layout(model: &GraphModel, name: &str, dir: PortDirection) -> Option<ChannelLayout> {
-    let node = model.node_by_name(name)?;
+    node_layout(model, model.node_by_name(name)?, dir)
+}
+
+fn node_layout(model: &GraphModel, node: &crate::registry::NodeInfo, dir: PortDirection) -> Option<ChannelLayout> {
     let names: Vec<&str> = model.node_ports(node.id, dir).iter().map(|p| p.channel.as_str()).collect();
+    // A received VBAN stream carries only a channel count: from three
+    // channels on its ports stay `UNK` (docs/PlanNetzwerkAudio.md, phase 0)
+    // and are taken in order, like a Pro Audio device's AUX ports.
+    if node.vban_key.is_some() && !names.is_empty() && names.iter().all(|n| *n == "UNK") {
+        let aux: Vec<String> = (0..names.len()).map(|i| format!("AUX{i}")).collect();
+        return ChannelLayout::from_channels(&aux.iter().map(String::as_str).collect::<Vec<_>>());
+    }
     ChannelLayout::from_channels(&names)
 }
 
@@ -235,7 +249,66 @@ fn bus_sink(bus: &BusState) -> Endpoint {
 impl Engine {
     fn send_state(&mut self) {
         self.dirty = true;
+        self.net_sync();
         self.publish_state();
+    }
+
+    /// Load / unload the VBAN modules the settings call for and route each
+    /// running sender's bus into it (docs/PlanNetzwerkAudio.md). Cheap when
+    /// nothing changed: the args are compared, nothing is reloaded.
+    fn net_sync(&mut self) {
+        if !self.built {
+            return;
+        }
+        let buses: Vec<(BusId, ChannelLayout)> = self.app.buses.iter().map(|b| (b.id, b.layout)).collect();
+        let wanted = crate::net::wanted_modules(self.app.network_enabled, &self.app.network, &buses);
+        for message in self.net_modules.sync(&self.context, &wanted) {
+            let _ = self.evt_tx.send(EngineEvent::NetworkError { message });
+        }
+        let mut status = lm_protocol::NetworkStatus {
+            foreign_receiver: self.app.network_status.foreign_receiver,
+            ..Default::default()
+        };
+        let mut routes = Vec::new();
+        for s in &self.app.network.sends {
+            if self.net_modules.is_loaded(&format!("send:{}", s.id)) {
+                status.active_sends.push(s.id);
+                routes.push((Endpoint::ports(ENGINE_NODE, &bus_port_prefix(s.bus)), Endpoint::node(&crate::net::send_node_name(s.id))));
+            }
+        }
+        for r in &self.app.network.receivers {
+            if self.net_modules.is_loaded(&format!("recv:{}", r.id)) {
+                status.active_receivers.push(r.id);
+            }
+        }
+        // Routes into our senders: exactly the running ones.
+        let before = self.links.desired().filter(|(_, i)| i.node.starts_with(crate::net::SEND_PREFIX)).count();
+        self.links.retain_routes(|(o, i)| !i.node.starts_with(crate::net::SEND_PREFIX) || routes.iter().any(|(ro, ri)| ro == o && ri == i));
+        let kept = self.links.desired().filter(|(_, i)| i.node.starts_with(crate::net::SEND_PREFIX)).count();
+        for (o, i) in routes.iter().cloned() {
+            self.links.set_endpoint_route(o, i, true);
+        }
+        if before != kept || kept != routes.len() {
+            self.reconcile();
+        }
+        self.app.network_status = status;
+        self.check_foreign_vban();
+    }
+
+    /// Another program's VBAN receiver in the graph while ours run: one
+    /// hint (`NetworkError`) and the flag in `network_status`.
+    fn check_foreign_vban(&mut self) {
+        let foreign = self.model.nodes.values().any(|n| crate::net::is_foreign_vban(&n.name, &n.media_class));
+        let ours = !self.app.network_status.active_receivers.is_empty();
+        if self.app.network_status.foreign_receiver != foreign {
+            self.app.network_status.foreign_receiver = foreign;
+        }
+        if foreign && ours && !self.net_foreign_warned {
+            self.net_foreign_warned = true;
+            let _ = self.evt_tx.send(EngineEvent::NetworkError {
+                message: "Ein anderes Programm empfängt ebenfalls VBAN. Laufen zwei Empfänger auf demselben Port, bekommt nur einer die Pakete – den anderen Empfänger abschalten oder einen anderen Port wählen.".into(),
+            });
+        }
     }
 
     /// Send the current state without marking the profile dirty (runtime
@@ -456,11 +529,15 @@ impl Engine {
             .values()
             .filter(|n| {
                 (n.media_class == "Audio/Sink" || n.media_class == "Audio/Source")
-                    && (n.name.starts_with("alsa_") || n.name.starts_with("bluez_"))
+                    && (n.name.starts_with("alsa_") || n.name.starts_with("bluez_") || n.vban_key.is_some())
             })
             .map(|n| DeviceInfo {
-                node_name: n.name.clone(),
-                description: n.description.clone(),
+                // A received VBAN stream by its stable key (see NodeInfo::vban_key).
+                node_name: n.key().to_string(),
+                description: match &n.vban_key {
+                    Some(_) => format!("VBAN: {}", n.description.replace(" from ", " von ")),
+                    None => n.description.clone(),
+                },
                 media_class: n.media_class.clone(),
                 serial: n.serial,
                 channels: device_channels(&self.model, n),
@@ -683,6 +760,7 @@ impl Engine {
         match crate::net::apply(&mut self.app.network_enabled, &mut self.app.network, &buses, cmd) {
             Ok(true) => {
                 tracing::info!("network: {cmd:?}");
+                self.net_modules.forget_failures();
                 self.send_state();
             }
             Ok(false) => {}
@@ -1423,7 +1501,8 @@ impl Engine {
     fn mixer_relink_bus(&mut self, id: BusId) {
         let Some(b) = self.app.buses.iter().find(|b| b.id == id).cloned() else { return };
         let output = Endpoint::ports(ENGINE_NODE, &bus_port_prefix(id));
-        self.links.clear_routes_from(&output);
+        // The old target goes; network senders on this bus stay.
+        self.links.retain_routes(|(o, i)| o != &output || i.node.starts_with(crate::net::SEND_PREFIX));
         self.links.set_endpoint_route(output, bus_sink(&b), true);
         self.reconcile();
     }
@@ -2485,7 +2564,9 @@ fn run(
     let registry = core.get_registry_rc()?;
 
     let engine = Rc::new(RefCell::new(Engine {
-        _context: context.clone(),
+        context: context.clone(),
+        net_modules: Default::default(),
+        net_foreign_warned: false,
         core: core.clone(),
         evt_tx,
         app: AppState::default(),
@@ -2580,8 +2661,9 @@ fn run(
                                 e.watch_stream(&registry, global);
                             }
                         }
-                        let name = n.name.clone();
+                        let name = n.key().to_string();
                         let is_device = n.media_class == "Audio/Sink" || n.media_class == "Audio/Source";
+                        let foreign_vban = crate::net::is_foreign_vban(&n.name, &n.media_class);
                         e.model.nodes.insert(global.id, n);
                         if e.built {
                             e.queue_app_move(global.id);
@@ -2596,6 +2678,8 @@ fn run(
                         }
                         if e.built && (is_device || changed) {
                             e.send_state();
+                        } else if e.built && foreign_vban {
+                            e.check_foreign_vban();
                         }
                     }
                     ObjectType::Port => {
@@ -2661,7 +2745,7 @@ fn run(
             })
             .global_remove(move |id| {
                 let mut e = engine_rm.borrow_mut();
-                let removed_name = e.model.nodes.get(&id).map(|n| n.name.clone());
+                let removed_name = e.model.nodes.get(&id).map(|n| n.key().to_string());
                 e.bus_ports.remove(&id);
                 e.bus_latency.borrow_mut().remove(&id);
                 e.stream_nodes.remove(&id);
@@ -2716,6 +2800,7 @@ fn run(
                 let mut e = engine.borrow_mut();
                 e.save_now();
                 e.uis.clear();
+                e.net_modules.clear();
                 // Tear the graph down while the core is still connected, so
                 // no lm.* node outlives us even briefly.
                 e.mixer = None;
@@ -3129,6 +3214,7 @@ mod apps_tests {
             description: name.into(),
             media_class: class.into(),
             app_name: app.map(str::to_string),
+            vban_key: None,
         }
     }
 
@@ -3261,7 +3347,7 @@ mod device_channel_tests {
     use crate::registry::{NodeInfo, PortInfo};
 
     fn node(id: u32, class: &str) -> NodeInfo {
-        NodeInfo { id, serial: id as u64, name: format!("alsa_{id}"), description: String::new(), media_class: class.into(), app_name: None }
+        NodeInfo { id, serial: id as u64, name: format!("alsa_{id}"), description: String::new(), media_class: class.into(), app_name: None, vban_key: None }
     }
 
     /// A 5.1 sink has six playback ports (plus six monitors, not counted);
