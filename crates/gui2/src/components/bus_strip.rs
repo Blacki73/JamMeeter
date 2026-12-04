@@ -68,6 +68,12 @@ pub enum BusStripMessage {
     /// Rechtsklick auf UPMIX: Upmix-Fenster öffnen.
     OpenUpmix { bus_id: String },
 
+    /// Linksklick auf NET: die Netzwerk-Sender des Busses an/aus.
+    ToggleNet { bus_id: String },
+
+    /// Rechtsklick auf NET: Einstellungen (Netzwerk-Audio) öffnen.
+    OpenNet { bus_id: String },
+
     Header(String, strip_header::StripHeaderMessage),
     Meter(String, meter::MeterMessage),
     Knob(String, knob::KnobMessage),
@@ -249,8 +255,35 @@ pub fn view<'a>(
     } else {
         "Klick: Upmix an/aus (Stereo auf alle Lautsprecher)\nRechtsklick: Upmix-Einstellungen\nWirkt erst mit einem Surround-Format (Knopf oben)."
     };
-    let mute_solo: Element<'a, BusStripMessage> =
-        row![hint(upmix.into(), upmix_tip), mute_solo].spacing(4).into();
+    // NET zwischen UPMIX und M, nur wenn der Bus ins Netzwerk sendet.
+    let net = bus.net.as_ref().map(|n| {
+        let lit = n.active;
+        let button = mouse_area(
+            button(text("NET").size(9).width(Length::Fill).height(Length::Fill).center())
+                .width(Length::Fill)
+                .height(22)
+                .padding(0)
+                .style(move |_t: &Theme, status| upmix_button_style(lit, status))
+                .on_press(BusStripMessage::ToggleNet { bus_id: bus.id.clone() }),
+        )
+        .on_right_press(BusStripMessage::OpenNet { bus_id: bus.id.clone() })
+        .interaction(iced::mouse::Interaction::Pointer);
+        let mut tip = format!("Netzwerk (VBAN): {}", if n.active { "sendet" } else if n.enabled { "sendet nicht" } else { "aus" });
+        for t in &n.targets {
+            tip.push('\n');
+            tip.push_str(t);
+        }
+        if n.master_off {
+            tip.push_str("\nNetzwerk-Audio ist in den Einstellungen (⚙) ausgeschaltet.");
+        }
+        tip.push_str("\nKlick: Sender an/aus\nRechtsklick: Einstellungen");
+        (button, tip)
+    });
+    let mut buttons = row![hint(upmix.into(), upmix_tip)].spacing(4);
+    if let Some((button, tip)) = net {
+        buttons = buttons.push(hint_owned(button.into(), tip));
+    }
+    let mute_solo: Element<'a, BusStripMessage> = buttons.push(mute_solo).into();
 
     let mut content = column![header,].spacing(CONTENT_GAP);
 
@@ -440,6 +473,20 @@ fn latency_row<'a>(bus: &'a BusState, edit: Option<&'a str>) -> Element<'a, BusS
 
 /// Tooltip im Stil der Oberfläche.
 fn hint<'a>(content: Element<'a, BusStripMessage>, tip: &'static str) -> Element<'a, BusStripMessage> {
+    iced::widget::tooltip(
+        content,
+        container(text(tip).size(10).color(palette::TEXT_1)).padding(6).style(|_t: &Theme| container::Style {
+            background: Some(Background::Color(palette::BG_3)),
+            border: Border { color: palette::BORDER, width: 1.0, radius: 3.0.into() },
+            ..container::Style::default()
+        }),
+        iced::widget::tooltip::Position::Top,
+    )
+    .into()
+}
+
+/// Wie `hint`, mit zur Laufzeit gebautem Text (NET: Ziele des Busses).
+fn hint_owned<'a>(content: Element<'a, BusStripMessage>, tip: String) -> Element<'a, BusStripMessage> {
     iced::widget::tooltip(
         content,
         container(text(tip).size(10).color(palette::TEXT_1)).padding(6).style(|_t: &Theme| container::Style {

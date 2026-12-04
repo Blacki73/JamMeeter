@@ -14,6 +14,7 @@ pub mod meter;
 pub mod resize_frame;
 pub mod mixer_strip;
 pub mod mute_solo_buttons;
+pub mod network_settings;
 pub mod profile_menu;
 pub mod routing_toggle_group;
 pub mod scale;

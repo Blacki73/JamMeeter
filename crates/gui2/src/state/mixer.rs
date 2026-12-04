@@ -167,6 +167,21 @@ pub struct BusState {
     pub format: Format,
     /// Upmix (UPMIX-Knopf, Fenster).
     pub upmix: lm_protocol::UpmixParams,
+    /// NET-Knopf, solange der Bus Netzwerk-Sender hat (docs/PlanNetzwerkAudio.md).
+    pub net: Option<NetBadge>,
+}
+
+/// Netzwerk-Sender eines Busses, für den NET-Knopf.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct NetBadge {
+    /// Mindestens ein Sender des Busses ist eingeschaltet.
+    pub enabled: bool,
+    /// Mindestens einer sendet gerade (Modul läuft).
+    pub active: bool,
+    /// Ziele, eines pro Zeile ("LM-A1 → 192.168.1.20:6980").
+    pub targets: Vec<String>,
+    /// Netzwerk-Audio ist im Einstellungsdialog ausgeschaltet.
+    pub master_off: bool,
 }
 
 /// Kompatibilität mit den vorhandenen Komponenten.

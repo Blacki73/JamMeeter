@@ -1,6 +1,6 @@
 # Plan: Netzwerk-Audio (VBAN) als zuschaltbares Modul
 
-Stand: 2026-12-04. Phase 0 bis 2 erledigt (Ergebnisse unten), Entscheidungen E1–E4 getroffen (am
+Stand: 2026-12-04. Phase 0 bis 3 erledigt (Ergebnisse unten), Entscheidungen E1–E4 getroffen (am
 Ende). Punkte mit **[ungeprüft]** sind weiterhin offen.
 
 ## Ziel
@@ -315,6 +315,41 @@ Weiterhin **[ungeprüft]**:
   Ziel und Streamname).
 - Handbuch: neues Kapitel `Manual/Netzwerk.md` mit Einrichtung, Voicemeeter-Gegenstelle und
   Firewall.
+
+#### Ergebnisse Phase 3 (2026-12-04)
+
+- **Einstellungsdialog (⚙):** `components/network_settings.rs` unter den Audio-Einstellungen,
+  beide in einem Scrollbereich. Beschriftung englisch wie der übrige Dialog.
+  - Hauptschalter (Toggler) und Hinweistext (unverschlüsselt, Firewall).
+  - Liste SEND: Bus, Streamname, IP, Port, Format, „on“, ×, Zustand (sending / needs an address
+    / off / not running).
+  - Liste RECEIVE: Port, Puffer (10–500 ms), „on“, ×, Zustand (listening / off / not running).
+  - INCOMING STREAMS: ankommende Streams mit Kanalzahl und dem Kanal, der sie nutzt.
+  - Meldungen der Engine (`NetworkError`, deutsch) mit OK; Hinweis bei fremdem Empfänger.
+- **Textfelder sind Entwürfe** (`Drafts`): Tippen ändert nichts, Enter schickt den ganzen
+  Eintrag (`UpdateVbanSend`/`UpdateVbanReceiver`), der Rahmen ist amber, solange etwas offen
+  ist. Ist der Port keine Zahl, meldet das schon die GUI.
+- **Behobener Fehler beim Test:** Eine neu erscheinende Fehlerzeile verschob den Eingabefokus in
+  ein anderes Textfeld; iced merkt sich den Fokus über die Position im Widget-Baum. Hinweise
+  stehen deshalb immer im Baum, leer als `Space` der Höhe 0.
+- **Bus:** Knopf **NET** zwischen UPMIX und M, nur bei Bussen mit Sender.
+  - Amber, solange ein Sender läuft.
+  - Klick schaltet alle Sender des Busses; Rechtsklick öffnet ⚙.
+  - Tooltip mit den Zielen und einem Hinweis, wenn der Hauptschalter aus ist.
+- **Hardware-Kanal:** Beim Wählen eines `vban:`-Geräts setzt die GUI das Format auf Auto. Damit
+  ist die in Phase 2 offene Einschränkung behoben: Ein 5.1-Stream an einem 2.0-Kanal bleibt nicht
+  mehr unverbunden.
+- **Handbuch:** neues Kapitel `Manual/Netzwerk.md`; README und Titelleiste verweisen darauf.
+- **Tests:**
+  - gui2 55 (neu 4 in `network_settings`: Entwürfe, Port-Prüfung, sofort wirkende Listen,
+    Aufräumen).
+  - Unter Xvfb in privater PipeWire- und WirePlumber-Sitzung geprüft:
+    - Dialog mit „sending“, „needs an address“, „listening“ und dem ankommenden Stream;
+    - NET leuchtet, Klick schaltet aus;
+    - neuer Hardware-Kanal wählt „VBAN: … von 127.0.0.1“ → „A 2.0“, Ton auf A2;
+    - falsche Adresse → rote Meldung, Fokus bleibt im Feld.
+- Screenshots: `docs/screenshot-vban.png` (⚙-Dialog mit Sendern, Empfänger und ankommendem
+  Stream) und `docs/screenshot-vban-mixer.png` (Hardware-Kanal auf dem VBAN-Stream, NET an A1).
 
 ### Phase 4 – Tests und Doku
 

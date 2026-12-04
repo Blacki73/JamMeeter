@@ -2616,3 +2616,32 @@ Tests:
 - manuell in privater PipeWire- und WirePlumber-Sitzung mit gui2: keine Auto-Verbindung durch
   WirePlumber, Standardgeräte unverändert, nach dem Beenden keine Reste.
 Ungeprüft: echtes LAN/WLAN, Voicemeeter als Gegenstelle.
+
+---
+
+Datum: 2026-12-04 – Netzwerk-Audio Phase 3 (Oberfläche)
+Anlass (Nutzerwunsch): „ja bitte“ (Phase 2 committen, mit Phase 3 weitermachen;
+docs/PlanNetzwerkAudio.md).
+Lösung:
+- Neuer Abschnitt NETWORK AUDIO (VBAN) im ⚙-Dialog (components/network_settings.rs, scrollbar
+  zusammen mit den Audio-Einstellungen):
+  - Hauptschalter;
+  - Sender- und Empfängerlisten mit Zustand und eintreffenden Streams;
+  - Meldungen.
+- Textfelder sind Entwürfe bis Enter.
+- Bus: NET-Knopf (Sender an/aus, Rechtsklick öffnet ⚙).
+- Ein VBAN-Gerät im Hardware-Kanal setzt das Format auf Auto.
+- Handbuch Manual/Netzwerk.md (Einschalten, Senden, Empfangen, NET, Firewall, Voicemeeter,
+  Fehlersuche).
+- Beim Test gefunden und behoben: Eine neu eingeblendete Fehlerzeile verschob den Eingabefokus
+  (iced merkt ihn sich über die Baumposition); Hinweiszeilen bleiben jetzt immer im Baum.
+Betroffene Komponenten: crates/gui2/src/app.rs, crates/gui2/src/state/mixer.rs,
+crates/gui2/src/components/{network_settings,bus_strip,mod}.rs, Manual/{Netzwerk,README,Titelleiste}.md,
+CLAUDE.md, docs/PlanNetzwerkAudio.md, docs/screenshot-vban.png und docs/screenshot-vban-mixer.png (neu).
+Tests:
+- cargo test -p gui2 grün (55);
+- Xvfb mit privater PipeWire- und WirePlumber-Sitzung:
+  - Dialog und Zustände;
+  - NET-Knopf;
+  - VBAN-Stream in neuem Hardware-Kanal (Auto, Ton auf A2);
+  - Fehleingabe mit Fokus.

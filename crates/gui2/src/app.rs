@@ -13,6 +13,7 @@ use lm_protocol::{
 };
 
 use crate::components::audio_settings::{self, AudioEnv, AudioServicesStatus, AudioSettings};
+use crate::components::network_settings;
 use crate::components::bus_strip::BusStripMessage;
 use crate::components::color_pad::ColorPadState;
 use crate::components::dynpanel::{self, DynPanelMsg};
@@ -65,6 +66,7 @@ pub enum Message {
     DynPanel(DynPanelMsg),
     FxPanel(FxPanelMsg),
     UpmixPanel(UpmixPanelMsg),
+    Network(network_settings::NetMsg),
     AudioSettings(audio_settings::Message),
     /// Ergebnis von `pw-metadata -n settings`.
     AudioEnvLoaded(Result<AudioEnv, String>),
@@ -156,6 +158,12 @@ pub struct App {
     /// Last refused network command or VBAN load failure (shown in the
     /// settings' network section, docs/PlanNetzwerkAudio.md phase 3).
     pub network_error: Option<String>,
+    /// Netzwerk-Audio (Engine-State): Hauptschalter, Einträge des Profils, Laufzeitstatus.
+    pub network_enabled: bool,
+    pub network: lm_protocol::NetworkConfig,
+    pub network_status: lm_protocol::NetworkStatus,
+    /// Entwürfe der Textfelder im Netzwerk-Teil (bis Enter).
+    pub network_drafts: network_settings::Drafts,
     /// FX-Fenster: gewählter Slot, Plugin-Auswahl offen, Suchtexte.
     pub fx_selected: Option<u32>,
 
@@ -350,6 +358,7 @@ impl App {
                 device_latency_ms: None,
                 format: Format::default(),
                 upmix: Default::default(),
+                net: None,
             },
             BusState {
                 id: "A2".to_string(),
@@ -368,6 +377,7 @@ impl App {
                 device_latency_ms: None,
                 format: Format::default(),
                 upmix: Default::default(),
+                net: None,
             },
             BusState {
                 id: "B1".to_string(),
@@ -386,6 +396,7 @@ impl App {
                 device_latency_ms: None,
                 format: Format::default(),
                 upmix: Default::default(),
+                net: None,
             },
             BusState {
                 id: "B2".to_string(),
@@ -404,6 +415,7 @@ impl App {
                 device_latency_ms: None,
                 format: Format::default(),
                 upmix: Default::default(),
+                net: None,
             },
         ];
 
@@ -449,6 +461,10 @@ impl App {
             plugin_catalog: Vec::new(),
             plugin_error: None,
             network_error: None,
+            network_enabled: false,
+            network: Default::default(),
+            network_status: Default::default(),
+            network_drafts: Default::default(),
             fx_selected: None,
             upmix_last: HashMap::new(),
             fx_browsing: false,
@@ -649,6 +665,9 @@ impl App {
                             return iced::widget::operation::focus(fxpanel::SEARCH_ID);
                         }
                     }
+                    RackMessage::BusStrip(BusStripMessage::OpenNet { .. }) => {
+                        return self.update_top_bar(TopBarMessage::OpenSettings);
+                    }
                     RackMessage::BusStrip(message) => self.update_bus(message),
                     // Ziehen wird oben behandelt.
                     RackMessage::DropEnter(_) | RackMessage::DropLeave(_) => {}
@@ -686,6 +705,22 @@ impl App {
             Message::UpmixPanel(message) => {
                 self.update_upmix_panel(message);
                 self.rebuild_view_data();
+                Task::none()
+            }
+
+            Message::Network(message) => {
+                if matches!(message, network_settings::NetMsg::DismissError) {
+                    self.network_error = None;
+                    return Task::none();
+                }
+                match network_settings::update(&mut self.network_drafts, self.network_enabled, &self.network, message) {
+                    Ok(Some(cmd)) => {
+                        self.network_error = None;
+                        engine::send(cmd);
+                    }
+                    Ok(None) => {}
+                    Err(e) => self.network_error = Some(e),
+                }
                 Task::none()
             }
 
@@ -799,6 +834,10 @@ impl App {
                         self.top_bar.take_default_output = state.take_default_output;
                         self.can_edit_strips = state.can_edit_strips;
                         self.plugins_safe_mode = state.plugins_safe_mode;
+                        self.network_enabled = state.network_enabled;
+                        self.network = state.network;
+                        self.network_status = state.network_status;
+                        self.network_drafts.retain(&self.network);
                         // Entfernte Plugins/Kanäle: ihre Fenster schließt die Engine.
                         let strips = &self.strips;
                         self.fx_ui_open.retain(|(st, sl)| {
@@ -1110,10 +1149,45 @@ impl App {
                     .iter()
                     .filter(|d| matches!(d.media_class.as_str(), "Audio/Source" | "Audio/Sink"))
                     .count();
+                let incoming = self
+                    .devices
+                    .iter()
+                    .filter(|d| d.node_name.starts_with("vban:"))
+                    .map(|d| network_settings::Incoming {
+                        label: d.description.clone(),
+                        channels: d.channels,
+                        used_by: self
+                            .strips
+                            .iter()
+                            .filter(|s| s.hw_key.as_deref() == Some(d.node_name.as_str()))
+                            .map(|s| s.label.clone())
+                            .collect(),
+                    })
+                    .collect();
+                let network = network_settings::view(network_settings::NetView {
+                    enabled: self.network_enabled,
+                    net: &self.network,
+                    status: &self.network_status,
+                    buses: self
+                        .buses
+                        .iter()
+                        .map(|b| network_settings::BusChoice { id: b.id, label: b.label.clone() })
+                        .collect(),
+                    incoming,
+                    error: self.network_error.as_deref(),
+                    drafts: &self.network_drafts,
+                })
+                .map(Message::Network);
+                let panels = column![
+                    self.audio_settings.view(device_count).map(Message::AudioSettings),
+                    network,
+                ]
+                .spacing(10)
+                .align_x(Alignment::Center);
                 Some(scrim(
-                    self.audio_settings
-                        .view(device_count)
-                        .map(Message::AudioSettings),
+                    container(iced::widget::scrollable(panels).height(Length::Shrink).spacing(6))
+                        .max_height(self.window_size.map_or(640.0, |s| s.height - 40.0))
+                        .into(),
                 ))
             }
             None => None,
@@ -1339,10 +1413,18 @@ impl App {
             } => {
                 if let Some(strip) = self.strip_mut(&strip_id) {
                     strip.hw_key = Some(node_name.clone());
+                    // Ein VBAN-Stream bringt nur seine Kanalzahl mit: Format
+                    // „Auto“, sonst bliebe z. B. ein 5.1-Stream an einem
+                    // Stereo-Kanal unverbunden (docs/PlanNetzwerkAudio.md).
+                    let vban = node_name.starts_with("vban:") && !strip.layout_auto;
+                    let id = strip.id;
                     engine::send(EngineCommand::SetStripDevice {
-                        strip: strip.id,
+                        strip: id,
                         hw_key: node_name,
                     });
+                    if vban {
+                        engine::send(EngineCommand::SetStripLayout { strip: id, layout: None });
+                    }
                 }
             }
 
@@ -1385,10 +1467,18 @@ impl App {
             InputStripMessage::Header(strip_id, StripHeaderMessage::DeviceChanged(node_name)) => {
                 if let Some(strip) = self.strip_mut(&strip_id) {
                     strip.hw_key = Some(node_name.clone());
+                    // Ein VBAN-Stream bringt nur seine Kanalzahl mit: Format
+                    // „Auto“, sonst bliebe z. B. ein 5.1-Stream an einem
+                    // Stereo-Kanal unverbunden (docs/PlanNetzwerkAudio.md).
+                    let vban = node_name.starts_with("vban:") && !strip.layout_auto;
+                    let id = strip.id;
                     engine::send(EngineCommand::SetStripDevice {
-                        strip: strip.id,
+                        strip: id,
                         hw_key: node_name,
                     });
+                    if vban {
+                        engine::send(EngineCommand::SetStripLayout { strip: id, layout: None });
+                    }
                 }
             }
 
@@ -1890,6 +1980,18 @@ impl App {
             BusStripMessage::OpenUpmix { bus_id } => {
                 self.panel = Some(Panel::Upmix(bus_id));
             }
+
+            // NET: alle Sender des Busses aus, wenn einer an ist, sonst alle an.
+            BusStripMessage::ToggleNet { bus_id } => {
+                if let Some(bus) = parse_bus(&bus_id) {
+                    let sends: Vec<_> = self.network.sends.iter().filter(|s| s.bus == bus).cloned().collect();
+                    let on = !sends.iter().any(|s| s.enabled);
+                    for s in sends {
+                        engine::send(EngineCommand::UpdateVbanSend { send: lm_protocol::VbanSend { enabled: on, ..s } });
+                    }
+                }
+            }
+            BusStripMessage::OpenNet { .. } => {}
 
             // Enter: Eingabe abschließen, Feld zeigt den übernommenen Wert.
             BusStripMessage::ExtraDelaySubmit { bus_id } => {
@@ -2466,8 +2568,29 @@ impl App {
                     device: self.device_layout(bus.target_hw_key.as_deref()),
                 },
                 upmix: bus.upmix,
+                net: self.net_badge(bus.id),
             })
             .collect()
+    }
+
+    /// NET-Knopf eines Busses: nur, wenn er Netzwerk-Sender hat.
+    fn net_badge(&self, bus: BusId) -> Option<crate::state::mixer::NetBadge> {
+        let sends: Vec<_> = self.network.sends.iter().filter(|s| s.bus == bus).collect();
+        if sends.is_empty() {
+            return None;
+        }
+        Some(crate::state::mixer::NetBadge {
+            enabled: sends.iter().any(|s| s.enabled),
+            active: sends.iter().any(|s| self.network_status.active_sends.contains(&s.id)),
+            targets: sends
+                .iter()
+                .map(|s| {
+                    let to = if s.host.is_empty() { "(keine Adresse)".to_string() } else { format!("{}:{}", s.host, s.port) };
+                    format!("{} → {to}{}", s.stream_name, if s.enabled { "" } else { " (aus)" })
+                })
+                .collect(),
+            master_off: !self.network_enabled,
+        })
     }
 
     /// Format eines Geräts laut seinen Ports (Engine: `DeviceInfo.layout`).
