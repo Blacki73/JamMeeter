@@ -2869,3 +2869,20 @@ Manual/{Themes,README,Titelleiste}.md, CLAUDE.md, docs/PlanThemes.md.
 Tests:
 - gui2 71 (8 neue Parser-Tests, darunter EXPORT-Rundlauf für alle eingebauten Themes);
 - Xvfb: Kacheln mit Fehlern, Wählen, EXPORT, Neustart behält das eigene Theme.
+
+---
+
+Datum: 2026-12-04 – Plan Themes Phase 5: Gestaltung und Theme „Starship Console“
+Anlass (Nutzerwunsch): „Planen wir Phase 5. das aktuelle erscheinungsbild soll dabei als Standard
+erhalten bleiben. Für den anfang erstelle ein Theme im LCARS (Star Treck) stiel.“
+Lösung (Plan, docs/PlanThemes.md Phase 5):
+- Neuer Formsatz Shapes neben den Farben (Radien, Ränder, Knopf-, Rahmen-, Regler-, Fader- und
+  Meterstil, Schrift, Großbuchstaben, Dialogtitel).
+- Standard = heutiges Aussehen, abgesichert per Bildvergleich. Keine Geometrieänderung.
+- Theme „Starship Console“ (LCARS-Stil, neutraler Name wegen Markenrecht), mitgelieferte freie
+  schmale Schrift.
+- Schritte 5a–5f, jeweils mit Bildvergleich.
+Entscheidungen des Nutzers: neutraler Name, voller Umfang (inkl. Ellbogen-Rahmen), Schrift
+mitliefern.
+Betroffene Komponenten: docs/PlanThemes.md.
+Tests: keine (Plan).

@@ -1,6 +1,6 @@
 # Plan: Themes (Farbschemata, später Gestaltung)
 
-Stand: 2026-12-04. Phase 1 bis 4 erledigt (Ergebnisse unten).
+Stand: 2026-12-04. Phase 1 bis 4 erledigt (Ergebnisse unten), Phase 5 geplant.
 
 ## Ziel
 
@@ -289,11 +289,137 @@ Stand: 2026-12-04. Phase 1 bis 4 erledigt (Ergebnisse unten).
   - nach dem Neustart weiter Purple Night.
 - **Handbuch:** neues Kapitel `Manual/Themes.md` mit Format, Fehlern und allen Rollen.
 
-### Phase 5 – später: Gestaltung
+### Phase 5 – Gestaltung (Formen, Schrift) und das Theme „Starship Console“
 
-- Formen in `Tokens`: Radien, Rahmenstärke, Stil von Knöpfen (flach/plastisch), Fader-Kappe,
-  Reglerform, Meter-Segmente oder durchgehend.
-- Erst, wenn Phase 1–4 stehen und klar ist, welche Varianten gewünscht sind.
+Stand: geplant am 2026-12-04.
+
+Anlass (Nutzer): „Planen wir Phase 5. das aktuelle erscheinungsbild soll dabei als Standard
+erhalten bleiben. Für den anfang erstelle ein Theme im LCARS (Star Treck) stiel.“
+
+Entscheidungen des Nutzers (2026-12-04):
+- **Name neutral:** „Starship Console“, Kennung `starship-console`. „LCARS“ ist eine Marke von
+  CBS/Paramount; der Name erscheint deshalb weder in App, Paket noch Handbuch.
+- **Umfang voll:**
+  - Knöpfe pillenförmig und gefüllt;
+  - „Ellbogen“-Rahmen um Kanäle und Dialoge;
+  - Regler als Balken;
+  - segmentierte Meter;
+  - schmale Schrift in Großbuchstaben.
+- **Schrift wird mitgeliefert:** eine freie, schmale Schrift (Kandidat: Antonio, SIL OFL 1.1).
+
+#### Leitlinien
+
+- **Standard unverändert:** Die Formwerte von Dark Amber (und der anderen vier Themes) sind
+  genau die heutigen. Der Bildvergleich (`shots.sh`, 11 Ansichten) muss nach jedem Schritt
+  ohne Abweichung bleiben, wie in Phase 1.
+- **Nur Aussehen, keine Geometrie:**
+  - Kanalbreite (120 px), Höhen, `strip_rack::window_size`, Mindestgröße und Kompakt-Höhen
+    bleiben in jedem Theme gleich.
+  - Rahmen, Ellbogen und Pillen zeichnen sich in den vorhandenen Innenabstand
+    (`STRIP_PADDING` 8 px) und die vorhandenen Flächen.
+  - Damit gilt alles, was Fenstergröße und Layout heute berechnen, unverändert.
+- **Farben und Formen getrennt:** `Tokens` bleibt der Farbsatz, neu ist `Shapes` (`theme/shapes.rs`).
+  - Ein Theme besteht aus beidem: `Builtin { id, name, tokens, shapes }`.
+  - Gelesen wird über `s()`, wie `t()`.
+  - Eigene Themes bekommen einen Abschnitt `[shape]`; ohne ihn gelten die Formen der Basis.
+
+#### `Shapes` (Entwurf)
+
+| Feld | Bedeutung | Standard (heute) | Starship Console |
+|---|---|---|---|
+| `radius_small` | Knöpfe, Felder, Routing | 2 | 0 (Pillen über `pill`) |
+| `radius_mid` | Kanalkopf-Felder, Kacheln, Tooltips | 3 | 0 |
+| `radius_large` | Kanal-, Bus- und Dialogkasten | 4 | (Ellbogen) |
+| `pill` | Knöpfe voll gerundet (Radius = halbe Höhe) | false | true |
+| `border_width` | Ränder von Knöpfen, Feldern, Kästen | 1 | 0 |
+| `button` | `Outline` (Rand + getönter Grund, heute) / `Filled` (Farbfläche, dunkler Text) | Outline | Filled |
+| `frame` | `Box` / `Elbow` (Farbbalken links + oben mit gerundeter Ecke, Titel im Balken) | Box | Elbow |
+| `knob` | `Arc` (heute) / `Bar` (waagerechter Balken mit Wert) | Arc | Bar |
+| `fader_cap` | `Classic` (heute) / `Pill` | Classic | Pill |
+| `meter` | `Continuous` / `Segmented` (`meter::view` kann das schon) | Continuous | Segmented |
+| `font` | `System` / `Condensed` (mitgeliefert) | System | Condensed |
+| `uppercase` | Beschriftungen in Großbuchstaben | false | true |
+| `header` | Dialogtitel: `Line` (heute) / `Bar` (Farbbalken mit Endkappe) | Line | Bar |
+
+Feste Zwischenwerte wie 1,5 oder 5 px werden einer dieser Rollen zugeordnet, ohne dass sich
+das heutige Bild ändert. Wo das nicht geht, bekommt die Stelle eine eigene Rolle, statt dass
+gerundet wird.
+
+#### Farben von Starship Console
+
+Schwarzer Grund und flache Farbflächen ohne Ränder. Text auf Farbflächen ist schwarz, Text auf
+Schwarz pfirsich oder orange. Entwurf, gegen die Kontrastregeln aus Phase 2 zu prüfen:
+
+- Grund `#000000`;
+- Orange `#FF9900` (`accent`, Kanalrahmen);
+- Pfirsich `#FFCC99` (`text_1`);
+- Lavendel `#CC99CC` (Busse, `control`);
+- Blauviolett `#9999FF`;
+- Hellblau `#99CCFF`;
+- Rot `#CC6666` (`mute`);
+- Gelb `#FFCC66` (`solo`).
+
+Die Farbrollen zeigen, wofür jede Farbe gilt: Eingangskanäle orange, Busse lavendel, Dialoge
+blauviolett.
+
+#### Schritte
+
+1. **5a – `Shapes` einführen, Standard = heute:**
+   - `theme/shapes.rs` mit `Shapes`, `SHAPES_DEFAULT`, `s()`; `Builtin` bekommt `shapes`.
+   - Alle festen Radien und Randstärken (rund 70 Stellen in 19 Dateien) gehen über `s()`; dazu
+     die Pfade in den Canvas-Komponenten (fader, knob, meter, color_pad, eq/dyn).
+   - Rein mechanisch. Erfolgskriterium: Der Bildvergleich bleibt bei 0 Abweichungen, und
+     Tests prüfen, dass alle fünf vorhandenen Themes `SHAPES_DEFAULT` nutzen.
+2. **5b – Schrift:**
+   - Die Schrift kommt als Datei nach `crates/gui2/assets/fonts/` (mit `OFL.txt`) und wird per
+     `include_bytes!` und `iced::application(..).font(..)` geladen.
+   - `s().font` wählt sie für Beschriftungen; Zahlen (`db_readout`, Skala, Reglerwerte) bleiben
+     monospace.
+   - `uppercase` wird an einer Stelle angewendet (Helfer `label(&str)`), nicht in jeder
+     Komponente.
+   - Prüfen: Lange Namen (Geräte, Kanäle, Plugins) schneiden weiter sauber ab;
+     `wide_menu::width_for` bleibt passend, denn schmale Schrift braucht weniger Platz.
+   - Packaging: Lizenzdatei in .deb und AppImage, Eintrag in `packaging/README.md`.
+3. **5c – Varianten der Bedienelemente** (jede einzeln, jeweils Bildvergleich Standard = 0):
+   - Knöpfe `Filled` und `pill`: Routing A1…B2, M/S, SYNC, EQ/DYN/FX, UPMIX/NET, Top-Bar,
+     Dialogknöpfe.
+   - Regler `Bar`: dieselbe Fläche und Interaktion (Ziehen, Rad, Doppelklick); nur
+     `knob.rs::draw` verzweigt.
+   - Fader-Kappe `Pill`; Meter `Segmented` (vorhanden, nur verdrahten).
+   - Dialogtitel `Bar`: EQ, DYN, FX, Upmix, Einstellungen, Profilmenü.
+4. **5d – Ellbogen-Rahmen:**
+   - Kanal- und Buskasten als `stack![Canvas-Rahmen, Inhalt]`. Der Canvas zeichnet den linken
+     Balken (≤ 8 px, im Innenabstand) und den oberen Balken mit der gerundeten Außenecke.
+   - Der Kanalname steht schwarz im oberen Balken; × und Formatfeld bleiben, wo sie sind.
+   - Dialoge erhalten denselben Rahmen um ihren Kopf.
+   - Drop-Ziel und Offline werden durch Farbe bzw. Abdunklung des Rahmens dargestellt statt
+     über den Rand.
+5. **5e – Theme „Starship Console“:**
+   - `presets::STARSHIP_CONSOLE` (Farben + Formen), Eintrag in `BUILTIN`.
+   - Die Kontrasttests aus Phase 2 gelten auch hier.
+   - Kachel im Reiter: Die Vorschau zeigt auch die Formen (Pillen, Ellbogen, Balkenregler);
+     `theme_settings::preview` liest `shapes`.
+   - Screenshots aller 11 Ansichten.
+6. **5f – Eigene Themes und Doku:**
+   - `[shape]` in TOML (`parse`/`export`), Fehler wie bei Farben (unbekanntes Feld, falscher
+     Wert mit erlaubten Werten).
+   - Tests: EXPORT-Rundlauf mit Formen.
+   - `Manual/Themes.md`: Formfelder.
+   - CLAUDE.md: Regel „Radien/Ränder nur über `s()`“, analog zu den Farben.
+
+#### Risiken
+
+- **Ellbogen in 120 px:** Der Platz ist knapp. Liegt der Kanalname im Balken, wird er kürzer
+  abgeschnitten; das klärt der erste Screenshot von 5d. Rückfall: nur oberer Balken, ohne den
+  linken.
+- **Gefüllte Knöpfe:** Aktiv und inaktiv dürfen nicht nur über die Farbe unterscheidbar sein.
+  Inaktiv wird deshalb gedämpft (Alpha) dargestellt, aktiv kräftig; das wird im Screenshot
+  geprüft.
+- **Schrift:** Eine eingebaute Schrift lädt iced für alle Texte. Nur Texte, die sie ausdrücklich
+  wählen, benutzen sie; der Bildvergleich deckt versehentliche Wechsel auf.
+- **Umfang:** 5a ist mechanisch, aber groß. 5c und 5d berühren die meistbenutzten Komponenten.
+  Deshalb wird nach jedem Schritt der Bildvergleich gegen den Standard gefahren und ein Commit
+  pro Schritt angeboten.
 
 ## Risiken
 
