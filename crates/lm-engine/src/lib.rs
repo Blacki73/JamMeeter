@@ -4,6 +4,11 @@
 //! thread that owns the PipeWire main loop. No GUI dependencies here so the
 //! engine stays testable headless.
 
+/// Log target of the few status lines shown by default (profile, devices,
+/// audio clock, plugins, network, start/stop). Everything else logs under its
+/// module and appears only with `--verbose`/`--debug` or `RUST_LOG`.
+pub const STATUS: &str = "linuxmeeter";
+
 pub mod engine;
 pub mod links;
 pub mod meter;

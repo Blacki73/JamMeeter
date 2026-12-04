@@ -16,19 +16,82 @@ use crate::components::strip_rack;
 /// passt. Eine Größenänderung direkt nach dem Start kann KWin mit einer
 /// verspäteten Bestätigung der Ausgangsgröße überschreiben (BUG-017).
 /// Ohne Profil (erster Start): Demo-Daten wie bisher.
-/// stderr wie bisher (RUST_LOG, Standard „info,livi=warn“); mit `LM_DIAG=1`
+/// Wie viel auf der Konsole (stderr) erscheint.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Verbosity {
+    /// Standard: Statuszeilen (Ziel `lm_engine::STATUS`), Warnungen und
+    /// Fehler von LinuxMeeter, von Fremdbibliotheken nur Fehler.
+    Status,
+    /// `-v`/`--verbose`: alles auf info (das frühere Standardverhalten).
+    Verbose,
+    /// `--debug`: LinuxMeeter auf debug.
+    Debug,
+}
+
+const FILTER_STATUS: &str = "error,lm_engine=warn,lm_host=warn,lm_dsp=warn,lm_protocol=warn,gui2=warn,linuxmeeter=info";
+// livi meldet jedes geladene LV2-Plugin auf info (~170 Zeilen).
+const FILTER_VERBOSE: &str = "info,livi=warn";
+const FILTER_DEBUG: &str = "info,lm_engine=debug,lm_host=debug,lm_dsp=debug,gui2=debug,lm_diag=debug,livi=warn";
+
+const HELP: &str = "LinuxMeeter – virtueller Audio-Mixer für PipeWire
+
+Aufruf: linuxmeeter [Optionen]
+
+  -v, --verbose   ausführliche Ausgabe auf der Konsole (alle Infos)
+      --debug     zusätzlich Debug-Ausgaben von LinuxMeeter
+  -h, --help      diese Hilfe
+  -V, --version   Version
+
+Ohne Option erscheinen nur Statuszeilen (Profil, Geräte, Audio-Takt, Plugins,
+Netzwerk) sowie Warnungen und Fehler. RUST_LOG übersteuert alles,
+LM_DIAG=1 schreibt zusätzlich eine Diagnose-Logdatei in den aktuellen Ordner.";
+
+/// Liest die Kommandozeile. `--help`/`--version` beenden das Programm.
+/// Unbekannte Optionen werden gemeldet und übergangen (`--minimized` setzt
+/// der Autostart-Eintrag; noch ohne Wirkung).
+fn parse_args() -> Verbosity {
+    let mut v = Verbosity::Status;
+    for arg in std::env::args().skip(1) {
+        match arg.as_str() {
+            // `--debug --verbose` bleibt debug.
+            "-v" | "--verbose" if v == Verbosity::Status => v = Verbosity::Verbose,
+            "-v" | "--verbose" => {}
+            "--debug" => v = Verbosity::Debug,
+            "-h" | "--help" => {
+                println!("{HELP}");
+                std::process::exit(0);
+            }
+            "-V" | "--version" => {
+                println!("linuxmeeter {}", env!("CARGO_PKG_VERSION"));
+                std::process::exit(0);
+            }
+            "--minimized" => {}
+            other => eprintln!("linuxmeeter: unbekannte Option {other:?} (--help zeigt alle)"),
+        }
+    }
+    v
+}
+
+impl Verbosity {
+    fn filter(self) -> &'static str {
+        match self {
+            Verbosity::Status => FILTER_STATUS,
+            Verbosity::Verbose => FILTER_VERBOSE,
+            Verbosity::Debug => FILTER_DEBUG,
+        }
+    }
+}
+
+/// stderr nach `verbosity` (RUST_LOG hat Vorrang); mit `LM_DIAG=1`
 /// zusätzlich eine ausführliche Logdatei im aktuellen Ordner (siehe diag.rs).
-fn init_logging() {
+fn init_logging(verbosity: Verbosity) {
     use tracing_subscriber::layer::SubscriberExt;
     use tracing_subscriber::util::SubscriberInitExt;
     use tracing_subscriber::{fmt, EnvFilter, Layer};
 
-    // Engine-Logs sichtbar machen: RUST_LOG=lm_engine=debug target/debug/gui2
-    let stderr = fmt::layer().with_writer(std::io::stderr).with_filter(
-        EnvFilter::try_from_default_env()
-            // livi meldet jedes geladene LV2-Plugin auf info (~170 Zeilen).
-            .unwrap_or_else(|_| "info,livi=warn".into()),
-    );
+    let stderr = fmt::layer()
+        .with_writer(std::io::stderr)
+        .with_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| verbosity.filter().into()));
 
     let diag = if diag::requested() {
         match diag::create_file() {
@@ -52,7 +115,7 @@ fn init_logging() {
     tracing_subscriber::registry().with(stderr).with(file_layer).try_init().ok();
 
     if let Some((file, path)) = diag {
-        tracing::info!("Diagnose-Log: {}", path.display());
+        tracing::info!(target: lm_engine::STATUS, "Diagnose-Log: {}", path.display());
         diag::start(file);
     }
 }
@@ -103,7 +166,7 @@ fn handle_signals() {
         let mut sig = 0;
         // SAFETY: `set` lives in this closure.
         if unsafe { libc::sigwait(&set, &mut sig) } == 0 {
-            tracing::info!("Signal {sig}: beende LinuxMeeter");
+            tracing::info!(target: lm_engine::STATUS, "Signal {sig}: beende LinuxMeeter");
             engine::shutdown();
             std::process::exit(0);
         }
@@ -111,8 +174,9 @@ fn handle_signals() {
 }
 
 fn main() -> iced::Result {
+    let verbosity = parse_args();
     handle_signals();
-    init_logging();
+    init_logging(verbosity);
 
     // Gespeicherte PipeWire-Overrides (Audio-Settings-Dialog) vor dem Engine-Start setzen.
     services::audio_settings::apply_saved_on_startup();

@@ -2,6 +2,11 @@
 
 Bedienungsanleitung für den Mixer. Die Kapitel beschreiben jeweils einen Teil der Oberfläche.
 
+Aus einem Terminal gestartet, zeigt `linuxmeeter` nur wenige Statuszeilen (Profil, Geräte,
+Audio-Takt, Plugins, Netzwerk) sowie Warnungen und Fehler. `linuxmeeter --verbose` zeigt alles,
+`linuxmeeter --debug` noch mehr; das hilft bei Fehlerberichten. `linuxmeeter --help` listet die
+Optionen.
+
 | Kapitel | Inhalt |
 |---|---|
 | [Titelleiste](Titelleiste.md) | Profile (umschalten, neu, kopieren, umbenennen, löschen), Fensterbreite automatisch oder fest, Fensterhöhe |

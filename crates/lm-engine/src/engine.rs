@@ -702,8 +702,28 @@ impl Engine {
         }
         self.save_now(); // ensure the profile file exists from first launch
         self.app.profiles = crate::persist::list_profiles();
-        self.send_state();
         tracing::info!("graph built: {} strips, {} buses", self.app.strips.len(), self.app.buses.len());
+        self.log_status_profile();
+        self.refresh_devices();
+        let count = |class: &str| self.app.devices.iter().filter(|d| d.media_class == class).count();
+        tracing::info!(
+            target: crate::STATUS,
+            "Geräte: {} Ausgänge, {} Eingänge",
+            count("Audio/Sink"),
+            count("Audio/Source")
+        );
+        self.send_state(); // also loads the network modules (net_sync)
+    }
+
+    /// Status line: the active profile and what it holds.
+    fn log_status_profile(&self) {
+        tracing::info!(
+            target: crate::STATUS,
+            "Profil „{}“ geladen: {} Kanäle, {} Busse",
+            self.app.profile_name,
+            self.app.strips.len(),
+            self.app.buses.len()
+        );
     }
 
     // ---- single-node mixer ----------------------------------------------------
@@ -812,6 +832,7 @@ impl Engine {
         }
         self.save_now(); // also makes it the last profile in config.toml
         self.app.profiles = crate::persist::list_profiles();
+        self.log_status_profile();
         self.send_state();
     }
 
@@ -1451,6 +1472,14 @@ impl Engine {
         let rate = m.controls.rate.load(std::sync::atomic::Ordering::Relaxed);
         let prev = self.last_rt;
         if r.cycles > 0 && (r.driver != prev.driver || r.quantum != prev.quantum || rate != self.last_rt_rate) {
+            tracing::info!(
+                target: crate::STATUS,
+                "Audio-Engine: {} Hz, {} Frames ({:.1} ms), Takt von {}",
+                rate,
+                r.quantum,
+                r.quantum as f64 * 1000.0 / rate.max(1) as f64,
+                driver_name(r.driver)
+            );
             tracing::info!(
                 target: "lm_diag",
                 "engine clock: driver={} quantum={} rate={} ({:.1} ms/cycle)",
@@ -2371,7 +2400,8 @@ impl Engine {
                 self.host_rx = None;
                 self.catalog = catalog;
                 tracing::info!(
-                    "plugin catalog: {} LV2 plugins, {} usable in strips",
+                    target: crate::STATUS,
+                    "Plugins: {} LV2-Plugins gefunden, {} in Kanälen nutzbar",
                     self.catalog.len(),
                     self.catalog.iter().filter(|p| p.compatible).count()
                 );
@@ -2878,9 +2908,9 @@ fn run(
         .update_timer(Some(Duration::from_secs(5)), Some(Duration::from_secs(5)))
         .into_result()?;
 
-    tracing::info!("engine running");
+    tracing::info!(target: crate::STATUS, "Engine gestartet");
     mainloop.run();
-    tracing::info!("engine stopped");
+    tracing::info!(target: crate::STATUS, "Engine beendet");
     Ok(())
 }
 

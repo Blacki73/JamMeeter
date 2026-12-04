@@ -39,7 +39,10 @@ Plugin-Audiotests (`make test-audio`).
 
 ```sh
 make app                          # GUI (Debug-Build) gegen den laufenden PipeWire-Graphen
-make app LOG=debug                # ausführlicheres Logging (setzt RUST_LOG)
+                                  # Konsole: nur Statuszeilen, Warnungen, Fehler
+make app ARGS=--verbose           # alle Infos auf der Konsole (wie `linuxmeeter -v`)
+make app ARGS=--debug             # zusätzlich Debug-Ausgaben von LinuxMeeter
+make app LOG=debug                # beliebiger RUST_LOG-Filter (übersteuert ARGS)
 make app LOG=lm_engine=debug      # nur die Engine ausführlich
 make app LM_DIAG=1                # plus Diagnose-Log
 ```
@@ -113,7 +116,7 @@ Geräteerkennung und das Zusammenspiel mit WirePlumber.
 
 ```sh
 make build        # optimiertes Binary: target/release/gui2
-make run          # dieses Binary starten (LOG=… wie bei make app)
+make run          # dieses Binary starten (LOG=…, ARGS=… wie bei make app)
 ```
 
 ### Pakete

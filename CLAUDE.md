@@ -40,7 +40,15 @@ directory: engine logs at debug (target `lm_diag`: `default.*` metadata, new str
 pw-dump excerpt with port latencies, pw-top, wpctl, WirePlumber journal) at 5 s, 20 s,
 then every minute. See `crates/gui2/src/diag.rs`.
 
-`LOG` sets `RUST_LOG` for `app`, `graph`, and `run`; it defaults to `info`, so
+Console output of gui2: by default only status lines (log target `lm_engine::STATUS` =
+`linuxmeeter`: engine start/stop, profile loaded, device counts, audio clock, plugin count,
+network modules) plus warnings/errors of our crates and errors of third-party crates.
+`-v`/`--verbose` shows everything on info (the former default), `--debug` our crates on debug;
+`--help`, `--version`. `RUST_LOG` overrides all of it. A new message that every user should see
+goes to `target: lm_engine::STATUS`; everything else logs under its module.
+
+`ARGS` passes options to the app (`make app ARGS=--verbose`). `LOG` sets `RUST_LOG` for `app`,
+`graph`, and `run` (empty by default: the app's own filter; `graph` then uses `info`), so
 `make app LOG=debug` or `make graph LOG=lm_engine=debug` for tracing detail. `CARGO` is
 overridable the same way.
 

@@ -125,6 +125,15 @@ pub struct ModuleSpec {
 }
 
 pub const SEND_MODULE: &str = "libpipewire-module-vban-send";
+
+fn module_label(module: &str) -> &'static str {
+    if module == SEND_MODULE { "Sender" } else { "Empfänger" }
+}
+
+/// "send:3" → "3": the entry's stable id.
+fn key_number(key: &str) -> &str {
+    key.split_once(':').map_or(key, |(_, n)| n)
+}
 pub const RECV_MODULE: &str = "libpipewire-module-vban-recv";
 
 /// Every module to load: nothing while the main switch is off; senders that
@@ -194,6 +203,7 @@ impl Modules {
             let keep = wanted.iter().any(|w| &w.key == key && &w.args == args);
             if !keep {
                 tracing::info!("network: unload {key}");
+                tracing::info!(target: crate::STATUS, "Netzwerk-Audio: {} {} entladen", if key.starts_with("send:") { "Sender" } else { "Empfänger" }, key_number(key));
             }
             keep
         });
@@ -206,6 +216,7 @@ impl Modules {
             tracing::info!("network: load {} {} {}", w.key, w.module, w.args);
             match LoadedModule::load(context, w.module, &w.args) {
                 Ok(m) => {
+                    tracing::info!(target: crate::STATUS, "Netzwerk-Audio: {} {} geladen", module_label(w.module), key_number(&w.key));
                     self.loaded.insert(w.key.clone(), (w.args.clone(), m));
                 }
                 Err(e) => {

@@ -2666,3 +2666,36 @@ Betroffene Komponenten: crates/lm-engine/tests/audio.rs, Manual/Netzwerk.md, pac
 CLAUDE.md, docs/PlanNetzwerkAudio.md.
 Tests:
 - make test-audio 33/33 grün.
+
+---
+
+Datum: 2026-12-04 – Konsolenausgabe: Standard nur Status, Rest per Schalter
+Anlass (Nutzerwunsch): „aktuell werden einige debug informationen auf der konsole ausgegeben. Den
+großteil würde ich gerne nur ausgeben wenn ein entsprechender schalter beim start mit angegeben
+wird. Standardmäßig … nur die wichtigsten … z.B. anzahl gefundener plugins, initialisierte
+engines bzw geräte, geladenes profil“.
+Lösung:
+- Eigenes Log-Ziel `linuxmeeter` (lm_engine::STATUS) für Statuszeilen:
+  - Engine gestartet/beendet;
+  - Profil geladen (Kanäle, Busse), auch nach dem Umschalten;
+  - Geräte (Ausgänge, Eingänge);
+  - Audio-Takt (Rate, Quantum, Treiber), bei jeder Änderung;
+  - Plugins (gefunden, nutzbar);
+  - Netzwerk-Module geladen/entladen;
+  - Signal beim Beenden; Pfad des Diagnose-Logs.
+- gui2 liest die Kommandozeile:
+  - Standardfilter: Status, Warnungen und Fehler der eigenen Crates, von Fremdbibliotheken nur
+    Fehler;
+  - `-v`/`--verbose`: alles auf info (bisheriger Standard);
+  - `--debug`: eigene Crates auf debug;
+  - `--help`, `--version`;
+  - `--minimized` (Autostart-Eintrag) wird stillschweigend angenommen, unbekannte Optionen
+    gemeldet;
+  - RUST_LOG hat weiter Vorrang, LM_DIAG unverändert.
+- Makefile: `LOG` ist standardmäßig leer (graph: info), neu `ARGS` (z. B. ARGS=--verbose).
+- Standardstart in der Testsitzung: 9 statt 156 Zeilen.
+Betroffene Komponenten: crates/gui2/src/main.rs, crates/lm-engine/src/{lib,engine,net}.rs, Makefile,
+BUILD.md, CLAUDE.md, Manual/README.md.
+Tests: cargo test --workspace, make test-audio; Start unter Xvfb ohne Option, mit -v und --debug
+(9 / 153 / 230 Zeilen).
+

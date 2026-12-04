@@ -3,12 +3,16 @@
 #
 # The app is the native Rust GUI (crates/gui2). Environment variables reach it
 # from the command line, e.g.
-#   make app LM_DIAG=1    plus a diagnostic log in the current directory
-#   make app LOG=debug    more engine logging
+#   make app LM_DIAG=1        plus a diagnostic log in the current directory
+#   make app ARGS=--verbose   all info lines on the console (ARGS=--debug: debug)
+#   make app LOG=debug        RUST_LOG filter, overrides ARGS
 
 CARGO ?= cargo
-# Engine logging for `make app`, `make run`, `make graph`.
-LOG   ?= info
+# RUST_LOG for `make app`, `make run` (empty: the app's own default, status
+# lines only) and `make graph` (empty: info).
+LOG   ?=
+# Command-line options for the app (`--verbose`, `--debug`).
+ARGS  ?=
 # Where `install-app` puts the binary, desktop entry and icons. The default is
 # a user-local install that needs no root; for system-wide use
 # `sudo make install-app PREFIX=/usr/local`.
@@ -32,15 +36,15 @@ help: ## List targets
 # ---- running ---------------------------------------------------------------
 
 app: ## Run the GUI (debug build) against the live PipeWire graph
-	RUST_LOG=$(LOG) $(CARGO) run -p gui2
+	$(if $(LOG),RUST_LOG=$(LOG)) $(CARGO) run -p gui2 -- $(ARGS)
 
 run: ## Run the already-built release binary (see `make build`)
-	RUST_LOG=$(LOG) ./$(BIN)
+	$(if $(LOG),RUST_LOG=$(LOG)) ./$(BIN) $(ARGS)
 
 # ---- headless engine (no UI; drives real audio) -----------------------------
 
 graph: ## Headless engine: state | route 1 a1 0 | gain 1 -6 | mute 1 1 | meters 1 | q
-	RUST_LOG=$(LOG) $(CARGO) run --example graph -p lm-engine
+	RUST_LOG=$(or $(LOG),info) $(CARGO) run --example graph -p lm-engine
 
 # ---- tests -----------------------------------------------------------------
 
