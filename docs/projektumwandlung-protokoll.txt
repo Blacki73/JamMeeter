@@ -2564,3 +2564,25 @@ Lösung (kein Produktcode):
 Betroffene Komponenten: docs/PlanNetzwerkAudio.md.
 Tests: Versuchsskripte im Scratchpad (nicht im Repo). Ungeprüft: echtes LAN/WLAN, Voicemeeter als
 Gegenstelle, Drift zweier Rechner über Stunden.
+
+---
+
+Datum: 2026-12-04 – Netzwerk-Audio Phase 1 (Protokoll und Profil)
+Anlass (Nutzerwunsch): „ja bitte“ (Phase 0 committen, mit Phase 1 weitermachen;
+docs/PlanNetzwerkAudio.md).
+Lösung:
+- lm-protocol:
+  - Typen VbanFormat, VbanSend, VbanReceiver und NetworkConfig mit Prüfungen
+    (clean_vban_name, clean_vban_host), vban_hw_key und sanitize/new_send/new_receiver;
+  - AppState.network_enabled und AppState.network;
+  - Befehle SetNetworkEnabled, Add/Update/RemoveVbanSend und Add/Update/RemoveVbanReceiver;
+  - Event NetworkError.
+- Persistenz: Der Hauptschalter steht global in config.toml (Standard aus), Sender und Empfänger
+  stehen im Profil.
+- Engine: neues net.rs (reine Befehlslogik); RemoveBus entfernt die Sender des Busses. Es wird
+  noch kein Modul geladen, das folgt in Phase 2.
+- gui2: NetworkError wird gemerkt, die Anzeige folgt in Phase 3.
+Betroffene Komponenten: crates/lm-protocol/src/lib.rs, crates/lm-engine/src/{net,persist,engine,lib}.rs,
+crates/lm-engine/tests/audio.rs, crates/gui2/src/app.rs, CLAUDE.md, docs/PlanNetzwerkAudio.md.
+Tests: cargo test --workspace grün (lm-protocol 25, lm-engine 121, gui2 51); make test-audio 31/31
+(neu mixer_network_settings_follow_the_profile).

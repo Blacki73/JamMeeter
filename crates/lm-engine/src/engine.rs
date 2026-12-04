@@ -437,12 +437,14 @@ impl Engine {
             strips: self.app.strips.clone(),
             buses: self.app.buses.clone(),
             stream_rules: self.stream_rules.saved(),
+            network: self.app.network.clone(),
         };
         if let Err(e) = crate::persist::save_profile(&self.app.profile_name, &profile) {
             tracing::warn!("profile save failed: {e}");
         }
         let _ = crate::persist::save_config(&crate::persist::Config {
             last_profile: self.app.profile_name.clone(),
+            network_enabled: self.app.network_enabled,
         });
         self.dirty = false;
     }
@@ -478,7 +480,9 @@ impl Engine {
         if self.built {
             return;
         }
-        let profile_name = crate::persist::load_config().last_profile;
+        let config = crate::persist::load_config();
+        self.app.network_enabled = config.network_enabled;
+        let profile_name = config.last_profile;
         if let Some(p) = crate::persist::load_profile(&profile_name) {
             self.adopt_profile(profile_name, p);
             self.check_plugins_marker();
@@ -504,6 +508,7 @@ impl Engine {
         self.app_strips = p.app_strips;
         self.app_pending.clear();
         self.stream_rules.load(&p.stream_rules);
+        self.app.network = p.network;
         self.fresh_streams.clear();
         // Applications already playing: back to their strips.
         let streams: Vec<u32> = self.model.nodes.keys().copied().collect();
@@ -606,6 +611,7 @@ impl Engine {
             buses,
             app_strips: BTreeMap::new(),
             stream_rules: Vec::new(),
+            network: Default::default(),
         })
     }
 
@@ -669,6 +675,23 @@ impl Engine {
     }
 
     // ---- profiles -------------------------------------------------------------
+
+    /// Network audio settings (`net::apply`). Phase 1 keeps and saves them;
+    /// the VBAN modules are loaded in phase 2 (docs/PlanNetzwerkAudio.md).
+    fn cmd_network(&mut self, cmd: &EngineCommand) {
+        let buses: Vec<BusId> = self.app.buses.iter().map(|b| b.id).collect();
+        match crate::net::apply(&mut self.app.network_enabled, &mut self.app.network, &buses, cmd) {
+            Ok(true) => {
+                tracing::info!("network: {cmd:?}");
+                self.send_state();
+            }
+            Ok(false) => {}
+            Err(message) => {
+                tracing::warn!("network: {message}");
+                let _ = self.evt_tx.send(EngineEvent::NetworkError { message });
+            }
+        }
+    }
 
     fn profile_error(&self, message: String) {
         tracing::warn!("profile: {message}");
@@ -1057,6 +1080,7 @@ impl Engine {
         let Some(pos) = self.app.buses.iter().position(|b| b.id == id) else { return };
         let b = self.app.buses.remove(pos);
         tracing::info!("remove bus {id} ({:?})", b.label);
+        crate::net::bus_removed(&mut self.app.network, id);
         for s in &mut self.app.strips {
             s.routes.remove(&id);
             s.sync_delay_ms.remove(&id);
@@ -1886,6 +1910,13 @@ impl Engine {
             EngineCommand::CopyProfile { from, to } => self.cmd_copy_profile(&from, &to),
             EngineCommand::RenameProfile { from, to } => self.cmd_rename_profile(&from, &to),
             EngineCommand::DeleteProfile { name } => self.cmd_delete_profile(&name),
+            EngineCommand::SetNetworkEnabled { .. }
+            | EngineCommand::AddVbanSend { .. }
+            | EngineCommand::UpdateVbanSend { .. }
+            | EngineCommand::RemoveVbanSend { .. }
+            | EngineCommand::AddVbanReceiver
+            | EngineCommand::UpdateVbanReceiver { .. }
+            | EngineCommand::RemoveVbanReceiver { .. } => self.cmd_network(&cmd),
             EngineCommand::DismissPluginsSafeMode => {
                 if self.app.plugins_safe_mode {
                     self.app.plugins_safe_mode = false;

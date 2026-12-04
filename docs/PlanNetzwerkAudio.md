@@ -1,6 +1,6 @@
 # Plan: Netzwerk-Audio (VBAN) als zuschaltbares Modul
 
-Stand: 2026-12-04. Phase 0 erledigt (Ergebnisse unten), Entscheidungen E1–E4 getroffen (am
+Stand: 2026-12-04. Phase 0 und 1 erledigt (Ergebnisse unten), Entscheidungen E1–E4 getroffen (am
 Ende). Punkte mit **[ungeprüft]** sind weiterhin offen.
 
 ## Ziel
@@ -187,6 +187,39 @@ Weiterhin **[ungeprüft]**:
   - Ist der Hauptschalter aus, bleiben die Einträge eines Profils gespeichert, werden aber nicht
     geladen.
 - Tests: Roundtrip camelCase, Migration eines alten Profils.
+
+#### Ergebnisse Phase 1 (2026-12-04)
+
+- **`lm-protocol`:**
+  - Typen `VbanFormat` (S16/S24/F32, Standard S16), `VbanSend`, `VbanReceiver` und
+    `NetworkConfig`. Standard ist kein Sender und ein Empfänger auf 6980 mit 50 ms Puffer.
+  - Prüfungen: `clean_vban_name` (1–16 Zeichen, druckbares ASCII) und `clean_vban_host`
+    (IPv4/IPv6, keine Hostnamen, nicht 0.0.0.0).
+  - `vban_hw_key` liefert `vban:<sess>@<ip>`.
+  - `NetworkConfig::sanitize`, `new_send` (Name `LM-<Bus>`, noch ohne Adresse = nicht
+    `is_ready`) und `new_receiver` (nächster freier Port).
+  - Im `AppState` kommen `network_enabled` und `network` hinzu.
+  - Befehle `SetNetworkEnabled`, `Add/Update/RemoveVbanSend` und `Add/Update/RemoveVbanReceiver`
+    (statt der im Plan genannten Empfänger-Felder `stream_name`: Empfänger gibt es pro Port, siehe
+    Phase 0), dazu das Event `NetworkError`.
+- **Persistenz:**
+  - `Config.network_enabled` ist global, Standard aus.
+  - `Profile.network` gehört zum Profil und wird bei jedem Laden mit `sanitize` geprüft:
+    Sender ohne Bus fallen weg.
+- **Engine:**
+  - `crates/lm-engine/src/net.rs` mit der reinen Befehlslogik `apply` und `bus_removed`.
+  - `cmd_network` meldet Fehler als `NetworkError`.
+  - `RemoveBus` entfernt die Sender des Busses.
+  - Profilwechsel, neues Profil und Neustart übernehmen die Einstellungen.
+  - Geladen wird noch nichts.
+- **gui2:** speichert `NetworkError` in `App::network_error`. Die Anzeige folgt in Phase 3.
+- **Tests:**
+  - lm-protocol: 4 neue Tests;
+  - lm-engine `net`: 4 Tests;
+  - persist: 2 Tests;
+  - Audio-Suite: `mixer_network_settings_follow_the_profile` (Befehle, Fehler, Bus entfernen,
+    Profilwechsel, Neustart).
+  - `cargo test --workspace` und `make test-audio` (31/31) sind grün.
 
 ### Phase 2 – Engine
 

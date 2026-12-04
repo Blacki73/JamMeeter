@@ -331,6 +331,14 @@ virtual devices whose node name *and* description ("LM <label>") are unchanged (
 playing into them), clears all routes, then `adopt_profile` + `build_mixer(keep)` as at
 start. gui2: `components/profile_menu.rs` under the profile button.
 
+Network audio (VBAN, `docs/PlanNetzwerkAudio.md`): the main switch `AppState.network_enabled` is
+global (`config.toml` `network_enabled`, default off), the senders/receivers
+(`NetworkConfig`: `VbanSend` per bus, `VbanReceiver` per UDP port, default one on 6980) belong to
+the profile (`network`). `net::apply` handles the commands (`SetNetworkEnabled`,
+`Add/Update/RemoveVbanSend`, `Add/Update/RemoveVbanReceiver`; refused → `EngineEvent::NetworkError`);
+`RemoveBus` drops that bus's senders. Phase 1: settings only, PipeWire's `vban-send`/`vban-recv`
+modules are loaded in phase 2.
+
 gui2's own window settings live in `window.json` (`services/window_prefs.rs`): `auto_width`
 (↔ in the title bar; off = `resize_window` never resizes, the dragged width is kept and used
 at start) and that width, and `compact` (↕: input and bus strips drop everything below fader

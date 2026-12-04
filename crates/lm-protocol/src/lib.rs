@@ -682,6 +682,213 @@ pub struct AppState {
     /// Names of all saved profiles (sorted); `profile_name` is the active one.
     #[serde(default)]
     pub profiles: Vec<String>,
+    /// Network audio (VBAN) switched on: the main switch, global for all
+    /// profiles (`config.toml`). Off = no module loaded, no port open.
+    #[serde(default)]
+    pub network_enabled: bool,
+    /// The active profile's network senders and receivers (kept while
+    /// `network_enabled` is off, but then not loaded).
+    #[serde(default)]
+    pub network: NetworkConfig,
+}
+
+// ---- network audio (VBAN, docs/PlanNetzwerkAudio.md) --------------------------
+
+/// The usual VBAN UDP port.
+pub const VBAN_PORT: u16 = 6980;
+/// Longest VBAN stream name (the protocol's fixed 16-byte field).
+pub const VBAN_NAME_MAX: usize = 16;
+/// Receive buffer bounds (ms): below ~5 ms packets arrive too unevenly,
+/// above a second it is no longer live audio.
+pub const VBAN_LATENCY_MIN_MS: u32 = 5;
+pub const VBAN_LATENCY_MAX_MS: u32 = 1000;
+
+/// Sample format a sender puts on the wire. Receivers take whatever arrives.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum VbanFormat {
+    /// 16 bit integer: half the data rate, plenty for listening.
+    #[default]
+    S16,
+    S24,
+    F32,
+}
+
+/// A bus that additionally sends its output over the network.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VbanSend {
+    /// Stable within a profile (node name `lm.vban.send.<id>`).
+    pub id: u32,
+    pub bus: BusId,
+    /// VBAN stream name the receiver selects (ASCII, at most [`VBAN_NAME_MAX`]).
+    pub stream_name: String,
+    /// Destination IP address (unicast or broadcast); empty = not set yet,
+    /// nothing is sent.
+    #[serde(default)]
+    pub host: String,
+    #[serde(default = "vban_port")]
+    pub port: u16,
+    #[serde(default)]
+    pub format: VbanFormat,
+    #[serde(default = "yes")]
+    pub enabled: bool,
+}
+
+/// Listens on one UDP port; every stream arriving there becomes a device
+/// (`DeviceInfo` with `hw_key` [`vban_hw_key`]) a hardware strip can pick.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VbanReceiver {
+    /// Stable within a profile.
+    pub id: u32,
+    #[serde(default = "vban_port")]
+    pub port: u16,
+    /// Network buffer (ms): the receive latency (docs/PlanNetzwerkAudio.md,
+    /// phase 0: arrives this late, ±1 ms).
+    #[serde(default = "vban_latency")]
+    pub latency_ms: u32,
+    #[serde(default = "yes")]
+    pub enabled: bool,
+}
+
+impl Default for VbanReceiver {
+    fn default() -> Self {
+        Self { id: 1, port: VBAN_PORT, latency_ms: vban_latency(), enabled: true }
+    }
+}
+
+/// A profile's network senders and receivers.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NetworkConfig {
+    #[serde(default)]
+    pub sends: Vec<VbanSend>,
+    /// Default: one receiver on [`VBAN_PORT`], so switching network audio on
+    /// is enough to receive.
+    #[serde(default = "default_receivers")]
+    pub receivers: Vec<VbanReceiver>,
+}
+
+impl Default for NetworkConfig {
+    fn default() -> Self {
+        Self { sends: Vec::new(), receivers: default_receivers() }
+    }
+}
+
+fn vban_port() -> u16 {
+    VBAN_PORT
+}
+
+fn vban_latency() -> u32 {
+    50
+}
+
+fn default_receivers() -> Vec<VbanReceiver> {
+    vec![VbanReceiver::default()]
+}
+
+/// `hw_key` of a received stream: its VBAN stream name and sender address.
+/// The PipeWire node name carries the sender's (random) source port and
+/// changes whenever the sender restarts; this does not.
+pub fn vban_hw_key(stream_name: &str, ip: &str) -> String {
+    format!("vban:{stream_name}@{ip}")
+}
+
+/// A usable VBAN stream name: trimmed, 1–16 characters of printable ASCII.
+/// The error is for the user (German, like the GUI).
+pub fn clean_vban_name(name: &str) -> Result<String, &'static str> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err("Der Streamname ist leer.");
+    }
+    if !name.chars().all(|c| c.is_ascii_graphic() || c == ' ') {
+        return Err("Der Streamname darf nur ASCII-Zeichen enthalten (keine Umlaute).");
+    }
+    if name.len() > VBAN_NAME_MAX {
+        return Err("Der Streamname ist zu lang (höchstens 16 Zeichen).");
+    }
+    Ok(name.to_string())
+}
+
+/// A usable destination address: an IPv4 or IPv6 address (no host names:
+/// the module takes addresses only). Error for the user, German.
+pub fn clean_vban_host(host: &str) -> Result<String, &'static str> {
+    let host = host.trim();
+    match host.parse::<std::net::IpAddr>() {
+        Ok(ip) if ip.is_unspecified() => Err("0.0.0.0 ist kein Ziel."),
+        Ok(ip) => Ok(ip.to_string()),
+        Err(_) => Err("Keine gültige IP-Adresse (z. B. 192.168.1.20)."),
+    }
+}
+
+impl VbanSend {
+    /// Complete enough to be loaded: a valid address, name and port.
+    pub fn is_ready(&self) -> bool {
+        self.port != 0 && clean_vban_host(&self.host).is_ok() && clean_vban_name(&self.stream_name).is_ok()
+    }
+}
+
+impl NetworkConfig {
+    /// Repair what a hand-edited or older profile may contain: senders on
+    /// buses that no longer exist go, ids become unique, names and
+    /// addresses are cleaned (invalid ones stay, but the entry is not
+    /// ready), receivers keep one entry per port and a sane buffer.
+    pub fn sanitize(&mut self, buses: &[BusId]) {
+        self.sends.retain(|s| buses.contains(&s.bus));
+        let mut seen = std::collections::BTreeSet::new();
+        let mut next = self.sends.iter().map(|s| s.id).max().unwrap_or(0) + 1;
+        for s in &mut self.sends {
+            if !seen.insert(s.id) {
+                s.id = next;
+                next += 1;
+            }
+            if let Ok(n) = clean_vban_name(&s.stream_name) {
+                s.stream_name = n;
+            }
+            if let Ok(h) = clean_vban_host(&s.host) {
+                s.host = h;
+            }
+        }
+        let mut ports = std::collections::BTreeSet::new();
+        self.receivers.retain(|r| r.port != 0 && ports.insert(r.port));
+        let mut seen = std::collections::BTreeSet::new();
+        let mut next = self.receivers.iter().map(|r| r.id).max().unwrap_or(0) + 1;
+        for r in &mut self.receivers {
+            if !seen.insert(r.id) {
+                r.id = next;
+                next += 1;
+            }
+            r.latency_ms = r.latency_ms.clamp(VBAN_LATENCY_MIN_MS, VBAN_LATENCY_MAX_MS);
+        }
+    }
+
+    /// A new sender for `bus` (not ready until the user sets an address):
+    /// next free id, stream name from the bus ("LM-A1").
+    pub fn new_send(&self, bus: BusId) -> VbanSend {
+        VbanSend {
+            id: self.sends.iter().map(|s| s.id).max().unwrap_or(0) + 1,
+            bus,
+            stream_name: format!("LM-{bus}"),
+            host: String::new(),
+            port: VBAN_PORT,
+            format: VbanFormat::default(),
+            enabled: true,
+        }
+    }
+
+    /// A new receiver on the next port not in use (6980, 6981, …).
+    pub fn new_receiver(&self) -> VbanReceiver {
+        let mut port = VBAN_PORT;
+        while self.receivers.iter().any(|r| r.port == port) {
+            port = port.wrapping_add(1).max(1);
+        }
+        VbanReceiver {
+            id: self.receivers.iter().map(|r| r.id).max().unwrap_or(0) + 1,
+            port,
+            ..VbanReceiver::default()
+        }
+    }
 }
 
 // ---- user plugins (LV2) -----------------------------------------------------
@@ -886,6 +1093,22 @@ pub enum EngineCommand {
     /// the last profile cannot be deleted.
     DeleteProfile { name: String },
     ClosePluginUi { strip: StripId, slot: u32 },
+    /// Network audio (VBAN) on or off, for all profiles. Off unloads every
+    /// sender and receiver; the entries stay.
+    SetNetworkEnabled { on: bool },
+    /// Add a sender for `bus` (`NetworkConfig::new_send`; sends nothing
+    /// until it has an address).
+    AddVbanSend { bus: BusId },
+    /// Replace the sender with `send.id`. Invalid names or addresses are
+    /// refused with `NetworkError`.
+    UpdateVbanSend { send: VbanSend },
+    RemoveVbanSend { id: u32 },
+    /// Add a receiver on the next free port (`NetworkConfig::new_receiver`).
+    AddVbanReceiver,
+    /// Replace the receiver with `receiver.id`. A port another receiver
+    /// uses is refused with `NetworkError`.
+    UpdateVbanReceiver { receiver: VbanReceiver },
+    RemoveVbanReceiver { id: u32 },
     Shutdown,
 }
 
@@ -914,6 +1137,9 @@ pub enum EngineEvent {
     PluginLoad(Vec<PluginLoad>),
     /// A profile command failed (name taken, invalid …); message for the user.
     ProfileError { message: String },
+    /// A network command was refused or a VBAN module could not be loaded;
+    /// message for the user.
+    NetworkError { message: String },
 }
 
 /// How much of the audio's duration a user plugin took to process it, at
@@ -1056,10 +1282,14 @@ mod tests {
             can_edit_strips: false,
             plugins_safe_mode: false,
             profiles: vec!["Default".into()],
+            network_enabled: true,
+            network: NetworkConfig::default(),
         })
         .expect("serialize");
 
         assert!(json.get("profileName").is_some());
+        assert_eq!(json["networkEnabled"], true);
+        assert!(json["network"].get("receivers").is_some());
         assert_eq!(json["profiles"], serde_json::json!(["Default"]));
         assert!(json.get("takeDefaultOutput").is_some());
         assert!(json.get("profile_name").is_none(), "snake_case would break the frontend");
@@ -1122,12 +1352,99 @@ mod tests {
             EngineCommand::SwitchProfile { name: "Streaming".into() },
             EngineCommand::CopyProfile { from: "Default".into(), to: "Kopie".into() },
             EngineCommand::DeleteProfile { name: "Alt".into() },
+            EngineCommand::SetNetworkEnabled { on: true },
+            EngineCommand::AddVbanSend { bus: BusId::A1 },
+            EngineCommand::UpdateVbanSend { send: NetworkConfig::default().new_send(BusId::B2) },
+            EngineCommand::AddVbanReceiver,
+            EngineCommand::UpdateVbanReceiver { receiver: VbanReceiver::default() },
             EngineCommand::Shutdown,
         ];
         for cmd in cmds {
             let text = serde_json::to_string(&cmd).expect("serialize");
             serde_json::from_str::<EngineCommand>(&text).expect("deserialize");
         }
+    }
+
+    // ---- network (VBAN) ---------------------------------------------------
+
+    #[test]
+    fn network_config_is_camel_case_and_defaults_to_one_receiver() {
+        let mut net = NetworkConfig::default();
+        net.sends.push(VbanSend { host: "192.168.1.20".into(), ..net.new_send(BusId::A1) });
+        let v = serde_json::to_value(&net).unwrap();
+        let send = &v["sends"][0];
+        for key in ["id", "bus", "streamName", "host", "port", "format", "enabled"] {
+            assert!(send.get(key).is_some(), "send is missing {key}");
+        }
+        assert_eq!(send["bus"], "A1");
+        assert_eq!(send["format"], "s16");
+        assert_eq!(v["receivers"][0]["latencyMs"], 50);
+        assert_eq!(v["receivers"][0]["port"], VBAN_PORT);
+        let back: NetworkConfig = serde_json::from_value(v).unwrap();
+        assert_eq!(back, net);
+        // An AppState from before network audio: off, one receiver ready.
+        let old: AppState = serde_json::from_str(r#"{"strips":[],"buses":[],"devices":[],"profileName":"Default","takeDefaultOutput":false}"#).unwrap();
+        assert!(!old.network_enabled);
+        assert_eq!(old.network, NetworkConfig::default());
+        // Sparse entries get their defaults.
+        let sparse: NetworkConfig = serde_json::from_str(r#"{"sends":[{"id":3,"bus":"B1","streamName":"Mic"}]}"#).unwrap();
+        assert_eq!(sparse.sends[0].port, VBAN_PORT);
+        assert!(sparse.sends[0].enabled);
+        assert!(!sparse.sends[0].is_ready(), "no address yet");
+        assert_eq!(sparse.receivers, vec![VbanReceiver::default()]);
+    }
+
+    #[test]
+    fn vban_names_and_hosts_are_checked() {
+        assert_eq!(clean_vban_name("  Stream1 ").unwrap(), "Stream1");
+        assert_eq!(clean_vban_name("ABCDEFGHIJKLMNOP").unwrap().len(), 16);
+        assert!(clean_vban_name("ABCDEFGHIJKLMNOPQ").is_err(), "17 bytes");
+        assert!(clean_vban_name("Bühne").is_err(), "no umlauts");
+        assert!(clean_vban_name("   ").is_err());
+        assert_eq!(clean_vban_host(" 192.168.1.20 ").unwrap(), "192.168.1.20");
+        assert_eq!(clean_vban_host("192.168.1.255").unwrap(), "192.168.1.255", "broadcast is fine");
+        assert!(clean_vban_host("fe80::1").is_ok());
+        assert!(clean_vban_host("0.0.0.0").is_err());
+        assert!(clean_vban_host("pc-wohnzimmer").is_err(), "no host names");
+        assert!(clean_vban_host("192.168.1").is_err());
+        assert_eq!(vban_hw_key("Stream1", "192.168.1.5"), "vban:Stream1@192.168.1.5");
+    }
+
+    #[test]
+    fn network_sanitize_repairs_profiles() {
+        let mut net = NetworkConfig {
+            sends: vec![
+                VbanSend { id: 1, bus: BusId::A1, stream_name: " A ".into(), host: " 10.0.0.2".into(), port: VBAN_PORT, format: VbanFormat::F32, enabled: true },
+                VbanSend { id: 1, bus: BusId::B1, stream_name: "B".into(), host: String::new(), port: VBAN_PORT, format: VbanFormat::S16, enabled: true },
+                VbanSend { id: 2, bus: BusId::new(BusKind::A, 3), stream_name: "gone".into(), host: "10.0.0.3".into(), port: VBAN_PORT, format: VbanFormat::S16, enabled: true },
+            ],
+            receivers: vec![
+                VbanReceiver { id: 1, port: 6980, latency_ms: 1, enabled: true },
+                VbanReceiver { id: 1, port: 6980, latency_ms: 50, enabled: true },
+                VbanReceiver { id: 1, port: 6990, latency_ms: 50_000, enabled: false },
+                VbanReceiver { id: 4, port: 0, latency_ms: 50, enabled: true },
+            ],
+        };
+        net.sanitize(&[BusId::A1, BusId::B1]);
+        assert_eq!(net.sends.len(), 2, "the sender on the missing A3 is dropped");
+        assert_eq!((net.sends[0].id, net.sends[0].stream_name.as_str(), net.sends[0].host.as_str()), (1, "A", "10.0.0.2"));
+        assert_ne!(net.sends[1].id, 1, "duplicate id renumbered");
+        assert!(net.sends[0].is_ready() && !net.sends[1].is_ready());
+        assert_eq!(net.receivers.iter().map(|r| r.port).collect::<Vec<_>>(), vec![6980, 6990], "one per port, port 0 dropped");
+        assert_eq!(net.receivers[0].latency_ms, VBAN_LATENCY_MIN_MS);
+        assert_eq!(net.receivers[1].latency_ms, VBAN_LATENCY_MAX_MS);
+        assert_ne!(net.receivers[0].id, net.receivers[1].id);
+    }
+
+    #[test]
+    fn new_network_entries_take_the_next_free_id_and_port() {
+        let mut net = NetworkConfig::default();
+        let s = net.new_send(BusId::B1);
+        assert_eq!((s.id, s.stream_name.as_str(), s.host.as_str()), (1, "LM-B1", ""));
+        net.sends.push(s);
+        assert_eq!(net.new_send(BusId::A1).id, 2);
+        let r = net.new_receiver();
+        assert_eq!((r.id, r.port), (2, VBAN_PORT + 1));
     }
 
     // ---- DSP defaults -----------------------------------------------------

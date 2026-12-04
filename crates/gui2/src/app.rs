@@ -153,6 +153,9 @@ pub struct App {
     pub plugin_catalog: Vec<lm_protocol::PluginInfo>,
     /// Letzte Plugin-Fehlermeldung der Engine (im FX-Fenster angezeigt).
     pub plugin_error: Option<String>,
+    /// Last refused network command or VBAN load failure (shown in the
+    /// settings' network section, docs/PlanNetzwerkAudio.md phase 3).
+    pub network_error: Option<String>,
     /// FX-Fenster: gewählter Slot, Plugin-Auswahl offen, Suchtexte.
     pub fx_selected: Option<u32>,
 
@@ -445,6 +448,7 @@ impl App {
             profile_menu: None,
             plugin_catalog: Vec::new(),
             plugin_error: None,
+            network_error: None,
             fx_selected: None,
             upmix_last: HashMap::new(),
             fx_browsing: false,
@@ -874,6 +878,11 @@ impl App {
                     }
                     EngineEvent::PluginError { message, .. } => {
                         self.plugin_error = Some(message);
+                        Task::none()
+                    }
+                    EngineEvent::NetworkError { message } => {
+                        tracing::warn!("network: {message}");
+                        self.network_error = Some(message);
                         Task::none()
                     }
                     EngineEvent::PluginParam { strip, slot, symbol, value } => {

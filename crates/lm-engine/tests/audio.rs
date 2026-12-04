@@ -311,6 +311,7 @@ struct MixerRig {
     catalog: Option<Vec<lm_protocol::PluginInfo>>,
     plugin_errors: Vec<String>,
     profile_errors: Vec<String>,
+    network_errors: Vec<String>,
 }
 
 impl MixerRig {
@@ -332,7 +333,7 @@ impl MixerRig {
         }
         assert_eq!(engine_nodes(&rig), Vec::<String>::new(), "graph not clean before the test");
         let engine = spawn();
-        let mut m = Self { rig, engine, stopped: false, bus_order: Vec::new(), state: None, spectra: Vec::new(), dynamics: Vec::new(), catalog: None, plugin_errors: Vec::new(), profile_errors: Vec::new() };
+        let mut m = Self { rig, engine, stopped: false, bus_order: Vec::new(), state: None, spectra: Vec::new(), dynamics: Vec::new(), catalog: None, plugin_errors: Vec::new(), profile_errors: Vec::new(), network_errors: Vec::new() };
         m.pump(800);
         assert!(!m.bus_order.is_empty(), "engine never reported its state (graph not built?)");
         m
@@ -356,6 +357,7 @@ impl MixerRig {
                     EngineEvent::PluginCatalog(c) => self.catalog = Some(c),
                     EngineEvent::PluginError { message, .. } => self.plugin_errors.push(message),
                     EngineEvent::ProfileError { message } => self.profile_errors.push(message),
+                    EngineEvent::NetworkError { message } => self.network_errors.push(message),
                     EngineEvent::PluginParam { .. } | EngineEvent::PluginUi { .. } | EngineEvent::PluginLoad(_) => {}
                 }
             }
@@ -1570,5 +1572,58 @@ fn mixer_app_group_lists_each_stream_with_title_and_volume() {
     }
     let group_volume = group(&m).unwrap().volume.unwrap();
     assert!((group_volume - 1.0).abs() < 0.01, "the group shows its loudest stream: {group_volume}");
+    m.stop();
+}
+
+/// Network audio settings (docs/PlanNetzwerkAudio.md, phase 1): the main
+/// switch is global and survives a restart, senders and receivers belong to
+/// the profile, refused edits come back as `NetworkError`, and a removed
+/// bus takes its senders along. Nothing is loaded yet (phase 2).
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn mixer_network_settings_follow_the_profile() {
+    use lm_protocol::{NetworkConfig, VbanSend};
+    let mut m = MixerRig::new();
+    let net = |m: &MixerRig| {
+        let s = m.state.as_ref().expect("state");
+        (s.network_enabled, s.network.clone())
+    };
+    assert_eq!(net(&m), (false, NetworkConfig::default()), "off by default, one receiver ready");
+
+    m.send(EngineCommand::SetNetworkEnabled { on: true });
+    m.send(EngineCommand::AddVbanSend { bus: BusId::A1 });
+    m.send(EngineCommand::AddVbanSend { bus: BusId::B1 });
+    m.pump(300);
+    let (on, cfg) = net(&m);
+    assert!(on);
+    assert_eq!(cfg.sends.iter().map(|s| s.bus).collect::<Vec<_>>(), vec![BusId::A1, BusId::B1]);
+    let a1 = VbanSend { host: "192.168.1.20".into(), ..cfg.sends[0].clone() };
+    m.send(EngineCommand::UpdateVbanSend { send: a1.clone() });
+    m.send(EngineCommand::UpdateVbanSend { send: VbanSend { host: "kein-ip".into(), ..a1.clone() } });
+    m.pump(300);
+    assert_eq!(net(&m).1.sends[0], a1);
+    assert_eq!(m.network_errors.len(), 1, "{:?}", m.network_errors);
+
+    // B1 removed: its sender goes too.
+    m.send(EngineCommand::RemoveBus { bus: BusId::B1 });
+    m.pump(600);
+    assert_eq!(net(&m).1.sends, vec![a1.clone()]);
+
+    // Another profile has its own (default) settings; the switch stays on.
+    m.send(EngineCommand::NewProfile { name: "Ohne".into() });
+    m.pump(600);
+    assert_eq!(net(&m), (true, NetworkConfig::default()));
+    m.send(EngineCommand::SwitchProfile { name: "Default".into() });
+    m.pump(600);
+    assert_eq!(net(&m).1.sends, vec![a1.clone()], "back: the profile's sender");
+
+    // Restart: switch and sender come back from config.toml / the profile.
+    m.restart();
+    assert_eq!(net(&m).0, true);
+    assert_eq!(net(&m).1.sends, vec![a1]);
+    m.send(EngineCommand::SetNetworkEnabled { on: false });
+    m.pump(300);
+    m.restart();
+    assert!(!net(&m).0, "off survives a restart too");
     m.stop();
 }

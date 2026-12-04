@@ -9,7 +9,7 @@ use std::fs;
 use std::io;
 use std::path::PathBuf;
 
-use lm_protocol::{BusState, StripId, StripKind, StripState};
+use lm_protocol::{BusState, NetworkConfig, StripId, StripKind, StripState};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -27,16 +27,24 @@ pub struct Profile {
     /// group, by application and last title (`stream_rules`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub stream_rules: Vec<crate::stream_rules::SavedRule>,
+    /// Network audio senders and receivers (docs/PlanNetzwerkAudio.md). The
+    /// main switch is global: `Config::network_enabled`.
+    #[serde(default)]
+    pub network: NetworkConfig,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Config {
     pub last_profile: String,
+    /// Network audio (VBAN) on, for every profile. Off by default: nothing
+    /// is loaded and no port opened until the user switches it on.
+    #[serde(default)]
+    pub network_enabled: bool,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Self { last_profile: "Default".into() }
+        Self { last_profile: "Default".into(), network_enabled: false }
     }
 }
 
@@ -201,6 +209,7 @@ fn sanitize(p: &mut Profile) {
         // Runtime value from the engine, re-measured every start.
         b.device_latency_ms = None;
     }
+    p.network.sanitize(&bus_ids);
 }
 
 fn atomic_write(path: &std::path::Path, contents: &str) -> io::Result<()> {
@@ -283,6 +292,7 @@ mod tests {
             }],
             app_strips: BTreeMap::new(),
             stream_rules: Vec::new(),
+            network: NetworkConfig::default(),
         }
     }
 
@@ -556,6 +566,34 @@ releaseMs = 50.0
     #[test]
     fn config_defaults_to_the_default_profile() {
         assert_eq!(Config::default().last_profile, "Default");
+        assert!(!Config::default().network_enabled);
+        // A config.toml from before network audio: switched off.
+        let old: Config = toml::from_str("last_profile = \"Studio\"\n").unwrap();
+        assert_eq!((old.last_profile.as_str(), old.network_enabled), ("Studio", false));
+        let back: Config = toml::from_str(&toml::to_string(&Config { last_profile: "X".into(), network_enabled: true }).unwrap()).unwrap();
+        assert!(back.network_enabled);
+    }
+
+    /// Senders and receivers survive the file and are sanitized; a profile
+    /// without them gets the default (one receiver on 6980, no senders).
+    #[test]
+    fn network_round_trips_and_follows_the_buses() {
+        use lm_protocol::{VbanFormat, VbanSend};
+        let mut p = profile(vec![strip(1, StripKind::Virtual)]);
+        let text_old = toml::to_string_pretty(&p).unwrap();
+        let text_old: String = text_old.lines().take_while(|l| !l.starts_with("[network")).collect::<Vec<_>>().join("\n");
+        let mut old: Profile = toml::from_str(&text_old).unwrap();
+        sanitize(&mut old);
+        assert_eq!(old.network, NetworkConfig::default());
+
+        p.network.sends.push(VbanSend { host: "192.168.1.20".into(), format: VbanFormat::S24, ..p.network.new_send(BusId::A1) });
+        p.network.sends.push(VbanSend { host: "192.168.1.21".into(), ..p.network.new_send(BusId::B1) });
+        let text = toml::to_string_pretty(&p).unwrap();
+        let mut back: Profile = toml::from_str(&text).unwrap();
+        sanitize(&mut back);
+        assert_eq!(back.network.sends.len(), 1, "the profile has no B1: its sender is dropped\n{text}");
+        assert_eq!(back.network.sends[0], p.network.sends[0]);
+        assert_eq!(back.network.receivers, p.network.receivers);
     }
 
     #[test]
