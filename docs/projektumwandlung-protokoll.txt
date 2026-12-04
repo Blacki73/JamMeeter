@@ -2537,3 +2537,30 @@ Lösung: docs/PlanNetzwerkAudio.md (neu).
   - Hauptschalter global, Einträge pro Profil.
 Betroffene Komponenten: docs/PlanNetzwerkAudio.md.
 Tests: keine (nur Plan). Ungeprüft: siehe [ungeprüft]-Punkte im Plan (Phase 0).
+
+---
+
+Datum: 2026-12-04 – Netzwerk-Audio Phase 0 (Versuch VBAN)
+Anlass (Nutzerwunsch): „ja, committe und beginne mit Phase 0“ (docs/PlanNetzwerkAudio.md).
+Lösung (kein Produktcode):
+- Versuch in einer privaten PipeWire- und WirePlumber-Sitzung. vban-send und vban-recv liefen
+  als eigene Client-Prozesse (pipewire -c), zusätzlich zwischen zwei getrennten Daemons.
+- Messung mit pw-play/pw-record und eigener Auswertung.
+- Die Ergebnisse stehen im Plan unter „Ergebnisse Phase 0“:
+  - Pegel stimmt bei S16, S24 und F32.
+  - Die Latenz entspricht sess.latency.msec und blieb 3 min stabil.
+  - Adaptives Resampling: die ersten ~3 s bis −0,28 %, danach ±0,03 %.
+  - Knotennamen ohne Regel sind instabil.
+  - Alle passenden stream.rules gelten, was doppelte Knoten erzeugt; die Negation „!Name“
+    funktioniert.
+  - Laden und Entladen im laufenden Client ist sauber.
+  - Ein zweiter Empfänger auf demselben Port lädt ohne Fehler und „stiehlt“ die Pakete.
+  - VBAN überträgt keine Kanalzuordnung; eine falsche audio.position in der Regel ergibt nur
+    Rauschen.
+- Folgen sind in Phase 1/2 eingearbeitet:
+  - eine Auffangregel pro Port ohne node.name und audio.position;
+  - Identität eines Streams über sess.name + vban.ip (hw_key „vban:<sess>@<ip>“);
+  - fremde Empfänger selbst erkennen.
+Betroffene Komponenten: docs/PlanNetzwerkAudio.md.
+Tests: Versuchsskripte im Scratchpad (nicht im Repo). Ungeprüft: echtes LAN/WLAN, Voicemeeter als
+Gegenstelle, Drift zweier Rechner über Stunden.

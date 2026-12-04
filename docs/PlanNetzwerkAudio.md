@@ -1,7 +1,7 @@
 # Plan: Netzwerk-Audio (VBAN) als zuschaltbares Modul
 
-Stand: 2026-12-04, Entwurf; Entscheidungen E1–E4 getroffen (am Ende). Punkte mit **[ungeprüft]**
-sind Annahmen, die Phase 0 klärt.
+Stand: 2026-12-04. Phase 0 erledigt (Ergebnisse unten), Entscheidungen E1–E4 getroffen (am
+Ende). Punkte mit **[ungeprüft]** sind weiterhin offen.
 
 ## Ziel
 
@@ -31,16 +31,12 @@ Folgerungen:
   Ports eines Busses damit, genau wie heute einen A-Bus mit seiner Soundkarte (`LinkManager`,
   `match_ports`).
 - **Empfangen:** `vban-recv` legt **pro eintreffendem Stream** einen Knoten an, also dynamisch.
-  - Diese Knoten sind die „Geräte“, die ein Eingangskanal aufnimmt.
-  - Über `stream.rules` lassen sich `node.name`/`media.class` pro `sess.name` festlegen, damit
-    der Knotenname stabil ist (Grundregel: nie auf Global-IDs schlüsseln).
-  - Welche `media.class` der Knoten ohne Regel bekommt (Audio/Source oder ein
-    Wiedergabe-Stream), ist **[ungeprüft]**.
-  - `source.ip` muss auf `0.0.0.0` stehen, um von anderen Rechnern zu empfangen. Ein Filter
-    auf den Absender ginge dann nur noch über die Regeln **[ungeprüft]**.
-- **Takt:** Die Soundkarten zweier Rechner laufen nie exakt gleich schnell. Vermutlich gleicht
-  `vban-recv` das wie das RTP-Modul über die Puffer-Füllung und adaptives Resampling aus
-  **[ungeprüft]**.
+  Diese Knoten sind die „Geräte“, die ein Eingangskanal aufnimmt. Wie sie heißen und sich
+  verhalten, steht in den Ergebnissen von Phase 0 (Punkte 3 und 4).
+  - `source.ip` muss auf `0.0.0.0` stehen, um von anderen Rechnern zu empfangen. Der Absender
+    steht dann als `vban.ip` am Knoten.
+- **Takt:** `vban-recv` regelt die Puffer-Füllung über adaptives Resampling (Phase 0, Punkt 2).
+  Ob das auch die echte Drift zweier Rechner über Stunden auffängt, ist **[ungeprüft]**.
 - **Formate:** VBAN überträgt u. a. 16 und 24 Bit Ganzzahl sowie 32 Bit Float. Voicemeeter sendet
   nach Werkseinstellung 24 Bit **[ungeprüft]**. Der Empfang erkennt das Format am Paketkopf.
 - **Laden im eigenen Kontext:** Die Engine hat ihren eigenen `pw_context`. Ein dort geladenes
@@ -74,14 +70,113 @@ Zu messen bzw. festzuhalten:
 
 Ergebnis: ein Abschnitt „Ergebnisse Phase 0“ in diesem Plan; danach Phasen 1–4 anpassen.
 
+#### Ergebnisse Phase 0 (2026-12-04)
+
+Aufbau:
+- Private Sitzung mit PipeWire und WirePlumber (libpipewire 1.4.2 im Container).
+- Sender und Empfänger laufen je als eigener Client-Prozess (`pipewire -c <conf>` mit
+  `context.modules`). Das ist derselbe Weg wie später `pw_context_load_module` in der Engine.
+- Zusätzlich zwei getrennte Daemons (A sendet, B empfängt) über UDP auf localhost.
+- Gemessen mit `pw-play`/`pw-record` und eigener Auswertung (Standardbibliothek: RMS,
+  Goertzel, Frequenz über Nulldurchgänge, Sprünge, Klick-Latenz).
+
+1. **Pegel:** 1-kHz-Sinus mit 0,5 Amplitude → RMS −9,0 dBFS (erwartet −9,03) bei S16LE, S24LE
+   und F32LE. Mit 0,25 Amplitude → −15,1 (erwartet −15,05). Keine Sprünge, keine Aussetzer.
+2. **Latenz und Takt:**
+   - Die Latenz entspricht `sess.latency.msec`:
+
+     | Einstellung | gemessen |
+     |---|---|
+     | 100 | 100,0–100,7 ms |
+     | 50 | 50,0–50,7 ms |
+     | 20 | 20,0–20,8 ms |
+     | 10 | 10,0–12,3 ms |
+
+   - Dauerlauf 3 min bei 50: 180 von 180 Klicks, 49,5–50,8 ms, also stabil.
+   - Der Empfänger resampelt adaptiv. In den ersten ~3 s weicht die Tonhöhe um bis zu −0,28 %
+     ab (≈ 5 Cent), danach 1000 ± 0,3 Hz (±0,03 %, unhörbar).
+   - Sender und Empfänger liefen dabei am selben Takt. Echte Drift zweier Rechner ist
+     **[ungeprüft]**, der Mechanismus dafür ist aber vorhanden.
+3. **Knoten beim Senden:**
+   - `node.name`, `media.class = Audio/Sink` und `node.autoconnect = false` aus `stream.props`
+     werden übernommen. WirePlumber hat den Knoten nicht von sich aus verbunden.
+   - Ports: `send_FL/FR` (Eingang) plus `monitor_FL/FR`.
+   - Eigenschaften `node.network = true` und `media.name = "VBAN Session <name>"`.
+4. **Knoten beim Empfang:**
+   - **Ohne Regel:**
+     - Der Knoten ist `vban_session.<sess>.<ip>.<Absenderport>`, `Stream/Output/Audio` mit
+       `node.autoconnect = true`.
+     - WirePlumber verbindet ihn sofort mit dem Standardausgang.
+     - Der Absenderport ist zufällig, der Name also **nicht stabil**.
+   - **Mit `stream.rules` / `create-stream`:**
+     - `node.name`, `node.description`, `media.class = Audio/Source` und
+       `node.autoconnect = false` werden übernommen.
+     - Am Knoten stehen `sess.name`, `vban.ip` (Absender) und `vban.port` (Absenderport).
+     - `media.name` ist „VBAN <sess> from <ip>“.
+   - **Es gelten alle passenden Regeln, nicht nur die erste.** Ein Stream, der eine benannte
+     Regel und eine Auffangregel `~.*` trifft, bekommt **zwei** Knoten, und einer davon bleibt
+     still.
+   - Die Negation in `matches` funktioniert: `sess.name = "!StreamA"` und
+     `"!~^StreamA$"`.
+   - Mehrere Streams auf einem Port werden sauber nach `sess.name` getrennt (zwei Sender, zwei
+     Knoten, jeder mit seinem Signal).
+5. **Laden und Entladen im laufenden Prozess:**
+   - `pw-cli load-module` / `unload-module` (lädt in den eigenen Kontext des Clients): Nach dem
+     Entladen ist der Knoten weg, der Client läuft weiter. Dreimal Laden und Entladen hinterließ
+     keine Reste.
+   - Endet der Prozess, verschwinden alle Modulknoten (auch im anderen Daemon).
+6. **Port-Konflikt:**
+   - Ein zweiter `vban-recv` auf demselben Port lädt **ohne Fehler**.
+   - Der neuere bekommt die Pakete, der ältere bleibt stumm.
+   - Ein Fehler beim Laden zeigt einen belegten Port also nicht an.
+7. **Mehrkanal:**
+   - 6 Kanäle (5.1) kommen vollständig an, jeder Kanal mit −9,0 dBFS und seiner eigenen
+     Frequenz.
+   - VBAN überträgt nur die **Kanalzahl, keine Zuordnung**:
+     - Ohne `audio.position` heißen die Ports bei Stereo `receive_FL/FR` (FL/FR).
+     - Bei 6 Kanälen heißen sie `receive_1…6` mit Kanal `UNK`.
+   - `audio.position` in der Regel setzt die Namen (`receive_FL…RR`). Passt die Zahl aber nicht
+     zur gesendeten Kanalzahl (Regel `[FL FR]`, Sender 6 Kanäle), kommt **nur Rauschen** an.
+   - Die Regel darf die Zuordnung daher nicht vorgeben. Die Kanalzahl ist erst bekannt, wenn
+     der Stream eintrifft.
+8. Paket: Die Module liegen in `libpipewire-0.3-modules` (Abhängigkeit von `pipewire`).
+
+Weiterhin **[ungeprüft]**:
+- echtes LAN/WLAN (Jitter, Paketverlust);
+- Gegenstelle Voicemeeter (Formate, Streamnamen);
+- Drift zweier Rechner über Stunden.
+
+**Folgen für Phase 1–2** (dort eingearbeitet):
+- **Eine Auffangregel pro Port, keine Regeln pro Stream:**
+  - `matches sess.name ~.*` → `create-stream { media.class = Audio/Source,
+    node.autoconnect = false, node.description = "VBAN <sess>" }`, ohne `node.name` und ohne
+    `audio.position`.
+  - So entsteht nie ein doppelter Knoten, Kanalzahlen stimmen immer, und das Übernehmen eines
+    Streams in einen Kanal braucht kein Neuladen des Moduls.
+- **Identität eines empfangenen Streams** ist `sess.name` + `vban.ip` aus den
+  Knoten-Eigenschaften (`hw_key = "vban:<sess>@<ip>"`), nicht der Knotenname.
+  - Die Engine löst sie bei jeder Registry-Änderung auf den aktuellen Knoten auf, so wie heute
+    ein Gerät, das neu erscheint.
+  - Ein Neustart des Senders (neuer Absenderport, neuer Knotenname) ist damit egal.
+- **Mehr als zwei Kanäle** werden in Reihenfolge gepaart (`match_ports`-Rückfall bei `UNK`). Das
+  Kanalformat des Kanals ergibt sich aus der Kanalzahl (2 → 2.0, 6 → 5.1 usw.).
+- **Port-Konflikt selbst erkennen:**
+  - Vor dem Laden prüfen, ob schon ein fremder `vban-recv`-Knoten bzw. -Modul im Graphen ist
+    (`node.network`, `media.name` „VBAN …“, nicht von uns).
+  - Gegebenenfalls einen Hinweis zeigen statt still Pakete zu „stehlen“.
+- **Sicherheit:** Jeder Absender im Netz erzeugt einen (nicht verbundenen) Knoten. Er erscheint
+  nur in der Geräteauswahl und wird nie automatisch geroutet.
+
 ### Phase 1 – Protokoll und Profil
 
 - Neue Typen in `lm-protocol`, alle mit `serde(default)`. Alte Profile laden unverändert, VBAN
   ist dann aus.
   - `NetworkSettings { enabled: bool, sends: Vec<VbanSend>, receives: Vec<VbanRecv> }`
   - `VbanSend { id, bus: BusId, stream_name, ip, port, format, enabled }`
-  - `VbanRecv { id, stream_name, port, latency_ms, enabled }`; ein empfangener Stream wird
-    zu einem Gerät, das ein Hardware-Kanal auswählt (E1).
+  - `VbanRecv { port, latency_ms, enabled }`, also ein Empfänger pro Port (meist nur 6980).
+    Empfangene Streams werden nicht vorab eingetragen. Sie erscheinen als Geräte mit
+    `hw_key = "vban:<sess>@<ip>"`, die ein Hardware-Kanal auswählt (E1). Die Zuordnung zum
+    Kanal ist das gewöhnliche `hw_key` des Kanals.
 - Befehle: `SetNetworkEnabled`, `AddVbanSend`/`UpdateVbanSend`/`RemoveVbanSend`, dasselbe für
   Empfang. Events: `NetworkError` (Modul fehlt, Port belegt, ungültige IP) und der Zustand im
   `AppState`, einschließlich der gerade eintreffenden Streams.
@@ -105,10 +200,17 @@ Ergebnis: ein Abschnitt „Ergebnisse Phase 0“ in diesem Plan; danach Phasen 1
   - Route Bus → `lm.vban.send.<id>` im `LinkManager`;
   - dazu muss WirePlumber den Knoten **nicht** automatisch verbinden (Eigenschaften prüfen,
     wie bei den virtuellen Geräten).
-- Empfangen: ein `vban-recv`-Modul pro Port, mit `stream.rules`, die den Knoten stabil
-  `lm.vban.recv.<streamname>` nennen. Die Engine meldet neu eintreffende Streams als Geräte.
-- Fehler: Ist `pw_context_load_module` erfolglos (Modul fehlt, Port belegt), kommt ein
-  `NetworkError`. Der Rest der Engine läuft weiter.
+- Empfangen:
+  - ein `vban-recv`-Modul pro Port mit `source.ip = 0.0.0.0`, `sess.latency.msec` und genau
+    **einer** Auffangregel (siehe Ergebnisse Phase 0);
+  - `DeviceInfo` für jeden Knoten mit `sess.name` + `vban.ip` (`hw_key = "vban:<sess>@<ip>"`,
+    Label „VBAN: <sess> (<ip>)“, Kanalformat aus der Kanalzahl);
+  - Hardware-Kanäle mit so einem `hw_key` werden wie heute verbunden, sobald der Knoten da ist.
+- Fehler:
+  - `pw_context_load_module` erfolglos (Modul fehlt) → `NetworkError`; der Rest der Engine läuft
+    weiter.
+  - Port belegt meldet das Modul nicht. Fremde VBAN-Empfänger erkennt die Engine selbst und
+    gibt einen Hinweis.
 - Profilwechsel: Die Module folgen den Einstellungen des neuen Profils (Diff, kein
   Komplett-Neuaufbau).
 - Diagnose (`LM_DIAG`): geladene Module, Argumente, empfangene Streams.
@@ -158,7 +260,7 @@ Ergebnis: ein Abschnitt „Ergebnisse Phase 0“ in diesem Plan; danach Phasen 1
   - Deshalb wird nichts automatisch in einen Kanal geroutet, der Nutzer wählt den Stream aus.
   - Standardmäßig nur senden, wenn ein Ziel eingetragen ist.
 - **WLAN:** UDP ohne Fehlerkorrektur; Aussetzer bei Paketverlust. Puffer einstellbar.
-- **Clock-Drift** bei Stunden Laufzeit: in Phase 0 beobachten.
+- **Clock-Drift** bei Stunden Laufzeit: Phase 0 zeigt adaptives Resampling am selben Takt (3 min stabil); zwei echte Rechner über Stunden sind ungeprüft.
 - **Verhalten der Module zwischen PipeWire-Versionen** (1.0 → 1.6): Die Argumente können
   abweichen. Getestet wird auf der Referenz Ubuntu 26.04.
 
