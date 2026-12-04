@@ -97,7 +97,17 @@ export interface StripApp {
   name: string;
   /** Transient PipeWire global ids of its playback streams. */
   streams: number[];
-  /** Current linear volume of its streams; absent while unknown. */
+  /** Current linear volume of its streams (the loudest); absent while unknown. */
+  volume?: number | null;
+  /** Each stream on its own (opened group). */
+  details?: AppStream[];
+}
+
+/** One playback stream of an application (e.g. one Firefox tab). */
+export interface AppStream {
+  id: number;
+  /** `media.name` (Firefox: the page title). */
+  title?: string | null;
   volume?: number | null;
 }
 

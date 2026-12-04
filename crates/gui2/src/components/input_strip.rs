@@ -131,16 +131,25 @@ pub enum InputStripMessage {
     },
 
     /// Programm-Chip angefasst: Ziehen zu einem anderen Kanal beginnt.
+    /// `remember` = ganze Anwendung (Kanal wird gemerkt); false = ein
+    /// einzelner Stream aus einer aufgeklappten Gruppe.
     AppDragStart {
         strip_id: String,
         name: String,
         streams: Vec<u32>,
+        remember: bool,
     },
 
-    /// Lautstärkeregler eines Programms bewegt (Prozent, kubisch).
-    AppVolume {
+    /// Rechtsklick auf eine Gruppe (mehrere Streams): auf-/zuklappen.
+    AppToggleExpand {
         strip_id: String,
         name: String,
+    },
+
+    /// Lautstärkeregler eines Programms oder eines einzelnen Streams bewegt
+    /// (Prozent, kubisch); `streams` bestimmt, welcher Regler es ist.
+    AppVolume {
+        strip_id: String,
         streams: Vec<u32>,
         percent: f32,
     },
@@ -558,12 +567,13 @@ fn apps_panel<'a>(strip: &'a Strip, is_hardware: bool) -> Element<'a, InputStrip
             .into()
     } else {
         let chips = strip.apps.iter().map(|app| {
-            let label = if app.streams.len() > 1 {
-                format!("{} ({})", app.name, app.streams.len())
+            let group = app.streams.len() > 1;
+            let label = if group {
+                format!("{} {} ({})", if app.expanded { "▾" } else { "▸" }, app.name, app.streams.len())
             } else {
                 app.name.clone()
             };
-            let chip = iced::widget::mouse_area(
+            let mut chip = iced::widget::mouse_area(
                 container(text(label).size(10).color(palette::TEXT_1).wrapping(iced::widget::text::Wrapping::None))
                     .width(Length::Fill)
                     .padding(Padding::from([2, 6]))
@@ -574,9 +584,27 @@ fn apps_panel<'a>(strip: &'a Strip, is_hardware: bool) -> Element<'a, InputStrip
                 strip_id: strip.id.clone(),
                 name: app.name.clone(),
                 streams: app.streams.clone(),
+                remember: true,
             })
             .interaction(iced::mouse::Interaction::Grab);
-            column![chip, app_volume_row(strip, app)].spacing(2).into()
+            if group {
+                chip = chip.on_right_press(InputStripMessage::AppToggleExpand {
+                    strip_id: strip.id.clone(),
+                    name: app.name.clone(),
+                });
+            }
+            let chip: Element<'a, InputStripMessage> = if group {
+                hint(chip.into(), "Ziehen: ganze Anwendung verschieben · Rechtsklick: einzelne Streams")
+            } else {
+                chip.into()
+            };
+            let mut entry = column![chip, app_volume_row(strip, &app.streams, app.volume)].spacing(2);
+            if group && app.expanded {
+                for d in &app.details {
+                    entry = entry.push(stream_row(strip, d));
+                }
+            }
+            entry.into()
         });
         iced::widget::scrollable(column(chips).spacing(5).width(Length::Fill))
             .direction(iced::widget::scrollable::Direction::Vertical(
@@ -588,12 +616,43 @@ fn apps_panel<'a>(strip: &'a Strip, is_hardware: bool) -> Element<'a, InputStrip
     container(content).width(Length::Fill).height(Length::Fixed(APPS_HEIGHT)).into()
 }
 
-/// Waagrechter Lautstärkeregler eines Programms mit Prozentanzeige.
-fn app_volume_row<'a>(strip: &'a Strip, app: &'a crate::state::mixer::AppChip) -> Element<'a, InputStripMessage> {
-    let percent = app.volume.map(crate::state::mixer::volume_to_percent);
-    let (strip_id, name, streams) = (strip.id.clone(), app.name.clone(), app.streams.clone());
+/// Ein Stream einer aufgeklappten Gruppe: eingerückt, Titel (ziehbar, wird
+/// allein verschoben, ohne dass sich der Kanal der Anwendung ändert) und
+/// eigener Lautstärkeregler.
+fn stream_row<'a>(strip: &'a Strip, d: &'a crate::state::mixer::StreamChip) -> Element<'a, InputStripMessage> {
+    let title = iced::widget::mouse_area(
+        container(text(d.title.clone()).size(9).color(palette::TEXT_2).wrapping(iced::widget::text::Wrapping::None))
+            .width(Length::Fill)
+            .padding(Padding::from([1, 5]))
+            .clip(true)
+            .style(stream_chip_style),
+    )
+    .on_press(InputStripMessage::AppDragStart {
+        strip_id: strip.id.clone(),
+        name: d.title.clone(),
+        streams: vec![d.id],
+        remember: false,
+    })
+    .interaction(iced::mouse::Interaction::Grab);
+    let body = column![title, app_volume_row(strip, std::slice::from_ref(&d.id), d.volume)].spacing(1);
+    container(body).padding(Padding { left: 8.0, ..Padding::ZERO }).width(Length::Fill).into()
+}
+
+fn stream_chip_style(_theme: &Theme) -> container::Style {
+    container::Style {
+        background: Some(Background::Color(palette::BG_3)),
+        border: Border { color: palette::BORDER, width: 1.0, radius: 2.0.into() },
+        ..container::Style::default()
+    }
+}
+
+/// Waagrechter Lautstärkeregler eines Programms (oder eines einzelnen
+/// Streams) mit Prozentanzeige.
+fn app_volume_row<'a>(strip: &'a Strip, streams: &[u32], volume: Option<f32>) -> Element<'a, InputStripMessage> {
+    let percent = volume.map(crate::state::mixer::volume_to_percent);
+    let (strip_id, streams) = (strip.id.clone(), streams.to_vec());
     let slider = iced::widget::slider(0.0..=100.0, percent.unwrap_or(100.0).min(100.0), move |p| {
-        InputStripMessage::AppVolume { strip_id: strip_id.clone(), name: name.clone(), streams: streams.clone(), percent: p }
+        InputStripMessage::AppVolume { strip_id: strip_id.clone(), streams: streams.clone(), percent: p }
     })
     .step(1.0_f32)
     .on_release(InputStripMessage::AppVolumeReleased)

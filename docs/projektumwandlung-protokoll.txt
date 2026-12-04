@@ -2158,3 +2158,34 @@ Tests:
   WAV ins Profil, Neustart → −12,04 dB (0,5-Ton durch 0,5-Impuls); State vom laufenden Plugin
   gelesen und ohne Befehl gespeichert; bleibt nach dem Beenden im Profil.
 - Nicht geprüft: Laden über das echte LSP-Fenster beim Nutzer; Plugins mit Worker.
+
+---
+
+Datum: 2026-12-04 – Programmgruppen aufklappen (einzelne Streams)
+Anlass (Nutzerwunsch): Programme mit mehreren Streams erscheinen als Gruppe („Firefox (4)“).
+Rechtsklick soll sie aufklappen, die einzelnen Streams mit Fenster-/Tab-Titel zeigen (wie
+qpwgraph), einzeln per Drag & Drop verschiebbar und einzeln in der Lautstärke regelbar.
+Lösung:
+- lm-protocol/types.ts: StripApp.details (AppStream: id, title, volume); MoveStreams.remember
+  (serde-Default true, alte Befehle merken weiter). StripApp.volume ist jetzt der lauteste Stream
+  (vorher der erste; mit einzeln gestellten Streams wäre das irreführend).
+- Engine: info-Listener auf den schon gebundenen Stream-Nodes liest media.name (folgt
+  Titeländerungen, stream_title); refresh_apps füllt details. MoveStreams mit remember=false
+  verschiebt ohne app_strips zu ändern.
+- gui2: Rechtsklick auf eine Gruppe → expanded_apps; ▸/▾ im Chip, Tooltip; eingerückte Zeilen
+  mit Titel (ziehbar, remember=false) und eigenem Regler; app_volume_drag nach Stream-Liste
+  statt Name.
+Entscheidung ohne Rückfrage (im Bericht genannt): Ein einzeln verschobener Stream wird nicht
+gemerkt; die Anwendung behält ihren Kanal.
+Betroffene Komponenten: lm-protocol, src/lib/types.ts, lm-engine (engine.rs, tests/audio.rs),
+gui2 (app.rs, state/mixer.rs, components/input_strip.rs), Manual/Kanalbedienung.md, CLAUDE.md.
+Tests:
+- Protokoll: MoveStreams ohne remember → true; Roundtrip mit remember false.
+- Unit strip_apps: details pro Stream.
+- Audio mixer_app_group_lists_each_stream_with_title_and_volume: zwei Töne mit gleichem
+  application.name → eine Gruppe, Titel = media.name, Lautstärke eines Streams allein auf 0,25,
+  der andere bleibt 1,0, Gruppe zeigt 1,0. make test-audio 25/25.
+- Xvfb mit WirePlumber, drei paplay-Streams „Firefox“: Rechtsklick klappt auf (Titel, Regler);
+  Spotify-Stream allein auf Music gezogen → Music „Firefox“, System „Firefox (2)“, app_strips
+  bleibt leer; Regler eines Streams 27 %, Gruppe zeigt 100 %.
+- Nicht geprüft: echtes Firefox (welchen media.name es pro Tab meldet).

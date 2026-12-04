@@ -312,7 +312,9 @@ TOML under `~/.config/linuxmeeter/`: `config.toml` (last profile) and
 `profiles/<name>.toml`, written atomically. Saves are debounced on a 5 s engine timer
 plus on shutdown. `sanitize()` clears state that must not survive a restart (solo,
 `online`). The profile's `app_strips` remembers, per application name, the virtual strip
-the user dragged it to (`MoveStreams`). The engine queues every new playback stream of such an
+the user dragged it to (`MoveStreams`; `remember: false` — one stream of an opened group in
+gui2 — moves without remembering). `StripApp.details` lists each stream (`media.name` from the
+node info, own volume); `StripApp.volume` is the loudest stream's. The engine queues every new playback stream of such an
 application, and on profile load every running one (`app_pending`). The 30 Hz tick then moves
 them until they are linked there (`app_move_step`, at most 5 tries). Serial-based
 `target.object` alone does not survive a restart, because `lm.strip.*` gets a new serial each

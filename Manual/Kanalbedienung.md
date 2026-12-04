@@ -45,7 +45,7 @@ alles, was in den Mixer hineingeht –, rechts unter „Buses“ die **Ausgänge
 
 Unter dem Color-Pad jedes virtuellen Kanals steht, welche Programme gerade in diesen
 Kanal spielen, z. B. „Firefox“ oder „Spotify“. Ein Programm mit mehreren Streams
-erscheint einmal, mit der Anzahl in Klammern („Firefox (2)“). Spielt nichts, steht dort
+erscheint einmal, mit der Anzahl in Klammern („▸ Firefox (2)“). Spielt nichts, steht dort
 „keine Wiedergabe“.
 
 Unter jedem Programmnamen sitzt ein waagrechter Lautstärkeregler mit Prozentanzeige. Er
@@ -71,6 +71,21 @@ steht). Es leitet das Programm zurück auf diesen Kanal:
 Das gilt auch, wenn das Programm selbst ein anderes Ausgabegerät verlangt. Wird ein Programm
 woanders gebraucht, einfach wieder auf einen anderen Kanal ziehen. Wird ein Kanal entfernt,
 vergisst LinuxMeeter die Programme, die dorthin gehörten.
+
+### Gruppen aufklappen: einzelne Streams
+
+Ein **Rechtsklick** auf ein Programm mit mehreren Streams klappt die Gruppe auf („▾ Firefox (3)“),
+ein weiterer klappt sie zu. Darunter steht jeder Stream eingerückt mit seinem **Titel**, so wie
+das Programm ihn meldet (bei Firefox der Titel des Tabs bzw. der Seite; ändert er sich, folgt die
+Anzeige). Meldet ein Stream keinen Titel, steht dort „Stream <Nummer>“.
+
+- Jeder Stream hat seinen **eigenen Lautstärkeregler**. Der Regler der Gruppe stellt weiterhin
+  alle Streams gleich ein und zeigt den **lautesten** Stream.
+- Einen Stream am Titel **auf einen anderen Kanal ziehen** verschiebt nur ihn. Das merkt sich
+  LinuxMeeter **nicht**: Der Kanal des Programms bleibt, neue Streams (z. B. ein neuer Tab)
+  landen weiter dort, und nach einem Neustart von LinuxMeeter kommt auch der verschobene
+  Stream dorthin zurück.
+- Den Namen der Gruppe zu ziehen verschiebt wie bisher das ganze Programm und merkt es sich.
 
 Verschieben in pavucontrol merkt sich LinuxMeeter **nicht**. Ein später neu gestarteter Stream
 landet dann wieder auf dem gemerkten Kanal.

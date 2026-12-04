@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use lm_protocol::{
     AppState, BusId, BusState, CompParams, DeviceInfo, EngineCommand, EngineEvent, EqParams,
-    GateParams, LimiterParams, PluginInfo, StripApp, StripId, StripKind, StripState, Target,
+    GateParams, LimiterParams, PluginInfo, AppStream, StripApp, StripId, StripKind, StripState, Target,
 };
 use pipewire::context::ContextRc;
 use pipewire::core::CoreRc;
@@ -81,7 +81,10 @@ struct Engine {
     stream_nodes: HashMap<u32, (Node, pipewire::node::NodeListener)>,
     /// Their last reported `channelVolumes`: (mean linear volume, channels).
     stream_volume: Rc<RefCell<HashMap<u32, (f32, usize)>>>,
-    /// Set by the Props listeners; the 30 Hz tick republishes the apps.
+    /// Their `media.name` (Firefox: the page title), from the node info;
+    /// follows changes.
+    stream_title: Rc<RefCell<HashMap<u32, String>>>,
+    /// Set by the Props and info listeners; the 30 Hz tick republishes the apps.
     stream_volume_dirty: Rc<std::cell::Cell<bool>>,
     /// Strip whose spectrum the EQ panel shows (`SetAnalyzer`).
     analyzer_strip: Option<StripId>,
@@ -209,10 +212,17 @@ impl Engine {
         for s in &mut self.app.strips {
             let mut apps = if s.kind == StripKind::Virtual { strip_apps(&self.model, &s.node_base()) } else { Vec::new() };
             let volumes = self.stream_volume.borrow();
+            let titles = self.stream_title.borrow();
             for a in &mut apps {
-                a.volume = a.streams.iter().find_map(|id| volumes.get(id).map(|v| v.0));
+                // The loudest stream: with streams set one by one (opened
+                // group) the first one would misrepresent the rest.
+                a.volume = a.streams.iter().filter_map(|id| volumes.get(id).map(|v| v.0)).reduce(f32::max);
+                for d in &mut a.details {
+                    d.volume = volumes.get(&d.id).map(|v| v.0);
+                    d.title = titles.get(&d.id).cloned();
+                }
             }
-            drop(volumes);
+            drop((volumes, titles));
             if s.apps != apps {
                 s.apps = apps;
                 changed = true;
@@ -1029,14 +1039,23 @@ impl Engine {
         Some(lm_protocol::SpectrumFrame { strip, pre, post })
     }
 
-    /// Bind a playback stream and follow its Props (application volume).
+    /// Bind a playback stream and follow its Props (application volume) and
+    /// its title (`media.name` in the node info).
     fn watch_stream(&mut self, registry: &pipewire::registry::RegistryRc, global: &pipewire::registry::GlobalObject<&pipewire::spa::utils::dict::DictRef>) {
         let Ok(node) = registry.bind::<Node, _>(global) else { return };
         let id = global.id;
         let store = self.stream_volume.clone();
         let dirty = self.stream_volume_dirty.clone();
+        let (titles, dirty_t) = (self.stream_title.clone(), self.stream_volume_dirty.clone());
         let listener = node
             .add_listener_local()
+            .info(move |info| {
+                let Some(title) = info.props().and_then(|p| p.get("media.name")).filter(|t| !t.is_empty()) else { return };
+                if titles.borrow().get(&id).map(String::as_str) != Some(title) {
+                    titles.borrow_mut().insert(id, title.to_string());
+                    dirty_t.set(true);
+                }
+            })
             .param(move |_seq, kind, _index, _next, pod| {
                 if kind != pipewire::spa::param::ParamType::Props {
                     return;
@@ -1315,8 +1334,16 @@ impl Engine {
                 self.rename_strip(strip, &label);
                 self.send_state();
             }
-            EngineCommand::MoveStreams { streams, strip } => {
-                self.move_streams(&streams, strip);
+            EngineCommand::MoveStreams { streams, strip, remember } => {
+                if remember {
+                    self.move_streams(&streams, strip);
+                } else {
+                    // One stream out of its group: the application keeps its place.
+                    for id in &streams {
+                        self.app_pending.remove(id);
+                    }
+                    self.move_streams_to(&streams, strip);
+                }
             }
             EngineCommand::SetAnalyzer { strip } => {
                 self.analyzer_strip = strip;
@@ -1992,6 +2019,7 @@ fn run(
         bus_latency: Rc::new(RefCell::new(HashMap::new())),
         stream_nodes: HashMap::new(),
         stream_volume: Rc::new(RefCell::new(HashMap::new())),
+        stream_title: Rc::new(RefCell::new(HashMap::new())),
         stream_volume_dirty: Rc::new(std::cell::Cell::new(false)),
         analyzer_strip: None,
         analyzer_seen: 0,
@@ -2150,6 +2178,7 @@ fn run(
                 e.bus_latency.borrow_mut().remove(&id);
                 e.stream_nodes.remove(&id);
                 e.stream_volume.borrow_mut().remove(&id);
+                e.stream_title.borrow_mut().remove(&id);
                 e.model.remove_global(id);
                 {
                     let Engine { links, model, .. } = &mut *e;
@@ -2585,7 +2614,8 @@ fn strip_apps(model: &GraphModel, sink_name: &str) -> Vec<StripApp> {
         .into_iter()
         .map(|(name, mut streams)| {
             streams.sort_unstable();
-            StripApp { name, streams, volume: None }
+            let details = streams.iter().map(|&id| AppStream { id, title: None, volume: None }).collect();
+            StripApp { name, streams, volume: None, details }
         })
         .collect()
 }
@@ -2604,6 +2634,10 @@ mod apps_tests {
             media_class: class.into(),
             app_name: app.map(str::to_string),
         }
+    }
+
+    fn detail(id: u32) -> AppStream {
+        AppStream { id, title: None, volume: None }
     }
 
     fn link(id: u32, from: u32, to: u32) -> LinkInfo {
@@ -2631,8 +2665,8 @@ mod apps_tests {
         assert_eq!(
             apps,
             vec![
-                StripApp { name: "Firefox".into(), streams: vec![20, 21], volume: None },
-                StripApp { name: "Rhythmbox".into(), streams: vec![30], volume: None },
+                StripApp { name: "Firefox".into(), streams: vec![20, 21], volume: None, details: vec![detail(20), detail(21)] },
+                StripApp { name: "Rhythmbox".into(), streams: vec![30], volume: None, details: vec![detail(30)] },
             ]
         );
         assert!(strip_apps(&m, "lm.strip.9").is_empty());

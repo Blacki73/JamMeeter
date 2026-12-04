@@ -53,6 +53,11 @@ pub const GATE_RANGE_DEFAULT_DB: f32 = -24.0;
 /// Deepest gate range; at this setting the closed gate is treated as silent.
 pub const GATE_RANGE_MIN_DB: f32 = -90.0;
 
+/// serde default `true` (fields added later whose old behaviour was "on").
+fn yes() -> bool {
+    true
+}
+
 fn default_gate_range() -> f32 {
     GATE_RANGE_DEFAULT_DB
 }
@@ -256,8 +261,26 @@ pub struct StripApp {
     /// PipeWire global ids of its playback streams on this strip (transient:
     /// only for `MoveStreams` right away, never persisted).
     pub streams: Vec<u32>,
-    /// Current linear volume of its streams (first stream that reported
-    /// one), `None` while unknown.
+    /// Current linear volume of its streams (the loudest one; they differ
+    /// once set one by one), `None` while unknown.
+    #[serde(default)]
+    pub volume: Option<f32>,
+    /// Each stream on its own, in `streams` order (shown when the group is
+    /// opened: title, own volume, moved alone).
+    #[serde(default)]
+    pub details: Vec<AppStream>,
+}
+
+/// One playback stream of an application (e.g. one Firefox tab).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppStream {
+    /// PipeWire global id (transient).
+    pub id: u32,
+    /// `media.name` (Firefox: the page title), `None` while unknown.
+    #[serde(default)]
+    pub title: Option<String>,
+    /// Linear volume, `None` while unknown.
     #[serde(default)]
     pub volume: Option<f32>,
 }
@@ -453,8 +476,15 @@ pub enum EngineCommand {
     /// follows immediately when nothing plays into it, otherwise at next start.
     SetStripLabel { strip: StripId, label: String },
     /// Move playback streams (global ids from `StripApp::streams`) into a
-    /// virtual strip, like `pactl move-sink-input`.
-    MoveStreams { streams: Vec<u32>, strip: StripId },
+    /// virtual strip, like `pactl move-sink-input`. `remember`: the strip
+    /// becomes the application's place (its later streams, restarts); false
+    /// for one stream moved out of its group.
+    MoveStreams {
+        streams: Vec<u32>,
+        strip: StripId,
+        #[serde(default = "yes")]
+        remember: bool,
+    },
     /// Linear volume of playback streams (an application's volume, like
     /// pavucontrol); 1.0 = unchanged.
     SetStreamVolume { streams: Vec<u32>, volume: f32 },
@@ -859,7 +889,8 @@ mod tests {
             EngineCommand::RemoveStrip { strip: 7 },
             EngineCommand::SetStripLabel { strip: 2, label: "Spiele".into() },
             EngineCommand::SetStripSync { strip: 2, on: true },
-            EngineCommand::MoveStreams { streams: vec![41, 42], strip: 3 },
+            EngineCommand::MoveStreams { streams: vec![41, 42], strip: 3, remember: true },
+            EngineCommand::MoveStreams { streams: vec![41], strip: 3, remember: false },
             EngineCommand::SetAnalyzer { strip: Some(2) },
             EngineCommand::SetAnalyzer { strip: None },
             EngineCommand::SetStreamVolume { streams: vec![41], volume: 0.5 },
@@ -869,5 +900,12 @@ mod tests {
             let back: EngineCommand = serde_json::from_str(&json).unwrap();
             assert_eq!(format!("{cmd:?}"), format!("{back:?}"));
         }
+    }
+
+    /// `MoveStreams` from before `remember` existed keeps remembering.
+    #[test]
+    fn move_streams_without_remember_remembers() {
+        let cmd: EngineCommand = serde_json::from_str(r#"{"MoveStreams":{"streams":[7],"strip":2}}"#).unwrap();
+        assert_eq!(cmd, EngineCommand::MoveStreams { streams: vec![7], strip: 2, remember: true });
     }
 }

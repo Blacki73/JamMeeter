@@ -174,8 +174,11 @@ pub struct App {
     pub drop_hover: Option<String>,
     /// Mausposition beim Ziehen (Vorschau-Chip folgt ihr).
     pub drag_cursor: Option<iced::Point>,
-    /// Lautstärkeregler eines Programms wird gezogen: Kanal, Programm, linearer Wert.
-    pub app_volume_drag: Option<(String, String, f32)>,
+    /// Lautstärkeregler eines Programms oder Streams wird gezogen: Kanal,
+    /// Streams des Reglers, linearer Wert.
+    pub app_volume_drag: Option<(String, Vec<u32>, f32)>,
+    /// Aufgeklappte Programmgruppen: (Kanal, Programmname).
+    pub expanded_apps: std::collections::HashSet<(String, String)>,
 }
 
 /// Größe, mit der main.rs das Fenster öffnet (aus dem gespeicherten Profil).
@@ -436,6 +439,7 @@ impl App {
             drop_hover: None,
             drag_cursor: None,
             app_volume_drag: None,
+            expanded_apps: Default::default(),
         };
         app.top_bar.autostart = autostart_path().exists();
 
@@ -512,32 +516,44 @@ impl App {
                 Task::none()
             }
 
-            Message::Rack(RackMessage::InputStrip(InputStripMessage::AppDragStart { strip_id, name, streams })) => {
-                self.app_drag = Some(AppDrag { from: strip_id, name, streams });
+            Message::Rack(RackMessage::InputStrip(InputStripMessage::AppDragStart { strip_id, name, streams, remember })) => {
+                self.app_drag = Some(AppDrag { from: strip_id, name, streams, remember });
                 self.drop_hover = None;
                 self.drag_cursor = None;
                 self.rebuild_view_data();
                 Task::none()
             }
 
-            Message::Rack(RackMessage::InputStrip(InputStripMessage::AppVolume { strip_id, name, streams, percent })) => {
+            Message::Rack(RackMessage::InputStrip(InputStripMessage::AppToggleExpand { strip_id, name })) => {
+                let key = (strip_id, name);
+                if !self.expanded_apps.remove(&key) {
+                    self.expanded_apps.insert(key);
+                }
+                self.rebuild_view_data();
+                Task::none()
+            }
+
+            Message::Rack(RackMessage::InputStrip(InputStripMessage::AppVolume { strip_id, streams, percent })) => {
                 let volume = crate::state::mixer::percent_to_volume(percent);
-                engine::send(EngineCommand::SetStreamVolume { streams, volume });
-                self.app_volume_drag = Some((strip_id, name, volume));
+                engine::send(EngineCommand::SetStreamVolume { streams: streams.clone(), volume });
+                self.app_volume_drag = Some((strip_id, streams, volume));
                 self.rebuild_view_data();
                 Task::none()
             }
 
             Message::Rack(RackMessage::InputStrip(InputStripMessage::AppVolumeReleased)) => {
                 // Letzten Wert lokal behalten, bis die Engine ihn bestätigt.
-                if let Some((sid, name, v)) = self.app_volume_drag.take() {
-                    if let Some(app) = self
-                        .strips
-                        .iter_mut()
-                        .find(|s| s.id.to_string() == sid)
-                        .and_then(|s| s.apps.iter_mut().find(|a| a.name == name))
-                    {
-                        app.volume = Some(v);
+                if let Some((sid, streams, v)) = self.app_volume_drag.take() {
+                    if let Some(s) = self.strips.iter_mut().find(|s| s.id.to_string() == sid) {
+                        for app in &mut s.apps {
+                            if app.streams == streams {
+                                app.volume = Some(v);
+                                app.details.iter_mut().for_each(|d| d.volume = Some(v));
+                            }
+                            for d in app.details.iter_mut().filter(|d| streams == [d.id]) {
+                                d.volume = Some(v);
+                            }
+                        }
                     }
                 }
                 self.rebuild_view_data();
@@ -568,7 +584,11 @@ impl App {
                     match self.drop_hover.take() {
                         Some(target) if target != drag.from => {
                             if let Ok(strip) = target.parse() {
-                                engine::send(EngineCommand::MoveStreams { streams: drag.streams, strip });
+                                engine::send(EngineCommand::MoveStreams {
+                                    streams: drag.streams,
+                                    strip,
+                                    remember: drag.remember,
+                                });
                             }
                         }
                         _ => {}
@@ -1242,6 +1262,7 @@ impl App {
 
             // Ziehen wird in `update` behandelt.
             InputStripMessage::AppDragStart { .. }
+            | InputStripMessage::AppToggleExpand { .. }
             | InputStripMessage::AppVolume { .. }
             | InputStripMessage::AppVolumeReleased => {}
 
@@ -2184,14 +2205,28 @@ impl App {
                 apps: strip
                     .apps
                     .iter()
-                    .map(|a| crate::state::mixer::AppChip {
-                        name: a.name.clone(),
-                        streams: a.streams.clone(),
-                        // Beim Ziehen des Reglers gilt der eigene Wert, nicht das Echo der Engine.
-                        volume: match &self.app_volume_drag {
-                            Some((sid, name, v)) if *sid == strip.id.to_string() && *name == a.name => Some(*v),
-                            _ => a.volume,
-                        },
+                    .map(|a| {
+                        // Beim Ziehen eines Reglers gilt der eigene Wert, nicht das Echo der Engine.
+                        let dragged = |streams: &[u32]| match &self.app_volume_drag {
+                            Some((sid, s, v)) if *sid == strip.id.to_string() && s.as_slice() == streams => Some(*v),
+                            _ => None,
+                        };
+                        let group = dragged(&a.streams);
+                        crate::state::mixer::AppChip {
+                            name: a.name.clone(),
+                            streams: a.streams.clone(),
+                            volume: group.or(a.volume),
+                            expanded: self.expanded_apps.contains(&(strip.id.to_string(), a.name.clone())),
+                            details: a
+                                .details
+                                .iter()
+                                .map(|d| crate::state::mixer::StreamChip {
+                                    id: d.id,
+                                    title: d.title.clone().unwrap_or_else(|| format!("Stream {}", d.id)),
+                                    volume: dragged(&[d.id]).or(group).or(d.volume),
+                                })
+                                .collect(),
+                        }
                     })
                     .collect(),
                 fx_count: strip.plugins.len(),
@@ -2417,6 +2452,8 @@ pub struct AppDrag {
     pub from: String,
     pub name: String,
     pub streams: Vec<u32>,
+    /// Ganze Anwendung (Kanal merken) oder ein einzelner Stream.
+    pub remember: bool,
 }
 
 /// Analyse-Ballistik: Anstieg sofort, Abfall höchstens `SPECTRUM_FALL_DB` pro

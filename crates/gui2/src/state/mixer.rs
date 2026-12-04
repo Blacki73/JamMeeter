@@ -79,6 +79,19 @@ pub struct AppChip {
     pub streams: Vec<u32>,
     /// Lineare Lautstärke laut PipeWire; `None` = noch unbekannt.
     pub volume: Option<f32>,
+    /// Gruppe aufgeklappt (Rechtsklick): die Streams einzeln.
+    pub expanded: bool,
+    /// Die einzelnen Streams (Titel, eigene Lautstärke).
+    pub details: Vec<StreamChip>,
+}
+
+/// Ein einzelner Stream einer aufgeklappten Gruppe (z. B. ein Firefox-Tab).
+#[derive(Debug, Clone, PartialEq)]
+pub struct StreamChip {
+    pub id: u32,
+    /// `media.name` (Firefox: Seitentitel), sonst „Stream <id>“.
+    pub title: String,
+    pub volume: Option<f32>,
 }
 
 /// Lineare Lautstärke → Reglerposition in Prozent (kubisch wie pavucontrol:

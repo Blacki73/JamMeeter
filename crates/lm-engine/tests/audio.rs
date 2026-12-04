@@ -149,7 +149,13 @@ impl Rig {
     }
 
     fn tone(&mut self, name: &str, freq: f32, amplitude: f32) {
-        self.tones.push(Tone::new(self.core.clone(), name, freq, amplitude));
+        self.tones.push(Tone::new(self.core.clone(), name, None, freq, amplitude));
+    }
+
+    /// A tone that says which application it belongs to (`application.name`),
+    /// like the tabs of a browser.
+    fn app_tone(&mut self, name: &str, app: &str, freq: f32, amplitude: f32) {
+        self.tones.push(Tone::new(self.core.clone(), name, Some(app), freq, amplitude));
     }
 
     fn node_media_class(&self, name: &str) -> Option<String> {
@@ -194,14 +200,17 @@ struct Tone {
 }
 
 impl Tone {
-    fn new(core: CoreRc, name: &str, freq: f32, amplitude: f32) -> Self {
-        let props = properties! {
+    fn new(core: CoreRc, name: &str, app: Option<&str>, freq: f32, amplitude: f32) -> Self {
+        let mut props = properties! {
             *pipewire::keys::MEDIA_TYPE => "Audio",
             *pipewire::keys::MEDIA_CATEGORY => "Playback",
             *pipewire::keys::NODE_NAME => name,
             *pipewire::keys::NODE_AUTOCONNECT => "false",
             "node.virtual" => "true",
         };
+        if let Some(app) = app {
+            props.insert("application.name", app);
+        }
         let stream = StreamRc::new(core, name, props).expect("tone stream");
 
         let step = 2.0 * std::f32::consts::PI * freq / RATE as f32;
@@ -1246,4 +1255,55 @@ fn mixer_plugin_state_survives_a_restart() {
     let st = saved.strips.iter().find(|s| s.id == SYSTEM).unwrap().plugins[0].state.clone().unwrap_or_default();
     assert!(st.contains(&file_uri), "kept in the profile: {st}");
     assert!(m.plugin_errors.is_empty(), "{:?}", m.plugin_errors);
+}
+
+/// Grouped applications open up (GUI: right click): two streams of one
+/// application (this test process) play into System. The strip lists one
+/// application with both streams, and per stream its title (`media.name`,
+/// Firefox: the page title) and its own volume, which can be set alone.
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn mixer_app_group_lists_each_stream_with_title_and_volume() {
+    let mut m = MixerRig::new();
+    for (name, freq) in [("lm.test.tone", 1000.0), ("lm.test.tab2", 500.0)] {
+        m.rig.app_tone(name, "Testbrowser", freq, 0.5);
+    }
+    m.rig.settle(200);
+    for name in ["lm.test.tone", "lm.test.tab2"] {
+        m.rig.route(name, "lm.strip.1", true);
+    }
+    let group = |m: &MixerRig| {
+        m.state.as_ref().and_then(|s| s.strips[0].apps.iter().find(|a| a.streams.len() == 2).cloned())
+    };
+    for _ in 0..40 {
+        if group(&m).is_some_and(|a| a.details.iter().all(|d| d.title.is_some() && d.volume.is_some())) {
+            break;
+        }
+        m.pump(100);
+    }
+    let app = group(&m).unwrap_or_else(|| panic!("both streams in one application group: {:?}", m.state.as_ref().map(|s| &s.strips[0].apps)));
+    let mut titles: Vec<_> = app.details.iter().map(|d| d.title.clone().unwrap_or_default()).collect();
+    titles.sort();
+    assert_eq!(titles, ["lm.test.tab2", "lm.test.tone"], "{app:?}");
+    assert_eq!(app.details.iter().map(|d| d.id).collect::<Vec<_>>(), app.streams);
+
+    // One stream's volume alone.
+    let tab2 = app.details.iter().find(|d| d.title.as_deref() == Some("lm.test.tab2")).unwrap().id;
+    m.send(EngineCommand::SetStreamVolume { streams: vec![tab2], volume: 0.25 });
+    let mut vols = Vec::new();
+    for _ in 0..30 {
+        m.pump(100);
+        let a = group(&m).unwrap();
+        vols = a.details.iter().map(|d| (d.id, d.volume.unwrap_or(-1.0))).collect();
+        if vols.iter().any(|(id, v)| *id == tab2 && (v - 0.25).abs() < 0.01) {
+            break;
+        }
+    }
+    for (id, v) in &vols {
+        let want = if *id == tab2 { 0.25 } else { 1.0 };
+        assert!((v - want).abs() < 0.01, "stream {id}: volume {v}, want {want} ({vols:?})");
+    }
+    let group_volume = group(&m).unwrap().volume.unwrap();
+    assert!((group_volume - 1.0).abs() < 0.01, "the group shows its loudest stream: {group_volume}");
+    m.stop();
 }
