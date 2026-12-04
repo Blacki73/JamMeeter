@@ -2082,3 +2082,11 @@ Aufgabe 1 – Umschaltbare Profile im Dropdown der Titelleiste
     Umschalten auf Default (Kanäle, FX, laufendes Programm wieder da).
 - Nicht geprüft: Umschalten unter WirePlumber auf dem Nutzersystem (Standardausgabe, verschobene
   Programme); Profile mit Hardware-Kanälen, deren Gerät fehlt.
+
+---
+
+Datum: 2026-12-04 – BUG-019 bestätigt
+Nutzer-Rückmeldung: Die Kanäle des Arctis Nova sind mit a8cfab8 richtig verbunden.
+BUGS.md: BUG-019 auf „Behoben, vom Nutzer bestätigt“. Die Ursache (Port-IDs des Geräts nicht in
+Kanalreihenfolge) bleibt eine Schlussfolgerung; eine pw-link-Ausgabe liegt nicht vor.
+Betroffene Komponenten: BUGS.md, docs/projektumwandlung-protokoll.txt. Tests: keine (nur Doku).

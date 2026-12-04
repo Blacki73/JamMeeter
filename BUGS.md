@@ -836,7 +836,7 @@
 
 ## BUG-019 - Links und rechts auf dem Arctis Nova vertauscht
 
-- Status: Fix auf Vermutung angewendet (2026-12-04), Bestätigung auf dem Nutzersystem ausstehend.
+- Status: Behoben (2026-12-04), vom Nutzer bestätigt: Kanäle des Arctis Nova richtig verbunden.
 - Priorität: Mittel
 - Beschreibung (Nutzer): Bei Ausgabe auf das Arctis-Nova-Headset sind die Kanäle vertauscht;
   laut qpwgraph werden die Verbindungen nur bei diesem Gerät über Kreuz gelegt.
@@ -856,4 +856,6 @@
   crates/lm-engine/src/registry.rs (PortInfo.index aus `port.id`).
 - Tests: links.rs aux_channels_pair_in_channel_order_not_by_global_id (FL/FR gegen
   AUX1/AUX0 mit umgekehrten IDs; AUX10 nach AUX9), unknown_channels_pair_by_port_index.
-  Nicht geprüft: echtes Arctis bzw. ein Gerät im Pro-Audio-Profil.
+  Nutzer (2026-12-04): mit der neuen Version sind die Kanäle richtig verbunden. Die genaue
+  Ursache (Port-IDs nicht in Kanalreihenfolge) ist damit wahrscheinlich, aber nicht per pw-link
+  belegt.
