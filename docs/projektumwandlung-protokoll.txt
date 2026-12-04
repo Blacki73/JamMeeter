@@ -2501,3 +2501,21 @@ docs/screenshot-surround.png, docs/screenshot-upmix.png (neu).
 Tests: cargo test -p gui2 grün (50); unter Xvfb in privater PipeWire+WirePlumber-Sitzung mit
 5.1-Null-Senke geprüft (Formatliste, Auto → A 5.1, roter Hinweis, UPMIX, Fenster, Balken).
 Ungeprüft: echte 4.1/5.1-Hardware des Nutzers.
+
+---
+
+Datum: 2026-12-04 – Geräteauswahl: Flyout so breit wie der längste Gerätename
+Anlass (Nutzerwunsch): Das aufgeklappte Menü der Geräteauswahl (Hardware-Kanäle, A-Busse) war
+nur so breit wie das schmale Feld; lange Gerätenamen waren nicht lesbar.
+Ursache: iced 0.14 setzt die Menübreite eines pick_list fest auf die Feldbreite
+(iced_widget pick_list.rs: Menu::width(bounds.width)), ohne Einstellmöglichkeit.
+Lösung: Neuer Wrapper components/wide_menu.rs. Er reicht alles an das pick_list durch und gibt
+ihm nur beim Öffnen des Overlays ein gedachtes, breiteres Feld an derselben Stelle. Die Breite
+wird aus dem längsten Eintrag geschätzt (0,6 × Schriftgröße pro Zeichen, höchstens 460 px). Ragt
+das Menü über den rechten Fensterrand, wird es nach links geschoben. device_select.rs nutzt den
+Wrapper; dafür ist das iced-Feature „advanced“ eingeschaltet (keine neue Abhängigkeit).
+Betroffene Komponenten: crates/gui2/Cargo.toml, crates/gui2/src/components/{wide_menu,device_select,mod}.rs.
+Tests: cargo test -p gui2 grün (51, neu width_grows_with_the_longest_name_up_to_the_cap); unter
+Xvfb mit langen Gerätenamen geprüft: Menü an A1 und A2 zeigt die vollen Namen. Mit künstlich
+breitem Menü (460 px) weicht es am rechten Rand um 76 px nach links aus, und ein Klick im
+verschobenen Bereich wählt den richtigen Eintrag.

@@ -3,6 +3,7 @@ use std::fmt;
 
 use iced::widget::text::Wrapping;
 use iced::widget::{button, container, pick_list, stack, text, tooltip};
+use super::wide_menu::{self, wide_menu};
 use iced::{Background, Border, Color, Element, Length, Padding, Theme};
 
 /// Platz rechts für den Pfeil des Dropdowns.
@@ -78,11 +79,16 @@ pub fn view<'a, Message: Clone + 'a>(
     // bekannter Name, ausgegraut, mit Hinweis.
     let missing = value.is_some() && !is_selected;
     let label = selected.map(|o| o.label).unwrap_or(display);
+    // Das Flyout so breit wie der längste Gerätename (das Feld selbst ist
+    // im Kanalzug schmal), höchstens `wide_menu::MAX_WIDTH`.
+    let longest = options.iter().map(|o| o.label.chars().count()).max().unwrap_or(0);
+    let menu_width = wide_menu::width_for(longest, 11.0, 6.0);
     let dropdown = pick_list(options, None::<DeviceOption>, move |option: DeviceOption| on_change(option.value))
         .placeholder("")
         .text_size(11)
         .padding([3, 6])
         .width(Length::Fill);
+    let dropdown = wide_menu(dropdown, menu_width);
     // Innerer Container: schneidet vor dem Pfeil ab (clip gilt für die
     // Grenzen des Containers selbst, nicht für seinen Innenabstand).
     let name = container(container(

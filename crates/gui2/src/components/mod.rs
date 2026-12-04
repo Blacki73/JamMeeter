@@ -20,5 +20,6 @@ pub mod scale;
 pub mod strip_header;
 pub mod strip_rack;
 pub mod upmixpanel;
+pub mod wide_menu;
 pub mod top_bar;
 pub mod window_controls;
