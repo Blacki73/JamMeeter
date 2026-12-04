@@ -9,8 +9,10 @@
 
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use lm_dsp::{Compressor, Equalizer, Gate, Limiter};
-use lm_protocol::{CompParams, EqBand, EqBandKind, EqParams, GateParams, LimiterParams, EQ_BAND_COUNT};
+use lm_dsp::{Compressor, Equalizer, Gate, Limiter, Upmixer};
+use lm_protocol::{
+    CompParams, EqBand, EqBandKind, EqParams, GateParams, LimiterParams, UpmixMethod, UpmixParams, EQ_BAND_COUNT,
+};
 
 /// Values of one effect as f32 bits plus a generation counter.
 pub struct ParamBank<const N: usize> {
@@ -52,6 +54,7 @@ impl<const N: usize> ParamBank<N> {
 pub const GATE_N: usize = 6;
 pub const COMP_N: usize = 6;
 pub const LIMITER_N: usize = 3;
+pub const UPMIX_N: usize = 8;
 /// enabled, preamp, then (kind, freq, gain, q) per band.
 pub const EQ_N: usize = 2 + 4 * EQ_BAND_COUNT;
 
@@ -81,6 +84,35 @@ pub fn encode_limiter(l: &LimiterParams) -> [f32; LIMITER_N] {
 
 fn decode_limiter(v: &[f32; LIMITER_N]) -> LimiterParams {
     LimiterParams { enabled: v[0] != 0.0, threshold_db: v[1], release_ms: v[2] }
+}
+
+pub fn encode_upmix(u: &UpmixParams) -> [f32; UPMIX_N] {
+    let method = match u.method {
+        UpmixMethod::Off => 0.0,
+        UpmixMethod::Copy => 1.0,
+        UpmixMethod::Simple => 2.0,
+        UpmixMethod::Psd => 3.0,
+    };
+    [method, u.center_db, u.surround_db, u.lfe_db, u.lfe_cutoff_hz, u.fc_cutoff_hz, u.rear_delay_ms, flag(u.downmix_lfe)]
+}
+
+fn decode_upmix(v: &[f32; UPMIX_N]) -> UpmixParams {
+    let method = match v[0] as u32 {
+        1 => UpmixMethod::Copy,
+        2 => UpmixMethod::Simple,
+        3 => UpmixMethod::Psd,
+        _ => UpmixMethod::Off,
+    };
+    UpmixParams {
+        method,
+        center_db: v[1],
+        surround_db: v[2],
+        lfe_db: v[3],
+        lfe_cutoff_hz: v[4],
+        fc_cutoff_hz: v[5],
+        rear_delay_ms: v[6],
+        downmix_lfe: v[7] != 0.0,
+    }
 }
 
 fn kind_code(k: EqBandKind) -> f32 {
@@ -166,18 +198,37 @@ impl StripFx {
 /// RT state of one bus's limiter.
 pub struct BusFx {
     pub limiter: Limiter,
-    seen: u32,
+    pub upmix: Upmixer,
+    /// Downmix option of the bus (`UpmixParams::downmix_lfe`).
+    pub lfe_to_front: bool,
+    seen: [u32; 2],
 }
 
 impl BusFx {
     pub fn new(rate: u32) -> Self {
-        Self { limiter: Limiter::new(rate), seen: 0 }
+        Self { limiter: Limiter::new(rate), upmix: Upmixer::new(rate), lfe_to_front: false, seen: [0; 2] }
     }
 
-    pub fn sync(&mut self, c: &ParamBank<LIMITER_N>) {
-        if let Some(v) = c.fetch(&mut self.seen) {
+    /// Picks up new parameters; true when the downmix option changed (the
+    /// core then recomputes the bus's matrices).
+    pub fn sync(&mut self, limiter: &ParamBank<LIMITER_N>, upmix: &ParamBank<UPMIX_N>) -> bool {
+        if let Some(v) = limiter.fetch(&mut self.seen[0]) {
             self.limiter.set_params(&decode_limiter(&v));
         }
+        if let Some(v) = upmix.fetch(&mut self.seen[1]) {
+            let p = decode_upmix(&v);
+            self.upmix.set_params(&p);
+            if p.downmix_lfe != self.lfe_to_front {
+                self.lfe_to_front = p.downmix_lfe;
+                return true;
+            }
+        }
+        false
+    }
+
+    pub fn set_rate(&mut self, rate: u32) {
+        self.limiter.set_rate(rate);
+        self.upmix.set_rate(rate);
     }
 }
 
@@ -205,6 +256,10 @@ mod tests {
         assert_eq!(decode_comp(&encode_comp(&c)), c);
         let l = LimiterParams { enabled: false, threshold_db: -3.0, release_ms: 80.0 };
         assert_eq!(decode_limiter(&encode_limiter(&l)), l);
+        for method in [UpmixMethod::Off, UpmixMethod::Copy, UpmixMethod::Simple, UpmixMethod::Psd] {
+            let u = UpmixParams { method, center_db: -4.5, rear_delay_ms: 15.0, downmix_lfe: true, ..UpmixParams::default() };
+            assert_eq!(decode_upmix(&encode_upmix(&u)), u);
+        }
         let mut e = EqParams { enabled: true, preamp_db: -4.0, ..EqParams::default() };
         e.bands[0].gain_db = 6.0;
         e.bands[14].kind = EqBandKind::HighShelf;

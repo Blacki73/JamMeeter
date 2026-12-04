@@ -2423,3 +2423,32 @@ Betroffene Komponenten: crates/lm-protocol/src/lib.rs, crates/lm-dsp/src/{lib,ga
 limiter,upmix,downmix}.rs, docs/PlanMehrkanal.md, CLAUDE.md. Engine und GUI unverändert.
 Tests: cargo test --workspace grün (lm-dsp 46, davon neu: 9 upmix, 6 downmix, 4 Mehrkanal);
 clippy für die neuen Dateien sauber. Audiotests nicht nötig (Engine unverändert).
+
+---
+
+Datum: 2026-12-04 – Mehrkanal: Entscheidungen für Phase 2
+Commit d3acc12 (Phase 0 und 1). Nutzerentscheidungen: Meter = Balken pro Kanal; FX nur auf FL/FR;
+Standardformat 2.0; Formatwechsel virtueller Kanäle sofort; eigener Knopf UPMIX im Bus.
+Eingetragen in docs/PlanMehrkanal.md (Abschnitt „Entscheidungen“). Kein Code geändert.
+
+---
+
+Datum: 2026-12-04 – Mehrkanal Phase 2 (Engine-Kern)
+Anlass (Nutzerwunsch): „beginne mit Phase 2“ (docs/PlanMehrkanal.md, Entscheidungen vom selben Tag).
+Lösung:
+- lm-protocol: StripState.layout, BusState.layout/upmix (serde default → alte Profile = 2.0),
+  Befehle SetStripLayout/SetBusLayout/SetBusUpmix, MeterFrame.strip_extra/bus_extra (+Default).
+- lm-engine: MixControls::with_layouts; MixCore mit Kanalzahl pro Strip/Bus, Stereo-Vorsumme +
+  Upmixer pro Surround-Bus, Downmix-Matrizen (neu bei downmix_lfe-Wechsel); Plugins nur FL/FR;
+  Node-Ports pro Position; MeterAccum für 9 Kanäle (drain_layout); BusFx mit Upmixer und
+  UPMIX-ParamBank; engine.rs: set_layout (Node-Neuaufbau), apply_upmix, device_channels.
+- lm-dsp: Gleit-Stillstand im Upmixer behoben (Pegel blieben bei 0,99997 statt 1,0 stehen;
+  gefunden durch den neuen Engine-Test) + Test glide_lands_exactly_on_the_target.
+  Vermutung (unbestätigt, nicht geändert): Gate-Hüllkurve kann bei sehr langem Release/hoher
+  Rate auf dieselbe Weise < 0,2 dB vor dem Ziel stehen bleiben.
+- Offen: Plugin-Latenz für Nicht-Front-Kanäle; virtuelle Geräte noch Stereo (Phase 3); GUI (Phase 4).
+Betroffene Komponenten: crates/lm-protocol/src/lib.rs, crates/lm-dsp/src/upmix.rs,
+crates/lm-engine/src/{engine,meter,persist}.rs, crates/lm-engine/src/mixer/{dsp,fx,node}.rs,
+crates/lm-engine/tests/audio.rs, CLAUDE.md, docs/PlanMehrkanal.md.
+Tests: cargo test --workspace grün (lm-engine 114, lm-dsp 47); Audio-Suite 28/28 (make test-audio,
+neu mixer_layouts_reshape_ports_and_upmix_per_bus).

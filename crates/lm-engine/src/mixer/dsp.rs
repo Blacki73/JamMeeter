@@ -1,10 +1,17 @@
 //! Mixing core of the single-node engine — no PipeWire, so it is unit-testable.
 //!
-//! Per cycle: every strip's stereo input → built-in effects (gate → comp →
-//! EQ, pre-fader, `lm_dsp`) × ramped strip gain (fader · mute/solo) → strip
-//! meter → summed into every bus with a ramped matrix coefficient (route
-//! on/off) × ramped bus gain (fader · mute) → limiter (post-fader) → bus meter
-//! → out.
+//! Per cycle: every strip's input (one buffer per channel of its layout,
+//! 1.0 … 7.2) → built-in effects (gate → comp → EQ, pre-fader, `lm_dsp`,
+//! linked over all channels) × ramped strip gain (fader · mute/solo) → strip
+//! meter → summed into every bus with a ramped route coefficient (on/off) →
+//! ramped bus gain (fader · mute) → limiter (post-fader) → bus meter → out.
+//!
+//! Channel layouts (docs/PlanMehrkanal.md): a strip reaches a bus through a
+//! fixed `lm_dsp::downmix` matrix (identity for the same layout, BS.775
+//! downmix for more channels), except mono/stereo strips into a surround
+//! bus: those go into the bus's stereo pre-sum, which the bus's
+//! `lm_dsp::Upmixer` spreads once per cycle. Stereo into stereo is
+//! sample-identical to the former stereo-only core.
 //!
 //! The effects are plain Rust (no plugins), present from the first cycle;
 //! their parameters arrive through [`super::fx::ParamBank`]s.
@@ -17,7 +24,10 @@
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::Arc;
 
-use super::fx::{BusFx, ParamBank, StripFx, StripFxControls, LIMITER_N};
+use lm_dsp::downmix;
+use lm_protocol::{ChannelLayout, MAX_CHANNELS};
+
+use super::fx::{BusFx, ParamBank, StripFx, StripFxControls, LIMITER_N, UPMIX_N};
 use super::inserts::{InsertChain, Mailbox};
 use crate::meter::MeterAccum;
 
@@ -75,6 +85,8 @@ pub struct StripControls {
     pub inserts: Mailbox<InsertChain>,
     /// The whole user plugin chain bypassed (fades to dry).
     pub fx_bypass: AtomicBool,
+    /// Channel format (fixed per node: a change recreates the node).
+    pub layout: ChannelLayout,
 }
 
 pub struct BusControls {
@@ -82,6 +94,10 @@ pub struct BusControls {
     pub gain: AtomicF32,
     pub meter: Arc<MeterAccum>,
     pub limiter: ParamBank<LIMITER_N>,
+    /// Upmix of mono/stereo strips and the downmix option.
+    pub upmix: ParamBank<UPMIX_N>,
+    /// Channel format (fixed per node).
+    pub layout: ChannelLayout,
 }
 
 pub struct MixControls {
@@ -221,11 +237,17 @@ impl RtStats {
 }
 
 impl MixControls {
+    /// All strips and buses stereo.
     pub fn new(strips: usize, buses: usize) -> Self {
-        assert!(buses <= BUSES, "at most {BUSES} buses");
+        Self::with_layouts(&vec![ChannelLayout::Stereo; strips], &vec![ChannelLayout::Stereo; buses])
+    }
+
+    pub fn with_layouts(strips: &[ChannelLayout], buses: &[ChannelLayout]) -> Self {
+        assert!(buses.len() <= BUSES, "at most {BUSES} buses");
         Self {
-            strips: (0..strips)
-                .map(|_| StripControls {
+            strips: strips
+                .iter()
+                .map(|&layout| StripControls {
                     gain: AtomicF32::new(1.0),
                     routes: AtomicU32::new(0),
                     meter: Arc::new(MeterAccum::default()),
@@ -233,13 +255,17 @@ impl MixControls {
                     fx: StripFxControls::default(),
                     inserts: Mailbox::default(),
                     fx_bypass: AtomicBool::new(false),
+                    layout,
                 })
                 .collect(),
-            buses: (0..buses)
-                .map(|_| BusControls {
+            buses: buses
+                .iter()
+                .map(|&layout| BusControls {
                     gain: AtomicF32::new(1.0),
                     meter: Arc::new(MeterAccum::default()),
                     limiter: ParamBank::default(),
+                    upmix: ParamBank::default(),
+                    layout,
                 })
                 .collect(),
             rate: AtomicU32::new(0),
@@ -297,6 +323,32 @@ impl Ramp {
     }
 }
 
+/// How one strip reaches one bus.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Send {
+    /// Through a fixed channel matrix (same layout: identity; more channels
+    /// than the bus: downmix; fewer, but not mono/stereo: own positions).
+    Matrix,
+    /// Mono or stereo into a surround bus: into the bus's stereo pre-sum,
+    /// which the bus's upmixer spreads once for all such strips.
+    PreSum,
+}
+
+fn send_kind(strip: ChannelLayout, bus: ChannelLayout) -> Send {
+    if bus.channels() > 2 && strip.channels() <= 2 {
+        Send::PreSum
+    } else {
+        Send::Matrix
+    }
+}
+
+/// The first `n` buffers as channel slices of `len` samples, for the
+/// `process_multi` effects. No allocation: unused entries are empty.
+fn chans(bufs: &mut [Vec<f32>], len: usize) -> [&mut [f32]; MAX_CHANNELS] {
+    let mut it = bufs.iter_mut();
+    std::array::from_fn(|_| it.next().map_or(<&mut [f32]>::default(), |v| &mut v[..len]))
+}
+
 /// RT-owned mixing state.
 pub struct MixCore {
     controls: Arc<MixControls>,
@@ -304,10 +356,18 @@ pub struct MixCore {
     /// `[strip][bus]` route coefficient (0 or 1, ramped).
     route: Vec<[Ramp; BUSES]>,
     bus_gain: Vec<Ramp>,
-    /// Post-fader strip signal, reused per strip.
-    strip_buf: [Vec<f32>; 2],
-    /// Bus sums.
-    bus_buf: Vec<[Vec<f32>; 2]>,
+    /// Post-fader strip signal, reused per strip (one buffer per channel).
+    strip_buf: Vec<Vec<f32>>,
+    /// One channel of a delayed send, read back from the ring.
+    send_buf: Vec<f32>,
+    /// Bus sums, `[bus][channel]` (the bus's own channel count).
+    bus_buf: Vec<Vec<Vec<f32>>>,
+    /// Stereo pre-sum of a surround bus (mono/stereo strips, before the
+    /// upmix); empty for buses with ≤ 2 channels or no such strip.
+    presum: Vec<Vec<Vec<f32>>>,
+    /// `[strip][bus]`: how the strip reaches the bus, and its matrix.
+    send: Vec<[Send; BUSES]>,
+    matrix: Vec<[downmix::Matrix; BUSES]>,
     /// Built-in effects per strip and per bus, and the rate they run at.
     strip_fx: Vec<StripFx>,
     /// Installed user plugin chains (see `inserts`), per strip.
@@ -318,7 +378,7 @@ pub struct MixCore {
     /// limiter's lookahead delays every bus by 1.5 ms).
     limiters: bool,
     /// Per strip: post-fader history for delayed sends, `[strip][ch]`.
-    ring: Vec<[Vec<f32>; 2]>,
+    ring: Vec<Vec<Vec<f32>>>,
     /// Write position of the current chunk in every ring (shared: all rings
     /// advance together).
     ring_pos: usize,
@@ -326,10 +386,11 @@ pub struct MixCore {
     cur_delay: Vec<[u32; BUSES]>,
 }
 
-/// Stereo input of one strip for one cycle; `None` = port not connected.
-pub type StripIn<'a> = [Option<&'a [f32]>; 2];
-/// Stereo output of one bus for one cycle; `None` = no buffer this cycle.
-pub type BusOut<'a> = [Option<&'a mut [f32]>; 2];
+/// Input of one strip for one cycle, one entry per channel of its layout
+/// (the rest `None`); `None` = port not connected.
+pub type StripIn<'a> = [Option<&'a [f32]>; MAX_CHANNELS];
+/// Output of one bus for one cycle; `None` = no buffer this cycle.
+pub type BusOut<'a> = [Option<&'a mut [f32]>; MAX_CHANNELS];
 
 impl MixCore {
     pub fn controls(&self) -> &MixControls {
@@ -348,27 +409,48 @@ impl MixCore {
             .collect();
         let bus_gain = controls.buses.iter().map(|c| Ramp::new(c.gain.load())).collect();
         let strips = controls.strips.len();
-        let buses = controls.buses.len();
         let cur_delay = controls
             .strips
             .iter()
             .map(|c| std::array::from_fn(|b| c.delay[b].load(Ordering::Relaxed).min(MAX_DELAY_SAMPLES as u32)))
             .collect();
+        let bus_layout = |b: usize| controls.buses.get(b).map_or(ChannelLayout::Stereo, |c| c.layout);
+        let send: Vec<[Send; BUSES]> =
+            controls.strips.iter().map(|c| std::array::from_fn(|b| send_kind(c.layout, bus_layout(b)))).collect();
+        let matrix = controls
+            .strips
+            .iter()
+            .map(|c| std::array::from_fn(|b| downmix::matrix(c.layout, bus_layout(b), false)))
+            .collect();
+        let presum = (0..controls.buses.len())
+            .map(|b| {
+                if send.iter().any(|row| row[b] == Send::PreSum) {
+                    vec![vec![0.0; MAX_BLOCK]; 2]
+                } else {
+                    Vec::new()
+                }
+            })
+            .collect();
+        let block = |n: usize| vec![vec![0.0; MAX_BLOCK]; n];
         Self {
-            controls,
             strip_gain,
             route,
             bus_gain,
-            strip_buf: [vec![0.0; MAX_BLOCK], vec![0.0; MAX_BLOCK]],
-            bus_buf: (0..buses).map(|_| [vec![0.0; MAX_BLOCK], vec![0.0; MAX_BLOCK]]).collect(),
+            strip_buf: block(MAX_CHANNELS),
+            send_buf: vec![0.0; MAX_BLOCK],
+            bus_buf: controls.buses.iter().map(|c| block(c.layout.channels())).collect(),
+            presum,
+            send,
+            matrix,
             strip_fx: (0..strips).map(|_| StripFx::new(INITIAL_RATE)).collect(),
             strip_inserts: (0..strips).map(|_| None).collect(),
-            bus_fx: (0..buses).map(|_| BusFx::new(INITIAL_RATE)).collect(),
+            bus_fx: controls.buses.iter().map(|_| BusFx::new(INITIAL_RATE)).collect(),
             fx_rate: INITIAL_RATE,
             limiters: true,
-            ring: (0..strips).map(|_| [vec![0.0; RING_LEN], vec![0.0; RING_LEN]]).collect(),
+            ring: controls.strips.iter().map(|c| vec![vec![0.0; RING_LEN]; c.layout.channels()]).collect(),
             ring_pos: 0,
             cur_delay,
+            controls,
         }
     }
 
@@ -382,7 +464,7 @@ impl MixCore {
                 fx.set_rate(rate);
             }
             for fx in &mut self.bus_fx {
-                fx.limiter.set_rate(rate);
+                fx.set_rate(rate);
             }
         }
         let ramp_len = (rate as f32 * RAMP_SECONDS) as u32;
@@ -402,21 +484,31 @@ impl MixCore {
         inputs: &[StripIn<'_>],
         outputs: &mut [BusOut<'_>],
     ) {
-        for bus in self.bus_buf.iter_mut() {
-            bus[0][..n].fill(0.0);
-            bus[1][..n].fill(0.0);
+        let controls = Arc::clone(&self.controls);
+        for (b, ctl) in controls.buses.iter().enumerate() {
+            for ch in self.bus_buf[b].iter_mut().chain(self.presum[b].iter_mut()) {
+                ch[..n].fill(0.0);
+            }
+            // Bus parameters first: a changed downmix option changes the
+            // matrices the strips are about to use.
+            if self.bus_fx[b].sync(&ctl.limiter, &ctl.upmix) {
+                let lfe = self.bus_fx[b].lfe_to_front;
+                for (s, sc) in controls.strips.iter().enumerate() {
+                    self.matrix[s][b] = downmix::matrix(sc.layout, ctl.layout, lfe);
+                }
+            }
         }
 
-        let controls = Arc::clone(&self.controls);
         let buses = controls.buses.len();
         for (s, ctl) in controls.strips.iter().enumerate() {
+            let nch = ctl.layout.channels();
             self.strip_gain[s].set(ctl.gain.load(), ramp_len);
             let bits = ctl.routes.load(Ordering::Relaxed);
             for b in 0..buses {
                 self.route[s][b].set(if bits & (1 << b) != 0 { 1.0 } else { 0.0 }, ramp_len);
             }
-            let input = inputs.get(s).copied().unwrap_or([None, None]);
-            for ch in 0..2 {
+            let input = inputs.get(s).copied().unwrap_or([None; MAX_CHANNELS]);
+            for ch in 0..nch {
                 let out = &mut self.strip_buf[ch][..n];
                 match input[ch] {
                     Some(inp) => out.copy_from_slice(&inp[off..off + n]),
@@ -426,62 +518,77 @@ impl MixCore {
 
             // Built-in effects, pre-fader: thresholds do not move with the
             // fader. The analyzer taps the dynamics stages and both sides of
-            // the EQ.
+            // the EQ (front channels; mono: its one channel).
             let analyzed = controls.analyzer.strip.load(Ordering::Relaxed) == s as u32;
             let an = &controls.analyzer;
             let start_at = if analyzed { an.written.load(Ordering::Relaxed) } else { 0 };
             let fx = &mut self.strip_fx[s];
             fx.sync(&ctl.fx);
-            let [l, r] = &mut self.strip_buf;
-            let (l, r) = (&mut l[..n], &mut r[..n]);
+            let mut ch = chans(&mut self.strip_buf, n);
+            let ch = &mut ch[..nch];
+            let tap = |accum: &MeterAccum, ch: &[&mut [f32]]| {
+                let (l, r) = front(ch);
+                meter_lr(accum, l, r);
+            };
             if analyzed {
-                meter_lr(&an.dyn_in, l, r);
+                tap(&an.dyn_in, ch);
             }
-            fx.gate.process(l, r);
+            fx.gate.process_multi(ch);
             if analyzed {
-                meter_lr(&an.dyn_mid, l, r);
+                tap(&an.dyn_mid, ch);
             }
-            fx.comp.process(l, r);
+            fx.comp.process_multi(ch);
             if analyzed {
-                meter_lr(&an.dyn_out, l, r);
+                tap(&an.dyn_out, ch);
+                let (l, r) = front(ch);
                 Analyzer::push(&an.pre, start_at, l, r);
             }
-            fx.eq.process(l, r);
+            fx.eq.process_multi(ch);
             if analyzed {
+                let (l, r) = front(ch);
                 Analyzer::push(&an.post, start_at, l, r);
                 an.written.store(start_at + n as u64, Ordering::Release);
             }
 
-            // User plugins: after the EQ, before the fader. A chain built for
-            // another rate waits (dry) until the engine rebuilds it.
+            // User plugins: after the EQ, before the fader, on the front
+            // pair only (other channels stay dry). A chain built for another
+            // rate waits (dry) until the engine rebuilds it.
             ctl.inserts.install(&mut self.strip_inserts[s]);
             if let Some(chain) = self.strip_inserts[s].as_deref_mut() {
                 if chain.rate() == self.fx_rate && !chain.is_empty() {
-                    chain.process(l, r, ctl.fx_bypass.load(Ordering::Relaxed));
+                    let bypass = ctl.fx_bypass.load(Ordering::Relaxed);
+                    if nch >= 2 {
+                        let (l, r) = ch.split_at_mut(1);
+                        chain.process(l[0], r[0], bypass);
+                    } else {
+                        // Mono: the plugin gets the channel twice, its left output is kept.
+                        let tmp = &mut self.send_buf[..n];
+                        tmp.copy_from_slice(ch[0]);
+                        chain.process(ch[0], tmp, bypass);
+                    }
                 }
             }
 
-            // Strip gain: one ramp shared by both channels.
+            // Strip gain: one ramp shared by all channels.
             let start = self.strip_gain[s];
-            for ch in 0..2 {
+            for (c, buf) in self.strip_buf[..nch].iter_mut().enumerate() {
                 let mut g = start;
-                for x in self.strip_buf[ch][..n].iter_mut() {
+                for x in buf[..n].iter_mut() {
                     *x *= g.next();
                 }
-                if ch == 1 {
+                if c == nch - 1 {
                     self.strip_gain[s] = g;
                 }
             }
-            meter(&ctl.meter, &self.strip_buf, n);
+            meter(&ctl.meter, &self.strip_buf[..nch], n);
 
             // History for delayed sends. Always written, so switching a
             // delay on finds real audio, not silence.
             let pos = self.ring_pos;
-            for ch in 0..2 {
-                let ring = &mut self.ring[s][ch];
+            for (ring, src) in self.ring[s].iter_mut().zip(&self.strip_buf) {
                 let first = n.min(RING_LEN - pos);
-                ring[pos..pos + first].copy_from_slice(&self.strip_buf[ch][..first]);
-                ring[..n - first].copy_from_slice(&self.strip_buf[ch][first..n]);
+                ring[pos..pos + first].copy_from_slice(&src[..first]);
+                ring[..n - first].copy_from_slice(&src[first..n]);
             }
 
             // Matrix: add the post-fader strip into every routed bus.
@@ -493,63 +600,102 @@ impl MixCore {
                 if start.steady() == Some(0.0) {
                     continue;
                 }
-                for ch in 0..2 {
-                    let mut r = start;
-                    let dst = &mut self.bus_buf[b][ch][..n];
-                    if old_d == 0 && new_d == 0 {
-                        let src = &self.strip_buf[ch][..n];
-                        for (d, &x) in dst.iter_mut().zip(src) {
-                            *d += x * r.next();
-                        }
+                let mut end = start;
+                let mut added = false;
+                for i in 0..nch {
+                    let src: &[f32] = if old_d == 0 && new_d == 0 {
+                        &self.strip_buf[i][..n]
                     } else {
-                        // Sample i of this chunk sits at ring[pos + i]; a delay of
+                        // Sample k of this chunk sits at ring[pos + k]; a delay of
                         // d samples reads d positions earlier. A changed delay
                         // crossfades old → new over the chunk (no click).
-                        let ring = &self.ring[s][ch];
-                        let at = |i: usize, d: u32| ring[(pos + i + RING_LEN - d as usize) % RING_LEN];
+                        let ring = &self.ring[s][i];
+                        let at = |k: usize, d: u32| ring[(pos + k + RING_LEN - d as usize) % RING_LEN];
                         let inv = 1.0 / n as f32;
-                        for (i, d) in dst.iter_mut().enumerate() {
-                            let x = if old_d == new_d {
-                                at(i, new_d)
+                        for (k, x) in self.send_buf[..n].iter_mut().enumerate() {
+                            *x = if old_d == new_d {
+                                at(k, new_d)
                             } else {
-                                let t = (i + 1) as f32 * inv;
-                                at(i, old_d) * (1.0 - t) + at(i, new_d) * t
+                                let t = (k + 1) as f32 * inv;
+                                at(k, old_d) * (1.0 - t) + at(k, new_d) * t
                             };
-                            *d += x * r.next();
                         }
-                    }
-                    if ch == 1 {
-                        self.route[s][b] = r;
+                        &self.send_buf[..n]
+                    };
+                    let (dsts, gains): (&mut Vec<Vec<f32>>, [f32; MAX_CHANNELS]) = match self.send[s][b] {
+                        Send::PreSum => {
+                            // Mono feeds both sides of the pre-sum, stereo its own side.
+                            let mut g = [0.0; MAX_CHANNELS];
+                            if nch == 1 {
+                                g[0] = 1.0;
+                                g[1] = 1.0;
+                            } else {
+                                g[i] = 1.0;
+                            }
+                            (&mut self.presum[b], g)
+                        }
+                        Send::Matrix => (&mut self.bus_buf[b], std::array::from_fn(|o| self.matrix[s][b][o][i])),
+                    };
+                    for (dst, g) in dsts.iter_mut().zip(gains) {
+                        if g == 0.0 {
+                            continue;
+                        }
+                        let mut r = start;
+                        let dst = &mut dst[..n];
+                        if g == 1.0 {
+                            for (d, &x) in dst.iter_mut().zip(src) {
+                                *d += x * r.next();
+                            }
+                        } else {
+                            for (d, &x) in dst.iter_mut().zip(src) {
+                                *d += g * x * r.next();
+                            }
+                        }
+                        end = r;
+                        added = true;
                     }
                 }
+                if !added {
+                    // Nothing reaches this bus (e.g. only an LFE that the
+                    // downmix drops): the ramp still moves on.
+                    for _ in 0..n {
+                        end.next();
+                    }
+                }
+                self.route[s][b] = end;
             }
         }
         self.ring_pos = (self.ring_pos + n) % RING_LEN;
 
         for (b, ctl) in controls.buses.iter().enumerate() {
+            let m = ctl.layout.channels();
+            let fx = &mut self.bus_fx[b];
+            // Upmix of the stereo pre-sum into the bus's own channels.
+            if let [l, r] = &self.presum[b][..] {
+                let mut out = chans(&mut self.bus_buf[b], n);
+                fx.upmix.process(&l[..n], &r[..n], ctl.layout, &mut out[..m]);
+            }
             self.bus_gain[b].set(ctl.gain.load(), ramp_len);
             let start = self.bus_gain[b];
-            for ch in 0..2 {
+            for (c, buf) in self.bus_buf[b].iter_mut().enumerate() {
                 let mut g = start;
-                for x in self.bus_buf[b][ch][..n].iter_mut() {
+                for x in buf[..n].iter_mut() {
                     *x *= g.next();
                 }
-                if ch == 1 {
+                if c == m - 1 {
                     self.bus_gain[b] = g;
                 }
             }
             // Limiter, post-fader: protects whatever leaves the bus.
-            let fx = &mut self.bus_fx[b];
-            fx.sync(&ctl.limiter);
             if self.limiters {
-                let [l, r] = &mut self.bus_buf[b];
-                fx.limiter.process(&mut l[..n], &mut r[..n]);
+                let mut out = chans(&mut self.bus_buf[b], n);
+                fx.limiter.process_multi(&mut out[..m]);
             }
             meter(&ctl.meter, &self.bus_buf[b], n);
             if let Some(out) = outputs.get_mut(b) {
-                for ch in 0..2 {
+                for (ch, src) in self.bus_buf[b].iter().enumerate() {
                     if let Some(o) = out[ch].as_deref_mut() {
-                        o[off..off + n].copy_from_slice(&self.bus_buf[b][ch][..n]);
+                        o[off..off + n].copy_from_slice(&src[..n]);
                     }
                 }
             }
@@ -557,20 +703,31 @@ impl MixCore {
     }
 }
 
-fn meter(accum: &MeterAccum, buf: &[Vec<f32>; 2], n: usize) {
-    meter_lr(accum, &buf[0][..n], &buf[1][..n]);
+/// Front pair of a strip's channels (mono: its one channel twice).
+fn front<'a>(ch: &'a [&mut [f32]]) -> (&'a [f32], &'a [f32]) {
+    let l: &[f32] = ch[0];
+    (l, if ch.len() > 1 { ch[1] } else { l })
+}
+
+fn meter(accum: &MeterAccum, bufs: &[Vec<f32>], n: usize) {
+    for (ch, b) in bufs.iter().enumerate().take(MAX_CHANNELS) {
+        accumulate(accum, ch, &b[..n]);
+    }
 }
 
 fn meter_lr(accum: &MeterAccum, l: &[f32], r: &[f32]) {
-    for (ch, b) in [l, r].into_iter().enumerate() {
-        let mut peak = 0.0f32;
-        let mut sum_sq = 0.0f64;
-        for &x in b {
-            peak = peak.max(x.abs());
-            sum_sq += (x as f64) * (x as f64);
-        }
-        accum.accumulate(ch, peak, sum_sq, b.len() as u64);
+    accumulate(accum, 0, l);
+    accumulate(accum, 1, r);
+}
+
+fn accumulate(accum: &MeterAccum, ch: usize, b: &[f32]) {
+    let mut peak = 0.0f32;
+    let mut sum_sq = 0.0f64;
+    for &x in b {
+        peak = peak.max(x.abs());
+        sum_sq += (x as f64) * (x as f64);
     }
+    accum.accumulate(ch, peak, sum_sq, b.len() as u64);
 }
 
 /// Effective linear strip gain the engine writes into [`StripControls::gain`].
@@ -617,6 +774,24 @@ mod tests {
         core
     }
 
+    /// A strip's input from its channel buffers.
+    fn strip_in<'a>(ch: &[&'a [f32]]) -> StripIn<'a> {
+        let mut a = [None; MAX_CHANNELS];
+        for (slot, c) in a.iter_mut().zip(ch) {
+            *slot = Some(*c);
+        }
+        a
+    }
+
+    /// A bus's output into its channel buffers.
+    fn bus_out(bufs: &mut [Vec<f32>]) -> BusOut<'_> {
+        let mut a: BusOut = Default::default();
+        for (slot, b) in a.iter_mut().zip(bufs.iter_mut()) {
+            *slot = Some(b.as_mut_slice());
+        }
+        a
+    }
+
     fn sine(amp: f32, n: usize) -> Vec<f32> {
         (0..n).map(|i| amp * (2.0 * std::f32::consts::PI * 1000.0 * i as f32 / RATE as f32).sin()).collect()
     }
@@ -632,11 +807,8 @@ mod tests {
         let buses = core.controls().buses.len();
         let mut outs: Vec<[Vec<f32>; 2]> = (0..buses).map(|_| [vec![0.0; n], vec![0.0; n]]).collect();
         for _ in 0..cycles {
-            let ins: Vec<StripIn> = (0..strips).map(|_| [Some(input), Some(input)]).collect();
-            let mut o: Vec<BusOut> = outs
-                .iter_mut()
-                .map(|[l, r]| [Some(l.as_mut_slice()), Some(r.as_mut_slice())])
-                .collect();
+            let ins: Vec<StripIn> = (0..strips).map(|_| strip_in(&[input, input])).collect();
+            let mut o: Vec<BusOut> = outs.iter_mut().map(|lr| bus_out(lr)).collect();
             core.process(RATE, n, &ins, &mut o);
         }
         outs
@@ -652,9 +824,8 @@ mod tests {
         for chunk in input.chunks(block) {
             let n = chunk.len();
             let mut outs: Vec<[Vec<f32>; 2]> = (0..BUSES_IN_TESTS).map(|_| [vec![0.0; n], vec![0.0; n]]).collect();
-            let ins: Vec<StripIn> = vec![[Some(chunk), Some(chunk)]];
-            let mut o: Vec<BusOut> =
-                outs.iter_mut().map(|[l, r]| [Some(l.as_mut_slice()), Some(r.as_mut_slice())]).collect();
+            let ins: Vec<StripIn> = vec![strip_in(&[chunk, chunk])];
+            let mut o: Vec<BusOut> = outs.iter_mut().map(|lr| bus_out(lr)).collect();
             core.process(RATE, n, &ins, &mut o);
             a[0].extend_from_slice(&outs[0][0]);
             a[1].extend_from_slice(&outs[1][0]);
@@ -819,9 +990,11 @@ mod tests {
         let ctl = Arc::new(MixControls::new(1, BUSES_IN_TESTS));
         ctl.strips[0].routes.store(0b1111, Ordering::Relaxed);
         let mut core = plain(ctl);
-        let ins: Vec<StripIn> = vec![[None, None]];
+        let ins: Vec<StripIn> = vec![[None; MAX_CHANNELS]];
         let mut buf = vec![1.0f32; 256];
-        let mut outs: Vec<BusOut> = vec![[Some(buf.as_mut_slice()), None], [None, None]];
+        let mut first: BusOut = Default::default();
+        first[0] = Some(buf.as_mut_slice());
+        let mut outs: Vec<BusOut> = vec![first, Default::default()];
         core.process(RATE, 256, &ins, &mut outs);
         assert!(buf.iter().all(|&x| x == 0.0), "no input = silence written, not stale data");
     }
@@ -899,6 +1072,150 @@ mod tests {
         let mut core = plain(ctl.clone());
         run(&mut core, 1, &sine(0.5, 256), 1);
         assert_eq!(ctl.rate.load(Ordering::Relaxed), RATE);
+    }
+
+    // ---- surround (docs/PlanMehrkanal.md, Phase 2) -------------------------
+
+    use lm_protocol::{Channel, ChannelLayout as L, UpmixMethod, UpmixParams};
+
+    /// Run one cycle of `n` samples, every strip routed to every bus, strip
+    /// `s` fed `inputs[s]` (one buffer per channel of its layout); returns
+    /// the bus outputs `[bus][channel]`.
+    fn run_layouts(core: &mut MixCore, inputs: &[Vec<Vec<f32>>], cycles: usize) -> Vec<Vec<Vec<f32>>> {
+        let n = inputs[0][0].len();
+        let layouts: Vec<L> = core.controls().buses.iter().map(|b| b.layout).collect();
+        let mut outs: Vec<Vec<Vec<f32>>> = layouts.iter().map(|l| vec![vec![0.0; n]; l.channels()]).collect();
+        for _ in 0..cycles {
+            let ins: Vec<StripIn> = inputs
+                .iter()
+                .map(|chs| {
+                    let refs: Vec<&[f32]> = chs.iter().map(|c| c.as_slice()).collect();
+                    strip_in(&refs)
+                })
+                .collect();
+            let mut o: Vec<BusOut> = outs.iter_mut().map(|b| bus_out(b)).collect();
+            core.process(RATE, n, &ins, &mut o);
+        }
+        outs
+    }
+
+    fn surround_core(strips: &[L], buses: &[L], upmix: Option<UpmixParams>) -> MixCore {
+        let ctl = Arc::new(MixControls::with_layouts(strips, buses));
+        for s in &ctl.strips {
+            s.routes.store((1 << buses.len()) - 1, Ordering::Relaxed);
+        }
+        if let Some(u) = upmix {
+            for b in &ctl.buses {
+                b.upmix.publish(&super::super::fx::encode_upmix(&u));
+            }
+        }
+        plain(ctl)
+    }
+
+    fn ch(bus: &[Vec<f32>], layout: L, c: Channel) -> &[f32] {
+        &bus[layout.index_of(c).unwrap()]
+    }
+
+    /// Stereo strip into a 5.1 bus, for every upmix method: the fronts are
+    /// the strip itself; centre, LFE and surrounds follow the method.
+    #[test]
+    fn stereo_into_five_one_follows_the_upmix_method() {
+        let n = 4800;
+        let l = sine(0.5, n);
+        let r: Vec<f32> = l.iter().map(|x| -x).collect(); // out of phase: PSD sends it back
+        for method in [UpmixMethod::Off, UpmixMethod::Copy, UpmixMethod::Simple, UpmixMethod::Psd] {
+            let p = UpmixParams { method, ..UpmixParams::default() };
+            let mut core = surround_core(&[L::Stereo], &[L::S5_1], Some(p));
+            let out = run_layouts(&mut core, &[vec![l.clone(), r.clone()]], 3);
+            let bus = &out[0];
+            assert_eq!(ch(bus, L::S5_1, Channel::FL), &l[..], "{method:?}");
+            assert_eq!(ch(bus, L::S5_1, Channel::FR), &r[..], "{method:?}");
+            let rear = peak(ch(bus, L::S5_1, Channel::RL));
+            let centre = peak(ch(bus, L::S5_1, Channel::FC));
+            match method {
+                UpmixMethod::Off => assert_eq!((rear, centre), (0.0, 0.0)),
+                // −3 dB surround copies of L.
+                UpmixMethod::Copy | UpmixMethod::Simple => {
+                    assert!((db(rear) - (-6.02 - 3.0)).abs() < 0.1, "{method:?} rear {}", db(rear));
+                    assert_eq!(centre, 0.0, "L + R = 0");
+                }
+                // (L − R)/2 = L behind, −3 dB.
+                UpmixMethod::Psd => {
+                    assert!((db(rear) - (-6.02 - 3.0)).abs() < 0.2, "psd rear {}", db(rear));
+                    assert_eq!(centre, 0.0);
+                }
+            }
+        }
+    }
+
+    /// Two stereo strips share one pre-sum: the bus upmixes their sum.
+    #[test]
+    fn stereo_strips_are_upmixed_once_as_a_sum() {
+        let n = 4800;
+        let a = sine(0.25, n);
+        let p = UpmixParams { method: UpmixMethod::Copy, surround_db: 0.0, ..UpmixParams::default() };
+        let mut core = surround_core(&[L::Stereo, L::Stereo], &[L::S5_1], Some(p));
+        // 6 × 100 ms: the surrounds have glided in from "off" (20 ms time constant).
+        let out = run_layouts(&mut core, &[vec![a.clone(), a.clone()], vec![a.clone(), a.clone()]], 6);
+        let rl = ch(&out[0], L::S5_1, Channel::RL);
+        assert!(rl.iter().zip(&a).all(|(x, y)| (x - 2.0 * y).abs() < 1e-6));
+        // A mono strip feeds both sides of the pre-sum.
+        let mut core = surround_core(&[L::Mono], &[L::S5_1], Some(p));
+        let out = run_layouts(&mut core, &[vec![a.clone()]], 6);
+        assert_eq!(ch(&out[0], L::S5_1, Channel::FL), &a[..]);
+        assert_eq!(ch(&out[0], L::S5_1, Channel::RR), &a[..]);
+    }
+
+    /// 5.1 strip into a stereo bus: BS.775 downmix; the LFE only with the
+    /// bus's downmix option (−10 dB), which applies at run time.
+    #[test]
+    fn five_one_into_stereo_is_downmixed() {
+        let n = 4800;
+        let s = sine(0.25, n);
+        let z = vec![0.0; n];
+        // Only FC and LFE carry signal.
+        let input = vec![z.clone(), z.clone(), s.clone(), s.clone(), z.clone(), z.clone()];
+        let mut core = surround_core(&[L::S5_1], &[L::Stereo], None);
+        let out = run_layouts(&mut core, std::slice::from_ref(&input), 3);
+        let fl = db(peak(&out[0][0]));
+        assert!((fl - (-12.04 - 3.01)).abs() < 0.05, "centre at −3 dB: {fl}");
+        assert_eq!(out[0][0], out[0][1]);
+
+        let ctl = core.controls();
+        ctl.buses[0].upmix.publish(&super::super::fx::encode_upmix(&UpmixParams { downmix_lfe: true, ..UpmixParams::default() }));
+        let out = run_layouts(&mut core, &[input], 3);
+        let with_lfe = db(peak(&out[0][0]));
+        let want = 20.0 * (0.25 * (std::f32::consts::FRAC_1_SQRT_2 + 0.316_227_77)).log10();
+        assert!((with_lfe - want).abs() < 0.05, "LFE folded in: {with_lfe} vs {want}");
+    }
+
+    /// Same layout: every channel lands on its own position, untouched.
+    #[test]
+    fn five_one_into_five_one_is_one_to_one() {
+        let n = 1024;
+        let input: Vec<Vec<f32>> = (0..6).map(|c| vec![(c + 1) as f32 * 0.1; n]).collect();
+        let p = UpmixParams { method: UpmixMethod::Psd, ..UpmixParams::default() };
+        let mut core = surround_core(&[L::S5_1], &[L::S5_1, L::Stereo], Some(p));
+        let out = run_layouts(&mut core, std::slice::from_ref(&input), 2);
+        assert_eq!(out[0], input, "no upmix on a native 5.1 strip");
+        assert_eq!(out[1].len(), 2);
+    }
+
+    /// Layouts change the node's port count, metering and the bus's
+    /// channel count; the stereo strip keeps its meters on channels 0/1.
+    #[test]
+    fn meters_cover_every_channel_of_a_surround_bus() {
+        let n = 4800;
+        let a = sine(0.5, n);
+        let p = UpmixParams { method: UpmixMethod::Copy, ..UpmixParams::default() };
+        let mut core = surround_core(&[L::Stereo], &[L::S7_1], Some(p));
+        run_layouts(&mut core, &[vec![a.clone(), a]], 2);
+        let (main, extra) = core.controls().buses[0].meter.drain_layout(8);
+        assert!((main[0] - (-6.02)).abs() < 0.1);
+        assert_eq!(extra.len(), 6);
+        let [fc, lfe, rl, ..] = [extra[0], extra[1], extra[2], extra[3]];
+        assert!(fc[0] < -80.0 && lfe[0] < -80.0, "copy: no centre/LFE");
+        assert!((rl[0] - (-9.03)).abs() < 0.1, "RL {rl:?}");
     }
 
     #[test]

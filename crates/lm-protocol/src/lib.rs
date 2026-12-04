@@ -477,6 +477,10 @@ pub struct StripState {
     /// on, 0 while the chain is bypassed), in ms. SYNC compensates it.
     #[serde(default)]
     pub plugin_latency_ms: f32,
+    /// Channel format of the strip (surround, `docs/PlanMehrkanal.md`).
+    /// Default 2.0, so older profiles load unchanged.
+    #[serde(default)]
+    pub layout: ChannelLayout,
 }
 
 /// One user plugin in a strip's chain.
@@ -570,6 +574,13 @@ pub struct BusState {
     /// information from the engine; not meaningful in a saved profile.
     #[serde(default)]
     pub device_latency_ms: Option<f32>,
+    /// Channel format of the bus. Default 2.0.
+    #[serde(default)]
+    pub layout: ChannelLayout,
+    /// How sources with fewer channels (mono, stereo) are spread over a
+    /// surround bus, and the downmix's LFE option.
+    #[serde(default)]
+    pub upmix: UpmixParams,
 }
 
 impl BusState {
@@ -687,12 +698,20 @@ pub struct PluginInfo {
 
 /// One batched meter update, ~30/s. Channel layout: [peakL, peakR, rmsL, rmsR]
 /// in dBFS; entries follow `AppState.strips` / `AppState.buses` order.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MeterFrame {
     pub seq: u32,
+    /// Per strip `[peak FL, peak FR, rms FL, rms FR]` in dBFS (the first two
+    /// channels of its layout; a mono strip shows its channel on both).
     pub strips: Vec<[f32; 4]>,
     pub buses: Vec<[f32; 4]>,
+    /// Channels beyond the first two, `[peak, rms]` each, in layout order
+    /// (index as in `strips`; empty for mono and stereo).
+    #[serde(default)]
+    pub strip_extra: Vec<Vec<[f32; 2]>>,
+    #[serde(default)]
+    pub bus_extra: Vec<Vec<[f32; 2]>>,
 }
 
 /// A strip or a bus, as sent by the frontend: `{"strip": 3}` or `{"bus": "A1"}`.
@@ -738,6 +757,14 @@ pub enum EngineCommand {
     /// follows immediately when nothing records from it, otherwise at next
     /// start; A buses only change the label.
     SetBusLabel { bus: BusId, label: String },
+    /// Channel format of a strip. Recreates the engine node (and for a
+    /// virtual strip its device); playing streams are moved back.
+    SetStripLayout { strip: StripId, layout: ChannelLayout },
+    /// Channel format of a bus (recreates the engine node, and for a B bus
+    /// its virtual microphone).
+    SetBusLayout { bus: BusId, layout: ChannelLayout },
+    /// Upmix/downmix settings of a bus. Like gains, answered with no `State`.
+    SetBusUpmix { bus: BusId, params: UpmixParams },
     /// Move playback streams (global ids from `StripApp::streams`) into a
     /// virtual strip, like `pactl move-sink-input`. `remember`: the strip
     /// becomes the application's place (its later streams, restarts); false
@@ -897,6 +924,7 @@ mod tests {
             plugins: Vec::new(),
             fx_bypass: false,
             plugin_latency_ms: 0.0,
+            layout: ChannelLayout::Stereo,
         }
     }
 
@@ -912,6 +940,8 @@ mod tests {
             limiter: LimiterParams::default(),
             extra_delay_ms: 0.0,
             device_latency_ms: None,
+            layout: ChannelLayout::Stereo,
+            upmix: UpmixParams::default(),
         }
     }
 
@@ -1009,7 +1039,7 @@ mod tests {
 
     #[test]
     fn meter_frame_round_trips() {
-        let f = MeterFrame { seq: 9, strips: vec![[-6.0, -6.5, -9.0, -9.2]], buses: vec![[0.0; 4]] };
+        let f = MeterFrame { seq: 9, strips: vec![[-6.0, -6.5, -9.0, -9.2]], buses: vec![[0.0; 4]], strip_extra: vec![vec![]], bus_extra: vec![vec![[-3.0, -6.0]]] };
         let back: MeterFrame = serde_json::from_str(&serde_json::to_string(&f).unwrap()).unwrap();
         assert_eq!(back, f);
     }

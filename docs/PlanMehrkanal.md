@@ -1,6 +1,6 @@
 # Plan: Mehrkanal-Audio (Surround) und Upmix
 
-Stand: 2026-12-04. Phase 0 und 1 erledigt (Ergebnisse unten), Phase 2 wartet auf die offenen Entscheidungen. Punkte mit **[ungeprüft]** sind Annahmen,
+Stand: 2026-12-04. Phase 0, 1 und 2 erledigt (Ergebnisse unten); weiter mit Phase 3. Punkte mit **[ungeprüft]** sind Annahmen,
 die in Phase 0 geklärt werden.
 
 ## Ziel
@@ -118,6 +118,63 @@ Folgerungen:
   - `downmix`: Identität, BS.775, Positionswechsel, Mono, `apply`.
   - Mehrkanal-Effekte: verkoppelte Dynamik, gleiche EQ-Kurve auf jedem Kanal,
     Limiter-Decke auf 9 Kanälen, stille Zusatzkanäle ändern das Stereo-Paar nicht.
+
+## Ergebnisse Phase 2 (2026-12-04)
+
+- **Protokoll und Profil**:
+  - Neue Felder `StripState.layout`, `BusState.layout` und `BusState.upmix`. Sie haben
+    Standardwerte, alte Profile laden deshalb als 2.0 mit Upmix aus; ein Test sichert das ab.
+  - Neue Befehle `SetStripLayout`, `SetBusLayout` und `SetBusUpmix`. `SetBusUpmix` wirkt ohne
+    Neuaufbau und sendet wie die Gain-Befehle kein `State`.
+  - `MeterFrame` hat zusätzlich `strip_extra` und `bus_extra` mit `[peak, rms]` für jeden
+    Kanal ab dem dritten. Die ersten zwei Kanäle bleiben in `strips`/`buses`; ein Mono-Kanal
+    erscheint dort auf beiden Seiten.
+  - `DeviceInfo.channels` zählt jetzt die Ports des Geräts: Playback-Ports bei Sinks,
+    Capture-Ports bei Quellen. Solange noch keine Ports da sind, gilt 2.
+- **Mischkern** (`mixer/dsp.rs`):
+  - Kanäle und Busse haben eigene Kanalzahlen. Puffer und SYNC-Ringe werden nur für die
+    tatsächlichen Kanäle angelegt.
+  - Die Effekte arbeiten verkoppelt über alle Kanäle (`process_multi`).
+  - Mono- und Stereo-Kanäle auf einem Surround-Bus landen in der Stereo-Vorsumme des Busses;
+    der Upmixer verteilt sie einmal pro Zyklus. Alle anderen Kombinationen laufen über eine
+    Downmix-/Remap-Matrix. Ändert sich `downmix_lfe`, rechnet die RT-Seite sie neu.
+  - Stereo → Stereo bleibt sampelgleich, die bisherigen Matrix-Tests laufen unverändert.
+  - Eigene Plugins bearbeiten nur FL/FR (Entscheidung 2). Bei einem Mono-Kanal bekommt das
+    Plugin den Kanal doppelt.
+  - **Offen:** Die übrigen Kanäle sind noch nicht um die Plugin-Latenz verzögert. Das kommt
+    mit Phase 3/4.
+- **Node** (`mixer/node.rs`): Für jede Position des Formats gibt es einen Port, z. B.
+  `strip.1.FC` oder `bus.a1.LFE`. Ein Formatwechsel baut die Node neu auf, die virtuellen
+  Geräte bleiben.
+- **Fehler aus Phase 1 behoben**: Die Pegel des Upmixers blieben beim Gleiten kurz vor dem Ziel
+  stehen (0,99997 statt 1,0), weil der letzte Schritt kleiner war als die Auflösung von f32.
+  Jetzt landen sie genau auf dem Ziel; ein Test prüft das bei 44,1, 48 und 192 kHz.
+  - Vermutlich betrifft dasselbe Muster auch die Gate-Hüllkurve bei sehr langem Release und
+    hoher Rate (Restabstand < 0,2 dB, unhörbar). **[unbestätigt, nicht geändert]**
+- **Tests**:
+  - Engine-Unit-Tests: 107 bisherige plus 7 neue.
+    - 2.0 → 5.1 für jede Upmix-Methode;
+    - zwei Stereo-Kanäle in einer gemeinsamen Vorsumme;
+    - Mono → 5.1;
+    - 5.1 → 2.0 nach BS.775, mit und ohne LFE (zur Laufzeit umgeschaltet);
+    - 5.1 → 5.1 als 1:1;
+    - Pegel aller 8 Kanäle eines 7.1-Busses;
+    - Kanalzahl der Geräte.
+  - Dazu: Meter-Test für N Kanäle, Profil-Rundreise und Codec der Upmix-Parameter.
+  - Neuer Audiotest `mixer_layouts_reshape_ports_and_upmix_per_bus`:
+    - A1 → 5.1 erzeugt 6 Ports;
+    - Kopie: hinten −3 dB, kein Center;
+    - Einfach: Center −9 dBFS;
+    - System-Kanal 5.1: 6 Eingangsports, vorne −6,02 dB, der Rest still;
+    - zurück auf 2.0 gibt 2 Ports.
+- **Noch nicht** (Phase 3):
+  - Virtuelle Geräte und B-Mikrofone sind weiter Stereo; ein 5.1-Kanal bekommt nur FL/FR
+    vom Gerät.
+  - Formatwechsel samt Zurücklegen der Streams.
+  - `channel_order` für Pro-Audio-Geräte.
+  - Format „Auto“.
+- **Noch nicht** (Phase 4): gui2 zeigt die zusätzlichen Kanäle nicht an und hat keine
+  Formatwahl.
 
 ## Ist-Zustand: wo Stereo fest eingebaut ist
 
@@ -344,17 +401,13 @@ Pro Phase gibt es einen Protokolleintrag (AGENT.md); committet wird nur auf Anwe
 - **WirePlumber** merkt sich Gerätezustände. `state.restore-props = false` ist bereits gesetzt.
   Ob WirePlumber die Kanalbelegung virtueller Geräte überschreibt, ist **[ungeprüft]**.
 
-## Offene Entscheidungen (vor Phase 2)
+## Entscheidungen (Nutzer, 2026-12-04)
 
-1. **Meter bei Mehrkanal**:
-   - (a) ein dünner Balken pro Kanal im vorhandenen Platz (bei 7.1 je ca. 3 px);
-   - (b) Stereo-Meter (FL/FR) plus kleines Lautsprecherbild;
-   - (c) Strip wird bei Mehrkanal breiter.
-2. **Eigene Plugins auf Mehrkanal-Kanälen**:
-   - nur FL/FR (Rest trocken);
-   - Mono-Plugins auf allen Kanälen und Stereo-Plugins paarweise;
-   - oder FX bei Mehrkanal vorerst gesperrt.
-3. **Standardformat neuer Hardware-Kanäle und A-Busse**: 2.0 (wie heute) oder Auto.
-4. **Formatwechsel eines virtuellen Kanals, während Programme spielen**: sofort (kurzer
-   Aussetzer, Streams werden zurückgelegt) oder erst, wenn nichts mehr spielt.
-5. **Upmix-Bedienung**: eigener Knopf UPMIX im Bus oder Teil des Formatknopfs.
+1. **Meter**: ein dünner Balken pro Kanal im vorhandenen Platz (Kanalbreite bleibt).
+2. **Eigene Plugins auf Mehrkanal-Kanälen**: nur FL/FR; die übrigen Kanäle laufen trocken mit
+   derselben Latenz durch.
+3. **Standardformat** neuer Hardware-Kanäle und A-Busse: 2.0 (Surround nur auf Wunsch).
+4. **Formatwechsel eines virtuellen Kanals**: sofort; Gerät neu anlegen, Streams zurücklegen
+   (kurzer Aussetzer).
+5. **Upmix-Bedienung**: eigener Knopf **UPMIX** im Bus (Klick = an/aus, Rechtsklick = Fenster
+   mit Methode, Pegeln, LFE-Grenze, Verzögerung), wie EQ/DYN.

@@ -225,10 +225,10 @@ impl Upmixer {
                 let t = self.target;
                 let tv = [t.center, t.center_lp, t.lfe, t.rear_copy, t.rear_diff];
                 for (c, t) in self.cur.as_array().into_iter().zip(tv) {
-                    *c = t + (*c - t) * self.glide;
-                    if (*c - t).abs() < 1e-5 {
-                        *c = t;
-                    }
+                    let next = t + (*c - t) * self.glide;
+                    // Near the target the step drops below f32 resolution and
+                    // the value would stall short of it: land instead.
+                    *c = if next == *c || (next - t).abs() < 1e-5 { t } else { next };
                 }
             }
             let cur = self.cur;
@@ -424,6 +424,25 @@ mod tests {
         assert!(tail_db(ch(&out, L::Quad, Channel::RL)) > -10.0);
         let out = run(&params(UpmixMethod::Psd), L::Mono, &l, &r);
         assert_eq!(out[0], l.iter().zip(&r).map(|(a, b)| 0.5 * (a + b)).collect::<Vec<_>>());
+    }
+
+    /// Without a reset the levels glide in and land exactly on the target
+    /// (once stalled at 0.99997: the last steps were below f32 resolution).
+    #[test]
+    fn glide_lands_exactly_on_the_target() {
+        for rate in [44_100, 48_000, 192_000] {
+            let mut u = Upmixer::new(rate);
+            u.set_params(&UpmixParams { method: UpmixMethod::Copy, surround_db: 0.0, ..UpmixParams::default() });
+            let l = vec![0.25f32; rate as usize / 2];
+            let mut out = vec![vec![0.0f32; l.len()]; 6];
+            for _ in 0..2 {
+                out.iter_mut().for_each(|c| c.fill(0.0));
+                let mut refs: Vec<&mut [f32]> = out.iter_mut().map(|c| c.as_mut_slice()).collect();
+                u.process(&l, &l, L::S5_1, &mut refs);
+            }
+            assert_eq!(u.cur, u.target, "{rate} Hz");
+            assert_eq!(*out[4].last().unwrap(), 0.25);
+        }
     }
 
     /// Switching the method on a running signal glides (no click).

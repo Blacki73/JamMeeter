@@ -13,7 +13,7 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 use lm_protocol::{
-    AppState, BusId, BusKind, BusState, CompParams, DeviceInfo, EngineCommand, EngineEvent, EqParams,
+    AppState, BusId, BusKind, BusState, ChannelLayout, CompParams, DeviceInfo, EngineCommand, EngineEvent, EqParams,
     GateParams, LimiterParams, PluginInfo, AppStream, StripApp, StripId, StripKind, StripState, Target,
 };
 use pipewire::context::ContextRc;
@@ -31,7 +31,7 @@ use crate::mixer::inserts::{Insert, InsertChain, LoadWatch, SlotFlags};
 use crate::mixer::node::{
     bus_port_prefix, parse_latency_pod, strip_port_prefix, virtual_device, DeviceClass, LatencyInfo, MixerNode, ENGINE_NODE,
 };
-use crate::registry::{parse, GraphModel};
+use crate::registry::{parse, GraphModel, PortDirection};
 
 pub struct EngineHandle {
     pub cmd_tx: pipewire::channel::Sender<EngineCommand>,
@@ -178,6 +178,16 @@ struct Mixer {
 
 /// Index of a bus in the RT controls and node ports: its position in
 /// `app.buses` (kept sorted; every change of the list rebuilds the node).
+/// Channels of an audio device: its playback (sink) or capture (source)
+/// ports; 2 while they have not appeared yet.
+fn device_channels(model: &GraphModel, node: &crate::registry::NodeInfo) -> u32 {
+    let dir = if node.media_class == "Audio/Sink" { PortDirection::In } else { PortDirection::Out };
+    match model.node_ports(node.id, dir).len() {
+        0 => 2,
+        n => n as u32,
+    }
+}
+
 fn bus_index(buses: &[BusState], id: BusId) -> Option<usize> {
     buses.iter().position(|b| b.id == id)
 }
@@ -428,7 +438,7 @@ impl Engine {
                 description: n.description.clone(),
                 media_class: n.media_class.clone(),
                 serial: n.serial,
-                channels: 2,
+                channels: device_channels(&self.model, n),
             })
             .collect();
         devices.sort_by(|a, b| a.node_name.cmp(&b.node_name));
@@ -529,6 +539,7 @@ impl Engine {
                 plugins: Vec::new(),
                 fx_bypass: false,
                 plugin_latency_ms: 0.0,
+                layout: Default::default(),
             });
             next_id += 1;
         }
@@ -553,6 +564,7 @@ impl Engine {
                 plugins: Vec::new(),
                 fx_bypass: false,
                 plugin_latency_ms: 0.0,
+                layout: Default::default(),
             });
             next_id += 1;
         }
@@ -815,7 +827,9 @@ impl Engine {
         }
         let ids: Vec<StripId> = self.app.strips.iter().map(|s| s.id).collect();
         let bus_ids: Vec<BusId> = self.app.buses.iter().map(|b| b.id).collect();
-        let controls = Arc::new(MixControls::new(ids.len(), bus_ids.len()));
+        let strip_layouts: Vec<ChannelLayout> = self.app.strips.iter().map(|s| s.layout).collect();
+        let bus_layouts: Vec<ChannelLayout> = self.app.buses.iter().map(|b| b.layout).collect();
+        let controls = Arc::new(MixControls::with_layouts(&strip_layouts, &bus_layouts));
         let node = match MixerNode::new(&self.core, &ids, &bus_ids, controls.clone()) {
             Ok(n) => Some(n),
             Err(e) => {
@@ -834,6 +848,7 @@ impl Engine {
         }
         for b in self.app.buses.clone() {
             self.apply_limiter(&b);
+            self.apply_upmix(&b);
         }
         // The old node took its chains with it: build them for the new one.
         self.live_inserts.clear();
@@ -868,6 +883,7 @@ impl Engine {
             plugins: Vec::new(),
             fx_bypass: false,
             plugin_latency_ms: 0.0,
+            layout: Default::default(),
         };
         tracing::info!("add strip {id} ({kind:?}, {:?})", strip.label);
         let mut devices = self.mixer.as_mut().map(|m| std::mem::take(&mut m.devices)).unwrap_or_default();
@@ -1404,6 +1420,33 @@ impl Engine {
         }
     }
 
+    fn apply_upmix(&self, bus: &BusState) {
+        // No node yet: mixer_install_node publishes everything then.
+        if let Some(m) = &self.mixer {
+            if let Some(ctl) = bus_index(&self.app.buses, bus.id).and_then(|i| m.controls.buses.get(i)) {
+                ctl.upmix.publish(&fx::encode_upmix(&bus.upmix));
+            }
+        }
+    }
+
+    /// `SetStripLayout` / `SetBusLayout`: the node's ports follow the
+    /// layout, so it is recreated (the virtual devices stay).
+    fn set_layout(&mut self, target: Target, layout: ChannelLayout) {
+        let changed = match target {
+            Target::Strip { strip } => self.app.strips.iter_mut().find(|s| s.id == strip).map(|s| std::mem::replace(&mut s.layout, layout)),
+            Target::Bus { bus } => self.app.buses.iter_mut().find(|b| b.id == bus).map(|b| std::mem::replace(&mut b.layout, layout)),
+        };
+        if changed.is_none_or(|old| old == layout) {
+            return;
+        }
+        tracing::info!("layout of {target:?} → {}", layout.label());
+        self.dirty = true;
+        if self.mixer.is_some() {
+            let devices = self.mixer.as_mut().map(|m| std::mem::take(&mut m.devices)).unwrap_or_default();
+            self.mixer_install_node(devices);
+        }
+    }
+
     fn apply_eq(&self, strip: &StripState) {
         // No node yet: mixer_install_node publishes everything then.
         if let Some(fx) = self.mixer_strip_fx(strip.id) {
@@ -1522,6 +1565,23 @@ impl Engine {
             EngineCommand::SetBusLabel { bus, label } => {
                 self.rename_bus(bus, &label);
                 self.send_state();
+            }
+            EngineCommand::SetStripLayout { strip, layout } => {
+                self.set_layout(Target::Strip { strip }, layout);
+                self.send_state();
+            }
+            EngineCommand::SetBusLayout { bus, layout } => {
+                self.set_layout(Target::Bus { bus }, layout);
+                self.send_state();
+            }
+            EngineCommand::SetBusUpmix { bus, params } => {
+                if let Some(b) = self.app.buses.iter_mut().find(|b| b.id == bus) {
+                    b.upmix = params;
+                    self.dirty = true;
+                }
+                if let Some(b) = self.app.buses.iter().find(|b| b.id == bus) {
+                    self.apply_upmix(b);
+                }
             }
             EngineCommand::MoveStreams { streams, strip, remember } => {
                 if remember {
@@ -1745,14 +1805,12 @@ impl Engine {
     fn meter_frame(&mut self) -> lm_protocol::MeterFrame {
         self.seq = self.seq.wrapping_add(1);
         let Some(m) = &self.mixer else {
-            return lm_protocol::MeterFrame { seq: self.seq, strips: Vec::new(), buses: Vec::new() };
+            return lm_protocol::MeterFrame { seq: self.seq, ..Default::default() };
         };
         // Order: app.strips, app.buses.
-        lm_protocol::MeterFrame {
-            seq: self.seq,
-            strips: m.controls.strips.iter().map(|c| c.meter.drain()).collect(),
-            buses: m.controls.buses.iter().map(|c| c.meter.drain()).collect(),
-        }
+        let (strips, strip_extra) = m.controls.strips.iter().map(|c| c.meter.drain_layout(c.layout.channels())).unzip();
+        let (buses, bus_extra) = m.controls.buses.iter().map(|c| c.meter.drain_layout(c.layout.channels())).unzip();
+        lm_protocol::MeterFrame { seq: self.seq, strips, buses, strip_extra, bus_extra }
     }
 }
 
@@ -2190,6 +2248,8 @@ fn bus(id: BusId, label: &str, target: Option<String>) -> BusState {
         limiter: LimiterParams::default(),
         extra_delay_ms: 0.0,
         device_latency_ms: None,
+        layout: Default::default(),
+        upmix: Default::default(),
     }
 }
 
@@ -2650,6 +2710,7 @@ mod sync_tests {
             plugins: Vec::new(),
             fx_bypass: false,
             plugin_latency_ms: 0.0,
+            layout: Default::default(),
         }
     }
 
@@ -2964,5 +3025,34 @@ mod app_move_tests {
     fn unlinked_after_a_move_is_relinking_not_failure() {
         let mut mv = AppMove { strip: 2, attempts: 1, wait: 0 };
         assert!(run(&mut mv, Some(40), &[], 50).iter().all(|s| *s == AppStep::Wait));
+    }
+}
+
+#[cfg(test)]
+mod device_channel_tests {
+    use super::*;
+    use crate::registry::{NodeInfo, PortInfo};
+
+    fn node(id: u32, class: &str) -> NodeInfo {
+        NodeInfo { id, serial: id as u64, name: format!("alsa_{id}"), description: String::new(), media_class: class.into(), app_name: None }
+    }
+
+    /// A 5.1 sink has six playback ports (plus six monitors, not counted);
+    /// a source counts its capture ports; no ports yet → 2.
+    #[test]
+    fn device_channels_count_the_ports_of_the_main_direction() {
+        let mut model = GraphModel::default();
+        let sink = node(10, "Audio/Sink");
+        let source = node(20, "Audio/Source");
+        let mut pid = 100;
+        for (n, dir, chans) in [(10, PortDirection::In, 6), (10, PortDirection::Out, 6), (20, PortDirection::Out, 1)] {
+            for c in 0..chans {
+                pid += 1;
+                model.ports.insert(pid, PortInfo { id: pid, node_id: n, direction: dir, channel: format!("C{c}"), name: format!("p{c}"), index: Some(c) });
+            }
+        }
+        assert_eq!(device_channels(&model, &sink), 6);
+        assert_eq!(device_channels(&model, &source), 1);
+        assert_eq!(device_channels(&model, &node(30, "Audio/Sink")), 2);
     }
 }

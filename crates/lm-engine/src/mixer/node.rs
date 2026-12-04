@@ -1,7 +1,8 @@
 //! PipeWire side of the single-node engine.
 //!
 //! - [`MixerNode`]: one `pw_filter` node `lm.engine` with mono F32 ports
-//!   `strip.<id>.FL/FR` (in) and `bus.<a1|a2|b1|b2>.FL/FR` (out). The RT
+//!   `strip.<id>.<pos>` (in) and `bus.<a1|a2|b1|b2…>.<pos>` (out), one per
+//!   channel of the strip's or bus's layout (`FL`, `FR`, `FC`, `LFE` …). The RT
 //!   process callback runs [`MixCore`]. pipewire-rs 0.10 has no safe
 //!   `pw_filter` wrapper, so this is a small FFI shim (proved in Phase 0,
 //!   `spikes/lm-spike/src/bin/filter.rs`).
@@ -18,6 +19,8 @@ use pipewire::core::CoreRc;
 use pipewire::node::Node;
 use pipewire::properties::properties;
 use pipewire::sys as pws;
+
+use lm_protocol::MAX_CHANNELS;
 
 use super::dsp::{BusOut, MixControls, MixCore, StripIn, BUSES};
 
@@ -38,8 +41,9 @@ pub fn bus_port_prefix(id: BusId) -> String {
 /// is destroyed (so the callback can no longer run).
 struct RtData {
     core: MixCore,
-    in_ports: Vec<[*mut c_void; 2]>,
-    out_ports: Vec<[*mut c_void; 2]>,
+    /// Ports per strip / bus, in layout order.
+    in_ports: Vec<Vec<*mut c_void>>,
+    out_ports: Vec<Vec<*mut c_void>>,
     /// Per-cycle scratch, capacity reserved up front: `clear` + `push` never allocates.
     ins: Vec<StripIn<'static>>,
     outs: Vec<BusOut<'static>>,
@@ -65,7 +69,7 @@ unsafe extern "C" fn on_process(data: *mut c_void, position: *mut spa::spa_io_po
     // again before returning (both Vecs are cleared).
     rt.ins.clear();
     for ports in &rt.in_ports {
-        let mut pair: StripIn<'static> = [None, None];
+        let mut pair: StripIn<'static> = [None; MAX_CHANNELS];
         for (ch, &p) in ports.iter().enumerate() {
             let buf = pws::pw_filter_get_dsp_buffer(p, n as u32) as *const f32;
             if !buf.is_null() {
@@ -76,7 +80,7 @@ unsafe extern "C" fn on_process(data: *mut c_void, position: *mut spa::spa_io_po
     }
     rt.outs.clear();
     for ports in &rt.out_ports {
-        let mut pair: BusOut<'static> = [None, None];
+        let mut pair: BusOut<'static> = Default::default();
         for (ch, &p) in ports.iter().enumerate() {
             let buf = pws::pw_filter_get_dsp_buffer(p, n as u32) as *mut f32;
             if !buf.is_null() {
@@ -214,6 +218,7 @@ impl MixerNode {
         });
         // SAFETY: zeroed spa_hook is its documented initial state.
         let mut hook: Box<spa::spa_hook> = Box::new(unsafe { std::mem::zeroed() });
+        let controls_ref = controls.clone();
         let rt = Box::into_raw(Box::new(RtData {
             core: MixCore::new(controls),
             in_ports: Vec::with_capacity(strips.len()),
@@ -246,19 +251,18 @@ impl MixerNode {
 
             // Ports are added before connect, so the RT side never sees the
             // port vectors change.
-            for id in strips {
-                let p = strip_port_prefix(*id);
-                (*rt).in_ports.push([
-                    add_port(filter, spa::SPA_DIRECTION_INPUT, &format!("{p}FL"), "FL"),
-                    add_port(filter, spa::SPA_DIRECTION_INPUT, &format!("{p}FR"), "FR"),
-                ]);
+            let ports = |dir, prefix: &str, layout: lm_protocol::ChannelLayout| -> Vec<*mut c_void> {
+                layout
+                    .positions()
+                    .iter()
+                    .map(|c| add_port(filter, dir, &format!("{prefix}{}", c.spa_name()), c.spa_name()))
+                    .collect()
+            };
+            for (id, ctl) in strips.iter().zip(&controls_ref.strips) {
+                (*rt).in_ports.push(ports(spa::SPA_DIRECTION_INPUT, &strip_port_prefix(*id), ctl.layout));
             }
-            for bus in buses {
-                let p = bus_port_prefix(*bus);
-                (*rt).out_ports.push([
-                    add_port(filter, spa::SPA_DIRECTION_OUTPUT, &format!("{p}FL"), "FL"),
-                    add_port(filter, spa::SPA_DIRECTION_OUTPUT, &format!("{p}FR"), "FR"),
-                ]);
+            for (bus, ctl) in buses.iter().zip(&controls_ref.buses) {
+                (*rt).out_ports.push(ports(spa::SPA_DIRECTION_OUTPUT, &bus_port_prefix(*bus), ctl.layout));
             }
             if (*rt).in_ports.iter().chain(&(*rt).out_ports).flatten().any(|p| p.is_null()) {
                 pws::pw_filter_destroy(filter);

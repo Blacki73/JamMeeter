@@ -6,6 +6,8 @@
 
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
+use lm_protocol::MAX_CHANNELS;
+
 
 const SILENT_DB: f32 = -90.0;
 
@@ -13,10 +15,10 @@ const SILENT_DB: f32 = -90.0;
 #[derive(Default)]
 pub struct MeterAccum {
     /// Bit-cast f32 peak per channel (reset to 0.0 on drain).
-    peak: [AtomicU32; 2],
+    peak: [AtomicU32; MAX_CHANNELS],
     /// Sum of squares per channel, f64 bits (f64 loses no precision at meter timescales).
-    sum_sq: [AtomicU64; 2],
-    samples: [AtomicU64; 2],
+    sum_sq: [AtomicU64; MAX_CHANNELS],
+    samples: [AtomicU64; MAX_CHANNELS],
 }
 
 impl MeterAccum {
@@ -33,15 +35,29 @@ impl MeterAccum {
 
     /// Read-and-reset; returns [peak_l, peak_r, rms_l, rms_r] in dBFS.
     pub fn drain(&self) -> [f32; 4] {
-        let mut out = [SILENT_DB; 4];
-        for ch in 0..2 {
-            let peak = f32::from_bits(self.peak[ch].swap(0, Ordering::Relaxed));
-            let sum_sq = f64::from_bits(self.sum_sq[ch].swap(0, Ordering::Relaxed));
-            let n = self.samples[ch].swap(0, Ordering::Relaxed);
-            out[ch] = amp_to_db(peak);
-            out[2 + ch] = if n > 0 { amp_to_db((sum_sq / n as f64).sqrt() as f32) } else { SILENT_DB };
+        let [l, r] = [0, 1].map(|ch| self.drain_channel(ch));
+        [l[0], r[0], l[1], r[1]]
+    }
+
+    /// Read-and-reset of a strip or bus with `channels` channels: the first
+    /// two as in [`Self::drain`] (mono: its one channel on both sides), the
+    /// rest as `[peak, rms]` each.
+    pub fn drain_layout(&self, channels: usize) -> ([f32; 4], Vec<[f32; 2]>) {
+        if channels <= 1 {
+            let m = self.drain_channel(0);
+            self.drain_channel(1);
+            return ([m[0], m[0], m[1], m[1]], Vec::new());
         }
-        out
+        let main = self.drain();
+        let extra = (2..channels.min(MAX_CHANNELS)).map(|ch| self.drain_channel(ch)).collect();
+        (main, extra)
+    }
+
+    fn drain_channel(&self, ch: usize) -> [f32; 2] {
+        let peak = f32::from_bits(self.peak[ch].swap(0, Ordering::Relaxed));
+        let sum_sq = f64::from_bits(self.sum_sq[ch].swap(0, Ordering::Relaxed));
+        let n = self.samples[ch].swap(0, Ordering::Relaxed);
+        [amp_to_db(peak), if n > 0 { amp_to_db((sum_sq / n as f64).sqrt() as f32) } else { SILENT_DB }]
     }
 }
 
@@ -117,6 +133,25 @@ mod tests {
         let [peak_l, peak_r, ..] = accum.drain();
         assert!(peak_l.abs() < 0.01, "left {peak_l}");
         assert!((peak_r - -20.0).abs() < 0.1, "right {peak_r}");
+    }
+
+    #[test]
+    fn surround_channels_drain_separately_and_mono_shows_on_both_sides() {
+        let accum = MeterAccum::default();
+        feed(&accum, 0, &[1.0]);
+        feed(&accum, 1, &[0.5]);
+        feed(&accum, 5, &[0.1]);
+        let (main, extra) = accum.drain_layout(6);
+        assert!(main[0].abs() < 0.01 && (main[1] + 6.02).abs() < 0.1);
+        assert_eq!(extra.len(), 4);
+        assert_eq!(extra[0], [SILENT_DB, SILENT_DB]);
+        assert!((extra[3][0] + 20.0).abs() < 0.1, "RR {:?}", extra[3]);
+        assert_eq!(accum.drain_layout(6).1, vec![[SILENT_DB; 2]; 4], "drained");
+
+        feed(&accum, 0, &[0.5]);
+        let (main, extra) = accum.drain_layout(1);
+        assert_eq!(main[0], main[1]);
+        assert!(extra.is_empty());
     }
 
     /// The 30 Hz drain must reset, or a single transient would latch the meter

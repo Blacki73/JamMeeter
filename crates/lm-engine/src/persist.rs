@@ -257,6 +257,7 @@ mod tests {
             plugins: Vec::new(),
             fx_bypass: false,
             plugin_latency_ms: 0.0,
+            layout: Default::default(),
         }
     }
 
@@ -275,6 +276,8 @@ mod tests {
                 limiter: LimiterParams::default(),
                 extra_delay_ms: 0.0,
                 device_latency_ms: None,
+                layout: Default::default(),
+                upmix: Default::default(),
             }],
             app_strips: BTreeMap::new(),
             stream_rules: Vec::new(),
@@ -362,6 +365,38 @@ mod tests {
         let back: Profile = toml::from_str(&text).unwrap();
         assert_eq!(back.buses.iter().map(|b| b.id).collect::<Vec<_>>(), ids);
         assert_eq!(back.strips[0].routes.get(&a3), Some(&true));
+    }
+
+    /// Surround settings survive the profile file; profiles written before
+    /// them load as stereo with the upmix off.
+    #[test]
+    fn layouts_and_upmix_round_trip_and_default_to_stereo() {
+        use lm_protocol::{ChannelLayout, UpmixMethod};
+        let mut s = strip(1, StripKind::Virtual);
+        s.layout = ChannelLayout::S5_1;
+        let mut p = profile(vec![s]);
+        p.buses[0].layout = ChannelLayout::S7_1;
+        p.buses[0].upmix.method = UpmixMethod::Psd;
+        p.buses[0].upmix.rear_delay_ms = 18.0;
+        let text = toml::to_string(&p).unwrap();
+        assert!(text.contains("layout = \"5.1\""), "{text}");
+        let back: Profile = toml::from_str(&text).unwrap();
+        assert_eq!(back.strips[0].layout, ChannelLayout::S5_1);
+        assert_eq!(back.buses[0].layout, ChannelLayout::S7_1);
+        assert_eq!(back.buses[0].upmix, p.buses[0].upmix);
+
+        let mut old: toml::Value = toml::from_str(&text).unwrap();
+        for list in ["strips", "buses"] {
+            for t in old[list].as_array_mut().unwrap() {
+                let t = t.as_table_mut().unwrap();
+                t.remove("layout");
+                t.remove("upmix");
+            }
+        }
+        let old: Profile = old.try_into().unwrap();
+        assert_eq!(old.strips[0].layout, ChannelLayout::Stereo);
+        assert_eq!(old.buses[0].layout, ChannelLayout::Stereo);
+        assert_eq!(old.buses[0].upmix.method, UpmixMethod::Off);
     }
 
     #[test]

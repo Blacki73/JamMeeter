@@ -181,6 +181,15 @@ impl Rig {
     }
 
 
+    /// Port names of a node in one direction (sorted).
+    fn port_names(&self, node: &str, dir: PortDirection) -> Vec<String> {
+        let s = self.state.borrow();
+        let Some(n) = s.model.node_by_name(node) else { return Vec::new() };
+        let mut v: Vec<String> = s.model.node_ports(n.id, dir).iter().map(|p| p.name.clone()).collect();
+        v.sort();
+        v
+    }
+
     /// How many links currently join these two nodes.
     fn link_count(&self, out_node: &str, in_node: &str) -> usize {
         let s = self.state.borrow();
@@ -846,6 +855,69 @@ fn mixer_buses_can_be_added_and_removed() {
     }
     m.pump(2500);
     assert_eq!(m.state.clone().unwrap().buses.len(), 1, "the last bus stays");
+    m.stop();
+}
+
+/// Surround, Phase 2 (docs/PlanMehrkanal.md): a layout change reshapes the
+/// engine node's ports, the bus upmixes the stereo System strip (metered per
+/// channel), the downmix option applies live, and a 5.1 strip still carries
+/// the stereo tone on its fronts.
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn mixer_layouts_reshape_ports_and_upmix_per_bus() {
+    use lm_protocol::{ChannelLayout, UpmixMethod, UpmixParams};
+    let mut m = MixerRig::new();
+    let outs = |m: &MixerRig| -> Vec<String> {
+        m.rig.port_names("lm.engine", PortDirection::Out).into_iter().filter(|p| p.starts_with("bus.a1.")).collect()
+    };
+    assert_eq!(outs(&m), ["bus.a1.FL", "bus.a1.FR"]);
+
+    m.send(EngineCommand::SetBusLayout { bus: BusId::A1, layout: ChannelLayout::S5_1 });
+    m.send(EngineCommand::SetBusUpmix {
+        bus: BusId::A1,
+        params: UpmixParams { method: UpmixMethod::Copy, ..UpmixParams::default() },
+    });
+    m.pump(1500);
+    assert_eq!(m.state.as_ref().unwrap().buses[0].layout, ChannelLayout::S5_1);
+    assert_eq!(outs(&m), ["bus.a1.FC", "bus.a1.FL", "bus.a1.FR", "bus.a1.LFE", "bus.a1.RL", "bus.a1.RR"]);
+
+    m.play_into_system();
+    let l = m.wait_level("A1 front after the rebuild", |m| m.bus_level(BusId::A1, 400)[0], |l| (l + 6.02).abs() < 0.5);
+    assert!((l + 6.02).abs() < 0.5, "A1 FL {l:.2}");
+    // bus_extra: FC, LFE, RL, RR (peak, rms) — copy: −3 dB surrounds, no centre.
+    let idx = m.bus_order.iter().position(|b| *b == BusId::A1).unwrap();
+    let extra = |m: &mut MixerRig| -> Vec<[f32; 2]> {
+        let frames = m.pump(500);
+        frames.last().map(|f| f.bus_extra[idx].clone()).unwrap_or_default()
+    };
+    let e = extra(&mut m);
+    assert_eq!(e.len(), 4);
+    assert!(e[0][0] < -80.0 && e[1][0] < -80.0, "no centre/LFE with copy: {e:?}");
+    assert!((e[2][0] + 9.03).abs() < 0.5 && (e[3][0] + 9.03).abs() < 0.5, "surrounds at −3 dB: {e:?}");
+
+    // Simple: centre (L+R)/2 −3 dB = −9 dBFS for the identical channels.
+    m.send(EngineCommand::SetBusUpmix {
+        bus: BusId::A1,
+        params: UpmixParams { method: UpmixMethod::Simple, ..UpmixParams::default() },
+    });
+    m.pump(300);
+    let e = extra(&mut m);
+    assert!((e[0][0] + 9.03).abs() < 0.5, "centre with simple: {e:?}");
+
+    // A 5.1 System strip: fronts still carry the stereo tone, the rest is silent.
+    m.send(EngineCommand::SetStripLayout { strip: SYSTEM, layout: ChannelLayout::S5_1 });
+    m.pump(1500);
+    let ins: Vec<String> = m.rig.port_names("lm.engine", PortDirection::In).into_iter().filter(|p| p.starts_with("strip.1.")).collect();
+    assert_eq!(ins.len(), 6, "{ins:?}");
+    let l = m.wait_level("5.1 strip front", |m| m.strip_level(SYSTEM, 400)[0], |l| (l + 6.02).abs() < 0.5);
+    assert!((l + 6.02).abs() < 0.5, "strip FL {l:.2}");
+    let frames = m.pump(400);
+    assert_eq!(frames.last().unwrap().strip_extra[0].len(), 4);
+    assert!(frames.last().unwrap().strip_extra[0].iter().all(|c| c[0] < -80.0));
+
+    m.send(EngineCommand::SetBusLayout { bus: BusId::A1, layout: ChannelLayout::Stereo });
+    m.pump(1500);
+    assert_eq!(outs(&m), ["bus.a1.FL", "bus.a1.FR"]);
     m.stop();
 }
 

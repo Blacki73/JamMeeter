@@ -108,7 +108,9 @@ Never reach into engine internals from the GUI; add an `EngineCommand` variant.
 The graph is built once, after the registry's initial enumeration completes
 (`core.add_listener_local().done(...)` → `build_graph`). It is one `pw_filter` node
 `lm.engine` (`mixer/node.rs`, a small FFI shim — pipewire-rs 0.10 has no safe wrapper)
-with mono ports `strip.<id>.FL/FR` in and `bus.<a1|a2|b1|b2>.FL/FR` out, plus one
+with mono ports `strip.<id>.<pos>` in and `bus.<a1|a2|b1|b2…>.<pos>` out — one per channel
+of the strip's/bus's `layout` (`ChannelLayout`, default 2.0 = `FL/FR`; 5.1 adds `FC`, `LFE`,
+`RL`, `RR`), plus one
 `support.null-audio-sink` adapter per virtual strip (`Audio/Sink`, apps play into it, its
 monitor feeds the engine) and per B bus (`Audio/Source/Virtual`). Hardware strips link the
 capture device straight to their engine ports; A buses link to their hardware sink. Gain,
@@ -129,6 +131,12 @@ The engine node's ports are fixed at creation, so adding or removing a strip or 
 `persist::sanitize` enforces it); the virtual devices stay, the LinkManager relinks the
 new ports, and every parameter is published again. Changing a strip's capture device or
 an A bus's target is only a relink (`mixer_relink_strip` / `mixer_relink_bus`).
+`SetStripLayout` / `SetBusLayout` also recreate the node (`set_layout`); `SetBusUpmix` is
+live (`BusControls.upmix` ParamBank). In the core, mono/stereo strips feeding a surround bus
+go into its stereo pre-sum (one `lm_dsp::Upmixer` per bus), every other strip→bus pair
+through a `lm_dsp::downmix` matrix (recomputed when the bus's `downmix_lfe` changes).
+Surround is engine-only so far: the virtual devices are still stereo (Phase 3) and gui2
+has no format controls yet (Phase 4).
 
 ### Routing (`links.rs`)
 
@@ -160,7 +168,9 @@ restore-stream would overwrite their properties as nodes appear.
 
 The RT callback accumulates peak + sum-of-squares per strip and bus into a `MeterAccum`
 (`meter.rs`, atomics); the 30 Hz engine timer drains them all into one batched
-`MeterFrame` (`app.strips`, then `app.buses` order). No capture streams, no links, no
+`MeterFrame` (`app.strips`, then `app.buses` order): `[peak, peak, rms, rms]` of the first two
+channels, plus `strip_extra`/`bus_extra` (`[peak, rms]` per further channel, empty for ≤ 2;
+`MeterAccum::drain_layout`). No capture streams, no links, no
 session-manager cooperation.
 
 In gui2, frames go into `state::meters::MeterManager` (`ingest_frame`); the 33 ms
@@ -202,7 +212,7 @@ build the core without limiters (`plain()`). The gate's depth is `GateParams.ran
 Every effect also has `process_multi` for up to `lm_protocol::MAX_CHANNELS` (9) channels,
 linked; `process(l, r)` is `process_multi([l, r])` and bit-identical to the old stereo code.
 `lm_dsp::upmix` (stereo → bus layout: off/copy/simple/psd) and `lm_dsp::downmix` (BS.775
-matrices) exist for surround (`docs/PlanMehrkanal.md`) but the engine is still stereo-only.
+matrices) are used by the mixing core for surround layouts (`docs/PlanMehrkanal.md`).
 
 The EQ panel's live analysis: `EngineCommand::SetAnalyzer` points the RT tap
 (`dsp::Analyzer`, mono atomics before the EQ and after it) at one strip;
