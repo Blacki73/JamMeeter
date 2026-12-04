@@ -1,0 +1,356 @@
+//! Eigene Themes (docs/PlanThemes.md, Phase 4): TOML-Dateien in
+//! `~/.config/linuxmeeter/themes/`.
+//!
+//! ```toml
+//! name = "Mein Studio"
+//! base = "dark-blue"        # fehlende Rollen von hier; Standard dark-amber
+//! [colors]
+//! accent    = "#FF6A00"
+//! meter_low = "#3BE08A80"   # #RRGGBB oder #RRGGBBAA
+//! ```
+//!
+//! Fehler (Syntax, unbekannte Rolle, falsche Farbe, unbekannte Basis) werden
+//! mit Zeilennummer gesammelt; was lesbar ist, gilt trotzdem. Nur ein
+//! TOML-Syntaxfehler macht die Datei unbrauchbar.
+
+use std::path::{Path, PathBuf};
+
+use iced::Color;
+
+use super::presets::{self, BUILTIN};
+use super::tokens::Tokens;
+
+/// Kennungen eigener Themes beginnen hiermit (`user:<Dateiname ohne .toml>`).
+pub const ID_PREFIX: &str = "user:";
+
+/// Eine gelesene Theme-Datei.
+#[derive(Debug, Clone)]
+pub struct UserTheme {
+    pub id: String,
+    pub name: String,
+    pub file: PathBuf,
+    /// `None`: nicht lesbar (TOML-Syntaxfehler).
+    pub tokens: Option<&'static Tokens>,
+    /// „Zeile n: …“
+    pub errors: Vec<String>,
+}
+
+/// Ergebnis von `parse`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Parsed {
+    pub name: Option<String>,
+    pub tokens: Option<Tokens>,
+    pub errors: Vec<String>,
+}
+
+/// Ordner der eigenen Themes.
+pub fn dir() -> PathBuf {
+    let config = std::env::var("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".config"));
+    config.join("linuxmeeter").join("themes")
+}
+
+/// Liest alle `*.toml` aus `dir`, nach Dateiname sortiert. Ein fehlender
+/// Ordner ist keine Fehlermeldung (noch keine eigenen Themes).
+pub fn scan(dir: &Path) -> Vec<UserTheme> {
+    let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
+    let mut files: Vec<PathBuf> = entries
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| p.extension().is_some_and(|x| x == "toml") && p.is_file())
+        .collect();
+    files.sort();
+    files
+        .into_iter()
+        .map(|file| {
+            let stem = file.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+            let parsed = match std::fs::read_to_string(&file) {
+                Ok(text) => parse(&text),
+                Err(e) => Parsed { name: None, tokens: None, errors: vec![e.to_string()] },
+            };
+            UserTheme {
+                id: format!("{ID_PREFIX}{stem}"),
+                name: parsed.name.unwrap_or_else(|| stem.clone()),
+                file,
+                // Bleibt bis zum Programmende: ein paar KiB pro Neuladen, dafür
+                // braucht `t()` keine Lebensdauer-Verwaltung.
+                tokens: parsed.tokens.map(|t| &*Box::leak(Box::new(t))),
+                errors: parsed.errors,
+            }
+        })
+        .collect()
+}
+
+/// Zerlegt eine Theme-Datei.
+pub fn parse(text: &str) -> Parsed {
+    let table: toml::Table = match text.parse() {
+        Ok(t) => t,
+        Err(e) => {
+            let at = e.span().map(|s| format!("Zeile {}: ", line_of(text, s.start))).unwrap_or_default();
+            return Parsed { name: None, tokens: None, errors: vec![format!("{at}{}", e.message())] };
+        }
+    };
+    let mut errors = Vec::new();
+    let key_line = |section: Option<&str>, key: &str| find_key_line(text, section, key);
+    let at = |line: Option<usize>| line.map(|l| format!("Zeile {l}: ")).unwrap_or_default();
+
+    let name = match table.get("name") {
+        Some(toml::Value::String(s)) if !s.trim().is_empty() => Some(s.trim().to_string()),
+        Some(_) => {
+            errors.push(format!("{}name muss ein Text sein", at(key_line(None, "name"))));
+            None
+        }
+        None => None,
+    };
+
+    let mut tokens = presets::BUILTIN[0].tokens.to_owned();
+    match table.get("base") {
+        None => {}
+        Some(toml::Value::String(id)) => match presets::by_id(id) {
+            Some(b) => tokens = *b.tokens,
+            None => {
+                let known: Vec<_> = BUILTIN.iter().map(|b| b.id).collect();
+                errors.push(format!(
+                    "{}base \"{id}\" unbekannt (bekannt: {}); nehme dark-amber",
+                    at(key_line(None, "base")),
+                    known.join(", ")
+                ));
+            }
+        },
+        Some(_) => errors.push(format!("{}base muss ein Text sein", at(key_line(None, "base")))),
+    }
+
+    for (key, _) in table.iter().filter(|(k, _)| !matches!(k.as_str(), "name" | "base" | "colors")) {
+        errors.push(format!("{}unbekannter Eintrag \"{key}\" (erlaubt: name, base, [colors])", at(key_line(None, key))));
+    }
+
+    match table.get("colors") {
+        None => {}
+        Some(toml::Value::Table(colors)) => {
+            for (role, value) in colors {
+                let line = at(key_line(Some("colors"), role));
+                let Some(slot) = tokens.get_mut(role) else {
+                    errors.push(format!("{line}unbekannte Rolle \"{role}\"{}", suggest(role)));
+                    continue;
+                };
+                match value.as_str().map(parse_color) {
+                    Some(Some(c)) => *slot = c,
+                    _ => errors.push(format!("{line}{role}: Farbe als \"#RRGGBB\" oder \"#RRGGBBAA\" erwartet")),
+                }
+            }
+        }
+        Some(_) => errors.push(format!("{}colors muss eine Tabelle sein ([colors])", at(key_line(None, "colors")))),
+    }
+
+    Parsed { name, tokens: Some(tokens), errors }
+}
+
+/// `#RRGGBB` / `#RRGGBBAA` (Groß-/Kleinschreibung egal).
+pub fn parse_color(s: &str) -> Option<Color> {
+    let h = s.trim().strip_prefix('#')?;
+    if !(h.len() == 6 || h.len() == 8) || !h.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    let byte = |i: usize| u8::from_str_radix(&h[i..i + 2], 16).ok();
+    let a = if h.len() == 8 { byte(6)? as f32 / 255.0 } else { 1.0 };
+    Some(Color::from_rgba8(byte(0)?, byte(2)?, byte(4)?, a))
+}
+
+/// Farbe als `#RRGGBB`, mit Deckkraft < 1 als `#RRGGBBAA`.
+pub fn format_color(c: Color) -> String {
+    let b = |x: f32| (x.clamp(0.0, 1.0) * 255.0).round() as u8;
+    if c.a >= 1.0 {
+        format!("#{:02X}{:02X}{:02X}", b(c.r), b(c.g), b(c.b))
+    } else {
+        format!("#{:02X}{:02X}{:02X}{:02X}", b(c.r), b(c.g), b(c.b), b(c.a))
+    }
+}
+
+/// Vollständige Theme-Datei: jede Rolle mit Beschreibung; Vorlage für
+/// eigene Themes.
+pub fn export(name: &str, base: &str, tokens: &Tokens) -> String {
+    let mut out = format!(
+        "# LinuxMeeter-Theme. Fehlende Rollen kommen aus `base`\n\
+         # (dark-amber, dark-blue, graphite-green, light, high-contrast).\n\
+         # Farben: \"#RRGGBB\" oder \"#RRGGBBAA\" (AA = Deckkraft).\n\n\
+         name = {}\nbase = {}\n\n[colors]\n",
+        toml::Value::from(name),
+        toml::Value::from(base),
+    );
+    let width = Tokens::NAMES.iter().map(|n| n.len()).max().unwrap_or(0);
+    for (role, doc) in Tokens::NAMES.iter().zip(Tokens::DOCS) {
+        let value = format_color(tokens.get(role).unwrap_or(Color::BLACK));
+        let pad = " ".repeat(width - role.len());
+        if doc.is_empty() {
+            out.push_str(&format!("{role}{pad} = \"{value}\"\n"));
+        } else {
+            out.push_str(&format!("{role}{pad} = \"{value}\"  # {}\n", doc.trim()));
+        }
+    }
+    out
+}
+
+/// Freier Dateiname `<stem>.toml`, `<stem>-2.toml` … in `dir`.
+pub fn free_path(dir: &Path, stem: &str) -> PathBuf {
+    let mapped: String = stem
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '_' { c.to_ascii_lowercase() } else { '-' })
+        .collect();
+    // „Purple Night (eigen)“ → „purple-night-eigen“
+    let stem = mapped.split('-').filter(|p| !p.is_empty()).collect::<Vec<_>>().join("-");
+    let stem = if stem.is_empty() { "theme".to_string() } else { stem };
+    (1..)
+        .map(|n| if n == 1 { dir.join(format!("{stem}.toml")) } else { dir.join(format!("{stem}-{n}.toml")) })
+        .find(|p| !p.exists())
+        .expect("unendlich viele Namen")
+}
+
+fn line_of(text: &str, byte: usize) -> usize {
+    text[..byte.min(text.len())].matches('\n').count() + 1
+}
+
+/// Zeile von `key = …` (in `[section]`, oder vor der ersten Tabelle).
+fn find_key_line(text: &str, section: Option<&str>, key: &str) -> Option<usize> {
+    let mut current: Option<String> = None;
+    for (i, line) in text.lines().enumerate() {
+        let l = line.trim();
+        if let Some(h) = l.strip_prefix('[') {
+            current = Some(h.trim_end_matches(']').trim().to_string());
+            continue;
+        }
+        let Some((k, _)) = l.split_once('=') else { continue };
+        let k = k.trim().trim_matches('"');
+        if k == key && current.as_deref() == section {
+            return Some(i + 1);
+        }
+    }
+    None
+}
+
+/// „, meinten Sie …?“ für Tippfehler (Rolle mit kleinster Editierdistanz ≤ 2).
+fn suggest(role: &str) -> String {
+    let best = Tokens::NAMES.iter().map(|n| (edit_distance(role, n), *n)).min();
+    match best {
+        Some((d, n)) if d <= 2 => format!(" – meinten Sie \"{n}\"?"),
+        _ => String::new(),
+    }
+}
+
+fn edit_distance(a: &str, b: &str) -> usize {
+    let b: Vec<char> = b.chars().collect();
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for (i, ca) in a.chars().enumerate() {
+        let mut prev = row[0];
+        row[0] = i + 1;
+        for (j, cb) in b.iter().enumerate() {
+            let cur = row[j + 1];
+            row[j + 1] = (prev + usize::from(ca != *cb)).min(row[j] + 1).min(cur + 1);
+            prev = cur;
+        }
+    }
+    row[b.len()]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::theme::presets::{DARK_BLUE, LIGHT};
+    use crate::theme::DARK_AMBER;
+
+    #[test]
+    fn subset_on_top_of_base() {
+        let p = parse("name = \"Studio\"\nbase = \"light\"\n[colors]\naccent = \"#FF6A00\"\nscrim = \"#00000080\"\n");
+        assert_eq!(p.errors, Vec::<String>::new());
+        assert_eq!(p.name.as_deref(), Some("Studio"));
+        let t = p.tokens.unwrap();
+        assert_eq!(t.accent, Color::from_rgb8(0xFF, 0x6A, 0x00));
+        assert_eq!(t.scrim.a, 128.0 / 255.0);
+        assert_eq!(t.strip_bg, LIGHT.strip_bg, "the rest comes from the base");
+    }
+
+    #[test]
+    fn empty_file_is_dark_amber() {
+        let p = parse("");
+        assert!(p.errors.is_empty() && p.name.is_none());
+        assert_eq!(p.tokens.unwrap(), DARK_AMBER);
+    }
+
+    #[test]
+    fn typo_names_the_role_and_line_and_keeps_the_rest() {
+        let p = parse("base = \"dark-blue\"\n\n[colors]\naccent = \"#112233\"\nacent = \"#445566\"\n");
+        assert_eq!(p.errors.len(), 1, "{:?}", p.errors);
+        assert!(p.errors[0].starts_with("Zeile 5: unbekannte Rolle \"acent\""), "{}", p.errors[0]);
+        assert!(p.errors[0].contains("meinten Sie \"accent\""), "{}", p.errors[0]);
+        let t = p.tokens.unwrap();
+        assert_eq!(t.accent, Color::from_rgb8(0x11, 0x22, 0x33));
+        assert_eq!(t.rack_bg, DARK_BLUE.rack_bg);
+    }
+
+    #[test]
+    fn bad_colors_bad_base_and_stray_keys() {
+        let p = parse("base = \"purple\"\ncolour = 1\n[colors]\naccent = \"red\"\nok = \"#12345\"\nink = 7\nerror = \"#ABCDEFAA\"\n");
+        let e = p.errors.join("\n");
+        assert!(e.contains("Zeile 1: base \"purple\" unbekannt"), "{e}");
+        assert!(e.contains("Zeile 2: unbekannter Eintrag \"colour\""), "{e}");
+        assert!(e.contains("Zeile 4: accent: Farbe"), "{e}");
+        assert!(e.contains("Zeile 5: ok: Farbe"), "{e}");
+        assert!(e.contains("Zeile 6: ink: Farbe"), "{e}");
+        assert_eq!(p.errors.len(), 5, "{e}");
+        let t = p.tokens.unwrap();
+        assert_eq!(t.accent, DARK_AMBER.accent, "invalid value keeps the base");
+        assert_eq!(t.error, Color::from_rgba8(0xAB, 0xCD, 0xEF, 0xAA as f32 / 255.0));
+    }
+
+    #[test]
+    fn syntax_error_has_a_line_and_no_tokens() {
+        let p = parse("name = \"x\"\n[colors]\naccent = \"#FFFFFF\n");
+        assert!(p.tokens.is_none());
+        assert!(p.errors[0].starts_with("Zeile 3: "), "{:?}", p.errors);
+    }
+
+    #[test]
+    fn export_round_trips_every_builtin() {
+        for b in BUILTIN {
+            let text = export(b.name, "dark-amber", b.tokens);
+            let p = parse(&text);
+            assert!(p.errors.is_empty(), "{}: {:?}", b.id, p.errors);
+            assert_eq!(p.name.as_deref(), Some(b.name));
+            let t = p.tokens.unwrap();
+            for role in Tokens::NAMES {
+                let (x, y) = (t.get(role).unwrap(), b.tokens.get(role).unwrap());
+                assert_eq!(format_color(x), format_color(y), "{}: {role}", b.id);
+            }
+        }
+    }
+
+    #[test]
+    fn colors_parse_and_format() {
+        assert_eq!(parse_color("#ff6a00"), Some(Color::from_rgb8(0xFF, 0x6A, 0x00)));
+        assert_eq!(parse_color(" #FF6A0080 ").unwrap().a, 128.0 / 255.0);
+        for bad in ["FF6A00", "#FF6A0", "#GG6A00", "#FF6A00808", ""] {
+            assert_eq!(parse_color(bad), None, "{bad}");
+        }
+        assert_eq!(format_color(Color::from_rgb8(1, 2, 255)), "#0102FF");
+        assert_eq!(format_color(Color::from_rgba8(1, 2, 3, 0.5)), "#01020380");
+    }
+
+    #[test]
+    fn scan_reads_sorted_files_and_free_path_counts_up() {
+        let dir = std::env::temp_dir().join(format!("lm-theme-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("b.toml"), "name = \"Bee\"").unwrap();
+        std::fs::write(dir.join("a.toml"), "[colors").unwrap();
+        std::fs::write(dir.join("notes.txt"), "x").unwrap();
+        let found = scan(&dir);
+        assert_eq!(found.iter().map(|u| u.id.as_str()).collect::<Vec<_>>(), ["user:a", "user:b"]);
+        assert!(found[0].tokens.is_none() && !found[0].errors.is_empty());
+        assert_eq!(found[1].name, "Bee");
+        assert_eq!(free_path(&dir, "B"), dir.join("b-2.toml"));
+        assert_eq!(free_path(&dir, "Mein Studio"), dir.join("mein-studio.toml"));
+        assert_eq!(free_path(&dir, "Purple Night (eigen)"), dir.join("purple-night-eigen.toml"));
+        assert_eq!(free_path(&dir, "(—)"), dir.join("theme.toml"));
+        assert!(scan(&dir.join("missing")).is_empty());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

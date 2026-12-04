@@ -1,6 +1,6 @@
 # Plan: Themes (Farbschemata, später Gestaltung)
 
-Stand: 2026-12-04. Phase 1 bis 3 erledigt (Ergebnisse unten).
+Stand: 2026-12-04. Phase 1 bis 4 erledigt (Ergebnisse unten).
 
 ## Ziel
 
@@ -252,6 +252,42 @@ Stand: 2026-12-04. Phase 1 bis 3 erledigt (Ergebnisse unten).
     `base` unbekannt;
   - EXPORT → Import ergibt dasselbe Theme.
 - Handbuch: Kapitel „Themes“ mit dem Dateiformat und der Liste aller Rollen.
+
+#### Ergebnisse Phase 4 (2026-12-04)
+
+- **`theme/user.rs`:**
+  - `parse` (toml): `name`, `base`, `[colors]`.
+  - Fehler mit Zeilennummer: Syntax, unbekannte Rolle mit Vorschlag (Editierdistanz ≤ 2),
+    falsche Farbe, unbekanntes `base`, fremde Einträge.
+  - Was lesbar ist, gilt; nur ein Syntaxfehler macht die Datei unbrauchbar.
+  - Außerdem `scan` (sortiert nach Dateiname), `export` (alle Rollen, Beschreibung als
+    Kommentar aus `Tokens::DOCS`) und `free_path`.
+- **Kennung `user:<Dateiname>`.** `theme::select` kennt eingebaute und eigene Themes.
+- **Lesen:** beim Start, beim Öffnen des Reiters und mit RELOAD. Ein aktives eigenes Theme
+  übernimmt dabei sofort den neuen Stand der Datei.
+- **Speicher:** Jedes Lesen legt die Farbsätze neu und dauerhaft an (`Box::leak`, wenige KiB),
+  damit `t()` ein `&'static Tokens` bleibt.
+- **Reiter:**
+  - Abschnitt USER THEMES mit RELOAD, EXPORT und OPEN FOLDER (`xdg-open`) und dem Ordnerpfad;
+  - Kacheln wie bei den eingebauten Themes;
+  - höchstens 3 Fehler pro Kachel, rot;
+  - nicht lesbare Dateien nicht wählbar;
+  - Rückmeldung zu EXPORT.
+- **Bewusst ohne Kontrastprüfung** für eigene Themes.
+- **Tests (8):**
+  - Teilmenge auf `base`, leere Datei;
+  - Tippfehler mit Zeile und Vorschlag;
+  - falsche Farben, falsches `base`, fremde Einträge;
+  - Syntaxfehler;
+  - EXPORT → `parse` ergibt jedes eingebaute Theme exakt;
+  - Farben lesen und schreiben;
+  - `scan` und `free_path`.
+- **Xvfb** mit drei Dateien (gültig, mit Fehlern, kaputt):
+  - Kacheln und Fehler werden richtig angezeigt;
+  - Purple Night gewählt;
+  - EXPORT schreibt `purple-night-eigen.toml`;
+  - nach dem Neustart weiter Purple Night.
+- **Handbuch:** neues Kapitel `Manual/Themes.md` mit Format, Fehlern und allen Rollen.
 
 ### Phase 5 – später: Gestaltung
 

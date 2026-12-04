@@ -142,6 +142,8 @@ pub struct App {
     pub window_prefs: crate::services::window_prefs::WindowPrefs,
     /// Feste Breite geändert, noch nicht gespeichert: seit wann (1 s Ruhe).
     pub window_prefs_dirty: Option<Instant>,
+    /// Rückmeldung im Reiter Themes (EXPORT, RELOAD, OPEN FOLDER).
+    pub theme_note: Option<String>,
 
     /// Engine erlaubt Kanäle hinzuzufügen/zu entfernen (sobald ihr Zustand da ist).
     pub can_edit_strips: bool,
@@ -437,6 +439,7 @@ impl App {
             top_bar: TopBarState { auto_width: prefs.auto_width, compact: prefs.compact, ..TopBarState::default() },
             window_prefs: prefs,
             window_prefs_dirty: None,
+            theme_note: None,
             strips: Vec::new(),
             buses: Vec::new(),
             devices: Vec::new(),
@@ -718,17 +721,55 @@ impl App {
 
             Message::SettingsDialog(message) => {
                 match message {
-                    settings_dialog::DialogMsg::Tab(tab) => self.settings_tab = tab,
+                    settings_dialog::DialogMsg::Tab(tab) => {
+                        if tab == SettingsTab::Themes && self.settings_tab != tab {
+                            crate::theme::reload_user();
+                            self.theme_note = None;
+                        }
+                        self.settings_tab = tab;
+                    }
                     settings_dialog::DialogMsg::Close => self.panel = None,
                 }
                 Task::none()
             }
 
-            Message::Theme(theme_settings::ThemeMsg::Select(id)) => {
-                let id = crate::theme::select(&id);
-                if self.window_prefs.theme != id {
-                    self.window_prefs.theme = id.to_string();
-                    crate::services::window_prefs::save(&self.window_prefs);
+            Message::Theme(msg) => {
+                use crate::theme::user;
+                match msg {
+                    theme_settings::ThemeMsg::Select(id) => {
+                        let id = crate::theme::select(&id);
+                        if self.window_prefs.theme != id {
+                            self.window_prefs.theme = id;
+                            crate::services::window_prefs::save(&self.window_prefs);
+                        }
+                    }
+                    theme_settings::ThemeMsg::Reload => {
+                        crate::theme::reload_user();
+                        self.theme_note = Some(format!("{} eigene Themes gelesen", crate::theme::user_themes().len()));
+                    }
+                    theme_settings::ThemeMsg::Export => {
+                        let dir = user::dir();
+                        let id = crate::theme::current_id();
+                        let base = if crate::theme::presets::by_id(&id).is_some() { id.clone() } else { crate::theme::DEFAULT_ID.into() };
+                        let name = format!("{} (eigen)", crate::theme::current_name());
+                        let path = user::free_path(&dir, &name);
+                        let res = std::fs::create_dir_all(&dir)
+                            .and_then(|_| std::fs::write(&path, user::export(&name, &base, crate::theme::t())));
+                        self.theme_note = Some(match res {
+                            Ok(()) => format!("Gespeichert: {}", path.display()),
+                            Err(e) => format!("Export fehlgeschlagen: {}: {e}", path.display()),
+                        });
+                        crate::theme::reload_user();
+                    }
+                    theme_settings::ThemeMsg::OpenFolder => {
+                        let dir = user::dir();
+                        let res = std::fs::create_dir_all(&dir)
+                            .and_then(|_| std::process::Command::new("xdg-open").arg(&dir).spawn().map(drop));
+                        self.theme_note = match res {
+                            Ok(()) => None,
+                            Err(e) => Some(format!("Ordner {} lässt sich nicht öffnen: {e}", dir.display())),
+                        };
+                    }
                 }
                 Task::none()
             }
@@ -1179,7 +1220,12 @@ impl App {
                         self.audio_settings.view(device_count).map(Message::AudioSettings)
                     }
                     SettingsTab::Network => self.network_page(),
-                    SettingsTab::Themes => theme_settings::view(&crate::theme::current_id()).map(Message::Theme),
+                    SettingsTab::Themes => theme_settings::view(
+                        &crate::theme::current_id(),
+                        crate::theme::user_themes(),
+                        self.theme_note.clone(),
+                    )
+                    .map(Message::Theme),
                 };
                 Some(scrim(settings_dialog::view(
                     self.settings_tab,
@@ -1326,6 +1372,10 @@ impl App {
                 self.audio_settings.editing = false;
                 self.audio_settings.error = None;
                 self.audio_settings.status = None;
+                if self.settings_tab == SettingsTab::Themes {
+                    crate::theme::reload_user();
+                    self.theme_note = None;
+                }
                 Task::batch([load_audio_env(), load_audio_services()])
             }
 

@@ -1,24 +1,33 @@
 //! Seite „Themes“ des Einstellungsdialogs (docs/PlanThemes.md, Phase 3):
 //! eine Kachel pro Theme, jede in den Farben ihres eigenen Themes gezeichnet;
 //! ein Klick wählt es (sofort sichtbar, gespeichert in `window.json`).
+//! Darunter die eigenen Themes aus `~/.config/linuxmeeter/themes/` (Phase 4)
+//! mit RELOAD, EXPORT und OPEN FOLDER.
 
 use iced::widget::{button, column, container, row, text, Space};
 use iced::{Alignment, Background, Border, Element, Length, Padding, Theme};
 
 use crate::theme::presets::BUILTIN;
+use crate::theme::user::UserTheme;
 use crate::theme::{alpha, t, Tokens};
 
 const TILE_WIDTH: f32 = 160.0;
 const PREVIEW_HEIGHT: f32 = 88.0;
 const PER_ROW: usize = 3;
+/// Höchstens so viele Fehler stehen in einer Kachel (alle in der Konsole).
+const MAX_ERRORS: usize = 3;
 
 #[derive(Debug, Clone)]
 pub enum ThemeMsg {
     Select(String),
+    Reload,
+    Export,
+    OpenFolder,
 }
 
-/// Die Seite. `current`: Kennung des aktiven Themes.
-pub fn view(current: &str) -> Element<'static, ThemeMsg> {
+/// Die Seite. `current`: Kennung des aktiven Themes; `note`: Rückmeldung
+/// der letzten Aktion.
+pub fn view(current: &str, users: Vec<UserTheme>, note: Option<String>) -> Element<'static, ThemeMsg> {
     let header = column![
         text("THEMES").size(12),
         text("Colors of the whole window. Applies at once and for all profiles.")
@@ -27,22 +36,100 @@ pub fn view(current: &str) -> Element<'static, ThemeMsg> {
     ]
     .spacing(6);
 
+    let builtin = BUILTIN
+        .iter()
+        .map(|b| tile(b.id.to_string(), b.name.to_string(), Some(b.tokens), Vec::new(), b.id == current))
+        .collect();
+
+    let folder = crate::theme::user::dir();
+    let user_header = column![
+        row![
+            text("USER THEMES").size(12),
+            Space::new().width(Length::Fill),
+            action("RELOAD", ThemeMsg::Reload),
+            action("EXPORT", ThemeMsg::Export),
+            action("OPEN FOLDER", ThemeMsg::OpenFolder),
+        ]
+        .spacing(6)
+        .align_y(Alignment::Center),
+        text(format!(
+            "TOML files in {}. EXPORT writes the current theme there as a complete template.",
+            folder.display()
+        ))
+        .size(11)
+        .color(t().panel_text_2),
+    ]
+    .spacing(6);
+    let mut page = column![header, Space::new().height(4), grid(builtin), Space::new().height(8), user_header]
+        .spacing(10)
+        .width(Length::Fill);
+    if let Some(note) = note {
+        page = page.push(text(note).size(11).color(t().accent));
+    }
+    if users.is_empty() {
+        page = page.push(text("No themes of your own yet.").size(11).color(t().panel_text_3));
+    } else {
+        let tiles = users
+            .into_iter()
+            .map(|u| {
+                let active = u.id == current;
+                tile(u.id, u.name, u.tokens, u.errors, active)
+            })
+            .collect();
+        page = page.push(grid(tiles));
+    }
+    page.into()
+}
+
+fn grid(tiles: Vec<Element<'static, ThemeMsg>>) -> Element<'static, ThemeMsg> {
     let mut grid = column![].spacing(14);
-    for chunk in BUILTIN.chunks(PER_ROW) {
-        let mut line = row![].spacing(14);
-        for b in chunk {
-            line = line.push(tile(b.id, b.name, b.tokens, b.id == current));
+    let mut tiles = tiles.into_iter().peekable();
+    while tiles.peek().is_some() {
+        let mut line = row![].spacing(14).align_y(Alignment::Start);
+        for tile in tiles.by_ref().take(PER_ROW) {
+            line = line.push(tile);
         }
         grid = grid.push(line);
     }
-
-    column![header, Space::new().height(4), grid].spacing(10).width(Length::Fill).into()
+    grid.into()
 }
 
-/// Eine Kachel: Vorschau in den Farben von `k`, darunter der Name.
-fn tile(id: &'static str, name: &'static str, k: &'static Tokens, active: bool) -> Element<'static, ThemeMsg> {
-    let content = column![
-        preview(k),
+/// Kleiner Knopf im Dialogstil.
+fn action(label: &'static str, msg: ThemeMsg) -> Element<'static, ThemeMsg> {
+    button(text(label).size(10))
+        .padding(Padding::from([3, 8]))
+        .style(|_t: &Theme, status| button::Style {
+            background: Some(Background::Color(if matches!(status, button::Status::Hovered) {
+                t().panel_hover
+            } else {
+                t().panel_surface
+            })),
+            text_color: t().panel_text_1,
+            border: Border { color: t().panel_border, width: 1.0, radius: 2.0.into() },
+            ..button::Style::default()
+        })
+        .on_press(msg)
+        .into()
+}
+
+/// Eine Kachel: Vorschau in den Farben von `k`, darunter der Name und
+/// Fehler der Datei. Ohne `k` (nicht lesbar) nicht wählbar.
+fn tile(
+    id: String,
+    name: String,
+    k: Option<&'static Tokens>,
+    errors: Vec<String>,
+    active: bool,
+) -> Element<'static, ThemeMsg> {
+    let top: Element<'static, ThemeMsg> = match k {
+        Some(k) => preview(k),
+        None => container(text("not readable").size(11).color(t().error))
+            .center(Length::Fill)
+            .height(PREVIEW_HEIGHT)
+            .into(),
+    };
+    let mut content = column![
+        top,
         row![
             text(name).size(12).color(if active { t().accent } else { t().panel_text_1 }),
             Space::new().width(Length::Fill),
@@ -51,6 +138,16 @@ fn tile(id: &'static str, name: &'static str, k: &'static Tokens, active: bool) 
         .padding(Padding::from([4, 6]))
         .align_y(Alignment::Center),
     ];
+    if !errors.is_empty() {
+        let mut list = column![].spacing(2);
+        for e in errors.iter().take(MAX_ERRORS) {
+            list = list.push(text(e.clone()).size(10).color(t().error));
+        }
+        if errors.len() > MAX_ERRORS {
+            list = list.push(text(format!("+ {} more (see console)", errors.len() - MAX_ERRORS)).size(10).color(t().error));
+        }
+        content = content.push(container(list).padding(Padding { top: 0.0, right: 6.0, bottom: 6.0, left: 6.0 }));
+    }
     // Innenabstand = Rahmenbreite, damit die Vorschau den Rahmen nicht
     // überdeckt.
     button(content)
@@ -70,7 +167,7 @@ fn tile(id: &'static str, name: &'static str, k: &'static Tokens, active: bool) 
                 ..button::Style::default()
             }
         })
-        .on_press(ThemeMsg::Select(id.to_string()))
+        .on_press_maybe(k.map(|_| ThemeMsg::Select(id)))
         .into()
 }
 

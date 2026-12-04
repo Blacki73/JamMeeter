@@ -34,10 +34,11 @@ macro_rules! tokens {
             $( $(#[doc = $doc])* pub $name: Color, )*
         }
 
-        #[allow(dead_code)] // Phase 4: eigene Themes
         impl Tokens {
             /// Alle Rollen in Tabellenreihenfolge.
             pub const NAMES: &'static [&'static str] = &[$(stringify!($name)),*];
+            /// Beschreibung je Rolle (leer, wenn keine), gleiche Reihenfolge.
+            pub const DOCS: &'static [&'static str] = &[$( concat!("" $(, $doc)*) ),*];
 
             pub fn get(&self, name: &str) -> Option<Color> {
                 match name {

@@ -2849,3 +2849,23 @@ Tests:
 - gui2 63 (neu: window.json alt/Rundlauf, select-Rückfall);
 - Xvfb: Wechsel live, Neustart behält Light;
 - Bildvergleich Dark Amber: nur der neue Reiter weicht ab.
+
+---
+
+Datum: 2026-12-04 – Themes Phase 4: eigene Themes als TOML-Dateien
+Anlass (Nutzerwunsch): „ja“ (Phase 3 committen; als Nächstes Phase 4). Vorher entschieden:
+eigene Themes „Gleich mit“.
+Lösung:
+- ~/.config/linuxmeeter/themes/*.toml mit name, base und [colors] (#RRGGBB[AA]). Fehlende Rollen
+  kommen aus base.
+- Fehler stehen mit Zeilennummer in der Kachel und in der Konsole. Nur ein TOML-Syntaxfehler
+  macht eine Datei unbrauchbar.
+- Reiter Themes: Abschnitt USER THEMES mit RELOAD, EXPORT (vollständige Vorlage mit
+  Beschreibungen) und OPEN FOLDER.
+- Kennung user:<Dateiname>, gespeichert in window.json wie die eingebauten Themes.
+Betroffene Komponenten: crates/gui2/src/theme/{user,mod,tokens}.rs,
+components/theme_settings.rs, app.rs, crates/gui2/Cargo.toml (toml),
+Manual/{Themes,README,Titelleiste}.md, CLAUDE.md, docs/PlanThemes.md.
+Tests:
+- gui2 71 (8 neue Parser-Tests, darunter EXPORT-Rundlauf für alle eingebauten Themes);
+- Xvfb: Kacheln mit Fehlern, Wählen, EXPORT, Neustart behält das eigene Theme.

@@ -385,7 +385,11 @@ too; toggling resizes the window by that amount). The start height is fixed
   contrast rules by its tests. The choice is the ⚙ dialog's Themes tab
   (`components/theme_settings.rs`, tiles drawn in each theme's own tokens), saved globally as
   `window.json` `theme`, set before the first frame (`theme::apply_startup`; unknown id → Dark
-  Amber); `LM_THEME=<id>` overrides it without saving (tests, screenshots).
+  Amber); `LM_THEME=<id>` overrides it without saving (tests, screenshots). User themes:
+  `~/.config/linuxmeeter/themes/*.toml` (`theme/user.rs`: `name`, `base`, `[colors]` role =
+  `#RRGGBB[AA]`, partial files fill from `base`; errors per line, only a TOML syntax error makes
+  a file unusable), id `user:<file stem>`, read at start, on opening the tab and by RELOAD;
+  EXPORT writes the current theme complete (`Tokens::DOCS` as comments). Manual: `Manual/Themes.md`.
   `App::theme()` builds iced's palette from the tokens (`base_*`).
 - The window self-sizes its width to the strip/bus population
   (`strip_rack::window_size`, `App::resize_window`) unless ↔ is off; it is resizable with

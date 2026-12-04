@@ -6,6 +6,7 @@
 //! wird er nur auf dem GUI-Thread (`set`), gelesen über `t()`.
 
 pub mod presets;
+pub mod user;
 pub mod tokens;
 
 use std::sync::RwLock;
@@ -17,6 +18,8 @@ pub use tokens::{alpha, Tokens, DARK_AMBER};
 static CURRENT: RwLock<&'static Tokens> = RwLock::new(&DARK_AMBER);
 /// Kennung des aktiven Themes (leer = Standard).
 static CURRENT_ID: RwLock<String> = RwLock::new(String::new());
+/// Zuletzt gelesene eigene Themes (`user::scan`).
+static USER: RwLock<Vec<user::UserTheme>> = RwLock::new(Vec::new());
 
 /// Kennung des Standard-Themes.
 pub const DEFAULT_ID: &str = "dark-amber";
@@ -31,22 +34,56 @@ pub fn set(tokens: &'static Tokens) {
     *CURRENT.write().unwrap_or_else(|e| e.into_inner()) = tokens;
 }
 
-/// Setzt das Theme mit Kennung `id`; unbekannt → Dark Amber. Gibt die
-/// tatsächlich gesetzte Kennung zurück.
-pub fn select(id: &str) -> &'static str {
-    match presets::by_id(id) {
-        Some(b) => {
-            set(b.tokens);
-            set_id(b.id);
-            b.id
-        }
-        None => {
-            tracing::warn!("Theme {id:?} unbekannt, nehme Dark Amber");
-            set(&DARK_AMBER);
-            set_id(DEFAULT_ID);
-            DEFAULT_ID
+/// Setzt das Theme mit Kennung `id` (eingebaut oder `user:…`); unbekannt
+/// oder nicht lesbar → Dark Amber. Gibt die tatsächlich gesetzte Kennung
+/// zurück.
+pub fn select(id: &str) -> String {
+    if let Some(b) = presets::by_id(id) {
+        set(b.tokens);
+        set_id(b.id);
+        return b.id.to_string();
+    }
+    let found = USER.read().unwrap_or_else(|e| e.into_inner()).iter().find(|u| u.id == id).and_then(|u| u.tokens);
+    if let Some(tokens) = found {
+        set(tokens);
+        set_id(id);
+        return id.to_string();
+    }
+    tracing::warn!("Theme {id:?} unbekannt oder nicht lesbar, nehme Dark Amber");
+    set(&DARK_AMBER);
+    set_id(DEFAULT_ID);
+    DEFAULT_ID.to_string()
+}
+
+/// Liest die eigenen Themes neu (Start, Reiter geöffnet, RELOAD). Ist ein
+/// eigenes Theme aktiv, gilt danach sein neuer Stand (Datei bearbeiten →
+/// RELOAD → sichtbar); ist es weg, bleibt die Farbe bis zum nächsten Wechsel.
+pub fn reload_user() {
+    let found = user::scan(&user::dir());
+    for u in &found {
+        for e in &u.errors {
+            tracing::warn!("{}: {e}", u.file.display());
         }
     }
+    *USER.write().unwrap_or_else(|e| e.into_inner()) = found;
+    let id = current_id();
+    if id.starts_with(user::ID_PREFIX) && user_themes().iter().any(|u| u.id == id && u.tokens.is_some()) {
+        select(&id);
+    }
+}
+
+/// Die gelesenen eigenen Themes.
+pub fn user_themes() -> Vec<user::UserTheme> {
+    USER.read().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+/// Name des aktiven Themes (für EXPORT).
+pub fn current_name() -> String {
+    let id = current_id();
+    presets::by_id(&id)
+        .map(|b| b.name.to_string())
+        .or_else(|| user_themes().into_iter().find(|u| u.id == id).map(|u| u.name))
+        .unwrap_or_else(|| "Theme".into())
 }
 
 fn set_id(id: &str) {
@@ -63,6 +100,7 @@ pub fn current_id() -> String {
 /// `window.json`; `LM_THEME=<id>` übersteuert es für Tests und Screenshots,
 /// ohne es zu speichern.
 pub fn apply_startup(saved: &str) {
+    reload_user();
     let id = std::env::var("LM_THEME").unwrap_or_else(|_| saved.to_string());
     select(&id);
 }

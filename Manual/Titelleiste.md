@@ -82,4 +82,5 @@ wechselt sofort, ohne Neustart:
 - **High Contrast** – Schwarz/Weiß mit kräftigen Rändern, für schlechte Sicht.
 
 Das Theme gilt für die App, nicht pro Profil, und bleibt nach einem Neustart erhalten
-(`~/.config/linuxmeeter/window.json`, Feld `theme`).
+(`~/.config/linuxmeeter/window.json`, Feld `theme`). Eigene Themes als Datei: siehe
+[Themes](Themes.md).
