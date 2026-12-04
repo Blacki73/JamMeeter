@@ -2764,3 +2764,26 @@ Tests:
 - cargo test --workspace grün;
 - make test-audio 33/33;
 - Xvfb-Start ohne Panic (Fader ziehen, Rechtsklick auf NET).
+
+---
+
+Datum: 2026-12-04 – Plan Themes
+Anlass (Nutzerwunsch): „ich würde gerne über die Konfigurationsseite Reiter Themes mehrere
+unterschiedliche Farblayouts anbieten, später eventuell auch andere gestaltung der elemente.“
+Lösung: Plan docs/PlanThemes.md.
+- Bestandsaufnahme der Farben in gui2:
+  - 12 palette-Module;
+  - rund 80 direkt eingesetzte Farben;
+  - zwei Akzente (Amber und Blau);
+  - fast gleiche Grautöne;
+  - Weiß mit Alpha in den Grafiken.
+- Aufbau: zentraler Farbsatz `Tokens` mit benannten Rollen, aktives Theme global gesetzt,
+  iced-Theme daraus abgeleitet.
+- Entscheidungen des Nutzers:
+  - Themes Dark Amber (Standard), Dark Blue, Graphite Green, Light, High Contrast;
+  - Speicherort window.json (global);
+  - eigene TOML-Themes gleich mit;
+  - Auswahl über Vorschaukacheln.
+- Phasen 1–5, Gestaltung (Formen) als Phase 5.
+Betroffene Komponenten: docs/PlanThemes.md (neu).
+Tests: keine (nur Plan).

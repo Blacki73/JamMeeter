@@ -1,0 +1,194 @@
+# Plan: Themes (Farbschemata, später Gestaltung)
+
+Stand: 2026-12-04, Plan, nichts umgesetzt.
+
+## Ziel
+
+- Im Einstellungsdialog (⚙) ein neuer Reiter **Themes**: mehrere Farbschemata zur Auswahl,
+  Umschalten **sofort und ohne Neustart**.
+- Später sollen Themes auch die **Gestaltung** ändern können (Eckenradien, Rahmen, Stil von
+  Knöpfen, Fadern und Reglern). Der Aufbau ist von Anfang an darauf ausgelegt.
+
+## Entscheidungen (Nutzer, 2026-12-04)
+
+- **T1 – Themes zum Start:** Dark Amber (das heutige Aussehen, Standard), Dark Blue, Graphite
+  Green, Light, High Contrast.
+- **T2 – Speicherort:** global in `window.json` (gilt für alle Profile).
+- **T3 – Eigene Themes:** gleich mit, als TOML-Dateien in `~/.config/linuxmeeter/themes/`.
+- **T4 – Auswahl:** Vorschaukacheln; ein Klick wählt und wirkt sofort.
+
+## Bestand (gui2, gezählt 2026-12-04)
+
+- **12 Komponenten mit eigenem `mod palette`:** audio_settings, bus_strip, dynpanel, eqpanel,
+  fxpanel, input_strip, network_settings, profile_menu, settings_dialog, strip_header, top_bar,
+  upmixpanel.
+  - Fast überall dieselben Werte (die früheren `tokens.css`): BG_0–BG_4, BORDER_1, TEXT_1–3,
+    ACCENT #FFB020, ACCENT_GLOW, ERROR, WARN.
+- **Rund 80 Farbwerte direkt im Code:**
+  - Meter: Grün #2BD96A, Gelb, Rot, Clip, Peak-Hold, Raster als Weiß mit Alpha.
+  - Regler (`knob.rs`), Fader, Skala, Color-Pad, dB-Anzeige, Mute/Solo, Routing-Knöpfe,
+    Fensterknöpfe, Top-Bar, Strip-Rack, Geräteauswahl;
+  - Kurven und Histogramme im EQ- und DYN-Fenster.
+- **Zwei Akzente:**
+  - **Amber** #FFB020: aktive Funktion, Fokus, Hauptknöpfe.
+  - **Blau** #71B8FF: Routing A1…B2, Regler, Color-Pad, Bus-ID.
+  - In den Themes bleiben das zwei getrennte Rollen.
+- **Fast gleiche Grautöne:** z. B. #1E2026 neben #24272C, #262932 neben #30343A. Sie stammen aus
+  zwei Quellen des alten Frontends.
+- **iced-eigene Widgets** (Auswahllisten, Scrollbalken, Toggler, Texteingaben) nehmen ihre Farben
+  aus `App::theme()`. Heute ist das `Theme::Dark` mit Amber als `primary`.
+- **Weiß mit Alpha** für Raster, Ticks und leere Meterflächen funktioniert nur auf dunklem Grund.
+  Light braucht dafür eine eigene Farbe („ink“): weiß in dunklen Themes, schwarz in hellen.
+
+## Aufbau
+
+### Farbsatz (`crates/gui2/src/theme/`)
+
+- `tokens.rs`: `struct Tokens` mit benannten Rollen. `Copy`, nur `Color` und später `f32`.
+  Vorläufige Liste:
+
+  | Gruppe | Rollen |
+  |---|---|
+  | Flächen | `bg_0` (tiefster Grund, Meter-Rinne) … `bg_4` (Hover), `scrim` (Abdunklung hinter Dialogen) |
+  | Ränder | `border`, `border_strong`, `divider` |
+  | Text | `text_1` (Werte), `text_2` (Beschriftung), `text_3` (Hinweis), `text_disabled`, `text_on_accent` |
+  | Akzente | `accent` (Amber-Rolle), `accent_glow`, `control` (Blau-Rolle: Routing, Regler, Pad), `control_glow` |
+  | Zustände | `mute`, `solo`, `error`, `warn`, `ok` (z. B. positive Verzögerung, „sending“) |
+  | Meter | `meter_low` (grün), `meter_mid` (gelb), `meter_high` (rot), `meter_clip`, `meter_hold`, `meter_trough` |
+  | Grafik | `ink` (Basis für Raster, Ticks, Achsen; mit Alpha benutzt), `curve_pre`, `curve_post`, `curve_fill`, `hist_in`, `hist_out` |
+  | Fader/Regler | `fader_cap`, `knob_body`, `knob_track`, `knob_pointer` |
+
+  Die endgültige Liste ergibt sich beim Umstellen; jede neue Rolle braucht in allen Themes einen
+  Wert.
+- `presets.rs`: die fünf eingebauten Themes als `const Tokens`.
+  - `DARK_AMBER` übernimmt die heutigen Werte. Fast gleiche Grautöne werden auf eine Rolle
+    zusammengelegt. Ziel: kein sichtbarer Unterschied, geprüft per Bildvergleich (Phase 1).
+- **Aktuelles Theme:** `theme::tokens() -> Tokens`, ein globaler Wert hinter einem `RwLock`.
+  - Gesetzt wird er nur in `App::update` (Auswahl, Start).
+  - Gelesen wird er in `view` und den Style-Closures, alles auf dem GUI-Thread.
+  - Bewusst ein globaler Wert: Die Farben stecken in hunderten Style-Funktionen ohne Zugriff auf
+    `App`; ein Parameter durch alle `view`-Funktionen wäre ein Umbau ohne Nutzen.
+- `App::theme()` baut iced's `Theme::custom` aus den Tokens: `background`, `text`, `primary`,
+  `success`, `danger`. Damit folgen auch die iced-eigenen Widgets.
+- **Canvas-Caches** (Meter, Kurven): Ein Generationszähler im Theme leert gespeicherte Caches
+  beim Wechsel.
+- **Gestaltung später** (Phase 5): `Tokens` bekommt `radius_small`, `radius_panel`,
+  `border_width`, `knob_style` …; die Komponenten lesen sie wie die Farben.
+
+### Speichern
+
+- `window.json` (`services/window_prefs.rs`) bekommt `theme: String`.
+  - Werte: die ID eines eingebauten Themes (`dark-amber`, `dark-blue`, `graphite-green`,
+    `light`, `high-contrast`) oder `user:<Dateiname>`.
+  - Unbekannt oder Datei fehlt → Dark Amber, mit einer Warnung auf der Konsole.
+- Das Theme wird **vor dem ersten Frame** gesetzt (in `main`, wie die Startgröße). So blitzt beim
+  Start kein falsches Theme auf.
+
+### Eigene Themes (T3)
+
+- Dateien `~/.config/linuxmeeter/themes/*.toml`:
+
+  ```toml
+  name = "Mein Studio"
+  base = "dark-blue"        # fehlende Rollen von hier; Standard dark-amber
+  [colors]
+  accent  = "#FF6A00"
+  bg_2    = "#101418"
+  meter_low = "#3BE08A80"   # #RRGGBB oder #RRGGBBAA
+  ```
+
+- Gelesen werden die Dateien beim Start und wenn der Reiter geöffnet wird; dazu gibt es einen
+  Knopf **RELOAD**.
+- **Fehler** (unbekannte Rolle, falsche Farbe, Syntax) stehen in der Kachel der Datei mit
+  Zeilennummer. Das Theme bleibt wählbar, soweit es lesbar ist.
+- Knopf **EXPORT**: schreibt das gewählte Theme vollständig als Vorlage in den Ordner, als
+  Ausgangspunkt für eigene Themes.
+- Knopf **OPEN FOLDER** (`xdg-open`).
+
+### Reiter „Themes“ (T4)
+
+- Ein dritter Tab im Einstellungsdialog nach Audio und Network.
+- Ein Raster von Kacheln, etwa 150 × 96 px. Jede Kachel ist eine kleine Vorschau in den Farben
+  ihres Themes:
+  - Hintergrund und Panel;
+  - ein Mini-Kanal mit Meter (grün/gelb/rot) und Fader;
+  - je ein Knopf in Akzent und in Control-Farbe;
+  - darunter der Name.
+- Die aktive Kachel hat einen Rahmen. Ein Klick setzt das Theme sofort und speichert
+  `window.json`.
+- Unter den Kacheln der eingebauten Themes folgt der Abschnitt **USER THEMES** mit den Dateien,
+  RELOAD, EXPORT und OPEN FOLDER.
+
+## Phasen
+
+### Phase 1 – Farbsatz einführen, Dark Amber unverändert
+
+- `theme/tokens.rs`, `theme/presets.rs` mit `DARK_AMBER`, `theme::tokens()`.
+- Alle 12 `palette`-Module und die rund 80 direkt eingesetzten Farben umstellen. Die
+  `palette`-Module verschwinden.
+- `App::theme()` aus den Tokens bauen.
+- **Bildvergleich:** Screenshots vorher/nachher unter Xvfb. Hauptfenster, Kompaktansicht,
+  EQ, DYN, FX, Upmix, Einstellungen (alle Tabs), Profilmenü, Geräteauswahl, Tooltips.
+  - Mit ImageMagick `compare`: Abweichungen nur dort, wo fast gleiche Grautöne zusammengelegt
+    wurden. Die Unterschiede werden im Ergebnis aufgezählt.
+- `CLAUDE.md`, Abschnitt Conventions: „Farben nur über `theme::tokens()`, keine neuen
+  Farbwerte in Komponenten“.
+
+### Phase 2 – Die vier weiteren Themes
+
+- `DARK_BLUE`: Dark Amber mit blauem Akzent. Die Control-Rolle wird dafür Türkis, damit sich die
+  beiden Akzente weiter unterscheiden.
+- `GRAPHITE_GREEN`: neutrales Grau, etwas heller, grüner Akzent. Der Meter bleibt unterscheidbar
+  (grün → gelb → rot), sein Grün ist dafür etwas kühler als der Akzent.
+- `LIGHT`:
+  - helle Flächen, dunkle Schrift, `ink` schwarz;
+  - Meter-Rinne hell, Meterfarben dunkler gesättigt;
+  - Kurven in EQ und DYN in kräftigeren Tönen.
+- `HIGH_CONTRAST`: Schwarz/Weiß, Akzent Gelb, Control Cyan, Ränder kräftig.
+- **Tests (`make test`):**
+  - Kontrast nach WCAG für jedes Theme: `text_1` auf `bg_2` ≥ 7:1, `text_2` ≥ 4,5:1,
+    `text_3` ≥ 3:1, Akzent auf `bg_2` ≥ 3:1.
+  - Bei HIGH_CONTRAST gilt für `text_1` und `text_2` ≥ 7:1.
+  - Kein Theme lässt eine Rolle leer (ein voll transparenter Wert ist nur bei Hintergrund-Rollen
+    erlaubt).
+- Screenshots aller Themes in Hauptfenster, EQ und DYN.
+
+### Phase 3 – Reiter „Themes“ und Speichern
+
+- `SettingsTab::Themes`, `components/theme_settings.rs` mit den Kacheln.
+- `window_prefs`: Feld `theme`; Setzen vor dem ersten Frame.
+- Beim Wechsel: Tokens setzen, Canvas-Caches leeren, `window.json` speichern.
+- Tests:
+  - `window.json` alt ohne `theme` → Dark Amber;
+  - unbekannte ID → Dark Amber;
+  - Rundlauf.
+- Xvfb: Umschalten live, Neustart behält das Theme.
+
+### Phase 4 – Eigene Themes (T3)
+
+- Parser (`theme/user.rs`, `toml`): `base`, `[colors]`, `#RRGGBB` und `#RRGGBBAA`,
+  Fehlermeldungen mit Zeile.
+- Ordner lesen beim Start und bei RELOAD; EXPORT, OPEN FOLDER.
+- Tests:
+  - Parser: Teilmenge plus `base`, Tippfehler in einer Rolle meldet die Rolle, Farbe ungültig,
+    `base` unbekannt;
+  - EXPORT → Import ergibt dasselbe Theme.
+- Handbuch: Kapitel „Themes“ mit dem Dateiformat und der Liste aller Rollen.
+
+### Phase 5 – später: Gestaltung
+
+- Formen in `Tokens`: Radien, Rahmenstärke, Stil von Knöpfen (flach/plastisch), Fader-Kappe,
+  Reglerform, Meter-Segmente oder durchgehend.
+- Erst, wenn Phase 1–4 stehen und klar ist, welche Varianten gewünscht sind.
+
+## Risiken
+
+- **Umfang Phase 1:** Etwa 24 Dateien werden mechanisch umgestellt. Fehler zeigen sich nur
+  optisch; dagegen hilft der Bildvergleich.
+- **Light:** Stellen, die von dunklem Grund ausgehen (Weiß mit Alpha, Schatten, Glow), fallen erst
+  beim Ansehen auf. Deshalb Screenshots aller Fenster in Light.
+- **Plugin-Fenster** (LV2-UIs) und die Fensterrahmen des Desktops folgen dem Theme nicht. Das ist
+  so gewollt und steht im Handbuch.
+- **Leistung:** `theme::tokens()` wird in jedem Style-Aufruf gelesen. Ein `RwLock`-Lesezugriff
+  plus Kopie von rund 50 Farben ist im Vergleich zum Zeichnen vernachlässigbar. Die Annahme wird
+  in Phase 1 mit einem Durchlauf ohne Verzögerung bei 30 Hz Metern geprüft.
