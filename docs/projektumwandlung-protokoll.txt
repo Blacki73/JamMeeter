@@ -2478,3 +2478,26 @@ crates/lm-engine/src/mixer/{dsp,node}.rs, crates/lm-engine/tests/audio.rs,
 crates/lm-engine/examples/graph.rs, scripts/with-test-daemon.sh, CLAUDE.md, docs/PlanMehrkanal.md.
 Tests: cargo test --workspace grün (lm-engine 116, lm-protocol 21); Audio-Suite 30/30 (make test-audio;
 neu mixer_surround_bus_reaches_every_channel_of_a_51_device, mixer_51_strip_into_stereo_bus_is_downmixed).
+
+---
+
+Datum: 2026-12-04 – Mehrkanal Phase 4 (Oberfläche)
+Anlass (Nutzerwunsch): „ja, beginne mit Phase 4“ (docs/PlanMehrkanal.md); der Nutzer hat ein
+4.1-Gerät an A1 und fand bisher nichts zum Einstellen.
+Lösung:
+- Formatknopf neben der Geräteauswahl (strip_header::format_select, Auto nur bei Hardware-Kanal
+  und A-Bus, „A 5.1“, Amber für Surround, Rot bei festem Format ≠ Gerät); Befehle
+  SetStripLayout/SetBusLayout.
+- Meter: ein Balken pro Kanal (state/meters.rs bis MAX_CHANNELS, components/meter.rs mit
+  meter_width/bar_geometry; Stereo unverändert).
+- UPMIX-Knopf neben M im Bus (Klick: Aus ↔ zuletzt benutzte Methode, Rechtsklick: Fenster).
+- Neues Upmix-Fenster components/upmixpanel.rs (Format, Methode, sechs Regler, RESET,
+  LFE-Downmix-Haken, Lautsprecherbild mit Live-Pegel).
+- Handbuch: Kanalformat und Surround, Upmix-Fenster, Mehrkanal-Meter.
+Betroffene Komponenten: crates/gui2/src/{app.rs, state/mixer.rs, state/meters.rs},
+crates/gui2/src/components/{strip_header,bus_strip,input_strip,meter,knob,upmixpanel,mod}.rs,
+Manual/{Kanalbedienung,Pegelanzeige,README}.md, CLAUDE.md, docs/PlanMehrkanal.md,
+docs/screenshot-surround.png, docs/screenshot-upmix.png (neu).
+Tests: cargo test -p gui2 grün (50); unter Xvfb in privater PipeWire+WirePlumber-Sitzung mit
+5.1-Null-Senke geprüft (Formatliste, Auto → A 5.1, roter Hinweis, UPMIX, Fenster, Balken).
+Ungeprüft: echte 4.1/5.1-Hardware des Nutzers.

@@ -7,7 +7,14 @@ use iced::{Color, Element, Length, Point, Rectangle, Renderer, Size, Theme};
 
 use crate::utils::db::{db_to_pos, pos_to_db, FADER_MAX_DB};
 
+/// Kanäle eines Snapshots (so viele, wie ein Format höchstens hat).
+pub const CH: usize = lm_protocol::MAX_CHANNELS;
+
+/// Breite eines Stereo-Meters: zwei Balken à 4 px, 2 px Abstand.
 const METER_WIDTH: f32 = 10.0;
+/// Mehrkanal: Balkenbreite und Abstand, solange `max_width` reicht.
+const MULTI_BAR: f32 = 2.0;
+const MULTI_GAP: f32 = 1.0;
 const CLIP_HEIGHT: f32 = 4.0;
 const GAP: f32 = 2.0;
 const BAR_MIN_DB: f32 = -60.0;
@@ -40,26 +47,52 @@ const ZONES: [(f32, f32, Color); 4] = [
     (0.0, FADER_MAX_DB, OVER),
 ];
 
-/// Momentaufnahme der Messwerte eines Stereo-Meters.
+/// Momentaufnahme der Messwerte eines Meters: ein Balken pro Kanal des
+/// Formats (Mono und Stereo: zwei Balken wie bisher).
 ///
 /// Die Werte werden von der zentralen Meter-Verwaltung geliefert.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MeterSnapshot {
-    pub rms: [f32; 2],
-    pub peak: [f32; 2],
-    pub hold: [f32; 2],
+    pub rms: [f32; CH],
+    pub peak: [f32; CH],
+    pub hold: [f32; CH],
+    /// Anzahl der Balken (2 … `CH`).
+    pub channels: usize,
     pub clip: bool,
 }
 
 impl Default for MeterSnapshot {
     fn default() -> Self {
         Self {
-            rms: [BAR_MIN_DB; 2],
-            peak: [BAR_MIN_DB; 2],
-            hold: [BAR_MIN_DB; 2],
+            rms: [BAR_MIN_DB; CH],
+            peak: [BAR_MIN_DB; CH],
+            hold: [BAR_MIN_DB; CH],
+            channels: 2,
             clip: false,
         }
     }
+}
+
+/// Breite des Meters für `channels` Balken, höchstens `max_width`
+/// (Stereo bleibt 10 px; die Kanalbreite ändert sich nie).
+pub fn meter_width(channels: usize, max_width: f32) -> f32 {
+    if channels <= 2 {
+        METER_WIDTH
+    } else {
+        (channels as f32 * (MULTI_BAR + MULTI_GAP) - MULTI_GAP).min(max_width).max(METER_WIDTH)
+    }
+}
+
+/// Lage der Balken: (Breite eines Balkens, Abstand von Balken zu Balken).
+fn bar_geometry(channels: usize, width: f32) -> (f32, f32) {
+    if channels <= 2 {
+        return (4.0, 6.0);
+    }
+    let n = channels as f32;
+    // Abstand 1 px, solange jeder Balken noch mindestens 1 px breit bleibt.
+    let gap = if (width - (n - 1.0) * MULTI_GAP) / n >= 1.0 { MULTI_GAP } else { 0.5 };
+    let bar = ((width - (n - 1.0) * gap) / n).max(0.5);
+    (bar, bar + gap)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -68,19 +101,22 @@ pub enum MeterMessage {
     ClearAllClips,
 }
 
+/// `max_width`: so breit darf das Meter bei vielen Kanälen werden.
 pub fn view(
     snapshot: MeterSnapshot,
     segmented: bool,
+    max_width: f32,
 ) -> Element<'static, MeterMessage> {
+    let width = meter_width(snapshot.channels, max_width);
     let canvas = Canvas::new(MeterCanvas {
         snapshot,
         segmented,
     })
-    .width(METER_WIDTH)
+    .width(width)
     .height(Length::Fill);
 
     container(canvas)
-        .width(METER_WIDTH)
+        .width(width)
         .height(Length::Fill)
         .into()
 }
@@ -242,9 +278,12 @@ fn draw_meter(
         frame.fill(&tick, color);
     }
 
-    // Zwei Stereo-Kanäle mit je 4 px Breite und 2 px Abstand.
-    for channel in 0..2 {
-        let x = channel as f32 * 6.0;
+    // Stereo: zwei Balken à 4 px mit 2 px Abstand; Mehrkanal: schmale
+    // Balken über die ganze Breite.
+    let channels = snapshot.channels.clamp(2, CH);
+    let (bar, step) = bar_geometry(channels, width);
+    for channel in 0..channels {
+        let x = channel as f32 * step;
         let rms = clamp_db(snapshot.rms[channel]);
         let peak = clamp_db(snapshot.peak[channel]);
         let hold = snapshot.hold[channel];
@@ -273,7 +312,7 @@ fn draw_meter(
 
                 let segment = Path::rectangle(
                     Point::new(x, y),
-                    Size::new(4.0, 3.0),
+                    Size::new(bar, 3.0),
                 );
 
                 frame.fill(&segment, color);
@@ -283,10 +322,10 @@ fn draw_meter(
             // BUG-005: Peak-Bereich gedimmt hinter dem RMS-Balken, damit der
             // Ausschlag bis zur Peak-Markierung reicht (im Original blieb
             // zwischen RMS und Peak eine schwarze Lücke).
-            fill_zones(frame, x, peak, height, PEAK_FILL_ALPHA);
+            fill_zones(frame, x, bar, peak, height, PEAK_FILL_ALPHA);
 
             // Gefüllte RMS-Anzeige mit drei Pegelzonen.
-            fill_zones(frame, x, rms, height, 0.9);
+            fill_zones(frame, x, bar, rms, height, 0.9);
 
             // Peak-Markierung.
             if peak > BAR_MIN_DB {
@@ -294,7 +333,7 @@ fn draw_meter(
 
                 let marker = Path::rectangle(
                     Point::new(x, y),
-                    Size::new(4.0, 2.0),
+                    Size::new(bar, 2.0),
                 );
 
                 frame.fill(&marker, zone_color(peak));
@@ -307,7 +346,7 @@ fn draw_meter(
 
             let marker = Path::rectangle(
                 Point::new(x, y),
-                Size::new(4.0, 1.0),
+                Size::new(bar, 1.0),
             );
 
             frame.fill(&marker, HOLD);
@@ -321,6 +360,7 @@ fn draw_meter(
 fn fill_zones(
     frame: &mut Frame,
     x: f32,
+    bar: f32,
     level: f32,
     height: f32,
     alpha: f32,
@@ -334,7 +374,7 @@ fn fill_zones(
 
             let zone = Path::rectangle(
                 Point::new(x, y_top),
-                Size::new(4.0, (y_bottom - y_top).max(0.0)),
+                Size::new(bar, (y_bottom - y_top).max(0.0)),
             );
 
             frame.fill(&zone, Color { a: alpha, ..color });
@@ -382,6 +422,23 @@ mod tests {
         assert!(y_for(FADER_MAX_DB, height) >= CLIP_HEIGHT + GAP);
         assert_eq!(zone_color(3.0), OVER);
         assert_eq!(zone_color(0.0), RED);
+    }
+
+    /// Stereo bleibt wie bisher; Mehrkanal passt in die erlaubte Breite.
+    #[test]
+    fn bars_fit_the_meter_width() {
+        assert_eq!(meter_width(1, 26.0), METER_WIDTH);
+        assert_eq!(meter_width(2, 26.0), METER_WIDTH);
+        assert_eq!(bar_geometry(2, METER_WIDTH), (4.0, 6.0));
+        assert_eq!(meter_width(6, 26.0), 17.0);
+        assert_eq!(meter_width(9, 26.0), 26.0);
+        for (n, max) in [(3, 17.0), (5, 17.0), (6, 17.0), (8, 17.0), (9, 17.0), (9, 26.0)] {
+            let w = meter_width(n, max);
+            assert!(w <= max, "{n} in {max}");
+            let (bar, step) = bar_geometry(n, w);
+            assert!(bar >= 0.9, "{n}: {bar}");
+            assert!((n - 1) as f32 * step + bar <= w + 1e-3, "{n}: {step} {bar} > {w}");
+        }
     }
 
     #[test]

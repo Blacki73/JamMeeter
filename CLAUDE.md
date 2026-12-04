@@ -146,7 +146,10 @@ with `layout: None`) follows the device's port channels (`ChannelLayout::from_ch
 one by one); `DeviceInfo.layout` is the same detection. Devices are kept on a profile switch
 only if label *and* layout match. User plugins run on FL/FR only; the other channels of a
 surround strip are delayed by `StripControls.side_delay` (= `plugin_latency_ms`) in the send
-path. gui2 has no format controls yet (Phase 4).
+path. gui2: format dropdown beside the device select (`strip_header::format_select`, "A 5.1" =
+Auto, red = fixed format ≠ `DeviceInfo.layout`), UPMIX button next to a bus's M (click toggles
+Off ↔ the last method, kept per session in `App::upmix_last`; right click =
+`components/upmixpanel.rs`, speaker picture from the bus's meter snapshot).
 
 ### Routing (`links.rs`)
 
@@ -189,7 +192,8 @@ session-manager cooperation.
 In gui2, frames go into `state::meters::MeterManager` (`ingest_frame`); the 33 ms
 `Message::Tick` advances the ballistics (peak fall, RMS smoothing, 1.5 s peak hold, clip
 latch at −0.3 dBFS; movement judged against `EPSILON_DB` 0.1 dB) and the strips draw
-`MeterSnapshot`s. `EngineCommand::SetMetersEnabled` gates the engine's 30 Hz drain; audio is
+`MeterSnapshot`s (up to `MAX_CHANNELS` bars; stereo stays 10 px, more channels widen the meter to
+at most `METER_MAX_WIDTH`, 17 px in input strips, 26 px in buses). `EngineCommand::SetMetersEnabled` gates the engine's 30 Hz drain; audio is
 unaffected either way — the accumulators keep filling, which is why re-enabling drains and
 discards first rather than opening on a stale latched peak.
 

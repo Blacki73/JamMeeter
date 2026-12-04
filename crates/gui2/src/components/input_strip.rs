@@ -22,6 +22,9 @@ const SECTION_GAP: f32 = 10.0;
 const FADER_WIDTH: f32 = 24.0;
 /// Abstand zwischen Routing-Knöpfen (A1..B2) und M/S in der Spalte.
 const BUTTON_GROUP_GAP: f32 = 10.0;
+/// Breitestes Meter eines Mehrkanal-Kanals: die Knopfspalte rechts vom Fader
+/// (A1, M, SYNC …) braucht den Rest der festen Kanalbreite.
+const METER_MAX_WIDTH: f32 = 17.0;
 
 mod palette {
     use iced::Color;
@@ -225,10 +228,11 @@ pub fn view<'a>(
             Some(value) => strip_header::NameEdit::Editing(value),
             None => strip_header::NameEdit::Renamable,
         },
+        Some(&strip.format),
     )
     .map(move |message| InputStripMessage::Header(strip.id.clone(), message));
 
-    let meter_widget = meter::view(snapshot, is_hardware)
+    let meter_widget = meter::view(snapshot, is_hardware, METER_MAX_WIDTH)
         .map(move |message| InputStripMessage::Meter(strip.id.clone(), message));
 
     let scale_widget = scale::Scale::view();

@@ -21,7 +21,14 @@ Pegelanzeige. Sie zeigt, wie laut das Signal gerade ist und ob es übersteuert.
 ```
 
 Die Anzeige besteht aus zwei schmalen Balken: links der linke, rechts der rechte
-Stereokanal.
+Stereokanal. Mono-Kanäle zeigen ebenfalls zwei (gleiche) Balken.
+
+**Surround** (Kanalformat mit mehr als zwei Kanälen, siehe
+[Kanalformat und Surround](Kanalbedienung.md#kanalformat-und-surround)): ein dünner Balken pro
+Kanal, in der Reihenfolge des Formats, bei 5.1 also FL FR FC LFE RL RR. Die Anzeige wird dafür
+etwas breiter; der Kanal selbst bleibt gleich breit. Clip-Streifen und Skala gelten für alle
+Balken gemeinsam. Welcher Lautsprecher wie laut ist, zeigt bei Ausgängen auch das
+Lautsprecherbild im [Upmix-Fenster](Kanalbedienung.md#upmix-fenster).
 
 ## Leuchtend und blass – zwei Messungen desselben Signals
 

@@ -47,6 +47,13 @@ pub enum KnobId {
     GateRange,
     /// Zusatz-Verzögerung eines A-Busses (SYNC), bipolar.
     ExtraDelay,
+    /// Upmix-Fenster: Pegel von Center, Surround, LFE; Grenzfrequenzen; Verzögerung.
+    UpmixCenter,
+    UpmixSurround,
+    UpmixLfe,
+    UpmixLfeCutoff,
+    UpmixFcCutoff,
+    UpmixDelay,
 }
 
 #[derive(Debug, Clone)]

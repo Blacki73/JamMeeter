@@ -2,6 +2,11 @@
 use std::collections::HashMap;
 use std::time::Instant;
 
+use lm_protocol::MAX_CHANNELS;
+
+/// Kanäle eines Meters: so viele, wie ein Format höchstens hat.
+pub const CH: usize = MAX_CHANNELS;
+
 const SILENT: f32 = -90.0;
 const EPSILON_DB: f32 = 0.1;
 const PEAK_FALL_DB_PER_SEC: f32 = 40.0;
@@ -18,22 +23,27 @@ pub enum MeterKey {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MeterValues {
-    pub peak: [f32; 2],
-    pub rms: [f32; 2],
+    pub peak: [f32; CH],
+    pub rms: [f32; CH],
+    /// Kanäle des Formats (mindestens 2: Mono zeigt wie bisher zwei Balken).
+    pub channels: usize,
 }
 
 impl MeterValues {
-    pub fn from_frame(values: &[f32]) -> Self {
-        Self {
-            peak: [
-                values.first().copied().unwrap_or(SILENT),
-                values.get(1).copied().unwrap_or(SILENT),
-            ],
-            rms: [
-                values.get(2).copied().unwrap_or(SILENT),
-                values.get(3).copied().unwrap_or(SILENT),
-            ],
+    /// `values`: `[peak, peak, rms, rms]` der ersten beiden Kanäle;
+    /// `extra`: `[peak, rms]` jedes weiteren Kanals (Engine-`MeterFrame`).
+    pub fn from_frame(values: &[f32], extra: &[[f32; 2]]) -> Self {
+        let mut peak = [SILENT; CH];
+        let mut rms = [SILENT; CH];
+        peak[0] = values.first().copied().unwrap_or(SILENT);
+        peak[1] = values.get(1).copied().unwrap_or(SILENT);
+        rms[0] = values.get(2).copied().unwrap_or(SILENT);
+        rms[1] = values.get(3).copied().unwrap_or(SILENT);
+        for (i, [p, r]) in extra.iter().take(CH - 2).enumerate() {
+            peak[i + 2] = *p;
+            rms[i + 2] = *r;
         }
+        Self { peak, rms, channels: (2 + extra.len()).min(CH) }
     }
 }
 
@@ -41,16 +51,20 @@ impl MeterValues {
 pub struct MeterFrame {
     pub strips: Vec<Vec<f32>>,
     pub buses: Vec<Vec<f32>>,
+    /// Weitere Kanäle (ab dem dritten) je Kanal/Bus, `[peak, rms]`.
+    pub strip_extra: Vec<Vec<[f32; 2]>>,
+    pub bus_extra: Vec<Vec<[f32; 2]>>,
 }
 
 #[derive(Debug, Clone)]
 pub struct MeterState {
-    pub target_peak: [f32; 2],
-    pub target_rms: [f32; 2],
-    pub peak: [f32; 2],
-    pub rms: [f32; 2],
-    pub hold: [f32; 2],
-    pub hold_at: [Option<Instant>; 2],
+    pub target_peak: [f32; CH],
+    pub target_rms: [f32; CH],
+    pub peak: [f32; CH],
+    pub rms: [f32; CH],
+    pub hold: [f32; CH],
+    pub hold_at: [Option<Instant>; CH],
+    pub channels: usize,
     pub clip: bool,
     pub dirty: bool,
 }
@@ -58,12 +72,13 @@ pub struct MeterState {
 impl Default for MeterState {
     fn default() -> Self {
         Self {
-            target_peak: [SILENT; 2],
-            target_rms: [SILENT; 2],
-            peak: [SILENT; 2],
-            rms: [SILENT; 2],
-            hold: [SILENT; 2],
-            hold_at: [None; 2],
+            target_peak: [SILENT; CH],
+            target_rms: [SILENT; CH],
+            peak: [SILENT; CH],
+            rms: [SILENT; CH],
+            hold: [SILENT; CH],
+            hold_at: [None; CH],
+            channels: 2,
             clip: false,
             dirty: true,
         }
@@ -72,9 +87,10 @@ impl Default for MeterState {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MeterSnapshot {
-    pub rms: [f32; 2],
-    pub peak: [f32; 2],
-    pub hold: [f32; 2],
+    pub rms: [f32; CH],
+    pub peak: [f32; CH],
+    pub hold: [f32; CH],
+    pub channels: usize,
     pub clip: bool,
 }
 
@@ -84,6 +100,7 @@ impl From<&MeterState> for MeterSnapshot {
             rms: state.rms,
             peak: state.peak,
             hold: state.hold,
+            channels: state.channels,
             clip: state.clip,
         }
     }
@@ -127,7 +144,8 @@ impl MeterManager {
             };
 
             let key = MeterKey::Strip(id);
-            let values = MeterValues::from_frame(values);
+            let extra = frame.strip_extra.get(index).map(Vec::as_slice).unwrap_or(&[]);
+            let values = MeterValues::from_frame(values, extra);
 
             if apply_targets(
                 self.states.entry(key).or_default(),
@@ -143,7 +161,8 @@ impl MeterManager {
             };
 
             let key = MeterKey::Bus(id.clone());
-            let values = MeterValues::from_frame(values);
+            let extra = frame.bus_extra.get(index).map(Vec::as_slice).unwrap_or(&[]);
+            let values = MeterValues::from_frame(values, extra);
 
             if apply_targets(
                 self.states.entry(key).or_default(),
@@ -240,9 +259,20 @@ fn apply_targets(
     state: &mut MeterState,
     values: MeterValues,
 ) -> bool {
-    let mut moved = false;
+    let mut moved = values.channels != state.channels;
+    if moved {
+        // Formatwechsel: weggefallene Kanäle sofort leeren.
+        for ch in values.channels..CH {
+            state.peak[ch] = SILENT;
+            state.rms[ch] = SILENT;
+            state.hold[ch] = SILENT;
+            state.hold_at[ch] = None;
+        }
+        state.channels = values.channels;
+        state.dirty = true;
+    }
 
-    for ch in 0..2 {
+    for ch in 0..CH {
         if (values.peak[ch] - state.target_peak[ch]).abs() >= EPSILON_DB
             || (values.rms[ch] - state.target_rms[ch]).abs() >= EPSILON_DB
         {
@@ -264,7 +294,7 @@ fn advance(
 ) -> bool {
     let mut moved = false;
 
-    for ch in 0..2 {
+    for ch in 0..CH {
         let target_peak = state.target_peak[ch];
         let target_rms = state.target_rms[ch];
 
@@ -327,7 +357,7 @@ fn advance(
 
 
 fn is_moving(state: &MeterState) -> bool {
-    for ch in 0..2 {
+    for ch in 0..CH {
         if (state.target_peak[ch] - state.peak[ch]).abs() >= EPSILON_DB {
             return true;
         }

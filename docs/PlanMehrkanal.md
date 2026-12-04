@@ -1,6 +1,6 @@
 # Plan: Mehrkanal-Audio (Surround) und Upmix
 
-Stand: 2026-12-04. Phase 0 bis 3 erledigt (Ergebnisse unten); weiter mit Phase 4 (Oberfläche). Punkte mit **[ungeprüft]** sind Annahmen,
+Stand: 2026-12-04. Phase 0 bis 4 erledigt (Ergebnisse unten); Phase 5 ist optional. Punkte mit **[ungeprüft]** sind Annahmen,
 die in Phase 0 geklärt werden.
 
 ## Ziel
@@ -118,6 +118,43 @@ Folgerungen:
   - `downmix`: Identität, BS.775, Positionswechsel, Mono, `apply`.
   - Mehrkanal-Effekte: verkoppelte Dynamik, gleiche EQ-Kurve auf jedem Kanal,
     Limiter-Decke auf 9 Kanälen, stille Zusatzkanäle ändern das Stereo-Paar nicht.
+
+## Ergebnisse Phase 4 (2026-12-04)
+
+- **Formatknopf** (`strip_header::format_select`) rechts neben der Geräteauswahl, bei Kanälen
+  und Bussen:
+  - zeigt „2.0“, „5.1“ … bzw. „A 5.1“ für Auto;
+  - Surround-Formate in Amber, ein festes Format, das nicht zum Gerät passt
+    (`DeviceInfo.layout`), in Rot mit Hinweis;
+  - die Liste bietet Auto nur, wo die Engine es kann (Hardware-Kanal, A-Bus);
+  - ohne Pfeil, damit die Geräteauswahl Platz behält (36 px).
+- **Meter**: ein dünner Balken pro Kanal (Entscheidung 1). Stereo bleibt unverändert 10 px. Bei
+  mehr Kanälen wird das Meter breiter, höchstens 17 px im Kanal (die Knopfspalte braucht den
+  Rest) bzw. 26 px im Bus; die Kanalbreite bleibt. `MeterManager` führt die Ballistik für
+  bis zu 9 Kanäle (`strip_extra`/`bus_extra`).
+- **UPMIX-Knopf** neben M im Bus (Entscheidung 5): Klick schaltet zwischen „Aus“ und der zuletzt
+  benutzten Methode (anfangs Einfach; nur für die Sitzung gemerkt), Rechtsklick öffnet das
+  Fenster.
+- **Upmix-Fenster** (`components/upmixpanel.rs`, Overlay wie DYN):
+  - Format des Busses, Methode (Aus/Kopie/Einfach/PSD), Regler CENTER, C-BAND, SURR, DELAY,
+    LFE, LFE-HZ (von der Methode nicht benutzte Regler grau), RESET;
+  - Haken „LFE beim Heruntermischen einmischen (−10 dB)“;
+  - Lautsprecherbild mit dem Live-Pegel jedes Kanals (aus dem Bus-Meter);
+  - Hinweis, wenn der Bus 2.0 ist.
+  - `SetBusUpmix` schickt die Engine ohne State-Echo zurück (wie Gain), Regler kämpfen also
+    nicht mit dem Echo.
+- **Handbuch**: „Kanalformat und Surround“ und „Upmix-Fenster“ in `Manual/Kanalbedienung.md`,
+  Mehrkanal-Balken in `Manual/Pegelanzeige.md`.
+- **Screenshots** (Xvfb, private PipeWire+WirePlumber-Sitzung mit einer 5.1-Null-Senke):
+  `docs/screenshot-surround.png` (Busse, A2 Auto 5.1 mit UPMIX und sechs Balken) und
+  `docs/screenshot-upmix.png` (Fenster, PSD).
+- **Geprüft** unter Xvfb: Formatliste, Auto am 5.1-Gerät → „A 5.1“, roter Hinweis bei 2.0 an
+  5.1, UPMIX an/aus, Fenster mit leuchtenden Lautsprechern (LFE dunkel bei einem 1/2-kHz-Ton,
+  wie erwartet), Methodenwechsel.
+- **Tests**: Meterbreite und Balkenlage für 1–9 Kanäle, Wertebereiche der Upmix-Regler,
+  Lautsprecherplätze ohne Überlappung.
+- **Nicht** gemacht: eigene Zuordnung AUX ↔ Lautsprecher, Hinweis „Soundkarte nur in Stereo“
+  mit Profilumschaltung (Phase 5).
 
 ## Ergebnisse Phase 3 (2026-12-04)
 

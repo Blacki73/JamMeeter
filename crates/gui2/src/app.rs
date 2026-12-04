@@ -18,6 +18,7 @@ use crate::components::color_pad::ColorPadState;
 use crate::components::dynpanel::{self, DynPanelMsg};
 use crate::components::eqpanel::{self, EqPanelMsg, SpectrumView};
 use crate::components::fxpanel::{self, FxPanelMsg};
+use crate::components::upmixpanel::{self, UpmixPanelMsg};
 use crate::components::profile_menu::{self, ProfileMenu, ProfileMenuMsg};
 use crate::components::input_strip::InputStripMessage;
 use crate::components::knob::{KnobId, KnobMessage};
@@ -29,7 +30,7 @@ use crate::components::top_bar::{self, TopBarMessage, TopBarState};
 use crate::components::window_controls::WindowControlMessage;
 use crate::engine;
 use crate::services::audio_settings as audio_service;
-use crate::state::mixer::{BusState, Compressor, Device, Eq, Gate, Limiter, Route, Strip};
+use crate::state::mixer::{BusState, Compressor, Device, Eq, Format, Gate, Limiter, Route, Strip};
 use crate::state::meters::{MeterFrame, MeterKey, MeterManager};
 use crate::theme;
 
@@ -47,6 +48,8 @@ pub enum Panel {
     Dyn(String),
     /// Eigene LV2-Plugins des Kanals.
     Fx(String),
+    /// Upmix eines Busses (Bus-ID, z. B. „A1“).
+    Upmix(String),
     /// Audio-Settings-Dialog (Zahnrad in der Top-Bar).
     Settings,
 }
@@ -61,6 +64,7 @@ pub enum Message {
     EqPanel(EqPanelMsg),
     DynPanel(DynPanelMsg),
     FxPanel(FxPanelMsg),
+    UpmixPanel(UpmixPanelMsg),
     AudioSettings(audio_settings::Message),
     /// Ergebnis von `pw-metadata -n settings`.
     AudioEnvLoaded(Result<AudioEnv, String>),
@@ -151,6 +155,10 @@ pub struct App {
     pub plugin_error: Option<String>,
     /// FX-Fenster: gewählter Slot, Plugin-Auswahl offen, Suchtexte.
     pub fx_selected: Option<u32>,
+
+    /// Zuletzt benutzte Upmix-Methode je Bus: Klick auf UPMIX schaltet
+    /// zwischen „Aus“ und ihr (Standard: Einfach). Nur für diese Sitzung.
+    pub upmix_last: HashMap<BusId, lm_protocol::UpmixMethod>,
     pub fx_browsing: bool,
     pub fx_search: String,
     pub fx_param_search: String,
@@ -245,6 +253,7 @@ impl App {
                 apps: Vec::new(),
                 fx_count: 0,
                 fx_bypass: false,
+                format: Format::default(),
             },
             Strip {
                 id: "2".to_string(),
@@ -280,6 +289,7 @@ impl App {
                 apps: Vec::new(),
                 fx_count: 0,
                 fx_bypass: false,
+                format: Format::default(),
             },
             Strip {
                 id: "3".to_string(),
@@ -315,6 +325,7 @@ impl App {
                 apps: Vec::new(),
                 fx_count: 0,
                 fx_bypass: false,
+                format: Format::default(),
             },
         ];
 
@@ -334,6 +345,8 @@ impl App {
                 mute: false,
                 extra_delay_ms: 0.0,
                 device_latency_ms: None,
+                format: Format::default(),
+                upmix: Default::default(),
             },
             BusState {
                 id: "A2".to_string(),
@@ -350,6 +363,8 @@ impl App {
                 mute: false,
                 extra_delay_ms: 0.0,
                 device_latency_ms: None,
+                format: Format::default(),
+                upmix: Default::default(),
             },
             BusState {
                 id: "B1".to_string(),
@@ -366,6 +381,8 @@ impl App {
                 mute: false,
                 extra_delay_ms: 0.0,
                 device_latency_ms: None,
+                format: Format::default(),
+                upmix: Default::default(),
             },
             BusState {
                 id: "B2".to_string(),
@@ -382,6 +399,8 @@ impl App {
                 mute: false,
                 extra_delay_ms: 0.0,
                 device_latency_ms: None,
+                format: Format::default(),
+                upmix: Default::default(),
             },
         ];
 
@@ -427,6 +446,7 @@ impl App {
             plugin_catalog: Vec::new(),
             plugin_error: None,
             fx_selected: None,
+            upmix_last: HashMap::new(),
             fx_browsing: false,
             fx_search: String::new(),
             fx_param_search: String::new(),
@@ -659,6 +679,12 @@ impl App {
                 task
             }
 
+            Message::UpmixPanel(message) => {
+                self.update_upmix_panel(message);
+                self.rebuild_view_data();
+                Task::none()
+            }
+
             Message::FxPanel(message) => {
                 let browsing = self.fx_browsing;
                 self.update_fx_panel(message);
@@ -753,7 +779,7 @@ impl App {
                     EngineEvent::State(state) => {
                         // Anderes Profil: Kanal-Fenster gehören zum alten (Kanal-IDs).
                         if state.profile_name != self.top_bar.profile_name
-                            && matches!(self.panel, Some(Panel::Eq(_) | Panel::Dyn(_) | Panel::Fx(_)))
+                            && matches!(self.panel, Some(Panel::Eq(_) | Panel::Dyn(_) | Panel::Fx(_) | Panel::Upmix(_)))
                         {
                             self.panel = None;
                             self.fx_selected = None;
@@ -1054,6 +1080,21 @@ impl App {
                     )
                 })
             }
+            Some(Panel::Upmix(bus_id)) => {
+                let bus = self.view_buses.iter().find(|b| b.id == *bus_id);
+                bus.map(|bus| {
+                    scrim(
+                        upmixpanel::view(upmixpanel::UpmixView {
+                            bus_id: &bus.id,
+                            bus_label: &bus.label,
+                            upmix: &bus.upmix,
+                            format: &bus.format,
+                            meter: self.snapshots.get(bus_id).copied().unwrap_or_default(),
+                        })
+                        .map(Message::UpmixPanel),
+                    )
+                })
+            }
             Some(Panel::Settings) => {
                 let device_count = self
                     .devices
@@ -1317,6 +1358,18 @@ impl App {
                     }
                 } else {
                     self.remove_armed = Some(strip_id);
+                }
+            }
+
+            InputStripMessage::Header(strip_id, StripHeaderMessage::FormatChanged(layout)) => {
+                if let Some(strip) = self.strip_mut(&strip_id) {
+                    // Auto behält das bisherige Format, bis die Engine das
+                    // erkannte meldet.
+                    strip.layout_auto = layout.is_none();
+                    if let Some(l) = layout {
+                        strip.layout = l;
+                    }
+                    engine::send(EngineCommand::SetStripLayout { strip: strip.id, layout });
                 }
             }
 
@@ -1653,6 +1706,18 @@ impl App {
                 }
             }
 
+            BusStripMessage::Header(bus_id, StripHeaderMessage::FormatChanged(layout)) => {
+                if let Some(bus) = parse_bus(&bus_id) {
+                    if let Some(b) = self.bus_mut(bus) {
+                        b.layout_auto = layout.is_none();
+                        if let Some(l) = layout {
+                            b.layout = l;
+                        }
+                        engine::send(EngineCommand::SetBusLayout { bus, layout });
+                    }
+                }
+            }
+
             BusStripMessage::Header(bus_id, StripHeaderMessage::DeviceChanged(node_name)) => {
                 if let Some(bus) = parse_bus(&bus_id) {
                     if let Some(b) = self.bus_mut(bus) {
@@ -1794,6 +1859,29 @@ impl App {
                 self.latency_edit = Some((bus_id, text));
             }
 
+            BusStripMessage::ToggleUpmix { bus_id } => {
+                if let Some(bus) = parse_bus(&bus_id) {
+                    let last = self.upmix_last.get(&bus).copied().unwrap_or(lm_protocol::UpmixMethod::Simple);
+                    let mut remember = None;
+                    if let Some(b) = self.bus_mut(bus) {
+                        if b.upmix.method == lm_protocol::UpmixMethod::Off {
+                            b.upmix.method = last;
+                        } else {
+                            remember = Some(b.upmix.method);
+                            b.upmix.method = lm_protocol::UpmixMethod::Off;
+                        }
+                        engine::send(EngineCommand::SetBusUpmix { bus, params: b.upmix });
+                    }
+                    if let Some(m) = remember {
+                        self.upmix_last.insert(bus, m);
+                    }
+                }
+            }
+
+            BusStripMessage::OpenUpmix { bus_id } => {
+                self.panel = Some(Panel::Upmix(bus_id));
+            }
+
             // Enter: Eingabe abschließen, Feld zeigt den übernommenen Wert.
             BusStripMessage::ExtraDelaySubmit { bus_id } => {
                 if self.latency_edit.as_ref().is_some_and(|(id, _)| *id == bus_id) {
@@ -1840,6 +1928,8 @@ impl App {
                 .iter()
                 .map(|values| values.to_vec())
                 .collect(),
+            strip_extra: frame.strip_extra.clone(),
+            bus_extra: frame.bus_extra.clone(),
         };
 
         let strip_ids: Vec<u32> = self.strips.iter().map(|strip| strip.id).collect();
@@ -1874,6 +1964,7 @@ impl App {
             rms: state.rms,
             peak: state.peak,
             hold: state.hold,
+            channels: state.channels,
             clip: state.clip,
         }
     }
@@ -1984,6 +2075,47 @@ impl App {
     /// FX-Fenster. Kettenänderungen kommen als State-Echo der Engine zurück;
     /// Parameter werden hier sofort gesetzt (die Engine sendet dafür keinen
     /// State, wie bei Gain).
+    fn update_upmix_panel(&mut self, message: UpmixPanelMsg) {
+        let Some(Panel::Upmix(bus_id)) = self.panel.clone() else {
+            return;
+        };
+        let Some(bus) = parse_bus(&bus_id) else {
+            return;
+        };
+        if let UpmixPanelMsg::Close = message {
+            self.panel = None;
+            return;
+        }
+        if let UpmixPanelMsg::Format(layout) = message {
+            if let Some(b) = self.bus_mut(bus) {
+                b.layout_auto = layout.is_none();
+                if let Some(l) = layout {
+                    b.layout = l;
+                }
+            }
+            engine::send(EngineCommand::SetBusLayout { bus, layout });
+            return;
+        }
+        let Some(b) = self.bus_mut(bus) else {
+            return;
+        };
+        let before = b.upmix;
+        match message {
+            UpmixPanelMsg::Method(m) => b.upmix.method = m,
+            UpmixPanelMsg::Knob(id, value) => upmixpanel::apply_knob(&mut b.upmix, id, value),
+            UpmixPanelMsg::DownmixLfe(on) => b.upmix.downmix_lfe = on,
+            UpmixPanelMsg::Reset => b.upmix = upmixpanel::reset(&b.upmix),
+            UpmixPanelMsg::Close | UpmixPanelMsg::Format(_) => {}
+        }
+        let params = b.upmix;
+        if params != before {
+            engine::send(EngineCommand::SetBusUpmix { bus, params });
+        }
+        if params.method != lm_protocol::UpmixMethod::Off {
+            self.upmix_last.insert(bus, params.method);
+        }
+    }
+
     fn update_fx_panel(&mut self, message: FxPanelMsg) {
         let Some(Panel::Fx(strip_id)) = self.panel.clone() else { return };
         let Some(strip) = self.strips.iter_mut().find(|s| s.id.to_string() == strip_id) else { return };
@@ -2287,6 +2419,15 @@ impl App {
                     .collect(),
                 fx_count: strip.plugins.len(),
                 fx_bypass: strip.fx_bypass,
+                format: Format {
+                    layout: strip.layout,
+                    auto: strip.layout_auto,
+                    can_auto: strip.kind == StripKind::Hardware,
+                    device: match strip.kind {
+                        StripKind::Hardware => self.device_layout(strip.hw_key.as_deref()),
+                        StripKind::Virtual => None,
+                    },
+                },
             })
             .collect()
     }
@@ -2309,8 +2450,21 @@ impl App {
                 mute: bus.mute,
                 extra_delay_ms: bus.extra_delay_ms,
                 device_latency_ms: bus.device_latency_ms,
+                format: Format {
+                    layout: bus.layout,
+                    auto: bus.layout_auto,
+                    can_auto: bus.target_hw_key.is_some(),
+                    device: self.device_layout(bus.target_hw_key.as_deref()),
+                },
+                upmix: bus.upmix,
             })
             .collect()
+    }
+
+    /// Format eines Geräts laut seinen Ports (Engine: `DeviceInfo.layout`).
+    fn device_layout(&self, node_name: Option<&str>) -> Option<lm_protocol::ChannelLayout> {
+        let node_name = node_name?;
+        self.devices.iter().find(|d| d.node_name == node_name).and_then(|d| d.layout)
     }
 
     fn gui_devices(&self) -> Vec<Device> {

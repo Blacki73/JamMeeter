@@ -69,6 +69,22 @@ pub struct Strip {
     /// Anzahl eigener Plugins (FX-Knopf) und ob ihre Kette überbrückt ist.
     pub fx_count: usize,
     pub fx_bypass: bool,
+
+    /// Kanalformat (Formatknopf im Kopf).
+    pub format: Format,
+}
+
+/// Kanalformat eines Kanals oder Busses für den Formatknopf.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Format {
+    /// Aktuelles Format (bei Auto: das erkannte).
+    pub layout: lm_protocol::ChannelLayout,
+    /// Folgt dem Gerät.
+    pub auto: bool,
+    /// Auto ist möglich (Hardware-Kanal, A-Bus).
+    pub can_auto: bool,
+    /// Format des zugeordneten Geräts laut Ports, falls bekannt.
+    pub device: Option<lm_protocol::ChannelLayout>,
 }
 
 /// Ein Programm in der App-Liste eines virtuellen Kanals.
@@ -146,6 +162,11 @@ pub struct BusState {
     pub extra_delay_ms: f32,
     /// Von PipeWire gemeldete Latenz des Ausgabegeräts in ms.
     pub device_latency_ms: Option<f32>,
+
+    /// Kanalformat (Formatknopf im Kopf).
+    pub format: Format,
+    /// Upmix (UPMIX-Knopf, Fenster).
+    pub upmix: lm_protocol::UpmixParams,
 }
 
 /// Kompatibilität mit den vorhandenen Komponenten.

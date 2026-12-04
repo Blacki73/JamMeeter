@@ -220,7 +220,7 @@ wird so lange verzögert, bis beide gleichzeitig klingen.
 ```
 ┌───────────────────────┐
 │ System             ×  │ ◄ Name, × = Kanal entfernen
-│ [ lm.strip.1        ] │ ◄ Gerät (nur bei Hardware-Eingängen wählbar)
+│ [ lm.strip.1  ] [2.0] │ ◄ Gerät (nur bei Hardware-Eingängen wählbar), Kanalformat
 │                       │
 │ ▌▌ 12 ┃       [A1]    │
 │ ▌▌  6 ┃       [A2]    │ ◄ Ausgänge, auf die der Kanal geht
@@ -258,6 +258,47 @@ Die Pegelanzeige ist im Kapitel [Pegelanzeige](Pegelanzeige.md) beschrieben.
   verbunden“. Die Zuordnung bleibt: Ist das Gerät wieder da, spielt LinuxMeeter wieder darauf.
   Gilt genauso für die Ausgabegeräte von A1 und A2. Der Name wird im Profil gespeichert. Dafür
   muss das Gerät einmal verbunden gewesen sein, während LinuxMeeter lief.
+
+## Kanalformat und Surround
+
+Rechts neben der Geräteauswahl steht bei jedem Kanal und jedem Ausgang das **Kanalformat**:
+wie viele Kanäle das Signal hat und welche Lautsprecher sie sind. Standard ist **2.0** (Stereo);
+bestehende Profile ändern sich nicht.
+
+| Format | Kanäle | Lautsprecher |
+|---|---|---|
+| 1.0 | 1 | Mono |
+| 2.0 | 2 | vorn links/rechts (FL FR) |
+| 2.1 | 3 | FL FR + Subwoofer (LFE) |
+| 4.0 | 4 | FL FR + hinten links/rechts (RL RR) |
+| 4.1 | 5 | FL FR LFE RL RR |
+| 5.1 | 6 | FL FR + Center (FC) + LFE + RL RR |
+| 5.1S | 6 | wie 5.1, aber seitlich (SL SR) statt hinten |
+| 7.1 | 8 | FL FR FC LFE RL RR SL SR |
+| 7.2 | 9 | wie 7.1 + zweiter Subwoofer |
+
+- **Klick auf das Format** öffnet die Liste.
+- **Auto** (nur Hardware-Eingänge und A-Busse): Das Format folgt dem Gerät. Der Knopf zeigt
+  dann z. B. **A 5.1**. Wechselt man das Gerät, passt sich das Format von selbst an, z. B. von
+  5.1 auf 2.0 für Kopfhörer. Eine Surround-Soundkarte liefert 5.1 meist erst, wenn in den
+  Audioeinstellungen des Systems ihr Profil auf „Surround 5.1“ (bzw. 4.1, 7.1 …) steht; sonst
+  meldet sie sich als Stereo.
+- **Farben**: Formate mit mehr als zwei Kanälen stehen in Amber. **Rot** heißt: Das feste
+  Format passt nicht zum Gerät (z. B. 2.0 an einer 5.1-Karte). Kanäle ohne Gegenstück bleiben
+  dann unverbunden; der Hinweis beim Darüberfahren nennt das Format des Geräts. Abhilfe:
+  Auto wählen.
+- **Virtueller Kanal** (System, Music …): Das Format bestimmt das Ausgabegerät, das Programme
+  sehen. Mit 5.1 erscheint „LM System“ als 5.1-Gerät, und Spiele oder Videoplayer geben echtes
+  5.1 aus. Beim Umschalten wird das Gerät neu angelegt; der Ton setzt kurz aus, laufende
+  Programme werden danach automatisch wieder auf den Kanal gelegt.
+- **B-Busse**: Das Format bestimmt das virtuelle Mikrofon (Standard 2.0; OBS z. B. kann 5.1
+  aufnehmen).
+- **Zusammenmischen**: Ein Kanal mit mehr Kanälen als der Ausgang wird heruntergemischt (5.1 →
+  Kopfhörer: Center und hintere Kanäle anteilig nach vorn, nach ITU-R BS.775). Ein Kanal mit
+  weniger Kanälen landet nur auf seinen eigenen Lautsprechern – Stereo also vorn links/rechts –,
+  außer der Ausgang hat **UPMIX** eingeschaltet (siehe [Upmix-Fenster](#upmix-fenster)).
+- Eigene Plugins (FX) bearbeiten bei Surround-Kanälen nur vorn links/rechts; die übrigen Kanäle
+  laufen unbearbeitet, aber gleich verzögert, durch.
 
 ## Lautstärkeregler (Fader)
 
@@ -527,13 +568,13 @@ Wird die Datei verschoben oder gelöscht, fehlt sie dem Plugin beim nächsten St
 ```
 ┌───────────────────────┐
 │ A1 Speakers           │ ◄ Kennung und Name
-│ [ Arctis Nova 7     ▾]│ ◄ Zielgerät (nur A-Busse)
+│ [ Arctis Nova ▾][A5.1]│ ◄ Zielgerät (nur A-Busse), Kanalformat
 │ ▌▌ Skala  Fader       │
 │        0.0            │
 │ ───────────────────── │
 │         (◠)           │
 │         LIM           │ ◄ Begrenzer
-│ [M                  ] │ ◄ Stumm
+│ [UPMIX   ] [M       ] │ ◄ Upmix, Stumm
 └───────────────────────┘
 ```
 
@@ -544,12 +585,62 @@ Wird die Datei verschoben oder gelöscht, fehlt sie dem Plugin beim nächsten St
   Schutz vor Übersteuerung. Leisere Signale bleiben unverändert; der Begrenzer hebt nichts an. Bereich −12 bis 0 dB, Standard −1 dB. Maus über den Regler zeigt den
   Wert, Klick auf die Beschriftung LIM schaltet den Begrenzer an/aus.
 - **M**: Ausgang stumm. Ausgänge haben kein Solo.
-- Pegelanzeige: zeigt das fertige Signal nach dem Begrenzer.
+- **UPMIX**: Klick schaltet den Upmix an/aus (leuchtet amber, wenn an), Rechtsklick öffnet das
+  [Upmix-Fenster](#upmix-fenster). Wirkt nur, wenn der Ausgang ein Surround-Format hat.
+- Pegelanzeige: zeigt das fertige Signal nach dem Begrenzer, bei Surround einen schmalen Balken
+  pro Kanal.
+
+## Upmix-Fenster
+
+Upmix verteilt Stereo (und Mono) auf alle Lautsprecher eines Surround-Ausgangs, z. B. Musik auf
+eine 5.1-Anlage. Ohne Upmix spielt Stereo nur vorn links/rechts. Kanäle, die selbst schon ein
+Surround-Format haben, werden nie hochgemischt.
+
+Öffnen: Rechtsklick auf **UPMIX** im Ausgang. Schließen: × oder Esc.
+
+- **FORMAT**: Kanalformat des Ausgangs, wie der Knopf im Kopf (Auto zeigt das erkannte Format
+  daneben). Ist der Ausgang 2.0, weist das Fenster darauf hin, dass Upmix erst mit einem
+  Surround-Format wirkt.
+- **METHODE**:
+
+  | Methode | Center | Subwoofer (LFE) | Surround |
+  |---|---|---|---|
+  | **Aus** | – | – | – |
+  | **Kopie** | – | – | Kopie von links/rechts |
+  | **Einfach** | (L+R)/2 | Tiefen von L+R | Kopie von links/rechts |
+  | **PSD** | Gemeinsames von L und R, bis C-BAND | Tiefen von L+R | Unterschied L−R, gedämpft über 7 kHz, um DELAY verzögert |
+
+  **PSD** (passive Surround-Dekodierung) legt Stimmen und alles, was links und rechts gleich ist,
+  in die Mitte, und Raum, Hall und Effekte nach hinten – am natürlichsten für Filme und
+  Konzertaufnahmen. **Einfach** und **Kopie** klingen voller, aber weniger räumlich. Die
+  Methoden entsprechen PipeWires `simple` und `psd`. Umschalten knackt nicht.
+- **Regler** (Doppelklick = Standard; nicht benutzte Regler der gewählten Methode sind grau):
+
+  | Regler | Wirkung | Bereich | Standard |
+  |---|---|---|---|
+  | CENTER | Pegel des Centers | −24 … +6 dB | −3 dB |
+  | C-BAND | obere Grenze des Centers (PSD) | 1 … 20 kHz | 12 kHz |
+  | SURR | Pegel der Surround-Kanäle | −24 … +6 dB | −3 dB |
+  | DELAY | Verzögerung der Surround-Kanäle (PSD) | 0 … 50 ms | 12 ms |
+  | LFE | Pegel des Subwoofers | −24 … +6 dB | 0 dB |
+  | LFE-HZ | Grenzfrequenz des Subwoofers | 40 … 300 Hz | 150 Hz |
+
+- **RESET**: alle Regler auf Standard; Methode und LFE-Option bleiben.
+- **Lautsprecherbild**: jeder Lautsprecher des Formats mit seinem aktuellen Pegel – je heller,
+  desto lauter (Farben wie in der Pegelanzeige). So sieht man sofort, ob z. B. Center und
+  hintere Lautsprecher etwas bekommen.
+- **LFE beim Heruntermischen einmischen (−10 dB)**: Hat eine Quelle einen Subwoofer-Kanal und
+  der Ausgang keinen (5.1-Spiel auf Kopfhörer), wird dieser normalerweise weggelassen, wie es
+  die Norm vorsieht. Mit dem Haken kommt er leiser auf vorn links/rechts.
+- Upmix kann lauter wirken als Stereo; der Begrenzer (LIM) fängt Spitzen ab.
+- Klick auf **UPMIX** im Ausgang schaltet zwischen „Aus“ und der zuletzt benutzten Methode
+  (anfangs **Einfach**). Die zuletzt benutzte Methode merkt sich LinuxMeeter nur bis zum
+  Beenden; der gewählte Zustand selbst wird im Profil gespeichert.
 
 ## Tastenkürzel
 
 | Taste | Wirkung |
 |---|---|
-| Esc | offenes EQ-, DYN- oder Einstellungsfenster schließen |
+| Esc | offenes EQ-, DYN-, FX-, Upmix- oder Einstellungsfenster schließen |
 | Pfeil hoch/runter | Drehregler unter dem Mauszeiger verstellen |
 | Umschalt + Pfeil | dasselbe, sehr fein |

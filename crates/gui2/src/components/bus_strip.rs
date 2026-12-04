@@ -1,4 +1,4 @@
-use iced::widget::{button, column, container, row, space, text};
+use iced::widget::{button, column, container, mouse_area, row, space, text};
 use iced::{Background, Border, Element, Length, Padding, Theme};
 
 use crate::state::mixer::{BusState, Device};
@@ -15,6 +15,9 @@ use crate::components::strip_header;
 const STRIP_WIDTH: f32 = 120.0;
 const STRIP_PADDING: f32 = 8.0;
 const CONTENT_GAP: f32 = 10.0;
+/// Breitestes Meter (9 Kanäle à 2 px + 1 px Abstand): passt neben Skala und
+/// Fader in die feste Bus-Breite.
+const METER_MAX_WIDTH: f32 = 26.0;
 
 mod palette {
     use iced::Color;
@@ -58,6 +61,12 @@ pub enum BusStripMessage {
 
     /// Enter im Zusatz-Verzögerungsfeld (Eingabe abschließen).
     ExtraDelaySubmit { bus_id: String },
+
+    /// Linksklick auf UPMIX: Upmix an/aus.
+    ToggleUpmix { bus_id: String },
+
+    /// Rechtsklick auf UPMIX: Upmix-Fenster öffnen.
+    OpenUpmix { bus_id: String },
 
     Header(String, strip_header::StripHeaderMessage),
     Meter(String, meter::MeterMessage),
@@ -114,6 +123,7 @@ pub fn view<'a>(
             Some(value) => strip_header::NameEdit::Editing(value),
             None => strip_header::NameEdit::Renamable,
         },
+        Some(&bus.format),
     )
     .map(move |message| BusStripMessage::Header(bus.id.clone(), message));
 
@@ -150,7 +160,7 @@ pub fn view<'a>(
         None
     };
 
-    let meter_widget = meter::view(snapshot, false)
+    let meter_widget = meter::view(snapshot, false, METER_MAX_WIDTH)
         .map(move |message| BusStripMessage::Meter(bus.id.clone(), message));
 
     let scale_widget = scale::Scale::view();
@@ -222,6 +232,25 @@ pub fn view<'a>(
                 muted: !bus.mute,
             },
         });
+    // UPMIX links neben M: Klick schaltet, Rechtsklick öffnet das Fenster.
+    let upmix_on = bus.upmix.method != lm_protocol::UpmixMethod::Off;
+    let upmix = mouse_area(
+        button(text("UPMIX").size(9).width(Length::Fill).height(Length::Fill).center())
+            .width(Length::Fill)
+            .height(22)
+            .padding(0)
+            .style(move |_t: &Theme, status| upmix_button_style(upmix_on, status))
+            .on_press(BusStripMessage::ToggleUpmix { bus_id: bus.id.clone() }),
+    )
+    .on_right_press(BusStripMessage::OpenUpmix { bus_id: bus.id.clone() })
+    .interaction(iced::mouse::Interaction::Pointer);
+    let upmix_tip = if bus.format.layout.channels() > 2 {
+        "Klick: Upmix an/aus (Stereo auf alle Lautsprecher)\nRechtsklick: Upmix-Einstellungen"
+    } else {
+        "Klick: Upmix an/aus (Stereo auf alle Lautsprecher)\nRechtsklick: Upmix-Einstellungen\nWirkt erst mit einem Surround-Format (Knopf oben)."
+    };
+    let mute_solo: Element<'a, BusStripMessage> =
+        row![hint(upmix.into(), upmix_tip), mute_solo].spacing(4).into();
 
     let mut content = column![header,].spacing(CONTENT_GAP);
 
@@ -307,6 +336,33 @@ fn separator() -> Element<'static, BusStripMessage> {
             ..container::Style::default()
         })
         .into()
+}
+
+/// Wie die EQ-/DYN-Knöpfe der Kanäle: aktiv in Amber.
+fn upmix_button_style(active: bool, status: iced::widget::button::Status) -> iced::widget::button::Style {
+    let hovered = matches!(status, iced::widget::button::Status::Hovered);
+    iced::widget::button::Style {
+        background: Some(Background::Color(if active {
+            iced::Color { a: 0.14, ..crate::theme::ACCENT }
+        } else if hovered {
+            palette::BG_4
+        } else {
+            palette::BG_3
+        })),
+        text_color: if active {
+            crate::theme::ACCENT
+        } else if hovered {
+            palette::TEXT_1
+        } else {
+            palette::TEXT_2
+        },
+        border: Border {
+            color: if active { crate::theme::ACCENT } else { palette::BORDER },
+            width: 1.0,
+            radius: 2.0.into(),
+        },
+        ..iced::widget::button::Style::default()
+    }
 }
 
 fn warning_button_style(
