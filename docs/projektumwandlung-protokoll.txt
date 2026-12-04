@@ -2189,3 +2189,49 @@ Tests:
   Spotify-Stream allein auf Music gezogen → Music „Firefox“, System „Firefox (2)“, app_strips
   bleibt leer; Regler eines Streams 27 %, Gruppe zeigt 100 %.
 - Nicht geprüft: echtes Firefox (welchen media.name es pro Tab meldet).
+
+---
+
+Datum: 2026-12-04 – Verschobene Tabs folgen nach Neuladen / Seitenwechsel
+Nutzer-Rückmeldung: Ein einzeln verschobener Firefox-Tab kommt nach dem Neuladen wieder in die
+Gruppe des Programms. Wunsch: Zuordnung zum Tab/Fenster statt zum Titel.
+Ursache: Neuladen und Seitenwechsel beenden den Stream, Firefox öffnet einen neuen; der wurde
+wie jeder neue Firefox-Stream behandelt (gemerkter Kanal des Programms). Der Titel spielte
+keine Rolle.
+Befund aus `pactl list sink-inputs` des Nutzers: Die Firefox-Streams unterscheiden sich nur in
+media.name, object.id/object.serial und pulse.corked; client.id (85) und Prozess sind für alle
+Tabs gleich. Eine Tab-/Fenster-Kennung gibt es nicht. object.id ist die globale PipeWire-ID und
+wird wiederverwendet (im Xvfb-Test bekamen drei nacheinander gestartete Streams alle die 110),
+also keine Identität.
+Lösung: crates/lm-engine/src/stream_rules.rs (reine Logik, Unit-Tests). Regel pro einzeln
+verschobenem Stream; folgt dem laufenden Stream über Titeländerungen; nach dessen Ende
+übernimmt ein neuer Stream derselben Anwendung mit gleichem Titel (bis 30 min) oder sonst der
+erste innerhalb von 10 s. Neue Streams einer Anwendung mit offener Regel warten bis zu 0,5 s auf
+ihren Titel (place_fresh_streams), sonst gemerkter Kanal der Anwendung. Zurückziehen auf den
+Kanal der Anwendung, Verschieben der ganzen Gruppe, Profilwechsel und Entfernen des Kanals
+löschen Regeln. Nur im Speicher.
+Betroffene Komponenten: lm-engine (stream_rules.rs neu, lib.rs, engine.rs), Manual/
+Kanalbedienung.md, CLAUDE.md.
+Tests:
+- Unit stream_rules 7/7: Neuladen per Titel (auch spät), neue Seite innerhalb/außerhalb 10 s,
+  Titelwechsel des laufenden Streams, fremde Streams/Programme unberührt, zwei Tabs auf zwei
+  Kanälen, Aufheben, Altern und Obergrenze.
+- Xvfb mit WirePlumber, drei paplay-Streams „Firefox“: YouTube auf Music gezogen; beendet und
+  mit gleichem Titel neu → Music; beendet, 2 s später „Anderes“ → Music; 12 s später „Neu“ →
+  System. Ein nicht verschobener Tab (News) bleibt beim Neuladen in System.
+- Nicht geprüft: echtes Firefox (Zeitabstand beim Neuladen, YouTube-Liste auf demselben
+  Stream).
+
+---
+
+Datum: 2026-12-04 – Handbuch: Zuweisung von Programmen und Tabs
+Anlass (Nutzerwunsch): Die Erklärung zur Wiedererkennung von Tabs (client.id, object.id,
+object.serial, Regeln und Grenzen) ins Handbuch, im Bereich der Kanalzuweisung.
+Lösung: Manual/Kanalbedienung.md, Abschnitt „Programme zwischen Kanälen verschieben“ (gab es
+schon): neuer Unterabschnitt „Wie LinuxMeeter Programme und Tabs wiedererkennt“ mit Tabelle
+der Stream-Einträge, wann ein neuer Stream entsteht, Regeln, Grenzen und `pactl list
+sink-inputs` zum Nachsehen; der lange Punkt in „Gruppen aufklappen“ verweist darauf. Absatz zu
+pavucontrol zu den ganzen Programmen verschoben. Manual/README.md: Übersicht ergänzt.
+Unbestätigt im Text gekennzeichnet („vermutlich“): nächstes YouTube-Video auf demselben Stream.
+Betroffene Komponenten: Manual/Kanalbedienung.md, Manual/README.md.
+Tests: keine (nur Doku).

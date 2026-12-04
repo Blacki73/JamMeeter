@@ -99,6 +99,11 @@ struct Engine {
     app_strips: BTreeMap<String, StripId>,
     /// Streams still to be moved to their remembered strip, by global id.
     app_pending: HashMap<u32, AppMove>,
+    /// Single streams moved out of their group (`MoveStreams` without
+    /// `remember`) and their successors after a reload.
+    stream_rules: crate::stream_rules::StreamRules,
+    /// New streams whose placement waits for their title (ticks waited).
+    fresh_streams: HashMap<u32, u8>,
     /// LV2 host for user plugins, loaded on a background thread (full scan,
     /// ~2 s) so nothing waits for it.
     host: Option<lm_host::Host>,
@@ -151,6 +156,9 @@ struct AppMove {
     /// own remembered target first, and relinking takes a moment.
     wait: u8,
 }
+
+/// Ticks (33 ms) a new stream waits for its title before it is placed.
+const FRESH_TITLE_TICKS: u8 = 15;
 
 /// Moves per stream before giving up (no session manager, strip gone …).
 const APP_MOVE_ATTEMPTS: u8 = 5;
@@ -243,6 +251,7 @@ impl Engine {
             let Some(n) = self.model.nodes.get(id) else { continue };
             if is_virtual && n.media_class.starts_with("Stream/Output/Audio") {
                 let app = app_key(n);
+                self.stream_rules.app_moved(&app);
                 if self.app_strips.get(&app) != Some(&strip) {
                     tracing::info!("remember {app:?} on strip {strip}");
                     self.app_strips.insert(app, strip);
@@ -289,8 +298,54 @@ impl Engine {
         if !n.media_class.starts_with("Stream/Output/Audio") {
             return;
         }
-        if let Some(&strip) = self.app_strips.get(&app_key(n)) {
+        let app = app_key(n);
+        if self.stream_rules.waiting(&app, std::time::Instant::now()) {
+            // Maybe a moved tab reloaded: decide once its title is known.
+            self.fresh_streams.insert(id, 0);
+            return;
+        }
+        if let Some(&strip) = self.app_strips.get(&app) {
             self.app_pending.insert(id, AppMove { strip, attempts: 0, wait: APP_MOVE_FIRST_WAIT });
+        }
+    }
+
+    /// 30 Hz: keep the moved streams' titles current and place new streams
+    /// that may follow one (`stream_rules`): its strip, else the
+    /// application's remembered one.
+    fn place_fresh_streams(&mut self) {
+        if self.stream_rules.is_empty() {
+            self.fresh_streams.clear();
+            return;
+        }
+        for (id, title) in self.stream_title.borrow().iter() {
+            self.stream_rules.title(*id, title);
+        }
+        if self.fresh_streams.is_empty() {
+            return;
+        }
+        let now = std::time::Instant::now();
+        let mut decided = Vec::new();
+        for (id, ticks) in self.fresh_streams.iter_mut() {
+            *ticks += 1;
+            let title = self.stream_title.borrow().get(id).cloned();
+            if title.is_some() || *ticks >= FRESH_TITLE_TICKS {
+                decided.push((*id, title));
+            }
+        }
+        for (id, title) in decided {
+            self.fresh_streams.remove(&id);
+            let Some(n) = self.model.nodes.get(&id) else { continue };
+            let app = app_key(n);
+            let strip = match self.stream_rules.place(&app, id, title.as_deref(), now) {
+                Some(s) => {
+                    tracing::info!("stream {id} ({app}, {title:?}): follows a moved stream to strip {s}");
+                    Some(s)
+                }
+                None => self.app_strips.get(&app).copied(),
+            };
+            if let Some(strip) = strip {
+                self.app_pending.insert(id, AppMove { strip, attempts: 0, wait: 0 });
+            }
         }
     }
 
@@ -407,6 +462,8 @@ impl Engine {
         self.app.profile_name = name;
         self.app_strips = p.app_strips;
         self.app_pending.clear();
+        self.stream_rules.clear();
+        self.fresh_streams.clear();
         // Applications already playing: back to their strips.
         let streams: Vec<u32> = self.model.nodes.keys().copied().collect();
         for id in streams {
@@ -854,6 +911,7 @@ impl Engine {
         // Its applications go back to the session manager's choice.
         self.app_strips.retain(|_, s| *s != id);
         self.app_pending.retain(|_, mv| mv.strip != id);
+        self.stream_rules.strip_removed(id);
         self.uis.retain(|(s, _), _| *s != id);
         self.links.clear_routes_into(&Endpoint::ports(ENGINE_NODE, &strip_port_prefix(id)));
         let mut devices = self.mixer.as_mut().map(|m| std::mem::take(&mut m.devices)).unwrap_or_default();
@@ -1338,9 +1396,16 @@ impl Engine {
                 if remember {
                     self.move_streams(&streams, strip);
                 } else {
-                    // One stream out of its group: the application keeps its place.
-                    for id in &streams {
-                        self.app_pending.remove(id);
+                    // One stream out of its group: the application keeps its
+                    // place; the stream (and its successors) gets a rule.
+                    for &id in &streams {
+                        self.app_pending.remove(&id);
+                        self.fresh_streams.remove(&id);
+                        let Some(n) = self.model.nodes.get(&id) else { continue };
+                        let app = app_key(n);
+                        let title = self.stream_title.borrow().get(&id).cloned();
+                        let home = self.app_strips.get(&app).copied();
+                        self.stream_rules.moved(&app, id, title.as_deref(), strip, home);
                     }
                     self.move_streams_to(&streams, strip);
                 }
@@ -2032,6 +2097,8 @@ fn run(
         diag_ticks: 0,
         app_strips: BTreeMap::new(),
         app_pending: HashMap::new(),
+        stream_rules: Default::default(),
+        fresh_streams: HashMap::new(),
         host: None,
         host_rx: None,
         catalog: Vec::new(),
@@ -2179,6 +2246,8 @@ fn run(
                 e.stream_nodes.remove(&id);
                 e.stream_volume.borrow_mut().remove(&id);
                 e.stream_title.borrow_mut().remove(&id);
+                e.stream_rules.ended(id, std::time::Instant::now());
+                e.fresh_streams.remove(&id);
                 e.model.remove_global(id);
                 {
                     let Engine { links, model, .. } = &mut *e;
@@ -2251,6 +2320,7 @@ fn run(
             let mut e = engine.borrow_mut();
             if e.built {
                 e.plugin_tick();
+                e.place_fresh_streams();
                 e.apply_app_moves();
                 if e.stream_volume_dirty.replace(false) && e.refresh_apps() {
                     e.publish_state();

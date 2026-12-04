@@ -72,6 +72,9 @@ Das gilt auch, wenn das Programm selbst ein anderes Ausgabegerät verlangt. Wird
 woanders gebraucht, einfach wieder auf einen anderen Kanal ziehen. Wird ein Kanal entfernt,
 vergisst LinuxMeeter die Programme, die dorthin gehörten.
 
+Verschieben in pavucontrol merkt sich LinuxMeeter **nicht**. Ein später neu gestarteter Stream
+landet dann wieder auf dem gemerkten Kanal.
+
 ### Gruppen aufklappen: einzelne Streams
 
 Ein **Rechtsklick** auf ein Programm mit mehreren Streams klappt die Gruppe auf („▾ Firefox (3)“),
@@ -81,14 +84,61 @@ Anzeige). Meldet ein Stream keinen Titel, steht dort „Stream <Nummer>“.
 
 - Jeder Stream hat seinen **eigenen Lautstärkeregler**. Der Regler der Gruppe stellt weiterhin
   alle Streams gleich ein und zeigt den **lautesten** Stream.
-- Einen Stream am Titel **auf einen anderen Kanal ziehen** verschiebt nur ihn. Das merkt sich
-  LinuxMeeter **nicht**: Der Kanal des Programms bleibt, neue Streams (z. B. ein neuer Tab)
-  landen weiter dort, und nach einem Neustart von LinuxMeeter kommt auch der verschobene
-  Stream dorthin zurück.
+- Einen Stream am Titel **auf einen anderen Kanal ziehen** verschiebt nur ihn. Der Kanal des
+  Programms bleibt; neue Tabs landen weiter dort. Wie der verschobene Tab nach Neuladen oder
+  Seitenwechsel wiedererkannt wird, steht im nächsten Abschnitt.
 - Den Namen der Gruppe zu ziehen verschiebt wie bisher das ganze Programm und merkt es sich.
 
-Verschieben in pavucontrol merkt sich LinuxMeeter **nicht**. Ein später neu gestarteter Stream
-landet dann wieder auf dem gemerkten Kanal.
+### Wie LinuxMeeter Programme und Tabs wiedererkennt
+
+**Ganze Programme** erkennt LinuxMeeter an ihrem Namen (`application.name`, z. B. „Firefox“).
+Diese Zuordnung steht im Profil und gilt dauerhaft (siehe oben).
+
+**Einzelne Tabs oder Fenster** lassen sich nicht so sicher erkennen. Ein Browser meldet jeden
+Tab als eigenen Stream, aber ohne Kennung für Tab oder Fenster. In
+`pactl list sink-inputs` unterscheiden sich die Streams von Firefox nur in:
+
+| Eintrag | Bedeutung | Taugt zum Wiedererkennen? |
+|---|---|---|
+| `media.name` | Titel der Seite bzw. des Videos | nur solange der Titel gleich bleibt |
+| `object.id` | Nummer des Streams in PipeWire | nein: frei gewordene Nummern werden sofort neu vergeben; ein neuer Stream bekommt oft die alte Nummer, auch wenn er zu einem anderen Tab gehört |
+| `object.serial` | fortlaufende Nummer, nie wiederverwendet | zeigt, ob es ein **neuer** Stream ist, aber nicht, zu welchem Tab er gehört |
+| `pulse.corked` | Wiedergabe pausiert | nein |
+
+`client.id` und `application.process.id` sind für **alle** Tabs gleich: Firefox spricht mit
+einer einzigen Verbindung (einem „Client“) für alle Tabs mit PipeWire.
+
+**Wann ein neuer Stream entsteht:** Beim **Neuladen** und beim **Wechsel auf eine andere Seite**
+beendet der Browser den Stream und öffnet einen neuen (neue `object.serial`). Beim **Pausieren**
+bleibt er bestehen. Beim **nächsten Video** in einer YouTube-Liste ändert sich vermutlich nur
+der Titel desselben Streams; prüfen lässt sich das an einer gleichbleibenden `object.serial`.
+
+**So folgt die Zuordnung einem verschobenen Tab:**
+
+1. Solange sein Stream läuft, bleibt er auf dem Kanal, auch wenn sich der Titel ändert.
+2. Endet der Stream, übernimmt ein neuer Stream **desselben Programms** den Kanal, wenn er
+   - **denselben Titel** hat, den der verschobene Stream zuletzt hatte (Neuladen; auch wenn das
+     Video erst später startet, bis zu 30 Minuten), oder sonst
+   - **innerhalb von 10 s** nach dem Ende startet (andere Seite im selben Tab, die gleich
+     abspielt).
+3. Ein neuer Stream, auf den beides nicht zutrifft, geht zum Kanal des Programms.
+
+**Grenzen:**
+
+- Startet in diesen 10 s ein **anderer** Tab desselben Programms, landet er auf dem Kanal des
+  verschobenen Tabs.
+- Haben zwei Tabs denselben Titel (z. B. dasselbe Video), kann der falsche übernommen werden.
+- Eine neue Seite, auf der man erst nach mehr als 10 s auf Abspielen drückt und die einen
+  anderen Titel hat, landet wieder beim Programm. Dann den Tab einfach erneut ziehen.
+- Die Zuordnung einzelner Tabs gilt nur, **solange LinuxMeeter läuft** (Seitentitel werden
+  nicht im Profil gespeichert). Nach einem Neustart kommen verschobene Tabs zum Kanal des
+  Programms zurück.
+- Aufgehoben wird sie, wenn man den Tab auf den Kanal des Programms zurückzieht, die ganze
+  Gruppe verschiebt, das Profil wechselt oder den Kanal entfernt.
+
+**Selbst nachsehen:** `pactl list sink-inputs` im Terminal zeigt alle Streams mit diesen
+Einträgen. Vor und nach dem Neuladen eines Tabs aufgerufen, sieht man an `object.serial`, ob
+ein neuer Stream entstanden ist.
 
 ## Ausgänge synchronisieren (SYNC)
 

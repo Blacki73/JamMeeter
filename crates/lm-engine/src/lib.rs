@@ -12,3 +12,4 @@ pub mod params;
 pub mod persist;
 pub mod plugins;
 pub mod registry;
+pub mod stream_rules;

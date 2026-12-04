@@ -313,7 +313,9 @@ TOML under `~/.config/linuxmeeter/`: `config.toml` (last profile) and
 plus on shutdown. `sanitize()` clears state that must not survive a restart (solo,
 `online`). The profile's `app_strips` remembers, per application name, the virtual strip
 the user dragged it to (`MoveStreams`; `remember: false` — one stream of an opened group in
-gui2 — moves without remembering). `StripApp.details` lists each stream (`media.name` from the
+gui2 — moves without a per-app memory; `stream_rules.rs` then follows that stream and its
+successor after a reload: same title, or a new stream of the app within 10 s; in memory only,
+because PipeWire gives a browser tab no identity and global ids are recycled). `StripApp.details` lists each stream (`media.name` from the
 node info, own volume); `StripApp.volume` is the loudest stream's. The engine queues every new playback stream of such an
 application, and on profile load every running one (`app_pending`). The 30 Hz tick then moves
 them until they are linked there (`app_move_step`, at most 5 tries). Serial-based
