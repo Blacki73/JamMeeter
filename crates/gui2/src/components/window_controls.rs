@@ -33,14 +33,14 @@ fn control_button(
 
             button::Style {
                 background: if hovered {
-                    Some(Background::Color(ColorPalette::BG_HOVER))
+                    Some(Background::Color(crate::theme::t().surface_hover))
                 } else {
                     None
                 },
                 text_color: if hovered {
-                    ColorPalette::TEXT_HOVER
+                    crate::theme::t().text_1
                 } else {
-                    ColorPalette::TEXT
+                    crate::theme::t().text_2
                 },
                 border: Border {
                     radius: 2.0.into(),
@@ -51,17 +51,4 @@ fn control_button(
         })
         .on_press(message)
         .into()
-}
-
-struct ColorPalette;
-
-impl ColorPalette {
-    const BG_HOVER: iced::Color =
-        iced::Color::from_rgb(0x30 as f32 / 255.0, 0x34 as f32 / 255.0, 0x3A as f32 / 255.0);
-
-    const TEXT: iced::Color =
-        iced::Color::from_rgb(0xB0 as f32 / 255.0, 0xB5 as f32 / 255.0, 0xBE as f32 / 255.0);
-
-    const TEXT_HOVER: iced::Color =
-        iced::Color::from_rgb(0xE5 as f32 / 255.0, 0xE7 as f32 / 255.0, 0xEB as f32 / 255.0);
 }

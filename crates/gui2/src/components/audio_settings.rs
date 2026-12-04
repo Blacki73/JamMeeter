@@ -4,6 +4,7 @@
 //! (`clock.force-rate`, `clock.force-quantum`). Die Daten liefert
 //! `services::audio_settings`; die Prozessaufrufe startet `App` als Task.
 
+use crate::theme::t;
 use std::fmt;
 
 use iced::widget::{button, checkbox, column, pick_list, row, text, Space};
@@ -218,10 +219,10 @@ impl AudioSettings {
         let mut content = column![header, readouts, services, advanced].spacing(14).width(Length::Fill);
 
         if let Some(error) = &self.error {
-            content = content.push(text(error.clone()).size(11).color(palette::ERROR));
+            content = content.push(text(error.clone()).size(11).color(t().error));
         }
         if let Some(status) = &self.status {
-            content = content.push(text(status.clone()).size(11).color(palette::TEXT_2));
+            content = content.push(text(status.clone()).size(11).color(t().panel_text_2));
         }
 
         content.into()
@@ -229,37 +230,25 @@ impl AudioSettings {
 }
 
 fn section(label: &str) -> Element<'_, Message> {
-    text(label).size(10).color(palette::TEXT_3).into()
+    text(label).size(10).color(t().panel_text_3).into()
 }
 
-/// Panel-Farben wie im EQ-/DYN-Panel.
-mod palette {
-    use iced::Color;
-
-    pub const BG_3: Color = Color { r: 0x1E as f32 / 255.0, g: 0x20 as f32 / 255.0, b: 0x26 as f32 / 255.0, a: 1.0 };
-    pub const BG_4: Color = Color { r: 0x26 as f32 / 255.0, g: 0x29 as f32 / 255.0, b: 0x32 as f32 / 255.0, a: 1.0 };
-    pub const BORDER_1: Color = Color { r: 0x34 as f32 / 255.0, g: 0x37 as f32 / 255.0, b: 0x3F as f32 / 255.0, a: 1.0 };
-    pub const TEXT_2: Color = Color { r: 0x9B as f32 / 255.0, g: 0xA1 as f32 / 255.0, b: 0xAB as f32 / 255.0, a: 1.0 };
-    pub const TEXT_3: Color = Color { r: 0x5C as f32 / 255.0, g: 0x61 as f32 / 255.0, b: 0x6B as f32 / 255.0, a: 1.0 };
-    pub const ACCENT: Color = Color { r: 0xFF as f32 / 255.0, g: 0xB0 as f32 / 255.0, b: 0x20 as f32 / 255.0, a: 1.0 };
-    pub const ERROR: Color = Color { r: 0xFF as f32 / 255.0, g: 0x5C as f32 / 255.0, b: 0x5C as f32 / 255.0, a: 1.0 };
-}
 
 fn panel_button(accent: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
     move |_theme: &Theme, status: button::Status| {
         let hovered = matches!(status, button::Status::Hovered);
         let disabled = matches!(status, button::Status::Disabled);
         button::Style {
-            background: Some(iced::Background::Color(if hovered { palette::BG_4 } else { palette::BG_3 })),
+            background: Some(iced::Background::Color(if hovered { t().panel_hover } else { t().panel_surface })),
             text_color: if disabled {
-                palette::TEXT_3
+                t().panel_text_3
             } else if accent {
-                palette::ACCENT
+                t().accent
             } else {
-                palette::TEXT_2
+                t().panel_text_2
             },
             border: Border {
-                color: if accent && !disabled { palette::ACCENT } else { palette::BORDER_1 },
+                color: if accent && !disabled { t().accent } else { t().panel_border },
                 width: 1.0,
                 radius: 2.0.into(),
             },

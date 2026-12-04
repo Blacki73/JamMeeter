@@ -1,6 +1,6 @@
 # Plan: Themes (Farbschemata, später Gestaltung)
 
-Stand: 2026-12-04, Plan, nichts umgesetzt.
+Stand: 2026-12-04. Phase 1 erledigt (Ergebnisse unten).
 
 ## Ziel
 
@@ -133,6 +133,38 @@ Stand: 2026-12-04, Plan, nichts umgesetzt.
     wurden. Die Unterschiede werden im Ergebnis aufgezählt.
 - `CLAUDE.md`, Abschnitt Conventions: „Farben nur über `theme::tokens()`, keine neuen
   Farbwerte in Komponenten“.
+
+#### Ergebnisse Phase 1 (2026-12-04)
+
+- **Farbsatz und aktives Theme:**
+  - `theme/tokens.rs`: 60 Rollen, erzeugt per Makro samt `Tokens::NAMES`, `get`, `get_mut` (für
+    Phase 4); dazu `hex`/`hexa` als `const fn`, `alpha()` und `DARK_AMBER`.
+  - `theme/mod.rs`: `t()` liefert `&'static Tokens` aus einem `RwLock`; dazu `set`,
+    `generation` und `mixer_theme`.
+- **Umgestellt:** alle 12 `palette`-Module und die direkt eingesetzten Farben in fader, scale,
+  knob, meter, color_pad, db_readout, mute_solo_buttons, window_controls, strip_rack,
+  strip_header, device_select und der Abdunklung in app.rs.
+  - Im Code steht außer in `tokens.rs` kein Farbwert mehr; `t()` wird an rund 390 Stellen
+    aufgerufen.
+- **Abweichend vom Plan:** Die Grautöne bilden zwei echte Familien, nicht bloß Dubletten.
+  - Hauptfenster: #24272C/#30343A/#3A3E45, Text #E5E7EB/#B0B5BE/#7D8490.
+  - Dialoge: #1E2026/#262932/#34373F, Text #E8EAED/#9BA1AB/#5C616B.
+  - Zwischen den Familien liegen 6–9 Stufen; das wäre sichtbar gewesen. Beide Familien sind
+    deshalb eigene Rollen (`surface*`, `text_*` gegenüber `panel_*`).
+- **Zusammengelegte Fast-Dubletten** (höchstens 11 von 255 Stufen):
+  - Text: #E6E8ED, #E1E1E6 und #DCDCE0 (dB-Anzeige) → `text_1` #E5E7EB;
+  - #B0B5BF → `text_2`; #7D858F → `text_3`; #70B8FF → `control` #71B8FF;
+  - #30363D (Fader) → `surface_hover` #30343A; #3B4047 (Color-Pad-Rand) → `border` #3A3E45;
+  - #919199 (Regler bei Bypass) → `knob_label` #91949B;
+  - #1A0506/#1A1002 (Text auf M/S) → `text_on_color` #1A0804;
+  - #2BD96B → `meter_low` #2BD96A; #9CA1AB (Spektrum vorher) → `graph_ref` #9EA6B2.
+- **Bildvergleich:** 11 Ansichten unter Xvfb, ohne Ton (Meter stehen).
+  - Ansichten: Hauptfenster, Kompaktansicht, EQ, DYN, FX, Upmix, Einstellungen Audio und
+    Network, Profilmenü, Geräteauswahl, Tooltip.
+  - Zwei Läufe des alten Binaries sind pixelgleich.
+  - Alt gegen neu: Bei 5 % Toleranz gibt es keine Abweichung, bei 3 % nur im Hauptfenster
+    259 Pixel (dB-Anzeige, Fader).
+- **Tests:** gui2 58, darunter neu: alle Rollen über ihren Namen erreichbar, `hex` exakt.
 
 ### Phase 2 – Die vier weiteren Themes
 

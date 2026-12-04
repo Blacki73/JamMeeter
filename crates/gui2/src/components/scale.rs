@@ -1,10 +1,11 @@
 
+use crate::theme::t;
 use iced::alignment;
 use iced::mouse;
 use iced::widget::canvas::{self, Canvas, Frame, Geometry, Program};
 use iced::widget::container;
 use iced::{
-    Color, Element, Font, Length, Point, Rectangle, Renderer, Size, Theme,
+    Element, Font, Length, Point, Rectangle, Renderer, Size, Theme,
 };
 
 use crate::utils::db::db_to_pos;
@@ -45,10 +46,10 @@ impl<Message> Program<Message> for Scale {
         let mut frame = Frame::new(renderer, bounds.size());
         let height = bounds.height;
 
-        let text_color = Color::from_rgb8(145, 148, 155);
-        let zero_color = Color::from_rgb8(185, 188, 195);
-        let tick_color = Color::from_rgb8(75, 78, 85);
-        let zero_tick_color = Color::from_rgb8(145, 148, 155);
+        let text_color = t().knob_label;
+        let zero_color = t().scale_zero;
+        let tick_color = t().scale_tick;
+        let zero_tick_color = t().knob_label;
 
         for db in TICKS {
             let y = (1.0 - db_to_pos(db)) * height;

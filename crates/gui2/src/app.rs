@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 use iced::keyboard::{key, Key};
 use iced::widget::{column, container, scrollable, stack};
 use iced::window::Id;
-use iced::{Alignment, Color, Element, Length, Size, Subscription, Task, Theme};
+use iced::{Alignment, Element, Length, Size, Subscription, Task, Theme};
 
 use lm_protocol::{
     BusId, BusState as ProtoBus, CompParams, DeviceInfo, EngineCommand, EngineEvent, GateParams,
@@ -1069,7 +1069,7 @@ impl App {
                 ..iced::Padding::ZERO
             })
             .style(|_theme: &Theme| container::Style {
-                background: Some(iced::Background::Color(strip_rack::RACK_BACKGROUND)),
+                background: Some(iced::Background::Color(crate::theme::t().rack_bg)),
                 ..container::Style::default()
             })
             .into();
@@ -2573,13 +2573,8 @@ fn scrim(dialog: Element<'_, Message>) -> Element<'_, Message> {
 
 fn scrim_style(_theme: &Theme) -> container::Style {
     container::Style {
-        background: Some(iced::Background::Color(Color {
-            r: 10.0 / 255.0,
-            g: 11.0 / 255.0,
-            b: 13.0 / 255.0,
-            a: 0.7,
-        })),
-        text_color: Some(Color::from_rgb8(232, 234, 237)),
+        background: Some(iced::Background::Color(crate::theme::t().scrim)),
+        text_color: Some(crate::theme::t().panel_text_1),
         ..container::Style::default()
     }
 }

@@ -6,25 +6,12 @@
 //! nur Plugins, die in einen Kanal passen) oder die Parameter des gewählten
 //! Plugins: Regler für Zahlen, Schalter, Auswahllisten.
 
+use crate::theme::t;
 use iced::widget::{button, column, container, mouse_area, pick_list, row, scrollable, slider, space, text, text_input};
 use iced::{Alignment, Background, Border, Element, Length, Padding, Theme};
 
 use lm_protocol::{ParamInfo, ParamKind, PluginInfo, PluginSlot};
 
-mod palette {
-    use iced::Color;
-
-    pub const BG_2: Color = Color { r: 0x17 as f32 / 255.0, g: 0x18 as f32 / 255.0, b: 0x1D as f32 / 255.0, a: 1.0 };
-    pub const BG_3: Color = Color { r: 0x1E as f32 / 255.0, g: 0x20 as f32 / 255.0, b: 0x26 as f32 / 255.0, a: 1.0 };
-    pub const BG_4: Color = Color { r: 0x26 as f32 / 255.0, g: 0x29 as f32 / 255.0, b: 0x32 as f32 / 255.0, a: 1.0 };
-    pub const BORDER_1: Color = Color { r: 0x34 as f32 / 255.0, g: 0x37 as f32 / 255.0, b: 0x3F as f32 / 255.0, a: 1.0 };
-    pub const TEXT_1: Color = Color { r: 0xE8 as f32 / 255.0, g: 0xEA as f32 / 255.0, b: 0xED as f32 / 255.0, a: 1.0 };
-    pub const TEXT_2: Color = Color { r: 0x9B as f32 / 255.0, g: 0xA1 as f32 / 255.0, b: 0xAB as f32 / 255.0, a: 1.0 };
-    pub const TEXT_3: Color = Color { r: 0x5C as f32 / 255.0, g: 0x61 as f32 / 255.0, b: 0x6B as f32 / 255.0, a: 1.0 };
-    pub const ACCENT: Color = Color { r: 0xFF as f32 / 255.0, g: 0xB0 as f32 / 255.0, b: 0x20 as f32 / 255.0, a: 1.0 };
-    pub const ACCENT_GLOW: Color = Color { r: 0xFF as f32 / 255.0, g: 0xB0 as f32 / 255.0, b: 0x20 as f32 / 255.0, a: 0.14 };
-    pub const WARN: Color = Color { r: 0xFF as f32 / 255.0, g: 0x6B as f32 / 255.0, b: 0x5B as f32 / 255.0, a: 1.0 };
-}
 
 /// Suchfeld der Plugin-Auswahl (bekommt beim Öffnen den Fokus).
 pub const SEARCH_ID: &str = "fx-plugin-search";
@@ -112,7 +99,7 @@ pub fn safe_mode_banner<'a, M: Clone + 'a>(ok: M) -> Element<'a, M> {
                  Sie lassen sich im FX-Fenster einzeln wieder einschalten."
             )
             .size(11)
-            .color(palette::WARN)
+            .color(t().danger)
             .width(Length::Fill),
             button(text("OK").size(10)).padding(Padding::from([2, 10])).style(enbtn(false)).on_press(ok),
         ]
@@ -217,7 +204,7 @@ pub fn matching<'a>(catalog: &'a [PluginInfo], search: &str) -> Vec<&'a PluginIn
 pub fn view<'a>(v: FxView<'a>) -> Element<'a, FxPanelMsg> {
     let header = row![
         text("EFFECTS").size(12),
-        text(v.strip_label.to_string()).size(12).color(palette::TEXT_2),
+        text(v.strip_label.to_string()).size(12).color(t().panel_text_2),
         space().width(Length::Fill),
         text(if v.chain_latency_ms > 0.05 {
             format!("Latenz {} (SYNC gleicht aus)", latency_label(v.chain_latency_ms))
@@ -225,12 +212,12 @@ pub fn view<'a>(v: FxView<'a>) -> Element<'a, FxPanelMsg> {
             String::new()
         })
         .size(10)
-        .color(palette::TEXT_3),
+        .color(t().panel_text_3),
         button(text(if v.bypass { "BYPASS" } else { "AKTIV" }).size(10))
             .padding(Padding::from([4, 10]))
             .style(enbtn(!v.bypass))
             .on_press(FxPanelMsg::ToggleBypass),
-        button(text("×").size(12).color(palette::TEXT_2))
+        button(text("×").size(12).color(t().panel_text_2))
             .padding(Padding::from([2, 8]))
             .style(enbtn(false))
             .on_press(FxPanelMsg::Close),
@@ -242,7 +229,7 @@ pub fn view<'a>(v: FxView<'a>) -> Element<'a, FxPanelMsg> {
     if let Some(err) = v.error {
         body = body.push(
             row![
-                text(err.to_string()).size(11).color(palette::WARN).width(Length::Fill),
+                text(err.to_string()).size(11).color(t().danger).width(Length::Fill),
                 button(text("OK").size(10)).padding(Padding::from([2, 8])).style(enbtn(false)).on_press(FxPanelMsg::DismissError),
             ]
             .spacing(8)
@@ -294,11 +281,11 @@ fn chain<'a>(v: &FxView<'a>) -> Element<'a, FxPanelMsg> {
         let id = slot.slot_id;
         let selected = v.selected == Some(id) && !v.browsing;
         let name_color = if slot.missing {
-            palette::TEXT_3
+            t().panel_text_3
         } else if selected {
-            palette::ACCENT
+            t().accent
         } else {
-            palette::TEXT_1
+            t().panel_text_1
         };
         let label = if slot.missing { format!("{} (fehlt)", slot.name) } else { slot.name.clone() };
         let small = |s: &'static str, msg: Option<FxPanelMsg>| {
@@ -326,7 +313,7 @@ fn chain<'a>(v: &FxView<'a>) -> Element<'a, FxPanelMsg> {
                     .on_press(FxPanelMsg::Select(id)),
                 {
                     let load = v.load.iter().find(|(s, _)| *s == id).map(|(_, l)| *l).filter(|_| slot.enabled && !slot.missing);
-                    let color = if load.is_some_and(|l| l > LOAD_WARN) { palette::WARN } else { palette::TEXT_3 };
+                    let color = if load.is_some_and(|l| l > LOAD_WARN) { t().danger } else { t().panel_text_3 };
                     text(load.map(load_label).unwrap_or_default())
                         .size(9)
                         .color(color)
@@ -348,7 +335,7 @@ fn chain<'a>(v: &FxView<'a>) -> Element<'a, FxPanelMsg> {
         .style(enbtn(v.browsing))
         .on_press(FxPanelMsg::Browse);
     column![
-        text("KETTE (nach dem EQ, vor dem Fader)").size(9).color(palette::TEXT_3),
+        text("KETTE (nach dem EQ, vor dem Fader)").size(9).color(t().panel_text_3),
         scrollable(list).height(Length::Fill),
         add,
     ]
@@ -366,7 +353,7 @@ fn browser<'a>(catalog: &'a [PluginInfo], search: &'a str) -> Element<'a, FxPane
         return column![search_box, placeholder("Plugin-Liste wird geladen …")].spacing(8).into();
     }
     let found = matching(catalog, search);
-    let count = text(format!("{} Plugins", found.len())).size(9).color(palette::TEXT_3);
+    let count = text(format!("{} Plugins", found.len())).size(9).color(t().panel_text_3);
     let mut list = column![].spacing(2);
     for p in found {
         let mut sub = match &p.author {
@@ -379,8 +366,8 @@ fn browser<'a>(catalog: &'a [PluginInfo], search: &'a str) -> Element<'a, FxPane
         list = list.push(
             button(
                 row![
-                    text(p.name.clone()).size(11).color(palette::TEXT_1).width(Length::Fill),
-                    text(sub).size(9).color(palette::TEXT_3),
+                    text(p.name.clone()).size(11).color(t().panel_text_1).width(Length::Fill),
+                    text(sub).size(9).color(t().panel_text_3),
                 ]
                 .spacing(8)
                 .align_y(Alignment::Center),
@@ -403,13 +390,13 @@ fn params_view<'a>(
     latency_ms: Option<f32>,
 ) -> Element<'a, FxPanelMsg> {
     let id = slot.slot_id;
-    let mut title = row![text(slot.name.clone()).size(12).color(palette::TEXT_1)].spacing(6).align_y(Alignment::Center);
+    let mut title = row![text(slot.name.clone()).size(12).color(t().panel_text_1)].spacing(6).align_y(Alignment::Center);
     // Mono-Plugin: läuft je Kanal einmal; das eigene Fenster zeigt den linken.
     if info.is_some_and(|i| i.mono) {
-        title = title.push(text(mono_note(info.is_some_and(|i| i.ui))).size(9).color(palette::TEXT_3));
+        title = title.push(text(mono_note(info.is_some_and(|i| i.ui))).size(9).color(t().panel_text_3));
     }
     if let Some(ms) = latency_ms {
-        title = title.push(text(format!("Latenz {}", latency_label(ms))).size(9).color(palette::TEXT_3));
+        title = title.push(text(format!("Latenz {}", latency_label(ms))).size(9).color(t().panel_text_3));
     }
     title = title.push(space().width(Length::Fill));
     // Eigene Oberfläche des Plugins (eigenes Fenster), wenn es eine hat.
@@ -471,7 +458,7 @@ fn params_view<'a>(
             container(
                 text(p.name.clone())
                     .size(10)
-                    .color(if changed { palette::TEXT_1 } else { palette::TEXT_2 })
+                    .color(if changed { t().panel_text_1 } else { t().panel_text_2 })
                     .wrapping(iced::widget::text::Wrapping::None),
             )
             .width(Length::Fixed(170.0))
@@ -489,7 +476,7 @@ fn params_view<'a>(
                 control,
                 text(readout)
                     .size(10)
-                    .color(palette::TEXT_2)
+                    .color(t().panel_text_2)
                     .width(Length::Fixed(80.0))
                     .align_x(iced::alignment::Horizontal::Right),
             ]
@@ -498,7 +485,7 @@ fn params_view<'a>(
         );
     }
     let search_box = text_input("Parameter suchen …", search).on_input(FxPanelMsg::ParamSearch).size(11).padding(5);
-    let count = text(format!("{shown} von {} Parametern", info.params.len())).size(9).color(palette::TEXT_3);
+    let count = text(format!("{shown} von {} Parametern", info.params.len())).size(9).color(t().panel_text_3);
     column![title, search_box, count, scrollable(list.padding(Padding { right: 12.0, ..Padding::ZERO })).height(Length::Fill)]
         .spacing(6)
         .into()
@@ -518,7 +505,7 @@ impl std::fmt::Display for Choice {
 }
 
 fn placeholder<'a>(msg: &'static str) -> Element<'a, FxPanelMsg> {
-    container(text(msg).size(11).color(palette::TEXT_3))
+    container(text(msg).size(11).color(t().panel_text_3))
         .width(Length::Fill)
         .height(Length::Fill)
         .align_x(Alignment::Center)
@@ -528,15 +515,15 @@ fn placeholder<'a>(msg: &'static str) -> Element<'a, FxPanelMsg> {
 
 fn panel_style(_t: &Theme) -> container::Style {
     container::Style {
-        background: Some(Background::Color(palette::BG_2)),
-        border: Border { color: palette::BORDER_1, width: 1.0, radius: 6.0.into() },
-        text_color: Some(palette::TEXT_1),
+        background: Some(Background::Color(t().panel_bg)),
+        border: Border { color: t().panel_border, width: 1.0, radius: 6.0.into() },
+        text_color: Some(t().panel_text_1),
         ..container::Style::default()
     }
 }
 
 fn divider(_t: &Theme) -> container::Style {
-    container::Style { background: Some(Background::Color(palette::BORDER_1)), ..container::Style::default() }
+    container::Style { background: Some(Background::Color(t().panel_border)), ..container::Style::default() }
 }
 
 fn enbtn(active: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
@@ -545,20 +532,20 @@ fn enbtn(active: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
         let disabled = matches!(status, button::Status::Disabled);
         button::Style {
             background: Some(Background::Color(if active {
-                palette::ACCENT_GLOW
+                t().accent_glow
             } else if hovered {
-                palette::BG_4
+                t().panel_hover
             } else {
-                palette::BG_3
+                t().panel_surface
             })),
             text_color: if disabled {
-                palette::BORDER_1
+                t().panel_border
             } else if active {
-                palette::ACCENT
+                t().accent
             } else {
-                palette::TEXT_2
+                t().panel_text_2
             },
-            border: Border { color: if active { palette::ACCENT } else { palette::BORDER_1 }, width: 1.0, radius: 2.0.into() },
+            border: Border { color: if active { t().accent } else { t().panel_border }, width: 1.0, radius: 2.0.into() },
             ..button::Style::default()
         }
     }
@@ -569,14 +556,14 @@ fn row_button(selected: bool) -> impl Fn(&Theme, button::Status) -> button::Styl
         let hovered = matches!(status, button::Status::Hovered);
         button::Style {
             background: Some(Background::Color(if selected {
-                palette::ACCENT_GLOW
+                t().accent_glow
             } else if hovered {
-                palette::BG_4
+                t().panel_hover
             } else {
-                palette::BG_3
+                t().panel_surface
             })),
-            text_color: palette::TEXT_1,
-            border: Border { color: if selected { palette::ACCENT } else { palette::BG_3 }, width: 1.0, radius: 2.0.into() },
+            text_color: t().panel_text_1,
+            border: Border { color: if selected { t().accent } else { t().panel_surface }, width: 1.0, radius: 2.0.into() },
             ..button::Style::default()
         }
     }
@@ -587,13 +574,13 @@ fn slider_style(_theme: &Theme, status: slider::Status) -> slider::Style {
     let hover = !matches!(status, slider::Status::Active);
     Style {
         rail: Rail {
-            backgrounds: (Background::Color(palette::ACCENT), Background::Color(palette::BG_4)),
+            backgrounds: (Background::Color(t().accent), Background::Color(t().panel_hover)),
             width: 3.0,
             border: Border { radius: 1.5.into(), ..Border::default() },
         },
         handle: Handle {
             shape: HandleShape::Rectangle { width: 7, border_radius: 1.5.into() },
-            background: Background::Color(if hover { palette::TEXT_1 } else { palette::TEXT_2 }),
+            background: Background::Color(if hover { t().panel_text_1 } else { t().panel_text_2 }),
             border_width: 0.0,
             border_color: iced::Color::TRANSPARENT,
         },

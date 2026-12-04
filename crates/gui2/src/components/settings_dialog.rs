@@ -2,6 +2,7 @@
 //! gewählte Seite in einem eigenen Scrollbereich. Die Seiten selbst
 //! (`audio_settings`, `network_settings`) zeichnen nur ihren Inhalt.
 
+use crate::theme::t;
 use iced::widget::{button, column, container, row, scrollable, text, Space};
 use iced::{Alignment, Border, Element, Length, Padding, Theme};
 
@@ -52,7 +53,7 @@ pub fn view<'a, M: Clone + 'a>(
     on: impl Fn(DialogMsg) -> M + 'a,
 ) -> Element<'a, M> {
     let title = row![
-        text("SETTINGS").size(12).color(palette::TEXT_2),
+        text("SETTINGS").size(12).color(t().panel_text_2),
         Space::new().width(Length::Fill),
         button(text("X").size(11))
             .padding(Padding::from([4, 8]))
@@ -63,16 +64,16 @@ pub fn view<'a, M: Clone + 'a>(
     .padding(Padding::from([8, 12]));
 
     let mut tabs = column![].spacing(2).padding(Padding::from([10, 8])).width(Length::Fixed(SIDEBAR_WIDTH));
-    for t in SettingsTab::ALL {
-        let active = t == tab;
-        let mut label = row![text(t.label()).size(12)].spacing(6).align_y(Alignment::Center);
-        if t == SettingsTab::Network {
+    for page in SettingsTab::ALL {
+        let active = page == tab;
+        let mut label = row![text(page.label()).size(12)].spacing(6).align_y(Alignment::Center);
+        if page == SettingsTab::Network {
             if badges.network_error {
-                label = label.push(text("●").size(9).color(palette::ERROR));
+                label = label.push(text("●").size(9).color(t().error));
             }
             label = label.push(Space::new().width(Length::Fill));
             if badges.network_on {
-                label = label.push(text("ON").size(9).color(palette::ACCENT));
+                label = label.push(text("ON").size(9).color(t().accent));
             }
         }
         tabs = tabs.push(
@@ -80,7 +81,7 @@ pub fn view<'a, M: Clone + 'a>(
                 .width(Length::Fill)
                 .padding(Padding::from([7, 10]))
                 .style(tab_button(active))
-                .on_press(on(DialogMsg::Tab(t))),
+                .on_press(on(DialogMsg::Tab(page))),
         );
     }
 
@@ -108,40 +109,26 @@ pub fn view<'a, M: Clone + 'a>(
     container(dialog).padding(20).height(Length::Fill).align_y(Alignment::Center).into()
 }
 
-/// Farben wie in den übrigen Panels.
-mod palette {
-    use iced::Color;
-
-    pub const BG_1: Color = Color { r: 0x12 as f32 / 255.0, g: 0x13 as f32 / 255.0, b: 0x17 as f32 / 255.0, a: 1.0 };
-    pub const BG_2: Color = Color { r: 0x17 as f32 / 255.0, g: 0x18 as f32 / 255.0, b: 0x1D as f32 / 255.0, a: 1.0 };
-    pub const BG_3: Color = Color { r: 0x1E as f32 / 255.0, g: 0x20 as f32 / 255.0, b: 0x26 as f32 / 255.0, a: 1.0 };
-    pub const BG_4: Color = Color { r: 0x26 as f32 / 255.0, g: 0x29 as f32 / 255.0, b: 0x32 as f32 / 255.0, a: 1.0 };
-    pub const BORDER_1: Color = Color { r: 0x34 as f32 / 255.0, g: 0x37 as f32 / 255.0, b: 0x3F as f32 / 255.0, a: 1.0 };
-    pub const TEXT_1: Color = Color { r: 0xE8 as f32 / 255.0, g: 0xEA as f32 / 255.0, b: 0xED as f32 / 255.0, a: 1.0 };
-    pub const TEXT_2: Color = Color { r: 0x9B as f32 / 255.0, g: 0xA1 as f32 / 255.0, b: 0xAB as f32 / 255.0, a: 1.0 };
-    pub const ACCENT: Color = Color { r: 0xFF as f32 / 255.0, g: 0xB0 as f32 / 255.0, b: 0x20 as f32 / 255.0, a: 1.0 };
-    pub const ERROR: Color = Color { r: 0xFF as f32 / 255.0, g: 0x5C as f32 / 255.0, b: 0x5C as f32 / 255.0, a: 1.0 };
-}
 
 fn panel_style(_t: &Theme) -> container::Style {
     container::Style {
-        background: Some(iced::Background::Color(palette::BG_2)),
-        border: Border { color: palette::BORDER_1, width: 1.0, radius: 6.0.into() },
-        text_color: Some(palette::TEXT_1),
+        background: Some(iced::Background::Color(t().panel_bg)),
+        border: Border { color: t().panel_border, width: 1.0, radius: 6.0.into() },
+        text_color: Some(t().panel_text_1),
         ..container::Style::default()
     }
 }
 
 fn sidebar_style(_t: &Theme) -> container::Style {
     container::Style {
-        background: Some(iced::Background::Color(palette::BG_1)),
+        background: Some(iced::Background::Color(t().panel_side)),
         border: Border { radius: iced::border::Radius::default().bottom_left(6.0), ..Border::default() },
         ..container::Style::default()
     }
 }
 
 fn divider_style(_t: &Theme) -> container::Style {
-    container::Style { background: Some(iced::Background::Color(palette::BORDER_1)), ..container::Style::default() }
+    container::Style { background: Some(iced::Background::Color(t().panel_border)), ..container::Style::default() }
 }
 
 /// Tab: aktiv mit hellerem Grund, Text und Rand in Amber.
@@ -150,15 +137,15 @@ fn tab_button(active: bool) -> impl Fn(&Theme, button::Status) -> button::Style 
         let hovered = matches!(status, button::Status::Hovered);
         button::Style {
             background: Some(iced::Background::Color(if active {
-                palette::BG_4
+                t().panel_hover
             } else if hovered {
-                palette::BG_3
+                t().panel_surface
             } else {
-                palette::BG_1
+                t().panel_side
             })),
-            text_color: if active { palette::ACCENT } else { palette::TEXT_2 },
+            text_color: if active { t().accent } else { t().panel_text_2 },
             border: Border {
-                color: if active { palette::ACCENT } else { iced::Color::TRANSPARENT },
+                color: if active { t().accent } else { iced::Color::TRANSPARENT },
                 width: 1.0,
                 radius: 3.0.into(),
             },
@@ -170,9 +157,9 @@ fn tab_button(active: bool) -> impl Fn(&Theme, button::Status) -> button::Style 
 fn close_button(_t: &Theme, status: button::Status) -> button::Style {
     let hovered = matches!(status, button::Status::Hovered);
     button::Style {
-        background: Some(iced::Background::Color(if hovered { palette::BG_4 } else { palette::BG_3 })),
-        text_color: palette::TEXT_2,
-        border: Border { color: palette::BORDER_1, width: 1.0, radius: 2.0.into() },
+        background: Some(iced::Background::Color(if hovered { t().panel_hover } else { t().panel_surface })),
+        text_color: t().panel_text_2,
+        border: Border { color: t().panel_border, width: 1.0, radius: 2.0.into() },
         ..button::Style::default()
     }
 }

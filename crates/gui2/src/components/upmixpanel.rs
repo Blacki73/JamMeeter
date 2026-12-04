@@ -5,6 +5,7 @@
 //! Was die Methoden tun, steht in `lm_dsp::upmix`; die Regler schicken
 //! `SetBusUpmix` (gleitend in der Engine, kein Neuaufbau).
 
+use crate::theme::{t, alpha};
 use iced::mouse;
 use iced::widget::canvas::{self, Canvas, Frame, Geometry, Path, Stroke, Text};
 use iced::widget::{button, checkbox, column, container, pick_list, row, space, text};
@@ -46,24 +47,6 @@ pub struct UpmixView<'a> {
     pub meter: MeterSnapshot,
 }
 
-mod palette {
-    use iced::Color;
-
-    pub const BG_2: Color = Color { r: 0x17 as f32 / 255.0, g: 0x18 as f32 / 255.0, b: 0x1D as f32 / 255.0, a: 1.0 };
-    pub const BG_3: Color = Color { r: 0x1E as f32 / 255.0, g: 0x20 as f32 / 255.0, b: 0x26 as f32 / 255.0, a: 1.0 };
-    pub const BG_4: Color = Color { r: 0x26 as f32 / 255.0, g: 0x29 as f32 / 255.0, b: 0x32 as f32 / 255.0, a: 1.0 };
-    pub const BORDER_1: Color = Color { r: 0x34 as f32 / 255.0, g: 0x37 as f32 / 255.0, b: 0x3F as f32 / 255.0, a: 1.0 };
-    pub const TEXT_1: Color = Color { r: 0xE8 as f32 / 255.0, g: 0xEA as f32 / 255.0, b: 0xED as f32 / 255.0, a: 1.0 };
-    pub const TEXT_2: Color = Color { r: 0x9B as f32 / 255.0, g: 0xA1 as f32 / 255.0, b: 0xAB as f32 / 255.0, a: 1.0 };
-    pub const TEXT_3: Color = Color { r: 0x5C as f32 / 255.0, g: 0x61 as f32 / 255.0, b: 0x6B as f32 / 255.0, a: 1.0 };
-    pub const ACCENT: Color = Color { r: 0xFF as f32 / 255.0, g: 0xB0 as f32 / 255.0, b: 0x20 as f32 / 255.0, a: 1.0 };
-    pub const WHITE_FAINT: Color = Color { r: 1.0, g: 1.0, b: 1.0, a: 0.05 };
-    pub const WHITE_GRID: Color = Color { r: 1.0, g: 1.0, b: 1.0, a: 0.14 };
-    /// Pegelfarben wie im Meter.
-    pub const GREEN: Color = Color::from_rgb(0.169, 0.851, 0.416);
-    pub const AMBER: Color = Color::from_rgb(0.961, 0.722, 0.0);
-    pub const RED: Color = Color::from_rgb(1.0, 0.271, 0.227);
-}
 
 /// Name einer Methode im Fenster.
 pub fn method_label(m: UpmixMethod) -> &'static str {
@@ -101,7 +84,7 @@ fn used(m: UpmixMethod) -> [bool; 5] {
 
 fn knob_colors(active: bool) -> KnobColors {
     let d = KnobColors::default();
-    KnobColors { accent: if active { palette::ACCENT } else { d.bypassed }, ..d }
+    KnobColors { accent: if active { t().accent } else { d.bypassed }, ..d }
 }
 
 fn fmt_db(v: f32) -> String {
@@ -120,9 +103,9 @@ pub fn view<'a>(v: UpmixView<'a>) -> Element<'a, UpmixPanelMsg> {
     let u = v.upmix;
     let header = row![
         text("UPMIX").size(12),
-        text(format!("{} {}", v.bus_id, v.bus_label)).size(12).color(palette::TEXT_2),
+        text(format!("{} {}", v.bus_id, v.bus_label)).size(12).color(t().panel_text_2),
         space().width(Length::Fill),
-        button(text("×").size(12).color(palette::TEXT_2))
+        button(text("×").size(12).color(t().panel_text_2))
             .padding(Padding::from([2, 8]))
             .style(enbtn_button(false))
             .on_press(UpmixPanelMsg::Close),
@@ -138,21 +121,21 @@ pub fn view<'a>(v: UpmixView<'a>) -> Element<'a, UpmixPanelMsg> {
     options.extend(ChannelLayout::ALL.into_iter().map(|l| FormatOption(Some(l))));
     let selected = Some(FormatOption(if v.format.auto { None } else { Some(v.format.layout) }));
     let format_row = row![
-        text("FORMAT").size(10).color(palette::TEXT_2),
+        text("FORMAT").size(10).color(t().panel_text_2),
         pick_list(options, selected, |o: FormatOption| UpmixPanelMsg::Format(o.0))
             .text_size(11)
             .padding([3, 8])
             .width(Length::Fixed(90.0)),
         text(if v.format.auto { format!("({})", format_text(v.format)) } else { String::new() })
             .size(10)
-            .color(palette::TEXT_2),
+            .color(t().panel_text_2),
     ]
     .spacing(10)
     .align_y(Alignment::Center);
 
     let methods = [UpmixMethod::Off, UpmixMethod::Copy, UpmixMethod::Simple, UpmixMethod::Psd]
         .into_iter()
-        .fold(row![text("METHODE").size(10).color(palette::TEXT_2)].spacing(6), |r, m| {
+        .fold(row![text("METHODE").size(10).color(t().panel_text_2)].spacing(6), |r, m| {
             r.push(
                 button(text(method_label(m)).size(10))
                     .padding(Padding::from([4, 10]))
@@ -213,18 +196,18 @@ pub fn view<'a>(v: UpmixView<'a>) -> Element<'a, UpmixPanelMsg> {
     .spacing(KNOB_SPACING);
 
     let surround = v.format.layout.channels() > 2;
-    let mut notes = column![text(method_help(u.method)).size(10).color(palette::TEXT_2)].spacing(4);
+    let mut notes = column![text(method_help(u.method)).size(10).color(t().panel_text_2)].spacing(4);
     if !surround {
         notes = notes.push(
             text("Der Bus ist ".to_owned() + v.format.layout.label() + ": Upmix wirkt erst mit einem Surround-Format (z. B. 5.1).")
                 .size(10)
-                .color(palette::ACCENT),
+                .color(t().accent),
         );
     }
     notes = notes.push(
         text("Hochgemischt werden Mono- und Stereo-Kanäle; Kanäle mit eigenem Surround-Format nicht.")
             .size(10)
-            .color(palette::TEXT_3),
+            .color(t().panel_text_3),
     );
 
     let downmix = checkbox(u.downmix_lfe)
@@ -236,7 +219,7 @@ pub fn view<'a>(v: UpmixView<'a>) -> Element<'a, UpmixPanelMsg> {
         downmix,
         text("Gilt, wenn eine Quelle einen LFE hat und dieser Bus keinen (z. B. 5.1 auf 2.0).")
             .size(10)
-            .color(palette::TEXT_3),
+            .color(t().panel_text_3),
     ]
     .spacing(4);
 
@@ -286,11 +269,11 @@ fn speaker_pos(c: Channel) -> (f32, f32) {
 
 fn level_color(db: f32) -> Color {
     if db >= -6.0 {
-        palette::RED
+        t().meter_high
     } else if db >= -18.0 {
-        palette::AMBER
+        t().meter_mid
     } else {
-        palette::GREEN
+        t().meter_low
     }
 }
 
@@ -308,8 +291,8 @@ impl<M> canvas::Program<M> for Room {
         let (w, h) = (bounds.width, bounds.height);
         // Hörer
         let listener = Point::new(w * 0.5, h * 0.58);
-        f.stroke(&Path::circle(listener, 9.0), Stroke::default().with_color(palette::WHITE_GRID).with_width(1.0));
-        f.fill(&Path::circle(listener, 2.5), palette::TEXT_3);
+        f.stroke(&Path::circle(listener, 9.0), Stroke::default().with_color(alpha(t().ink, 0.14)).with_width(1.0));
+        f.fill(&Path::circle(listener, 2.5), t().panel_text_3);
 
         for (i, c) in self.layout.positions().iter().enumerate() {
             let (x, y) = speaker_pos(*c);
@@ -321,20 +304,20 @@ impl<M> canvas::Program<M> for Room {
             let size = Size::new(30.0, 20.0);
             let top_left = Point::new(center.x - size.width / 2.0, center.y - size.height / 2.0);
             let body = Path::rounded_rectangle(top_left, size, 3.0.into());
-            f.fill(&body, palette::BG_4);
+            f.fill(&body, t().panel_hover);
             if lit > 0.0 {
                 f.fill(&body, Color { a: 0.15 + 0.65 * lit, ..level_color(peak) });
             }
             f.stroke(
                 &body,
                 Stroke::default()
-                    .with_color(if lit > 0.0 { level_color(peak) } else { palette::BORDER_1 })
+                    .with_color(if lit > 0.0 { level_color(peak) } else { t().panel_border })
                     .with_width(1.0),
             );
             f.fill_text(Text {
                 content: c.spa_name().to_owned(),
                 position: center,
-                color: palette::TEXT_1,
+                color: t().panel_text_1,
                 size: 9.0.into(),
                 align_x: iced::widget::text::Alignment::Center,
                 align_y: iced::alignment::Vertical::Center,
@@ -344,7 +327,7 @@ impl<M> canvas::Program<M> for Room {
         // Rahmen des Raums
         f.stroke(
             &Path::rectangle(Point::new(0.5, 0.5), Size::new(w - 1.0, h - 1.0)),
-            Stroke::default().with_color(palette::WHITE_FAINT).with_width(1.0),
+            Stroke::default().with_color(alpha(t().ink, 0.05)).with_width(1.0),
         );
         vec![f.into_geometry()]
     }
@@ -352,24 +335,24 @@ impl<M> canvas::Program<M> for Room {
 
 fn room_style(_t: &Theme) -> container::Style {
     container::Style {
-        background: Some(iced::Background::Color(palette::BG_3)),
-        border: Border { color: palette::BORDER_1, width: 1.0, radius: 3.0.into() },
+        background: Some(iced::Background::Color(t().panel_surface)),
+        border: Border { color: t().panel_border, width: 1.0, radius: 3.0.into() },
         ..container::Style::default()
     }
 }
 
 fn divider_style(_t: &Theme) -> container::Style {
     container::Style {
-        background: Some(iced::Background::Color(palette::BORDER_1)),
+        background: Some(iced::Background::Color(t().panel_border)),
         ..container::Style::default()
     }
 }
 
 fn panel_style(_t: &Theme) -> container::Style {
     container::Style {
-        background: Some(iced::Background::Color(palette::BG_2)),
-        border: Border { color: palette::BORDER_1, width: 1.0, radius: 6.0.into() },
-        text_color: Some(palette::TEXT_1),
+        background: Some(iced::Background::Color(t().panel_bg)),
+        border: Border { color: t().panel_border, width: 1.0, radius: 6.0.into() },
+        text_color: Some(t().panel_text_1),
         ..container::Style::default()
     }
 }
@@ -378,10 +361,10 @@ fn enbtn_button(active: bool) -> impl Fn(&Theme, button::Status) -> button::Styl
     move |_theme: &Theme, status: button::Status| {
         let hovered = matches!(status, button::Status::Hovered);
         button::Style {
-            background: Some(iced::Background::Color(if hovered && !active { palette::BG_4 } else { palette::BG_3 })),
-            text_color: if active { palette::ACCENT } else { palette::TEXT_3 },
+            background: Some(iced::Background::Color(if hovered && !active { t().panel_hover } else { t().panel_surface })),
+            text_color: if active { t().accent } else { t().panel_text_3 },
             border: Border {
-                color: if active { palette::ACCENT } else { palette::BORDER_1 },
+                color: if active { t().accent } else { t().panel_border },
                 width: 1.0,
                 radius: 2.0.into(),
             },

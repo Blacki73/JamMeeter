@@ -1,3 +1,4 @@
+use crate::theme::t;
 use std::time::{Duration, Instant};
 
 use iced::keyboard::{self, key};
@@ -24,10 +25,6 @@ const LABEL_HEIGHT: f32 = 14.0;
 const LABEL_SIZE: f32 = 10.0;
 const VALUE_SIZE: f32 = 9.0;
 
-/// Farben der Beschriftung (Textfarben 2 und 1, Hintergrund 4).
-const LABEL_COLOR: Color = Color::from_rgb8(145, 148, 155);
-const VALUE_COLOR: Color = Color::from_rgb8(225, 225, 230);
-const LABEL_HOVER_BG: Color = Color::from_rgb8(55, 55, 63);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KnobId {
@@ -85,12 +82,12 @@ pub struct KnobColors {
 impl Default for KnobColors {
     fn default() -> Self {
         Self {
-            track: Color::from_rgb8(65, 65, 73),
-            accent: Color::from_rgb8(105, 160, 255),
-            bypassed: Color::from_rgb8(145, 145, 153),
-            body: Color::from_rgb8(42, 42, 48),
-            border: Color::from_rgb8(65, 65, 73),
-            pointer: Color::from_rgb8(225, 225, 230),
+            track: t().knob_track,
+            accent: t().knob_accent,
+            bypassed: t().knob_label,
+            body: t().knob_body,
+            border: t().knob_track,
+            pointer: t().text_1,
         }
     }
 }
@@ -325,15 +322,15 @@ impl<Message> KnobCanvas<Message> {
                 Size::new(width, LABEL_HEIGHT),
                 2.0.into(),
             );
-            frame.fill(&bg, LABEL_HOVER_BG);
+            frame.fill(&bg, t().knob_hover);
         }
 
         let color = if show_value || toggle_hovered {
-            VALUE_COLOR
+            t().text_1
         } else if self.enabled == Some(true) {
             self.colors.accent
         } else {
-            LABEL_COLOR
+            t().knob_label
         };
 
         frame.fill_text(canvas_mod::Text {

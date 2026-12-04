@@ -1,4 +1,5 @@
 
+use crate::theme::t;
 use std::fmt;
 
 use iced::widget::text::Wrapping;
@@ -94,15 +95,6 @@ pub enum NameEdit<'a> {
     Editing(&'a str),
 }
 
-/// Farben wie in den übrigen Komponenten (Werte des früheren tokens.css).
-mod palette {
-    use iced::Color;
-    pub const BG_3: Color = Color::from_rgb(36.0 / 255.0, 39.0 / 255.0, 44.0 / 255.0);
-    pub const BG_4: Color = Color::from_rgb(48.0 / 255.0, 52.0 / 255.0, 58.0 / 255.0);
-    pub const TEXT_3: Color = Color::from_rgb(0x6B as f32 / 255.0, 0x70 as f32 / 255.0, 0x78 as f32 / 255.0);
-    pub const MUTE: Color = Color::from_rgb(240.0 / 255.0, 112.0 / 255.0, 112.0 / 255.0);
-    pub const BORDER: Color = Color::from_rgb(58.0 / 255.0, 62.0 / 255.0, 69.0 / 255.0);
-}
 
 /// Rendert den gemeinsamen Header für Input-Strips und Bus-Strips.
 ///
@@ -128,7 +120,7 @@ pub fn view<'a>(
         // Gleiche Größe wie der Kanalname (12), Farbe bleibt blau; rechts etwas
         // Luft, damit Kürzel und Name nicht ineinanderlaufen („A1 Speakers“).
         name_row = name_row.push(
-            container(text(bus_id).size(12).color(iced::Color::from_rgb(0.44, 0.72, 1.0)))
+            container(text(bus_id).size(12).color(t().control))
                 .padding(Padding { right: 4.0, ..Padding::ZERO }),
         );
     }
@@ -150,9 +142,7 @@ pub fn view<'a>(
                     // Kein Umbruch: der Kopf bleibt einzeilig, auch wenn „entfernen?“
                     // Platz braucht; der Name wird dann abgeschnitten (clip).
                     .wrapping(iced::widget::text::Wrapping::None)
-                    .color(iced::Color::from_rgb(
-                        0.90, 0.91, 0.93,
-                    )),
+                    .color(t().text_1),
             )
             .width(Length::Fill)
             .clip(true);
@@ -169,7 +159,7 @@ pub fn view<'a>(
     name_row = name_row.push(name);
 
     if let Some(armed) = remove {
-        let (label, color) = if armed { ("entfernen?", palette::MUTE) } else { ("×", palette::TEXT_3) };
+        let (label, color) = if armed { ("entfernen?", t().alert) } else { ("×", t().text_dim) };
         name_row = name_row.push(
             button(text(label).size(if armed { 9 } else { 12 }).color(color))
                 .padding(Padding::from([0, 3]))
@@ -223,11 +213,11 @@ fn format_select<'a>(format: &Format) -> Element<'a, StripHeaderMessage> {
         .handle(pick_list::Handle::None)
         .width(Length::Fill);
     let color = if format_mismatch(format) {
-        palette::MUTE
+        t().alert
     } else if format.layout.channels() > 2 {
-        crate::theme::ACCENT
+        crate::theme::t().accent
     } else {
-        Color::from_rgb(0.90, 0.91, 0.93)
+        t().text_1
     };
     let label = container(text(format_text(format)).size(10).wrapping(Wrapping::None).color(color))
         .width(Length::Fill)
@@ -237,11 +227,11 @@ fn format_select<'a>(format: &Format) -> Element<'a, StripHeaderMessage> {
     let field = stack![dropdown, label].width(Length::Fixed(FORMAT_WIDTH));
     tooltip(
         field,
-        container(text(format_hint(format)).size(10).color(Color::from_rgb(0.90, 0.91, 0.93)))
+        container(text(format_hint(format)).size(10).color(t().text_1))
             .padding(6)
             .style(|_t: &Theme| container::Style {
-                background: Some(Background::Color(palette::BG_3)),
-                border: Border { color: palette::BORDER, width: 1.0, radius: 3.0.into() },
+                background: Some(Background::Color(t().surface)),
+                border: Border { color: t().border, width: 1.0, radius: 3.0.into() },
                 ..container::Style::default()
             }),
         tooltip::Position::Top,
@@ -253,12 +243,12 @@ fn remove_button_style(armed: bool, status: button::Status) -> button::Style {
     let hovered = matches!(status, button::Status::Hovered);
     button::Style {
         background: match (armed, hovered) {
-            (true, _) => Some(Background::Color(palette::BG_4)),
-            (false, true) => Some(Background::Color(palette::BG_3)),
+            (true, _) => Some(Background::Color(t().surface_hover)),
+            (false, true) => Some(Background::Color(t().surface)),
             (false, false) => None,
         },
         border: Border {
-            color: if armed { palette::MUTE } else { Color::TRANSPARENT },
+            color: if armed { t().alert } else { Color::TRANSPARENT },
             width: 1.0,
             radius: 3.0.into(),
         },
@@ -269,16 +259,16 @@ fn remove_button_style(armed: bool, status: button::Status) -> button::Style {
 fn rename_input_style(_theme: &Theme, status: text_input::Status) -> text_input::Style {
     let focused = matches!(status, text_input::Status::Focused { .. });
     text_input::Style {
-        background: Background::Color(palette::BG_4),
+        background: Background::Color(t().surface_hover),
         border: Border {
-            color: if focused { crate::theme::ACCENT } else { palette::BG_3 },
+            color: if focused { crate::theme::t().accent } else { t().surface },
             width: 1.0,
             radius: 3.0.into(),
         },
-        icon: palette::TEXT_3,
-        placeholder: palette::TEXT_3,
-        value: Color::from_rgb(0.90, 0.91, 0.93),
-        selection: Color { a: 0.35, ..crate::theme::ACCENT },
+        icon: t().text_dim,
+        placeholder: t().text_dim,
+        value: t().text_1,
+        selection: Color { a: 0.35, ..crate::theme::t().accent },
     }
 }
 

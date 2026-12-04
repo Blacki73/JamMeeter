@@ -1,3 +1,4 @@
+use crate::theme::t;
 use iced::widget::{button, column, container, mouse_area, row, space, text};
 use iced::{Background, Border, Element, Length, Padding, Theme};
 
@@ -19,23 +20,6 @@ const CONTENT_GAP: f32 = 10.0;
 /// Fader in die feste Bus-Breite.
 const METER_MAX_WIDTH: f32 = 26.0;
 
-mod palette {
-    use iced::Color;
-
-    pub const BG_2: Color = Color::from_rgb(30.0 / 255.0, 33.0 / 255.0, 38.0 / 255.0);
-
-    pub const BG_3: Color = Color::from_rgb(36.0 / 255.0, 39.0 / 255.0, 44.0 / 255.0);
-
-    pub const BG_4: Color = Color::from_rgb(48.0 / 255.0, 52.0 / 255.0, 58.0 / 255.0);
-
-    pub const BORDER: Color = Color::from_rgb(58.0 / 255.0, 62.0 / 255.0, 69.0 / 255.0);
-
-    pub const TEXT_1: Color = Color::from_rgb(229.0 / 255.0, 231.0 / 255.0, 235.0 / 255.0);
-
-    pub const TEXT_2: Color = Color::from_rgb(176.0 / 255.0, 181.0 / 255.0, 190.0 / 255.0);
-
-    pub const MUTE: Color = Color::from_rgb(240.0 / 255.0, 112.0 / 255.0, 112.0 / 255.0);
-}
 
 /// Aktionen, die der Bus-Strip an die Anwendung meldet.
 #[derive(Debug, Clone)]
@@ -134,7 +118,7 @@ pub fn view<'a>(
                 column![
                     text("No link to the selected output")
                         .size(10)
-                        .color(palette::MUTE),
+                        .color(t().alert),
                     button(text("Retry").size(10))
                         .padding(Padding::from([3, 6]))
                         .style(warning_button_style)
@@ -147,7 +131,7 @@ pub fn view<'a>(
             .padding(6)
             .style(|_theme: &Theme| container::Style {
                 border: Border {
-                    color: palette::MUTE,
+                    color: t().alert,
                     width: 1.0,
                     radius: 3.0.into(),
                 },
@@ -212,7 +196,7 @@ pub fn view<'a>(
             0.0,
             |value| knob::KnobMessage::ValueChanged { id: knob::KnobId::ExtraDelay, value },
         )
-        .bipolar(palette::MUTE, DELAY_POSITIVE)
+        .bipolar(t().alert, t().ok)
         .format(|v| format!("{:+.0} ms", v))
         .view()
         .map(move |message| BusStripMessage::Knob(bus.id.clone(), message))
@@ -303,13 +287,13 @@ pub fn view<'a>(
         .height(Length::Fill)
         .padding(STRIP_PADDING)
         .style(move |_theme: &Theme| container::Style {
-            background: Some(Background::Color(palette::BG_2)),
+            background: Some(Background::Color(t().strip_bg)),
             border: Border {
-                color: palette::BORDER,
+                color: t().border,
                 width: 1.0,
                 radius: 4.0.into(),
             },
-            text_color: Some(palette::TEXT_1),
+            text_color: Some(t().text_1),
             ..container::Style::default()
         })
         .into()
@@ -353,7 +337,7 @@ fn separator() -> Element<'static, BusStripMessage> {
     container(space().height(1))
         .width(Length::Fill)
         .style(|_theme: &Theme| container::Style {
-            background: Some(Background::Color(palette::BORDER)),
+            background: Some(Background::Color(t().border)),
             ..container::Style::default()
         })
         .into()
@@ -364,21 +348,21 @@ fn upmix_button_style(active: bool, status: iced::widget::button::Status) -> ice
     let hovered = matches!(status, iced::widget::button::Status::Hovered);
     iced::widget::button::Style {
         background: Some(Background::Color(if active {
-            iced::Color { a: 0.14, ..crate::theme::ACCENT }
+            iced::Color { a: 0.14, ..crate::theme::t().accent }
         } else if hovered {
-            palette::BG_4
+            t().surface_hover
         } else {
-            palette::BG_3
+            t().surface
         })),
         text_color: if active {
-            crate::theme::ACCENT
+            crate::theme::t().accent
         } else if hovered {
-            palette::TEXT_1
+            t().text_1
         } else {
-            palette::TEXT_2
+            t().text_2
         },
         border: Border {
-            color: if active { crate::theme::ACCENT } else { palette::BORDER },
+            color: if active { crate::theme::t().accent } else { t().border },
             width: 1.0,
             radius: 2.0.into(),
         },
@@ -394,13 +378,13 @@ fn warning_button_style(
 
     iced::widget::button::Style {
         background: if hovered {
-            Some(Background::Color(palette::BG_4))
+            Some(Background::Color(t().surface_hover))
         } else {
-            Some(Background::Color(palette::BG_3))
+            Some(Background::Color(t().surface))
         },
-        text_color: palette::MUTE,
+        text_color: t().alert,
         border: Border {
-            color: palette::MUTE,
+            color: t().alert,
             width: 1.0,
             radius: 3.0.into(),
         },
@@ -428,26 +412,26 @@ fn latency_row<'a>(bus: &'a BusState, edit: Option<&'a str>) -> Element<'a, BusS
         .style(|_t: &Theme, status| {
             let focused = matches!(status, iced::widget::text_input::Status::Focused { .. });
             iced::widget::text_input::Style {
-                background: Background::Color(palette::BG_3),
+                background: Background::Color(t().surface),
                 border: Border {
-                    color: if focused { crate::theme::ACCENT } else { palette::BORDER },
+                    color: if focused { crate::theme::t().accent } else { t().border },
                     width: 1.0,
                     radius: 3.0.into(),
                 },
-                icon: palette::TEXT_2,
-                placeholder: palette::TEXT_2,
-                value: palette::TEXT_1,
-                selection: iced::Color { a: 0.35, ..crate::theme::ACCENT },
+                icon: t().text_2,
+                placeholder: t().text_2,
+                value: t().text_1,
+                selection: iced::Color { a: 0.35, ..crate::theme::t().accent },
             }
         });
     let row = row![
         hint(
-            text(reported).size(9).color(palette::TEXT_2).into(),
+            text(reported).size(9).color(t().text_2).into(),
             "Latenz, die das Gerät meldet.\nSYNC gleicht sie automatisch aus.",
         ),
         space().width(Length::Fill),
         hint(
-            row![field, text("ms").size(9).color(palette::TEXT_2)]
+            row![field, text("ms").size(9).color(t().text_2)]
                 .spacing(3)
                 .align_y(iced::Alignment::Center)
                 .into(),
@@ -463,9 +447,9 @@ fn latency_row<'a>(bus: &'a BusState, edit: Option<&'a str>) -> Element<'a, BusS
 fn hint<'a>(content: Element<'a, BusStripMessage>, tip: &'static str) -> Element<'a, BusStripMessage> {
     iced::widget::tooltip(
         content,
-        container(text(tip).size(10).color(palette::TEXT_1)).padding(6).style(|_t: &Theme| container::Style {
-            background: Some(Background::Color(palette::BG_3)),
-            border: Border { color: palette::BORDER, width: 1.0, radius: 3.0.into() },
+        container(text(tip).size(10).color(t().text_1)).padding(6).style(|_t: &Theme| container::Style {
+            background: Some(Background::Color(t().surface)),
+            border: Border { color: t().border, width: 1.0, radius: 3.0.into() },
             ..container::Style::default()
         }),
         iced::widget::tooltip::Position::Top,
@@ -477,9 +461,9 @@ fn hint<'a>(content: Element<'a, BusStripMessage>, tip: &'static str) -> Element
 fn hint_owned<'a>(content: Element<'a, BusStripMessage>, tip: String) -> Element<'a, BusStripMessage> {
     iced::widget::tooltip(
         content,
-        container(text(tip).size(10).color(palette::TEXT_1)).padding(6).style(|_t: &Theme| container::Style {
-            background: Some(Background::Color(palette::BG_3)),
-            border: Border { color: palette::BORDER, width: 1.0, radius: 3.0.into() },
+        container(text(tip).size(10).color(t().text_1)).padding(6).style(|_t: &Theme| container::Style {
+            background: Some(Background::Color(t().surface)),
+            border: Border { color: t().border, width: 1.0, radius: 3.0.into() },
             ..container::Style::default()
         }),
         iced::widget::tooltip::Position::Top,
@@ -491,8 +475,6 @@ fn hint_owned<'a>(content: Element<'a, BusStripMessage>, tip: String) -> Element
 pub const EXTRA_DELAY_MIN: f32 = -500.0;
 pub const EXTRA_DELAY_MAX: f32 = 1500.0;
 
-/// Grün für positive Zusatz-Verzögerung (negativ: Rot = palette::MUTE).
-const DELAY_POSITIVE: iced::Color = iced::Color::from_rgb(0x5C as f32 / 255.0, 0xC8 as f32 / 255.0, 0x7A as f32 / 255.0);
 
 /// Höhe der Latenzzeile (A-Busse) bzw. der Lücke (B-Busse).
 const LATENCY_ROW_HEIGHT: f32 = 18.0;

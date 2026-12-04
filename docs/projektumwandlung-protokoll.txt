@@ -2787,3 +2787,28 @@ Lösung: Plan docs/PlanThemes.md.
 - Phasen 1–5, Gestaltung (Formen) als Phase 5.
 Betroffene Komponenten: docs/PlanThemes.md (neu).
 Tests: keine (nur Plan).
+
+---
+
+Datum: 2026-12-04 – Themes Phase 1: zentraler Farbsatz, Dark Amber unverändert
+Anlass (Nutzerwunsch): „js“ (Plan Themes committen, Phase 1 beginnen; docs/PlanThemes.md).
+Lösung:
+- Neues Modul crates/gui2/src/theme/:
+  - tokens.rs: 60 benannte Farbrollen, DARK_AMBER = bisheriges Aussehen;
+  - mod.rs: aktives Theme über t(), set, generation; iced-Theme aus den Tokens.
+- Alle palette-Module (12) und alle direkt eingesetzten Farben der Komponenten umgestellt; außer
+  in tokens.rs steht kein Farbwert mehr im Code.
+- Hauptfenster und Dialoge haben verschiedene Grautöne (6–9 Stufen Abstand) und bleiben eigene
+  Rollen.
+- Nur Fast-Dubletten (höchstens 11 von 255 Stufen) sind zusammengelegt; die Liste steht im Plan.
+- CLAUDE.md: Konvention „Farben nur über theme::t()“.
+Betroffene Komponenten: crates/gui2/src/theme/{mod,tokens}.rs (vorher theme.rs), app.rs,
+components/{audio_settings,bus_strip,color_pad,db_readout,device_select,dynpanel,eqpanel,fader,
+fxpanel,input_strip,knob,meter,mute_solo_buttons,network_settings,profile_menu,routing_toggle_group,
+scale,settings_dialog,strip_header,strip_rack,top_bar,upmixpanel,window_controls}, CLAUDE.md,
+docs/PlanThemes.md.
+Tests:
+- cargo check ohne Warnungen;
+- gui2 58 Tests;
+- Bildvergleich vorher/nachher in 11 Ansichten (Xvfb): keine Abweichung über 5 %, d. h.
+  höchstens rund 12 von 255 Stufen an den zusammengelegten Werten.

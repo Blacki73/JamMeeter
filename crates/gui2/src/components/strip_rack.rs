@@ -1,3 +1,4 @@
+use crate::theme::t;
 use iced::widget::{button, column, container, row, text};
 use iced::{Background, Element, Length, Padding, Theme};
 
@@ -34,13 +35,6 @@ const GROUP_LABEL_HEIGHT: f32 = 14.0;
 /// tatsächlichen Layout passt (BUG-008).
 const EMPTY_GROUP_WIDTH: f32 = 84.0;
 
-/// Hintergrundfarbe des Racks (auch für die Fläche neben dem Rack).
-pub const RACK_BACKGROUND: iced::Color = iced::Color {
-    r: 0x18 as f32 / 255.0,
-    g: 0x1A as f32 / 255.0,
-    b: 0x1E as f32 / 255.0,
-    a: 1.0,
-};
 const GROUP_LABEL_GAP: f32 = 8.0;
 
 #[derive(Debug, Clone)]
@@ -244,7 +238,7 @@ pub fn view<'a>(
         .height(Length::Fill)
         .padding(Padding::from(RACK_PADDING as u16))
         .style(|_theme: &Theme| container::Style {
-            background: Some(Background::Color(RACK_BACKGROUND)),
+            background: Some(Background::Color(t().rack_bg)),
             ..container::Style::default()
         })
         .into()
@@ -352,7 +346,7 @@ fn bus_group<'a>(
 /// Gruppenüberschrift mit „+“ zum Hinzufügen eines Kanals. Deaktiviert, bis
 /// die Engine ihren ersten Zustand gemeldet hat.
 fn group_header(label: &'static str, kind: &'static str, enabled: bool) -> Element<'static, RackMessage> {
-    let plus_color = if enabled { HEADER_TEXT } else { HEADER_TEXT_DISABLED };
+    let plus_color = if enabled { t().text_2 } else { t().text_disabled };
     let plus = button(text("+").size(12).color(plus_color))
         .padding(Padding::from([0, 5]))
         .style(plus_button_style)
@@ -366,7 +360,7 @@ fn group_header(label: &'static str, kind: &'static str, enabled: bool) -> Eleme
 /// Überschrift „Buses“ mit „+A“ (Hardware-Ausgang) und „+B“ (virtuelles
 /// Mikrofon). Deaktiviert ohne Engine-Zustand und bei [`MAX_BUSES`].
 fn bus_group_header(enabled: bool) -> Element<'static, RackMessage> {
-    let color = if enabled { HEADER_TEXT } else { HEADER_TEXT_DISABLED };
+    let color = if enabled { t().text_2 } else { t().text_disabled };
     let add = |label: &'static str, kind: BusKind, tip: &'static str| -> Element<'static, RackMessage> {
         let b = button(text(label).size(11).color(color))
             .padding(Padding::from([0, 4]))
@@ -374,11 +368,11 @@ fn bus_group_header(enabled: bool) -> Element<'static, RackMessage> {
             .on_press_maybe(enabled.then_some(RackMessage::AddBus(kind)));
         iced::widget::tooltip(
             b,
-            container(text(tip).size(10).color(HEADER_TEXT))
+            container(text(tip).size(10).color(t().text_2))
                 .padding(6)
                 .style(|_t: &Theme| container::Style {
-                    background: Some(Background::Color(iced::Color::from_rgb(36.0 / 255.0, 39.0 / 255.0, 44.0 / 255.0))),
-                    border: iced::Border { color: iced::Color::from_rgb(0x2E as f32 / 255.0, 0x32 as f32 / 255.0, 0x38 as f32 / 255.0), width: 1.0, radius: 3.0.into() },
+                    background: Some(Background::Color(t().surface)),
+                    border: iced::Border { color: t().border_soft, width: 1.0, radius: 3.0.into() },
                     ..container::Style::default()
                 }),
             iced::widget::tooltip::Position::Bottom,
@@ -403,13 +397,11 @@ fn bus_group_header(enabled: bool) -> Element<'static, RackMessage> {
 /// Kanäle aller Gruppen auf einer Linie beginnen.
 const GROUP_HEADER_HEIGHT: f32 = 18.0;
 
-const HEADER_TEXT: iced::Color = iced::Color::from_rgb(0xB0 as f32 / 255.0, 0xB5 as f32 / 255.0, 0xBE as f32 / 255.0);
-const HEADER_TEXT_DISABLED: iced::Color = iced::Color::from_rgb(0x4A as f32 / 255.0, 0x4E as f32 / 255.0, 0x55 as f32 / 255.0);
 
 fn plus_button_style(_theme: &Theme, status: button::Status) -> button::Style {
     let bg = match status {
-        button::Status::Hovered => Some(Background::Color(iced::Color::from_rgb(48.0 / 255.0, 52.0 / 255.0, 58.0 / 255.0))),
-        button::Status::Pressed => Some(Background::Color(iced::Color::from_rgb(58.0 / 255.0, 62.0 / 255.0, 69.0 / 255.0))),
+        button::Status::Hovered => Some(Background::Color(t().surface_hover)),
+        button::Status::Pressed => Some(Background::Color(t().border)),
         _ => None,
     };
     button::Style {
@@ -420,11 +412,7 @@ fn plus_button_style(_theme: &Theme, status: button::Status) -> button::Style {
 }
 
 fn group_label(label: &'static str) -> Element<'static, RackMessage> {
-    container(text(label).size(11).color(iced::Color::from_rgb(
-        0xB0 as f32 / 255.0,
-        0xB5 as f32 / 255.0,
-        0xBE as f32 / 255.0,
-    )))
+    container(text(label).size(11).color(t().text_2))
     .padding(Padding {
         top: 0.0,
         right: 0.0,

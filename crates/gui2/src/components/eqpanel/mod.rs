@@ -3,6 +3,7 @@
 //! Band-Chips (nach Frequenz sortiert) und der Preamp-Regler.
 //! Drag: Frequenz/Gain, Wheel: Q, Doppelklick: Band-Gain auf 0.
 
+use crate::theme::{t, alpha};
 use std::time::{Duration, Instant};
 
 use iced::mouse;
@@ -26,29 +27,6 @@ const GRID_FREQS: [f32; 9] = [50.0, 100.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0,
 const DOUBLE_CLICK_TIME: Duration = Duration::from_millis(350);
 const HIT_RADIUS: f32 = 14.0;
 
-/// Panel-Farben (Werte des früheren tokens.css, Akzent amber).
-mod palette {
-    use iced::Color;
-
-    pub const BG_0: Color = Color { r: 0x0A as f32 / 255.0, g: 0x0B as f32 / 255.0, b: 0x0D as f32 / 255.0, a: 1.0 };
-    pub const BG_2: Color = Color { r: 0x17 as f32 / 255.0, g: 0x18 as f32 / 255.0, b: 0x1D as f32 / 255.0, a: 1.0 };
-    pub const BG_3: Color = Color { r: 0x1E as f32 / 255.0, g: 0x20 as f32 / 255.0, b: 0x26 as f32 / 255.0, a: 1.0 };
-    pub const BG_4: Color = Color { r: 0x26 as f32 / 255.0, g: 0x29 as f32 / 255.0, b: 0x32 as f32 / 255.0, a: 1.0 };
-    pub const BORDER_1: Color = Color { r: 0x34 as f32 / 255.0, g: 0x37 as f32 / 255.0, b: 0x3F as f32 / 255.0, a: 1.0 };
-    pub const TEXT_1: Color = Color { r: 0xE8 as f32 / 255.0, g: 0xEA as f32 / 255.0, b: 0xED as f32 / 255.0, a: 1.0 };
-    pub const TEXT_2: Color = Color { r: 0x9B as f32 / 255.0, g: 0xA1 as f32 / 255.0, b: 0xAB as f32 / 255.0, a: 1.0 };
-    pub const TEXT_3: Color = Color { r: 0x5C as f32 / 255.0, g: 0x61 as f32 / 255.0, b: 0x6B as f32 / 255.0, a: 1.0 };
-    pub const ACCENT: Color = Color { r: 0xFF as f32 / 255.0, g: 0xB0 as f32 / 255.0, b: 0x20 as f32 / 255.0, a: 1.0 };
-    pub const ACCENT_GLOW: Color = Color { r: 0xFF as f32 / 255.0, g: 0xB0 as f32 / 255.0, b: 0x20 as f32 / 255.0, a: 0.14 };
-    pub const WHITE_FAINT: Color = Color { r: 1.0, g: 1.0, b: 1.0, a: 0.05 };
-    pub const WHITE_GRID: Color = Color { r: 1.0, g: 1.0, b: 1.0, a: 0.14 };
-    pub const WHITE_FAINT3: Color = Color { r: 1.0, g: 1.0, b: 1.0, a: 0.03 };
-    /// Analyse vor dem EQ: blasses Grau.
-    pub const SPEC_PRE: Color = Color { r: 0.61, g: 0.63, b: 0.67, a: 0.16 };
-    /// Analyse nach dem EQ: Meter-Grün (Meter-Grün der Pegelanzeigen).
-    pub const SPEC_POST: Color = Color { r: 0x2B as f32 / 255.0, g: 0xD9 as f32 / 255.0, b: 0x6A as f32 / 255.0, a: 0.75 };
-    pub const SPEC_POST_FILL: Color = Color { r: 0x2B as f32 / 255.0, g: 0xD9 as f32 / 255.0, b: 0x6A as f32 / 255.0, a: 0.10 };
-}
 
 /// Live-Analyse für das Panel (bereits geglättet), je `SPECTRUM_POINTS` dBFS.
 #[derive(Debug, Clone, Default)]
@@ -93,7 +71,7 @@ pub fn view<'a>(
 ) -> Element<'a, EqPanelMsg> {
     let header = row![
         text("EQ").size(12),
-        text(strip_label.to_string()).size(12).color(palette::TEXT_2),
+        text(strip_label.to_string()).size(12).color(t().panel_text_2),
         space().width(Length::Fill),
         button(text("RESET").size(10))
             .padding(Padding::from([4, 10]))
@@ -103,7 +81,7 @@ pub fn view<'a>(
             .padding(Padding::from([4, 10]))
             .style(enbtn_button(eq.enabled))
             .on_press(EqPanelMsg::ToggleEnabled),
-        button(text("×").size(12).color(palette::TEXT_2))
+        button(text("×").size(12).color(t().panel_text_2))
             .padding(Padding::from([2, 8]))
             .style(enbtn_button(false))
             .on_press(EqPanelMsg::Close),
@@ -114,7 +92,7 @@ pub fn view<'a>(
     // Preset-Auswahl über der Kurve; „Manual“, sobald die Bänder zu keinem
     // Preset passen.
     let presets = row![
-        text("PRESET").size(10).color(palette::TEXT_2),
+        text("PRESET").size(10).color(t().panel_text_2),
         pick_list(EqPreset::ALL, Some(EqPreset::detect(eq)), EqPanelMsg::Preset)
             .text_size(11)
             .padding([3, 8])
@@ -141,9 +119,9 @@ pub fn view<'a>(
         chips = chips.push(
             button(
                 column![
-                    text(kind_label(b.kind)).size(8).color(palette::TEXT_3),
+                    text(kind_label(b.kind)).size(8).color(t().panel_text_3),
                     text(format!("{} Hz", fmt_freq(b.freq_hz))).size(9),
-                    text(fmt_gain(b.gain_db)).size(9).color(if b.gain_db == 0.0 { palette::TEXT_3 } else { palette::TEXT_1 }),
+                    text(fmt_gain(b.gain_db)).size(9).color(if b.gain_db == 0.0 { t().panel_text_3 } else { t().panel_text_1 }),
                 ]
                 .spacing(1)
                 .width(Length::Fill)
@@ -163,7 +141,7 @@ pub fn view<'a>(
         .map(|b| format!("{}  {} Hz  {} dB  Q {:.2}", kind_label(b.kind), fmt_freq(b.freq_hz), fmt_gain(b.gain_db), b.q))
         .unwrap_or_default();
     let preamp = row![
-        text("PREAMP").size(10).color(palette::TEXT_2),
+        text("PREAMP").size(10).color(t().panel_text_2),
         slider(EQ_PREAMP_MIN_DB..=EQ_PREAMP_MAX_DB, eq.preamp_db, EqPanelMsg::Preamp)
             .step(0.5_f32)
             .default(0.0_f32)
@@ -171,18 +149,18 @@ pub fn view<'a>(
             .style(preamp_style),
         text(format!("{} dB", fmt_gain(eq.preamp_db))).size(10).width(Length::Fixed(52.0)),
         space().width(Length::Fill),
-        text(detail).size(10).color(palette::TEXT_2),
+        text(detail).size(10).color(t().panel_text_2),
     ]
     .spacing(10)
     .align_y(Alignment::Center);
 
     let legend = row![
-        text("■").size(9).color(palette::TEXT_3),
-        text("vor EQ").size(9).color(palette::TEXT_3),
-        text("■").size(9).color(palette::SPEC_POST),
-        text("nach EQ").size(9).color(palette::TEXT_3),
+        text("■").size(9).color(t().panel_text_3),
+        text("vor EQ").size(9).color(t().panel_text_3),
+        text("■").size(9).color(alpha(t().meter_low, 0.75)),
+        text("nach EQ").size(9).color(t().panel_text_3),
         space().width(Length::Fill),
-        text("Ziehen: Frequenz/Pegel · Mausrad: Güte · Doppelklick: 0 dB").size(9).color(palette::TEXT_3),
+        text("Ziehen: Frequenz/Pegel · Mausrad: Güte · Doppelklick: 0 dB").size(9).color(t().panel_text_3),
     ]
     .spacing(4)
     .align_y(Alignment::Center);
@@ -205,13 +183,13 @@ fn preamp_style(_t: &Theme, status: slider::Status) -> slider::Style {
     let hover = !matches!(status, slider::Status::Active);
     slider::Style {
         rail: slider::Rail {
-            backgrounds: (iced::Background::Color(palette::ACCENT), iced::Background::Color(palette::BG_4)),
+            backgrounds: (iced::Background::Color(t().accent), iced::Background::Color(t().panel_hover)),
             width: 3.0,
             border: Border { radius: 1.5.into(), ..Border::default() },
         },
         handle: slider::Handle {
             shape: slider::HandleShape::Rectangle { width: 8, border_radius: 2.0.into() },
-            background: iced::Background::Color(if hover { palette::TEXT_1 } else { palette::TEXT_2 }),
+            background: iced::Background::Color(if hover { t().panel_text_1 } else { t().panel_text_2 }),
             border_width: 0.0,
             border_color: iced::Color::TRANSPARENT,
         },
@@ -237,9 +215,9 @@ fn fmt_freq(f: f32) -> String {
 
 fn panel_style(_t: &Theme) -> container::Style {
     container::Style {
-        background: Some(iced::Background::Color(palette::BG_2)),
-        border: Border { color: palette::BORDER_1, width: 1.0, radius: 6.0.into() },
-        text_color: Some(palette::TEXT_1),
+        background: Some(iced::Background::Color(t().panel_bg)),
+        border: Border { color: t().panel_border, width: 1.0, radius: 6.0.into() },
+        text_color: Some(t().panel_text_1),
         ..container::Style::default()
     }
 }
@@ -248,10 +226,10 @@ fn enbtn_button(active: bool) -> impl Fn(&Theme, button::Status) -> button::Styl
     move |_theme: &Theme, status: button::Status| {
         let hovered = matches!(status, button::Status::Hovered);
         button::Style {
-            background: Some(iced::Background::Color(if hovered && !active { palette::BG_4 } else { palette::BG_3 })),
-            text_color: if active { palette::ACCENT } else { palette::TEXT_3 },
+            background: Some(iced::Background::Color(if hovered && !active { t().panel_hover } else { t().panel_surface })),
+            text_color: if active { t().accent } else { t().panel_text_3 },
             border: Border {
-                color: if active { palette::ACCENT } else { palette::BORDER_1 },
+                color: if active { t().accent } else { t().panel_border },
                 width: 1.0,
                 radius: 2.0.into(),
             },
@@ -302,10 +280,10 @@ impl canvas::Program<EqPanelMsg> for EqCanvas {
         let mut frame = Frame::new(renderer, bounds.size());
         let size = bounds.size();
 
-        frame.fill(&Path::rectangle(Point::ORIGIN, size), palette::BG_0);
+        frame.fill(&Path::rectangle(Point::ORIGIN, size), t().panel_deep);
 
         // Grid
-        let grid_stroke = Stroke::default().with_color(palette::WHITE_FAINT).with_width(1.0);
+        let grid_stroke = Stroke::default().with_color(alpha(t().ink, 0.05)).with_width(1.0);
         for f in GRID_FREQS {
             let x = freq_to_x(f, size.width).round() + 0.5;
             frame.stroke(&Path::line(Point::new(x, 0.0), Point::new(x, size.height)), grid_stroke);
@@ -317,7 +295,7 @@ impl canvas::Program<EqPanelMsg> for EqCanvas {
         let y0 = y_for_db(0.0, size.height).round() + 0.5;
         frame.stroke(
             &Path::line(Point::new(0.0, y0), Point::new(size.width, y0)),
-            Stroke::default().with_color(palette::WHITE_GRID).with_width(1.0),
+            Stroke::default().with_color(alpha(t().ink, 0.14)).with_width(1.0),
         );
 
         // Live-Analyse hinter der Kurve: vor dem EQ als graue Fläche, nach
@@ -338,17 +316,17 @@ impl canvas::Program<EqPanelMsg> for EqCanvas {
                 })
             };
             if !spec.pre.is_empty() {
-                frame.fill(&path(&spec.pre, true), palette::SPEC_PRE);
+                frame.fill(&path(&spec.pre, true), alpha(t().graph_ref, 0.16));
             }
             if !spec.post.is_empty() {
-                frame.fill(&path(&spec.post, true), palette::SPEC_POST_FILL);
-                frame.stroke(&path(&spec.post, false), Stroke::default().with_color(palette::SPEC_POST).with_width(1.0));
+                frame.fill(&path(&spec.post, true), alpha(t().meter_low, 0.10));
+                frame.stroke(&path(&spec.post, false), Stroke::default().with_color(alpha(t().meter_low, 0.75)).with_width(1.0));
             }
             for db in [-20.0, -40.0, -60.0] {
                 frame.fill_text(canvas::Text {
                     content: format!("{db:.0}"),
                     size: iced::Pixels(8.0),
-                    color: palette::TEXT_3,
+                    color: t().panel_text_3,
                     position: Point::new(size.width - 18.0, y_for_spectrum(db, size.height) - 10.0),
                     ..canvas::Text::default()
                 });
@@ -360,7 +338,7 @@ impl canvas::Program<EqPanelMsg> for EqCanvas {
             frame.fill_text(canvas::Text {
                 content: fmt_freq(f),
                 size: iced::Pixels(8.0),
-                color: palette::TEXT_3,
+                color: t().panel_text_3,
                 position: Point::new(freq_to_x(f, size.width) + 3.0, size.height - 12.0),
                 ..canvas::Text::default()
             });
@@ -381,7 +359,7 @@ impl canvas::Program<EqPanelMsg> for EqCanvas {
             p.line_to(Point::new(0.0, y_for_db(0.0, size.height)));
             p.close();
         });
-        frame.fill(&fill_path, if self.enabled { palette::ACCENT_GLOW } else { palette::WHITE_FAINT3 });
+        frame.fill(&fill_path, if self.enabled { t().accent_glow } else { alpha(t().ink, 0.03) });
 
         let line_path = Path::new(|p| {
             for (i, (f, db)) in curve.iter().enumerate() {
@@ -392,7 +370,7 @@ impl canvas::Program<EqPanelMsg> for EqCanvas {
         });
         frame.stroke(
             &line_path,
-            Stroke::default().with_color(if self.enabled { palette::ACCENT } else { palette::TEXT_3 }).with_width(2.0),
+            Stroke::default().with_color(if self.enabled { t().accent } else { t().panel_text_3 }).with_width(2.0),
         );
 
         // Band-Handles
@@ -403,15 +381,15 @@ impl canvas::Program<EqPanelMsg> for EqCanvas {
             let center = Point::new(x, y);
             let r = if i == self.selected { 6.0 } else { 5.0 };
             let handle = Path::circle(center, r);
-            frame.fill(&handle, palette::BG_2);
+            frame.fill(&handle, t().panel_bg);
             frame.stroke(
                 &handle,
-                Stroke::default().with_color(if self.enabled { palette::ACCENT } else { palette::TEXT_2 }).with_width(2.0),
+                Stroke::default().with_color(if self.enabled { t().accent } else { t().panel_text_2 }).with_width(2.0),
             );
             if i == self.selected {
                 frame.stroke(
                     &Path::circle(center, 9.0),
-                    Stroke::default().with_color(palette::ACCENT_GLOW).with_width(3.0),
+                    Stroke::default().with_color(t().accent_glow).with_width(3.0),
                 );
             }
         }

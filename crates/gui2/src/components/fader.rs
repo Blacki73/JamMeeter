@@ -1,4 +1,5 @@
 
+use crate::theme::t;
 use std::time::{Duration, Instant};
 
 use iced::mouse;
@@ -7,7 +8,7 @@ use iced::widget::canvas::{
 };
 use iced::widget::container;
 use iced::{
-    Color, Element, Length, Point, Rectangle, Renderer, Size, Theme,
+    Element, Length, Point, Rectangle, Renderer, Size, Theme,
 };
 
 use crate::utils::db::{db_to_pos, pos_to_db, FADER_MAX_DB, FADER_MIN_DB};
@@ -225,11 +226,12 @@ fn position_to_gain(position: Point, size: Size) -> f32 {
 }
 
 fn draw_fader(frame: &mut Frame, size: Size, value: f32) {
-    let bg_0 = Color::from_rgb(0.07, 0.08, 0.10);
-    let bg_3 = Color::from_rgb(0.14, 0.16, 0.19);
-    let bg_4 = Color::from_rgb(0.19, 0.21, 0.24);
-    let border = Color::from_rgb(0.29, 0.31, 0.34);
-    let highlight = Color::from_rgb(0.90, 0.91, 0.93);
+    let t = t();
+    let bg_0 = t.fader_slot;
+    let bg_3 = t.fader_cap;
+    let bg_4 = t.surface_hover;
+    let border = t.fader_border;
+    let highlight = t.text_1;
 
     // Track
     let track_x = (size.width - TRACK_WIDTH) / 2.0;

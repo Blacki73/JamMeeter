@@ -1,3 +1,4 @@
+use crate::theme::t;
 use iced::widget::{button, column, container, mouse_area, row, space, text};
 use iced::{Background, Border, Element, Length, Padding, Theme};
 
@@ -26,27 +27,6 @@ const BUTTON_GROUP_GAP: f32 = 10.0;
 /// (A1, M, SYNC …) braucht den Rest der festen Kanalbreite.
 const METER_MAX_WIDTH: f32 = 17.0;
 
-mod palette {
-    use iced::Color;
-
-    pub const BG_2: Color = Color::from_rgb(0x1E as f32 / 255.0, 0x21 as f32 / 255.0, 0x26 as f32 / 255.0);
-
-    pub const BG_3: Color = Color::from_rgb(0x24 as f32 / 255.0, 0x27 as f32 / 255.0, 0x2C as f32 / 255.0);
-
-    pub const BG_4: Color = Color::from_rgb(0x30 as f32 / 255.0, 0x34 as f32 / 255.0, 0x3A as f32 / 255.0);
-
-    pub const BORDER: Color = Color::from_rgb(0x3A as f32 / 255.0, 0x3E as f32 / 255.0, 0x45 as f32 / 255.0);
-
-    pub const TEXT_1: Color = Color::from_rgb(0xE5 as f32 / 255.0, 0xE7 as f32 / 255.0, 0xEB as f32 / 255.0);
-
-    pub const TEXT_2: Color = Color::from_rgb(0xB0 as f32 / 255.0, 0xB5 as f32 / 255.0, 0xBE as f32 / 255.0);
-
-    pub const TEXT_3: Color = Color::from_rgb(0x7D as f32 / 255.0, 0x84 as f32 / 255.0, 0x90 as f32 / 255.0);
-
-    pub const ACCENT: Color = Color::from_rgb(0x71 as f32 / 255.0, 0xB8 as f32 / 255.0, 0xFF as f32 / 255.0);
-
-    pub const ACCENT_GLOW: Color = Color::from_rgb(0x25 as f32 / 255.0, 0x34 as f32 / 255.0, 0x48 as f32 / 255.0);
-}
 
 #[derive(Debug, Clone)]
 pub enum InputStripMessage {
@@ -378,7 +358,7 @@ pub fn view<'a>(
                 if strip.sync_delays.is_empty() { vec!["±0".to_owned()] } else { strip.sync_delays.clone() };
             let mut info = column![].spacing(1).width(Length::Fill).align_x(iced::Alignment::Center);
             for line in lines {
-                info = info.push(text(line).size(8).color(crate::theme::ACCENT));
+                info = info.push(text(line).size(8).color(crate::theme::t().accent));
             }
             buttons = buttons.push(info);
         }
@@ -420,16 +400,16 @@ pub fn view<'a>(
         .padding(STRIP_PADDING)
         .style(move |_theme: &Theme| container::Style {
             background: Some(Background::Color(if strip.online {
-                palette::BG_2
+                t().strip_bg
             } else {
-                ColorWithOpacity::apply(palette::BG_2, 0.45)
+                ColorWithOpacity::apply(t().strip_bg, 0.45)
             })),
             border: Border {
-                color: if drop_target { crate::theme::ACCENT } else { palette::BORDER },
+                color: if drop_target { crate::theme::t().accent } else { t().border },
                 width: if drop_target { 2.0 } else { 1.0 },
                 radius: 4.0.into(),
             },
-            text_color: Some(palette::TEXT_1),
+            text_color: Some(t().text_1),
             ..container::Style::default()
         })
         .into()
@@ -449,24 +429,24 @@ fn panel_button(
 
             iced::widget::button::Style {
                 background: Some(Background::Color(if active {
-                    palette::ACCENT_GLOW
+                    t().control_glow
                 } else if hovered {
-                    palette::BG_4
+                    t().surface_hover
                 } else {
-                    palette::BG_3
+                    t().surface
                 })),
                 text_color: if active {
-                    palette::ACCENT
+                    t().control
                 } else if hovered {
-                    palette::TEXT_2
+                    t().text_2
                 } else {
-                    palette::TEXT_3
+                    t().text_3
                 },
                 border: Border {
                     color: if active {
-                        palette::ACCENT
+                        t().control
                     } else {
-                        palette::BORDER
+                        t().border
                     },
                     width: 1.0,
                     radius: 2.0.into(),
@@ -482,7 +462,7 @@ fn separator() -> Element<'static, InputStripMessage> {
     container(space().height(1))
         .width(Length::Fill)
         .style(|_theme: &Theme| container::Style {
-            background: Some(Background::Color(palette::BORDER)),
+            background: Some(Background::Color(t().border)),
             ..container::Style::default()
         })
         .into()
@@ -503,21 +483,21 @@ impl ColorWithOpacity {
 fn sync_button_style(on: bool, enabled: bool, status: button::Status) -> button::Style {
     let hovered = matches!(status, button::Status::Hovered);
     let text_color = match (enabled, on) {
-        (false, _) => palette::TEXT_3,
-        (true, true) => crate::theme::ACCENT,
-        (true, false) => palette::TEXT_2,
+        (false, _) => t().text_3,
+        (true, true) => crate::theme::t().accent,
+        (true, false) => t().text_2,
     };
     button::Style {
         background: Some(Background::Color(if on && enabled {
-            iced::Color { a: 0.18, ..crate::theme::ACCENT }
+            iced::Color { a: 0.18, ..crate::theme::t().accent }
         } else if hovered && enabled {
-            palette::BG_4
+            t().surface_hover
         } else {
-            palette::BG_3
+            t().surface
         })),
         text_color,
         border: Border {
-            color: if on && enabled { crate::theme::ACCENT } else { palette::BORDER },
+            color: if on && enabled { crate::theme::t().accent } else { t().border },
             width: 1.0,
             radius: 3.0.into(),
         },
@@ -536,7 +516,7 @@ fn apps_panel<'a>(strip: &'a Strip, is_hardware: bool) -> Element<'a, InputStrip
         return iced::widget::space().height(Length::Fixed(APPS_HEIGHT)).into();
     }
     let content: Element<'a, InputStripMessage> = if strip.apps.is_empty() {
-        container(text("keine Wiedergabe").size(9).color(palette::TEXT_3))
+        container(text("keine Wiedergabe").size(9).color(t().text_3))
             .width(Length::Fill)
             .center_x(Length::Fill)
             .padding(Padding::from([4, 0]))
@@ -550,7 +530,7 @@ fn apps_panel<'a>(strip: &'a Strip, is_hardware: bool) -> Element<'a, InputStrip
                 app.name.clone()
             };
             let mut chip = iced::widget::mouse_area(
-                container(text(label).size(10).color(palette::TEXT_1).wrapping(iced::widget::text::Wrapping::None))
+                container(text(label).size(10).color(t().text_1).wrapping(iced::widget::text::Wrapping::None))
                     .width(Length::Fill)
                     .padding(Padding::from([2, 6]))
                     .clip(true)
@@ -597,7 +577,7 @@ fn apps_panel<'a>(strip: &'a Strip, is_hardware: bool) -> Element<'a, InputStrip
 /// eigener Lautstärkeregler.
 fn stream_row<'a>(strip: &'a Strip, d: &'a crate::state::mixer::StreamChip) -> Element<'a, InputStripMessage> {
     let title = iced::widget::mouse_area(
-        container(text(d.title.clone()).size(9).color(palette::TEXT_2).wrapping(iced::widget::text::Wrapping::None))
+        container(text(d.title.clone()).size(9).color(t().text_2).wrapping(iced::widget::text::Wrapping::None))
             .width(Length::Fill)
             .padding(Padding::from([1, 5]))
             .clip(true)
@@ -616,8 +596,8 @@ fn stream_row<'a>(strip: &'a Strip, d: &'a crate::state::mixer::StreamChip) -> E
 
 fn stream_chip_style(_theme: &Theme) -> container::Style {
     container::Style {
-        background: Some(Background::Color(palette::BG_3)),
-        border: Border { color: palette::BORDER, width: 1.0, radius: 2.0.into() },
+        background: Some(Background::Color(t().surface)),
+        border: Border { color: t().border, width: 1.0, radius: 2.0.into() },
         ..container::Style::default()
     }
 }
@@ -637,7 +617,7 @@ fn app_volume_row<'a>(strip: &'a Strip, streams: &[u32], volume: Option<f32>) ->
     .style(app_volume_style);
     let readout = text(percent.map(|p| format!("{p:.0}%")).unwrap_or_else(|| "–".into()))
         .size(9)
-        .color(palette::TEXT_2)
+        .color(t().text_2)
         .width(Length::Fixed(26.0))
         .align_x(iced::alignment::Horizontal::Right);
     row![slider, readout].spacing(4).align_y(iced::Alignment::Center).into()
@@ -648,13 +628,13 @@ fn app_volume_style(_theme: &Theme, status: iced::widget::slider::Status) -> ice
     let hover = !matches!(status, iced::widget::slider::Status::Active);
     Style {
         rail: Rail {
-            backgrounds: (Background::Color(crate::theme::ACCENT), Background::Color(palette::BG_4)),
+            backgrounds: (Background::Color(crate::theme::t().accent), Background::Color(t().surface_hover)),
             width: 3.0,
             border: Border { radius: 1.5.into(), ..Border::default() },
         },
         handle: Handle {
             shape: HandleShape::Rectangle { width: 6, border_radius: 1.5.into() },
-            background: Background::Color(if hover { palette::TEXT_1 } else { palette::TEXT_2 }),
+            background: Background::Color(if hover { t().text_1 } else { t().text_2 }),
             border_width: 0.0,
             border_color: iced::Color::TRANSPARENT,
         },
@@ -664,8 +644,8 @@ fn app_volume_style(_theme: &Theme, status: iced::widget::slider::Status) -> ice
 /// Chip eines Programms (auch für die Vorschau beim Ziehen).
 pub fn app_chip_style(_theme: &Theme) -> container::Style {
     container::Style {
-        background: Some(Background::Color(palette::BG_4)),
-        border: Border { color: palette::BORDER, width: 1.0, radius: 3.0.into() },
+        background: Some(Background::Color(t().surface_hover)),
+        border: Border { color: t().border, width: 1.0, radius: 3.0.into() },
         ..container::Style::default()
     }
 }
@@ -674,9 +654,9 @@ pub fn app_chip_style(_theme: &Theme) -> container::Style {
 fn hint<'a>(content: Element<'a, InputStripMessage>, tip: &'static str) -> Element<'a, InputStripMessage> {
     iced::widget::tooltip(
         content,
-        container(text(tip).size(10).color(palette::TEXT_1)).padding(6).style(|_t: &Theme| container::Style {
-            background: Some(iced::Background::Color(palette::BG_3)),
-            border: iced::Border { color: palette::BORDER, width: 1.0, radius: 3.0.into() },
+        container(text(tip).size(10).color(t().text_1)).padding(6).style(|_t: &Theme| container::Style {
+            background: Some(iced::Background::Color(t().surface)),
+            border: iced::Border { color: t().border, width: 1.0, radius: 3.0.into() },
             ..container::Style::default()
         }),
         iced::widget::tooltip::Position::Top,

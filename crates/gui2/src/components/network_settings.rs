@@ -8,6 +8,7 @@
 //! einen Fehler oder ein Neuladen des Moduls auslösen. Auswahllisten und
 //! Schalter wirken sofort.
 
+use crate::theme::t;
 use std::collections::HashMap;
 use std::fmt;
 
@@ -197,7 +198,7 @@ pub fn view(v: NetView<'_>) -> Element<'_, NetMsg> {
              Unencrypted: only for your own network. The firewall must let UDP through on the ports used."
         )
         .size(11)
-        .color(palette::TEXT_2),
+        .color(t().panel_text_2),
     ]
     .spacing(8);
 
@@ -212,7 +213,7 @@ pub fn view(v: NetView<'_>) -> Element<'_, NetMsg> {
     };
     let error: Element<'_, NetMsg> = match v.error {
         Some(error) => row![
-            text(error.to_string()).size(11).color(palette::ERROR).width(Length::Fill),
+            text(error.to_string()).size(11).color(t().error).width(Length::Fill),
             small_button("OK", false).on_press(NetMsg::DismissError),
         ]
         .spacing(6)
@@ -221,13 +222,13 @@ pub fn view(v: NetView<'_>) -> Element<'_, NetMsg> {
         None => Space::new().height(0).into(),
     };
     content = content.push(
-        column![note(off, palette::TEXT_3), note(foreign, palette::WARN), error].spacing(2),
+        column![note(off, t().panel_text_3), note(foreign, t().warn), error].spacing(2),
     );
 
     // ---- senders ----
     content = content.push(section("SEND"));
     if v.net.sends.is_empty() {
-        content = content.push(text("No bus sends yet.").size(11).color(palette::TEXT_3));
+        content = content.push(text("No bus sends yet.").size(11).color(t().panel_text_3));
     }
     for s in &v.net.sends {
         content = content.push(send_row(&v, s));
@@ -254,7 +255,7 @@ pub fn view(v: NetView<'_>) -> Element<'_, NetMsg> {
                 "Appear here while a receiver runs."
             })
             .size(11)
-            .color(palette::TEXT_3),
+            .color(t().panel_text_3),
         );
     } else {
         for s in &v.incoming {
@@ -266,7 +267,7 @@ pub fn view(v: NetView<'_>) -> Element<'_, NetMsg> {
             content = content.push(
                 row![
                     text(s.label.clone()).size(12).width(Length::Fill),
-                    text(format!("{} ch · {used}", s.channels)).size(11).color(palette::TEXT_2),
+                    text(format!("{} ch · {used}", s.channels)).size(11).color(t().panel_text_2),
                 ]
                 .spacing(8),
             );
@@ -293,21 +294,21 @@ fn send_row<'a>(v: &NetView<'a>, s: &'a VbanSend) -> Element<'a, NetMsg> {
             .style(move |t: &Theme, st| input_style(t, st, changed))
     };
     let state = if !v.enabled || !s.enabled {
-        ("off", palette::TEXT_3)
+        ("off", t().panel_text_3)
     } else if active {
-        ("sending", palette::ACCENT)
+        ("sending", t().accent)
     } else if s.host.is_empty() {
-        ("needs an address", palette::WARN)
+        ("needs an address", t().warn)
     } else {
-        ("not running", palette::ERROR)
+        ("not running", t().error)
     };
     column![
         row![
             pick_list(v.buses.clone(), bus, move |b: BusChoice| NetMsg::SendBus(id, b.id)).text_size(12).width(Length::Fixed(120.0)),
             field("Stream name", Field::Name, s.stream_name.clone(), 110.0),
-            text("→").size(12).color(palette::TEXT_3),
+            text("→").size(12).color(t().panel_text_3),
             field("IP address", Field::Host, s.host.clone(), 120.0),
-            text(":").size(12).color(palette::TEXT_3),
+            text(":").size(12).color(t().panel_text_3),
             field("Port", Field::Port, s.port.to_string(), 52.0),
             small_button("×", false).on_press(NetMsg::RemoveSend(id)),
         ]
@@ -319,7 +320,7 @@ fn send_row<'a>(v: &NetView<'a>, s: &'a VbanSend) -> Element<'a, NetMsg> {
                 .width(Length::Fixed(90.0)),
             checkbox(s.enabled).label("on").text_size(11).on_toggle(move |on| NetMsg::SendEnabled(id, on)),
             Space::new().width(Length::Fill),
-            text(if dirty { "Enter applies" } else { "" }).size(10).color(palette::ACCENT),
+            text(if dirty { "Enter applies" } else { "" }).size(10).color(t().accent),
             text(state.0).size(11).color(state.1),
         ]
         .spacing(8)
@@ -340,11 +341,11 @@ fn receiver_row<'a>(v: &NetView<'a>, r: &'a VbanReceiver) -> Element<'a, NetMsg>
         latencies.sort_by_key(|l| l.0);
     }
     let state = if !v.enabled || !r.enabled {
-        ("off", palette::TEXT_3)
+        ("off", t().panel_text_3)
     } else if active {
-        ("listening", palette::ACCENT)
+        ("listening", t().accent)
     } else {
-        ("not running", palette::ERROR)
+        ("not running", t().error)
     };
     row![
         text("UDP port").size(12),
@@ -379,34 +380,19 @@ fn note(message: String, color: iced::Color) -> Element<'static, NetMsg> {
 }
 
 fn section(label: &str) -> Element<'_, NetMsg> {
-    text(label).size(10).color(palette::TEXT_3).into()
+    text(label).size(10).color(t().panel_text_3).into()
 }
 
 fn small_button(label: &str, accent: bool) -> button::Button<'_, NetMsg> {
     button(text(label).size(10)).padding(Padding::from([3, 8])).style(panel_button(accent))
 }
 
-/// Panel-Farben wie im Audio-Settings-Dialog.
-mod palette {
-    use iced::Color;
-
-    pub const BG_3: Color = Color { r: 0x1E as f32 / 255.0, g: 0x20 as f32 / 255.0, b: 0x26 as f32 / 255.0, a: 1.0 };
-    pub const BG_4: Color = Color { r: 0x26 as f32 / 255.0, g: 0x29 as f32 / 255.0, b: 0x32 as f32 / 255.0, a: 1.0 };
-    pub const BORDER_1: Color = Color { r: 0x34 as f32 / 255.0, g: 0x37 as f32 / 255.0, b: 0x3F as f32 / 255.0, a: 1.0 };
-    pub const TEXT_1: Color = Color { r: 0xE8 as f32 / 255.0, g: 0xEA as f32 / 255.0, b: 0xED as f32 / 255.0, a: 1.0 };
-    pub const TEXT_2: Color = Color { r: 0x9B as f32 / 255.0, g: 0xA1 as f32 / 255.0, b: 0xAB as f32 / 255.0, a: 1.0 };
-    pub const TEXT_3: Color = Color { r: 0x5C as f32 / 255.0, g: 0x61 as f32 / 255.0, b: 0x6B as f32 / 255.0, a: 1.0 };
-    pub const ACCENT: Color = Color { r: 0xFF as f32 / 255.0, g: 0xB0 as f32 / 255.0, b: 0x20 as f32 / 255.0, a: 1.0 };
-    pub const ERROR: Color = Color { r: 0xFF as f32 / 255.0, g: 0x5C as f32 / 255.0, b: 0x5C as f32 / 255.0, a: 1.0 };
-    /// Hinweis (wie die Format-Warnung im Kanalkopf).
-    pub const WARN: Color = Color { r: 0xE0 as f32 / 255.0, g: 0x9A as f32 / 255.0, b: 0x3A as f32 / 255.0, a: 1.0 };
-}
 
 fn input_style(theme: &Theme, status: text_input::Status, changed: bool) -> text_input::Style {
     let mut s = text_input::default(theme, status);
-    s.background = iced::Background::Color(palette::BG_3);
-    s.border = Border { color: if changed { palette::ACCENT } else { palette::BORDER_1 }, width: 1.0, radius: 2.0.into() };
-    s.value = palette::TEXT_1;
+    s.background = iced::Background::Color(t().panel_surface);
+    s.border = Border { color: if changed { t().accent } else { t().panel_border }, width: 1.0, radius: 2.0.into() };
+    s.value = t().panel_text_1;
     s
 }
 
@@ -415,15 +401,15 @@ fn panel_button(accent: bool) -> impl Fn(&Theme, button::Status) -> button::Styl
         let hovered = matches!(status, button::Status::Hovered);
         let disabled = matches!(status, button::Status::Disabled);
         button::Style {
-            background: Some(iced::Background::Color(if hovered { palette::BG_4 } else { palette::BG_3 })),
+            background: Some(iced::Background::Color(if hovered { t().panel_hover } else { t().panel_surface })),
             text_color: if disabled {
-                palette::TEXT_3
+                t().panel_text_3
             } else if accent {
-                palette::ACCENT
+                t().accent
             } else {
-                palette::TEXT_2
+                t().panel_text_2
             },
-            border: Border { color: if accent && !disabled { palette::ACCENT } else { palette::BORDER_1 }, width: 1.0, radius: 2.0.into() },
+            border: Border { color: if accent && !disabled { t().accent } else { t().panel_border }, width: 1.0, radius: 2.0.into() },
             ..button::Style::default()
         }
     }

@@ -43,11 +43,11 @@ fn build(
             if mute {
                 iced::widget::button::Style {
                     background: Some(iced::Background::Color(
-                        iced::Color::from_rgb8(0xb8, 0x42, 0x48),
+                        crate::theme::t().mute,
                     )),
-                    text_color: iced::Color::from_rgb8(0x1a, 0x05, 0x06),
+                    text_color: crate::theme::t().text_on_color,
                     border: iced::Border {
-                        color: iced::Color::from_rgb8(0xb8, 0x42, 0x48),
+                        color: crate::theme::t().mute,
                         width: 1.0,
                         radius: 2.0.into(),
                     },
@@ -56,11 +56,11 @@ fn build(
             } else {
                 iced::widget::button::Style {
                     background: Some(iced::Background::Color(
-                        iced::Color::from_rgb8(0x30, 0x30, 0x35),
+                        crate::theme::t().button_bg,
                     )),
-                    text_color: iced::Color::from_rgb8(0x9a, 0x9a, 0xa3),
+                    text_color: crate::theme::t().button_text,
                     border: iced::Border {
-                        color: iced::Color::from_rgb8(0x44, 0x44, 0x4c),
+                        color: crate::theme::t().button_border,
                         width: 1.0,
                         radius: 2.0.into(),
                     },
@@ -81,11 +81,11 @@ fn build(
                 if solo {
                     iced::widget::button::Style {
                         background: Some(iced::Background::Color(
-                            iced::Color::from_rgb8(0xd6, 0xa0, 0x36),
+                            crate::theme::t().solo,
                         )),
-                        text_color: iced::Color::from_rgb8(0x1a, 0x10, 0x02),
+                        text_color: crate::theme::t().text_on_color,
                         border: iced::Border {
-                            color: iced::Color::from_rgb8(0xd6, 0xa0, 0x36),
+                            color: crate::theme::t().solo,
                             width: 1.0,
                             radius: 2.0.into(),
                         },
@@ -94,11 +94,11 @@ fn build(
                 } else {
                     iced::widget::button::Style {
                         background: Some(iced::Background::Color(
-                            iced::Color::from_rgb8(0x30, 0x30, 0x35),
+                            crate::theme::t().button_bg,
                         )),
-                        text_color: iced::Color::from_rgb8(0x9a, 0x9a, 0xa3),
+                        text_color: crate::theme::t().button_text,
                         border: iced::Border {
-                            color: iced::Color::from_rgb8(0x44, 0x44, 0x4c),
+                            color: crate::theme::t().button_border,
                             width: 1.0,
                             radius: 2.0.into(),
                         },

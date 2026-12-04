@@ -6,6 +6,7 @@
 //! den jeweiligen Teil zurück. Im Hintergrund jeder Kennlinie der Pegelverlauf
 //! der letzten ~5 s (Eingang/Ausgang dieser Stufe) und ein Live-Punkt.
 
+use crate::theme::{t, alpha};
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
@@ -63,26 +64,10 @@ pub enum DynPanelMsg {
     Close,
 }
 
-mod palette {
-    use iced::Color;
-
-    pub const BG_0: Color = Color { r: 0x0A as f32 / 255.0, g: 0x0B as f32 / 255.0, b: 0x0D as f32 / 255.0, a: 1.0 };
-    pub const BG_2: Color = Color { r: 0x17 as f32 / 255.0, g: 0x18 as f32 / 255.0, b: 0x1D as f32 / 255.0, a: 1.0 };
-    pub const BG_3: Color = Color { r: 0x1E as f32 / 255.0, g: 0x20 as f32 / 255.0, b: 0x26 as f32 / 255.0, a: 1.0 };
-    pub const BG_4: Color = Color { r: 0x26 as f32 / 255.0, g: 0x29 as f32 / 255.0, b: 0x32 as f32 / 255.0, a: 1.0 };
-    pub const BORDER_1: Color = Color { r: 0x34 as f32 / 255.0, g: 0x37 as f32 / 255.0, b: 0x3F as f32 / 255.0, a: 1.0 };
-    pub const TEXT_1: Color = Color { r: 0xE8 as f32 / 255.0, g: 0xEA as f32 / 255.0, b: 0xED as f32 / 255.0, a: 1.0 };
-    pub const TEXT_2: Color = Color { r: 0x9B as f32 / 255.0, g: 0xA1 as f32 / 255.0, b: 0xAB as f32 / 255.0, a: 1.0 };
-    pub const TEXT_3: Color = Color { r: 0x5C as f32 / 255.0, g: 0x61 as f32 / 255.0, b: 0x6B as f32 / 255.0, a: 1.0 };
-    pub const ACCENT: Color = Color { r: 0xFF as f32 / 255.0, g: 0xB0 as f32 / 255.0, b: 0x20 as f32 / 255.0, a: 1.0 };
-    pub const ACCENT_GLOW: Color = Color { r: 0xFF as f32 / 255.0, g: 0xB0 as f32 / 255.0, b: 0x20 as f32 / 255.0, a: 0.14 };
-    pub const WHITE_FAINT: Color = Color { r: 1.0, g: 1.0, b: 1.0, a: 0.05 };
-    pub const WHITE_GRID: Color = Color { r: 1.0, g: 1.0, b: 1.0, a: 0.14 };
-}
 
 fn amber_knobs() -> KnobColors {
     KnobColors {
-        accent: palette::ACCENT,
+        accent: t().accent,
         ..KnobColors::default()
     }
 }
@@ -151,9 +136,9 @@ pub fn view<'a>(
 ) -> Element<'a, DynPanelMsg> {
     let header = row![
         text("DYNAMICS").size(12),
-        text(strip_label.to_string()).size(12).color(palette::TEXT_2),
+        text(strip_label.to_string()).size(12).color(t().panel_text_2),
         space().width(Length::Fill),
-        button(text("×").size(12).color(palette::TEXT_2))
+        button(text("×").size(12).color(t().panel_text_2))
             .padding(Padding::from([2, 8]))
             .style(enbtn_button(false))
             .on_press(DynPanelMsg::Close),
@@ -164,7 +149,7 @@ pub fn view<'a>(
     // Preset-Auswahl wie im EQ-Fenster; „Manual“, sobald Gate und Compressor
     // zu keinem Preset passen.
     let presets = row![
-        text("PRESET").size(10).color(palette::TEXT_2),
+        text("PRESET").size(10).color(t().panel_text_2),
         pick_list(DynPreset::ALL, Some(DynPreset::detect(gate, comp)), DynPanelMsg::Preset)
             .text_size(11)
             .padding([3, 8])
@@ -284,18 +269,18 @@ fn stage_row<'a>(
         None => "kein Signal".to_string(),
     };
     let legend = row![
-        swatch(HIST_IN), text("ein").size(9).color(palette::TEXT_3),
-        swatch(HIST_OUT), text("aus").size(9).color(palette::TEXT_3),
-        swatch(LIVE), text("jetzt").size(9).color(palette::TEXT_3),
+        swatch(alpha(t().graph_ref, 0.22)), text("ein").size(9).color(t().panel_text_3),
+        swatch(alpha(t().meter_low, 0.30)), text("aus").size(9).color(t().panel_text_3),
+        swatch(t().meter_low), text("jetzt").size(9).color(t().panel_text_3),
         space().width(Length::Fill),
-        text(readout).size(9).color(palette::TEXT_2).wrapping(iced::widget::text::Wrapping::None),
+        text(readout).size(9).color(t().panel_text_2).wrapping(iced::widget::text::Wrapping::None),
     ]
     .spacing(4)
     .align_y(Alignment::Center)
     .width(Length::Fixed(CW));
 
     column![
-        text(title).size(11).color(palette::TEXT_1),
+        text(title).size(11).color(t().panel_text_1),
         row![column![canvas, legend].spacing(5), controls]
             .spacing(16)
             .align_y(Alignment::Center),
@@ -306,16 +291,16 @@ fn stage_row<'a>(
 
 fn divider_style(_t: &Theme) -> container::Style {
     container::Style {
-        background: Some(iced::Background::Color(palette::BORDER_1)),
+        background: Some(iced::Background::Color(t().panel_border)),
         ..container::Style::default()
     }
 }
 
 fn panel_style(_t: &Theme) -> container::Style {
     container::Style {
-        background: Some(iced::Background::Color(palette::BG_2)),
-        border: Border { color: palette::BORDER_1, width: 1.0, radius: 6.0.into() },
-        text_color: Some(palette::TEXT_1),
+        background: Some(iced::Background::Color(t().panel_bg)),
+        border: Border { color: t().panel_border, width: 1.0, radius: 6.0.into() },
+        text_color: Some(t().panel_text_1),
         ..container::Style::default()
     }
 }
@@ -324,10 +309,10 @@ fn enbtn_button(active: bool) -> impl Fn(&Theme, button::Status) -> button::Styl
     move |_theme: &Theme, status: button::Status| {
         let hovered = matches!(status, button::Status::Hovered);
         button::Style {
-            background: Some(iced::Background::Color(if hovered && !active { palette::BG_4 } else { palette::BG_3 })),
-            text_color: if active { palette::ACCENT } else { palette::TEXT_3 },
+            background: Some(iced::Background::Color(if hovered && !active { t().panel_hover } else { t().panel_surface })),
+            text_color: if active { t().accent } else { t().panel_text_3 },
             border: Border {
-                color: if active { palette::ACCENT } else { palette::BORDER_1 },
+                color: if active { t().accent } else { t().panel_border },
                 width: 1.0,
                 radius: 2.0.into(),
             },
@@ -366,10 +351,6 @@ struct StageCanvas {
     history: Vec<(f32, f32)>,
 }
 
-/// Verlauf: Eingang (grau) und Ausgang (grün) der Stufe, wie die EQ-Analyse.
-const HIST_IN: Color = Color { r: 0.62, g: 0.65, b: 0.70, a: 0.22 };
-const HIST_OUT: Color = Color { r: 0.17, g: 0.85, b: 0.42, a: 0.30 };
-const LIVE: Color = Color { r: 0.17, g: 0.85, b: 0.42, a: 1.0 };
 
 /// Kennlinie des Gates allein: unterhalb der Schwelle um `range_db` tiefer
 /// (dieselbe Rechnung wie das eingebaute Gate, `lm_dsp::gate`).
@@ -404,7 +385,7 @@ impl canvas::Program<DynPanelMsg> for StageCanvas {
         let w = bounds.width;
         let h = bounds.height;
 
-        frame.fill(&Path::rectangle(Point::ORIGIN, bounds.size()), palette::BG_0);
+        frame.fill(&Path::rectangle(Point::ORIGIN, bounds.size()), t().panel_deep);
 
         // Pegelverlauf im Hintergrund: neuester Wert rechts, gleiche dB-Höhe
         // wie die Ausgangsachse der Kennlinie.
@@ -412,7 +393,7 @@ impl canvas::Program<DynPanelMsg> for StageCanvas {
         let n = self.history.len();
         for (i, &(input, output)) in self.history.iter().enumerate() {
             let x = w - (n - i) as f32 * bw;
-            for (db, color) in [(input, HIST_IN), (output, HIST_OUT)] {
+            for (db, color) in [(input, alpha(t().graph_ref, 0.22)), (output, alpha(t().meter_low, 0.30))] {
                 if db > DB_MIN {
                     let y = y_for(db.min(0.0), h);
                     frame.fill(&Path::rectangle(Point::new(x, y), Size::new(bw + 0.3, h - y)), color);
@@ -421,7 +402,7 @@ impl canvas::Program<DynPanelMsg> for StageCanvas {
         }
 
         // Grid alle 12 dB mit Beschriftung
-        let grid = Stroke::default().with_color(palette::WHITE_FAINT).with_width(1.0);
+        let grid = Stroke::default().with_color(alpha(t().ink, 0.05)).with_width(1.0);
         for db in [-48.0, -36.0, -24.0, -12.0, 0.0] {
             let x = x_for(db, w).round() + 0.5;
             frame.stroke(&Path::line(Point::new(x, 0.0), Point::new(x, h)), grid);
@@ -431,7 +412,7 @@ impl canvas::Program<DynPanelMsg> for StageCanvas {
                 frame.fill_text(canvas::Text {
                     content: format!("{db:.0}"),
                     position: Point::new(3.0, y + 2.0),
-                    color: palette::TEXT_3,
+                    color: t().panel_text_3,
                     size: 9.0.into(),
                     ..canvas::Text::default()
                 });
@@ -447,9 +428,9 @@ impl canvas::Program<DynPanelMsg> for StageCanvas {
                 if i % 2 == 0 { p.move_to(Point::new(x, y)); } else { p.line_to(Point::new(x, y)); }
             }
         });
-        frame.stroke(&unity, Stroke::default().with_color(palette::WHITE_GRID).with_width(1.0));
+        frame.stroke(&unity, Stroke::default().with_color(alpha(t().ink, 0.14)).with_width(1.0));
 
-        let curve_color = |on: bool| if on { palette::ACCENT } else { palette::TEXT_2 };
+        let curve_color = |on: bool| if on { t().accent } else { t().panel_text_2 };
         let curve = |f: &dyn Fn(f32) -> f32, from: f32, to: f32| {
             Path::new(|p| {
                 let steps = 60;
@@ -469,14 +450,14 @@ impl canvas::Program<DynPanelMsg> for StageCanvas {
                 let knee = Point::new(x_for(c.threshold_db, w), y_for(c.threshold_db + c.makeup_db, h));
                 let hl = state.drag == Some(Drag::Knee) || state.hover == Some(Drag::Knee);
                 let kp = Path::circle(knee, 7.0);
-                frame.fill(&kp, if c.enabled { palette::ACCENT_GLOW } else { palette::BG_3 });
-                frame.stroke(&kp, Stroke::default().with_color(if hl { palette::ACCENT } else { palette::TEXT_2 }).with_width(if hl { 2.5 } else { 1.5 }));
+                frame.fill(&kp, if c.enabled { t().accent_glow } else { t().panel_surface });
+                frame.stroke(&kp, Stroke::default().with_color(if hl { crate::theme::t().accent } else { crate::theme::t().panel_text_2 }).with_width(if hl { 2.5 } else { 1.5 }));
 
                 // Slope-Marker am Kurvenende
                 let sp = slope_point(&c, w, h);
                 frame.fill(
                     &Path::circle(sp, 3.0),
-                    if state.drag == Some(Drag::Slope) || state.hover == Some(Drag::Slope) { palette::ACCENT } else { palette::TEXT_2 },
+                    if state.drag == Some(Drag::Slope) || state.hover == Some(Drag::Slope) { t().accent } else { t().panel_text_2 },
                 );
             }
             Stage::Gate(g) => {
@@ -492,8 +473,8 @@ impl canvas::Program<DynPanelMsg> for StageCanvas {
                 // Griff: Quadrat an der Oberkante der Stufe
                 let hl = state.drag == Some(Drag::Gate) || state.hover == Some(Drag::Gate);
                 let q = Path::rectangle(Point::new(top.x - 5.0, top.y - 5.0), Size::new(10.0, 10.0));
-                frame.fill(&q, if g.enabled { palette::ACCENT_GLOW } else { palette::BG_3 });
-                frame.stroke(&q, Stroke::default().with_color(if hl { palette::ACCENT } else { palette::TEXT_2 }).with_width(if hl { 2.0 } else { 1.2 }));
+                frame.fill(&q, if g.enabled { crate::theme::t().accent_glow } else { crate::theme::t().panel_surface });
+                frame.stroke(&q, Stroke::default().with_color(if hl { crate::theme::t().accent } else { crate::theme::t().panel_text_2 }).with_width(if hl { 2.0 } else { 1.2 }));
             }
         }
 
@@ -501,8 +482,8 @@ impl canvas::Program<DynPanelMsg> for StageCanvas {
         if let Some(&(input, output)) = self.history.last() {
             if input > DB_MIN {
                 let p = Point::new(x_for(input.min(0.0), w), y_for(output.clamp(DB_MIN, 0.0), h));
-                frame.fill(&Path::circle(p, 7.0), Color { a: 0.25, ..LIVE });
-                frame.fill(&Path::circle(p, 3.5), LIVE);
+                frame.fill(&Path::circle(p, 7.0), alpha(t().meter_low, 0.25));
+                frame.fill(&Path::circle(p, 3.5), t().meter_low);
             }
         }
 

@@ -7,7 +7,7 @@ pub fn view<Message: 'static>(value: f32) -> Element<'static, Message> {
         text(fmt_db(value))
             .font(Font::MONOSPACE)
             .size(11)
-            .color(iced::Color::from_rgb8(220, 220, 224)),
+            .color(crate::theme::t().text_1),
     )
     .width(Length::Fill)
     .align_x(Alignment::Center)

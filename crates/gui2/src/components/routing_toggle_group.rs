@@ -1,5 +1,6 @@
+use crate::theme::t;
 use iced::widget::{button, column, text};
-use iced::{Background, Border, Color, Element, Length, Theme};
+use iced::{Background, Border, Element, Length, Theme};
 
 use crate::state::mixer::Route;
 
@@ -59,21 +60,21 @@ fn route_button<'a>(
 
             iced::widget::button::Style {
                 background: Some(Background::Color(if active {
-                    ACCENT_GLOW
+                    t().control_glow
                 } else if hovered {
-                    BG_4
+                    t().surface_hover
                 } else {
-                    BG_3
+                    t().surface
                 })),
                 text_color: if active {
-                    ACCENT
+                    t().control
                 } else if hovered {
-                    TEXT_2
+                    t().text_2
                 } else {
-                    TEXT_3
+                    t().text_3
                 },
                 border: Border {
-                    color: if active { ACCENT } else { BORDER },
+                    color: if active { t().control } else { t().border },
                     width: 1.0,
                     radius: 2.0.into(),
                 },
@@ -85,10 +86,3 @@ fn route_button<'a>(
 }
 
 // Passend zur Input-Strip-Palette.
-const BG_3: Color = Color::from_rgb(36.0 / 255.0, 39.0 / 255.0, 44.0 / 255.0);
-const BG_4: Color = Color::from_rgb(48.0 / 255.0, 52.0 / 255.0, 58.0 / 255.0);
-const BORDER: Color = Color::from_rgb(58.0 / 255.0, 62.0 / 255.0, 69.0 / 255.0);
-const TEXT_2: Color = Color::from_rgb(176.0 / 255.0, 181.0 / 255.0, 190.0 / 255.0);
-const TEXT_3: Color = Color::from_rgb(125.0 / 255.0, 132.0 / 255.0, 144.0 / 255.0);
-const ACCENT: Color = Color::from_rgb(113.0 / 255.0, 184.0 / 255.0, 255.0 / 255.0);
-const ACCENT_GLOW: Color = Color::from_rgb(37.0 / 255.0, 52.0 / 255.0, 72.0 / 255.0);

@@ -5,25 +5,12 @@
 //! der Profile und das aktive kommen aus dem Engine-State. `update` ist rein
 //! und gibt den Engine-Befehl zurück, den die App sendet.
 
+use crate::theme::t;
 use iced::widget::{button, column, container, row, space, text, text_input};
 use iced::{Alignment, Background, Border, Element, Length, Padding, Theme};
 
 use lm_protocol::EngineCommand;
 
-mod palette {
-    use iced::Color;
-
-    pub const BG_2: Color = Color { r: 0x17 as f32 / 255.0, g: 0x18 as f32 / 255.0, b: 0x1D as f32 / 255.0, a: 1.0 };
-    pub const BG_3: Color = Color { r: 0x1E as f32 / 255.0, g: 0x20 as f32 / 255.0, b: 0x26 as f32 / 255.0, a: 1.0 };
-    pub const BG_4: Color = Color { r: 0x26 as f32 / 255.0, g: 0x29 as f32 / 255.0, b: 0x32 as f32 / 255.0, a: 1.0 };
-    pub const BORDER_1: Color = Color { r: 0x34 as f32 / 255.0, g: 0x37 as f32 / 255.0, b: 0x3F as f32 / 255.0, a: 1.0 };
-    pub const TEXT_1: Color = Color { r: 0xE8 as f32 / 255.0, g: 0xEA as f32 / 255.0, b: 0xED as f32 / 255.0, a: 1.0 };
-    pub const TEXT_2: Color = Color { r: 0x9B as f32 / 255.0, g: 0xA1 as f32 / 255.0, b: 0xAB as f32 / 255.0, a: 1.0 };
-    pub const TEXT_3: Color = Color { r: 0x5C as f32 / 255.0, g: 0x61 as f32 / 255.0, b: 0x6B as f32 / 255.0, a: 1.0 };
-    pub const ACCENT: Color = Color { r: 0xFF as f32 / 255.0, g: 0xB0 as f32 / 255.0, b: 0x20 as f32 / 255.0, a: 1.0 };
-    pub const ACCENT_GLOW: Color = Color { r: 0xFF as f32 / 255.0, g: 0xB0 as f32 / 255.0, b: 0x20 as f32 / 255.0, a: 0.14 };
-    pub const WARN: Color = Color { r: 0xFF as f32 / 255.0, g: 0x6B as f32 / 255.0, b: 0x5B as f32 / 255.0, a: 1.0 };
-}
 
 /// Namensfeld (bekommt beim Öffnen den Fokus).
 pub const NAME_ID: &str = "profile-name";
@@ -182,10 +169,10 @@ pub fn view<'a>(menu: &'a ProfileMenu, profiles: &'a [String], active: &'a str) 
             row![
                 button(
                     row![
-                        text(if is_active { "●" } else { "" }).size(9).color(palette::ACCENT).width(Length::Fixed(12.0)),
+                        text(if is_active { "●" } else { "" }).size(9).color(t().accent).width(Length::Fixed(12.0)),
                         text(name.clone())
                             .size(12)
-                            .color(if is_active { palette::ACCENT } else { palette::TEXT_1 })
+                            .color(if is_active { t().accent } else { t().panel_text_1 })
                             .wrapping(iced::widget::text::Wrapping::None),
                     ]
                     .align_y(Alignment::Center),
@@ -217,7 +204,7 @@ pub fn view<'a>(menu: &'a ProfileMenu, profiles: &'a [String], active: &'a str) 
                 NameAction::Rename(from) => format!("„{from}“ umbenennen in:"),
             };
             column![
-                text(label).size(10).color(palette::TEXT_2),
+                text(label).size(10).color(t().panel_text_2),
                 row![
                     text_input("Name", value)
                         .id(NAME_ID)
@@ -236,8 +223,8 @@ pub fn view<'a>(menu: &'a ProfileMenu, profiles: &'a [String], active: &'a str) 
             .into()
         }
         Mode::ConfirmDelete(name) => row![
-            text(format!("Profil „{name}“ löschen?")).size(11).color(palette::TEXT_1).width(Length::Fill),
-            button(text("Löschen").size(10).color(palette::WARN))
+            text(format!("Profil „{name}“ löschen?")).size(11).color(t().panel_text_1).width(Length::Fill),
+            button(text("Löschen").size(10).color(t().danger))
                 .padding(Padding::from([5, 10]))
                 .style(small_button)
                 .on_press(ProfileMenuMsg::ConfirmDelete),
@@ -250,25 +237,25 @@ pub fn view<'a>(menu: &'a ProfileMenu, profiles: &'a [String], active: &'a str) 
 
     let mut body = column![
         row![
-            text("PROFILE").size(9).color(palette::TEXT_3),
+            text("PROFILE").size(9).color(t().panel_text_3),
             space().width(Length::Fill),
-            text("Profile speichern alle Mixer-Einstellungen").size(9).color(palette::TEXT_3),
+            text("Profile speichern alle Mixer-Einstellungen").size(9).color(t().panel_text_3),
         ],
         list,
         bottom,
     ]
     .spacing(8);
     if let Some(e) = &menu.error {
-        body = body.push(text(e.clone()).size(10).color(palette::WARN));
+        body = body.push(text(e.clone()).size(10).color(t().danger));
     }
 
     container(body)
         .width(Length::Fixed(MENU_W))
         .padding(10)
         .style(|_t: &Theme| container::Style {
-            background: Some(Background::Color(palette::BG_2)),
-            border: Border { color: palette::BORDER_1, width: 1.0, radius: 4.0.into() },
-            text_color: Some(palette::TEXT_1),
+            background: Some(Background::Color(t().panel_bg)),
+            border: Border { color: t().panel_border, width: 1.0, radius: 4.0.into() },
+            text_color: Some(t().panel_text_1),
             ..container::Style::default()
         })
         .into()
@@ -278,13 +265,13 @@ fn row_button(_t: &Theme, status: button::Status, active: bool) -> button::Style
     let hovered = matches!(status, button::Status::Hovered);
     button::Style {
         background: Some(Background::Color(if active {
-            palette::ACCENT_GLOW
+            t().accent_glow
         } else if hovered {
-            palette::BG_4
+            t().panel_hover
         } else {
-            palette::BG_3
+            t().panel_surface
         })),
-        text_color: palette::TEXT_1,
+        text_color: t().panel_text_1,
         border: Border { radius: 2.0.into(), ..Border::default() },
         ..button::Style::default()
     }
@@ -292,14 +279,14 @@ fn row_button(_t: &Theme, status: button::Status, active: bool) -> button::Style
 
 fn small_button(_t: &Theme, status: button::Status) -> button::Style {
     let (bg, fg) = match status {
-        button::Status::Hovered => (palette::BG_4, palette::TEXT_1),
-        button::Status::Disabled => (palette::BG_3, palette::TEXT_3),
-        _ => (palette::BG_3, palette::TEXT_2),
+        button::Status::Hovered => (t().panel_hover, t().panel_text_1),
+        button::Status::Disabled => (t().panel_surface, t().panel_text_3),
+        _ => (t().panel_surface, t().panel_text_2),
     };
     button::Style {
         background: Some(Background::Color(bg)),
         text_color: fg,
-        border: Border { color: palette::BORDER_1, width: 1.0, radius: 2.0.into() },
+        border: Border { color: t().panel_border, width: 1.0, radius: 2.0.into() },
         ..button::Style::default()
     }
 }

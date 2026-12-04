@@ -1,11 +1,12 @@
 
+use crate::theme::{alpha, t};
 use iced::mouse;
 use iced::widget::canvas::{
     self, Cache, Canvas, Frame, Geometry, Path, Stroke,
 };
 use iced::widget::{column, container, text};
 use iced::{
-    Color, Element, Length, Point, Rectangle, Renderer,
+    Element, Length, Point, Rectangle, Renderer,
     Size, Theme,
 };
 
@@ -45,7 +46,7 @@ pub fn view(
         container(
             text("COLOR")
                 .size(10)
-                .color(Color::from_rgb(0.69, 0.71, 0.75)),
+                .color(t().text_2),
         )
         .center_x(Length::Fill),
     ]
@@ -178,9 +179,9 @@ fn draw_pad(
     state: ColorPadState,
     dragging: bool,
 ) {
-    let background = Color::from_rgb(0.08, 0.09, 0.11);
-    let border = Color::from_rgb(0.23, 0.25, 0.28);
-    let axis = Color::from_rgba(1.0, 1.0, 1.0, 0.07);
+    let background = t().pad_bg;
+    let border = t().border;
+    let axis = alpha(t().ink, 0.07);
 
     frame.fill_rectangle(
         Point::ORIGIN,
@@ -232,14 +233,14 @@ fn draw_pad(
     let neutral = state.neutral();
 
     let dot_border = if neutral {
-        Color::from_rgb(0.49, 0.52, 0.56)
+        t().text_3
     } else {
-        Color::from_rgb(0.44, 0.72, 1.0)
+        t().control
     };
 
     frame.fill(
         &dot,
-        Color::from_rgb(0.14, 0.16, 0.19),
+        t().fader_cap,
     );
 
     frame.stroke(
@@ -255,7 +256,7 @@ fn draw_pad(
         frame.stroke(
             &glow,
             Stroke::default()
-                .with_color(Color::from_rgba(0.44, 0.72, 1.0, 0.35))
+                .with_color(alpha(t().control, 0.35))
                 .with_width(1.0),
         );
     }

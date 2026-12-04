@@ -1,4 +1,5 @@
 
+use crate::theme::{t, alpha};
 use iced::keyboard::{self, key};
 use iced::mouse;
 use iced::widget::canvas::{self, Canvas, Frame, Geometry, Path};
@@ -19,33 +20,21 @@ const CLIP_HEIGHT: f32 = 4.0;
 const GAP: f32 = 2.0;
 const BAR_MIN_DB: f32 = -60.0;
 
-const TROUGH: Color = Color::from_rgb(0.039, 0.043, 0.051);
-const GREEN: Color = Color::from_rgb(0.169, 0.851, 0.416);
-const AMBER: Color = Color::from_rgb(0.961, 0.722, 0.0);
-const RED: Color = Color::from_rgb(1.0, 0.271, 0.227);
-const HOLD: Color = Color::from_rgba(1.0, 1.0, 1.0, 0.85);
-const CLIP: Color = Color::from_rgb(1.0, 0.18, 0.263);
 
-const EMPTY: Color = Color::from_rgba(1.0, 1.0, 1.0, 0.03);
-const TICK: Color = Color::from_rgba(1.0, 1.0, 1.0, 0.06);
-const NO_CLIP: Color = Color::from_rgba(1.0, 1.0, 1.0, 0.05);
 
 /// Deckkraft des Bereichs zwischen RMS und Peak (BUG-005).
 const PEAK_FILL_ALPHA: f32 = 0.35;
 
-/// Überpegel: über 0 dBFS. Die Engine rechnet in Gleitkomma und meldet solche
-/// Pegel; an einem Hardware-Ausgang werden sie hart abgeschnitten.
-const OVER: Color = CLIP;
-/// Markierung der Vollaussteuerung (0 dBFS) im Meter.
-const ZERO_MARK: Color = Color::from_rgba(1.0, 1.0, 1.0, 0.22);
 
 /// Pegelzonen (von dB, bis dB, Farbe) – gleiche Grenzen wie `zone_color`.
-const ZONES: [(f32, f32, Color); 4] = [
-    (-60.0, -18.0, GREEN),
-    (-18.0, -6.0, AMBER),
-    (-6.0, 0.0, RED),
-    (0.0, FADER_MAX_DB, OVER),
-];
+fn zones() -> [(f32, f32, Color); 4] {
+    [
+        (-60.0, -18.0, t().meter_low),
+        (-18.0, -6.0, t().meter_mid),
+        (-6.0, 0.0, t().meter_high),
+        (0.0, FADER_MAX_DB, t().meter_clip),
+    ]
+}
 
 /// Momentaufnahme der Messwerte eines Meters: ein Balken pro Kanal des
 /// Formats (Mono und Stereo: zwei Balken wie bisher).
@@ -213,13 +202,13 @@ impl canvas::Program<MeterMessage> for MeterCanvas {
 
 fn zone_color(db: f32) -> Color {
     if db > 0.0 {
-        OVER
+        t().meter_clip
     } else if db >= -6.0 {
-        RED
+        t().meter_high
     } else if db >= -18.0 {
-        AMBER
+        t().meter_mid
     } else {
-        GREEN
+        t().meter_low
     }
 }
 
@@ -254,7 +243,7 @@ fn draw_meter(
         Point::ORIGIN,
         Size::new(width, height),
     );
-    frame.fill(&background, TROUGH);
+    frame.fill(&background, t().panel_deep);
 
     // Unterhalb dieser Linie wird gezeichnet; der Clip-Streifen liegt darüber.
     // Pegel bis 0 dBFS liegen auf der Skala weit unterhalb davon.
@@ -267,7 +256,7 @@ fn draw_meter(
 
     // Pegelmarkierungen bei -6, -18 und -40 dB; 0 dBFS deutlicher, weil
     // darüber der Überpegel beginnt.
-    for (db, color) in [(0.0, ZERO_MARK), (-6.0, TICK), (-18.0, TICK), (-40.0, TICK)] {
+    for (db, color) in [(0.0, alpha(t().ink, 0.22)), (-6.0, alpha(t().ink, 0.06)), (-18.0, alpha(t().ink, 0.06)), (-40.0, alpha(t().ink, 0.06))] {
         let y = y_for(db, height).round();
 
         let tick = Path::rectangle(
@@ -307,7 +296,7 @@ fn draw_meter(
                         ..zone_color(segment_db)
                     }
                 } else {
-                    EMPTY
+                    alpha(t().ink, 0.03)
                 };
 
                 let segment = Path::rectangle(
@@ -349,7 +338,7 @@ fn draw_meter(
                 Size::new(bar, 1.0),
             );
 
-            frame.fill(&marker, HOLD);
+            frame.fill(&marker, alpha(t().ink, 0.85));
         }
     }
 
@@ -365,7 +354,7 @@ fn fill_zones(
     height: f32,
     alpha: f32,
 ) {
-    for (low, high, color) in ZONES {
+    for (low, high, color) in zones() {
         let top = high.min(level);
 
         if top > low {
@@ -390,7 +379,7 @@ fn draw_clip(frame: &mut Frame, width: f32, clipped: bool) {
 
     frame.fill(
         &indicator,
-        if clipped { CLIP } else { NO_CLIP },
+        if clipped { t().meter_clip } else { alpha(t().ink, 0.05) },
     );
 }
 
@@ -420,8 +409,8 @@ mod tests {
         assert!(y_for(0.0, height) > CLIP_HEIGHT + GAP, "0 dBFS must sit below the clip strip");
         assert_eq!(y_for(40.0, height), y_for(FADER_MAX_DB, height));
         assert!(y_for(FADER_MAX_DB, height) >= CLIP_HEIGHT + GAP);
-        assert_eq!(zone_color(3.0), OVER);
-        assert_eq!(zone_color(0.0), RED);
+        assert_eq!(zone_color(3.0), t().meter_clip);
+        assert_eq!(zone_color(0.0), t().meter_high);
     }
 
     /// Stereo bleibt wie bisher; Mehrkanal passt in die erlaubte Breite.

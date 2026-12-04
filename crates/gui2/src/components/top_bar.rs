@@ -1,4 +1,5 @@
 
+use crate::theme::t;
 use iced::widget::{button, container, mouse_area, row, space, stack, text};
 use iced::{Background, Border, Element, Length, Padding, Theme};
 
@@ -47,38 +48,6 @@ pub enum TopBarMessage {
     Window(WindowControlMessage),
 }
 
-/// Vorläufige Designfarben.
-/// Diese Werte können später nach theme.rs ausgelagert werden.
-mod palette {
-    use iced::Color;
-
-    pub const BG_1: Color =
-        Color::from_rgb(0x18 as f32 / 255.0, 0x1A as f32 / 255.0, 0x1E as f32 / 255.0);
-
-    pub const BG_3: Color =
-        Color::from_rgb(0x24 as f32 / 255.0, 0x27 as f32 / 255.0, 0x2C as f32 / 255.0);
-
-    pub const BG_4: Color =
-        Color::from_rgb(0x30 as f32 / 255.0, 0x34 as f32 / 255.0, 0x3A as f32 / 255.0);
-
-    pub const BORDER: Color =
-        Color::from_rgb(0x3A as f32 / 255.0, 0x3E as f32 / 255.0, 0x45 as f32 / 255.0);
-
-    pub const TEXT_1: Color =
-        Color::from_rgb(0xE5 as f32 / 255.0, 0xE7 as f32 / 255.0, 0xEB as f32 / 255.0);
-
-    pub const TEXT_2: Color =
-        Color::from_rgb(0xB0 as f32 / 255.0, 0xB5 as f32 / 255.0, 0xBE as f32 / 255.0);
-
-    pub const TEXT_3: Color =
-        Color::from_rgb(0x7D as f32 / 255.0, 0x84 as f32 / 255.0, 0x90 as f32 / 255.0);
-
-    pub const ACCENT: Color =
-        Color::from_rgb(0x71 as f32 / 255.0, 0xB8 as f32 / 255.0, 0xFF as f32 / 255.0);
-
-    pub const ACCENT_GLOW: Color =
-        Color::from_rgb(0x25 as f32 / 255.0, 0x34 as f32 / 255.0, 0x48 as f32 / 255.0);
-}
 
 /// Erstellt die TopBar.
 ///
@@ -92,7 +61,7 @@ pub fn view<'a>(
         container(space().width(8).height(8))
             .style(|_theme: &Theme| {
                 container::Style {
-                    background: Some(Background::Color(palette::ACCENT)),
+                    background: Some(Background::Color(t().control)),
                     border: Border {
                         radius: 1.0.into(),
                         ..Border::default()
@@ -102,7 +71,7 @@ pub fn view<'a>(
             }),
         text("LINUXMEETER")
             .size(11)
-            .color(palette::TEXT_2),
+            .color(t().text_2),
     ]
     .spacing(8)
     .align_y(iced::Alignment::Center);
@@ -115,7 +84,7 @@ pub fn view<'a>(
                 .size(12)
                 .height(Length::Fill)
                 .center()
-                .color(palette::TEXT_3),
+                .color(t().text_3),
         ]
         .spacing(6)
         .height(Length::Fill)
@@ -164,7 +133,7 @@ pub fn view<'a>(
                 .width(Length::Fill)
                 .height(Length::Fill)
                 .center()
-                .color(if state.compact { palette::ACCENT } else { palette::TEXT_3 }),
+                .color(if state.compact { t().control } else { t().text_3 }),
         )
         .width(28)
         .height(24)
@@ -178,12 +147,12 @@ pub fn view<'a>(
                 "Kompaktansicht: nur Fader und Pegel (aus)"
             })
             .size(10)
-            .color(palette::TEXT_1),
+            .color(t().text_1),
         )
         .padding(6)
         .style(|_t: &Theme| container::Style {
-            background: Some(Background::Color(palette::BG_3)),
-            border: Border { color: palette::BORDER, width: 1.0, radius: 3.0.into() },
+            background: Some(Background::Color(t().surface)),
+            border: Border { color: t().border, width: 1.0, radius: 3.0.into() },
             ..container::Style::default()
         }),
         iced::widget::tooltip::Position::Bottom,
@@ -197,7 +166,7 @@ pub fn view<'a>(
                 .width(Length::Fill)
                 .height(Length::Fill)
                 .center()
-                .color(if state.auto_width { palette::ACCENT } else { palette::TEXT_3 }),
+                .color(if state.auto_width { t().control } else { t().text_3 }),
         )
         .width(28)
         .height(24)
@@ -211,12 +180,12 @@ pub fn view<'a>(
                 "Breite bleibt, wie sie gezogen wurde (automatisch: aus)"
             })
             .size(10)
-            .color(palette::TEXT_1),
+            .color(t().text_1),
         )
         .padding(6)
         .style(|_t: &Theme| container::Style {
-            background: Some(Background::Color(palette::BG_3)),
-            border: Border { color: palette::BORDER, width: 1.0, radius: 3.0.into() },
+            background: Some(Background::Color(t().surface)),
+            border: Border { color: t().border, width: 1.0, radius: 3.0.into() },
             ..container::Style::default()
         }),
         iced::widget::tooltip::Position::Bottom,
@@ -256,9 +225,9 @@ pub fn view<'a>(
         .height(36)
         .style(|_theme: &Theme| {
             container::Style {
-                background: Some(Background::Color(palette::BG_1)),
+                background: Some(Background::Color(t().rack_bg)),
                 border: Border {
-                    color: palette::BORDER,
+                    color: t().border,
                     width: 0.0,
                     radius: 0.0.into(),
                 },
@@ -280,9 +249,9 @@ fn toggle_button(
             .height(Length::Fill)
             .center()
             .color(if active {
-                palette::ACCENT
+                t().control
             } else {
-                palette::TEXT_3
+                t().text_3
             }),
     )
     .height(24)
@@ -293,25 +262,25 @@ fn toggle_button(
         button::Style {
             background: Some(Background::Color(
                 if active {
-                    palette::ACCENT_GLOW
+                    t().control_glow
                 } else if hovered {
-                    palette::BG_4
+                    t().surface_hover
                 } else {
-                    palette::BG_3
+                    t().surface
                 },
             )),
             text_color: if active {
-                palette::ACCENT
+                t().control
             } else if hovered {
-                palette::TEXT_2
+                t().text_2
             } else {
-                palette::TEXT_3
+                t().text_3
             },
             border: Border {
                 color: if active {
-                    palette::ACCENT
+                    t().control
                 } else {
-                    palette::BORDER
+                    t().border
                 },
                 width: 1.0,
                 radius: 2.0.into(),
@@ -331,14 +300,14 @@ fn chip_style(
     button::Style {
         background: Some(Background::Color(
             if matches!(status, button::Status::Hovered) {
-                palette::BG_4
+                t().surface_hover
             } else {
-                palette::BG_3
+                t().surface
             },
         )),
-        text_color: palette::TEXT_1,
+        text_color: t().text_1,
         border: Border {
-            color: palette::BORDER,
+            color: t().border,
             width: 1.0,
             radius: 2.0.into(),
         },
@@ -353,11 +322,11 @@ fn icon_button_style(
 ) -> button::Style {
     button::Style {
         background: if matches!(status, button::Status::Hovered) {
-            Some(Background::Color(palette::BG_4))
+            Some(Background::Color(t().surface_hover))
         } else {
             None
         },
-        text_color: palette::TEXT_2,
+        text_color: t().text_2,
         border: Border {
             radius: 2.0.into(),
             ..Border::default()
