@@ -2519,3 +2519,21 @@ Tests: cargo test -p gui2 grün (51, neu width_grows_with_the_longest_name_up_to
 Xvfb mit langen Gerätenamen geprüft: Menü an A1 und A2 zeigt die vollen Namen. Mit künstlich
 breitem Menü (460 px) weicht es am rechten Rand um 76 px nach links aus, und ein Klick im
 verschobenen Bereich wählt den richtigen Eintrag.
+
+---
+
+Datum: 2026-12-04 – Plan Netzwerk-Audio (VBAN)
+Anlass (Nutzerwunsch): Voicemeeter-ähnliches Netzwerk-Audio über VBAN als zuschaltbares Modul,
+das nur geladen wird, wenn es aktiviert ist; „ja, schreib den Plan und stell deine Fragen“.
+Lösung: docs/PlanNetzwerkAudio.md (neu).
+- Bausteine sind PipeWires vban-send/vban-recv aus libpipewire-0.3-modules; die Argumente stammen
+  aus der eingebauten Hilfe der Module (im Container, libpipewire 1.4.2).
+- Laden im eigenen Kontext der Engine.
+- Phasen: 0 Versuch, 1 Protokoll/Profil, 2 Engine, 3 GUI, 4 Tests/Doku, 5 optional RTP/ROC.
+- Entscheidungen des Nutzers:
+  - Empfang als Gerät im Hardware-Kanal;
+  - ein bestehender Bus sendet zusätzlich;
+  - Einstellungen im ⚙-Fenster;
+  - Hauptschalter global, Einträge pro Profil.
+Betroffene Komponenten: docs/PlanNetzwerkAudio.md.
+Tests: keine (nur Plan). Ungeprüft: siehe [ungeprüft]-Punkte im Plan (Phase 0).
