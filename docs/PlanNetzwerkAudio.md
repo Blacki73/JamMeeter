@@ -1,6 +1,6 @@
 # Plan: Netzwerk-Audio (VBAN) als zuschaltbares Modul
 
-Stand: 2026-12-04. Phase 0 bis 3 erledigt (Ergebnisse unten), Entscheidungen E1–E4 getroffen (am
+Stand: 2026-12-04. Phase 0 bis 4 erledigt (Ergebnisse unten), Entscheidungen E1–E4 getroffen (am
 Ende). Punkte mit **[ungeprüft]** sind weiterhin offen.
 
 ## Ziel
@@ -363,6 +363,35 @@ Weiterhin **[ungeprüft]**:
   in beide Richtungen.
 - `CLAUDE.md` (Architektur: Netzwerk), Protokoll, `packaging/README.md` (keine neue
   Abhängigkeit, nur Hinweis Firewall).
+
+#### Ergebnisse Phase 4 (2026-12-04)
+
+- **`make test-audio`: 33/33 grün.** Neu sind zwei Prüfungen:
+  - `mixer_vban_round_trip_over_localhost` prüft zusätzlich jedes Format (S24, F32, S16): der
+    Sinus kommt jeweils mit −6,02 dBFS (±0,5) an.
+  - `mixer_vban_carries_a_51_bus` (Port 6996): Ein 5.1-Bus (Upmix Copy) sendet; der Stream
+    erscheint mit 6 Kanälen als Gerät mit Layout 5.1. Ein Hardware-Kanal auf Auto wird 5.1 und
+    bringt den Ton auf A1.
+  - Aus → kein Modul, kein Knoten; an/aus/an; Beenden ohne VBAN-Knoten: schon seit Phase 2 im
+    Rundlauf-Test.
+- **Befund (beobachtet mit PipeWire 1.4.2, `vban-recv`):**
+  - Eine Empfangssitzung (Streamname + Absenderadresse) behält das Format ihres ersten Pakets.
+  - Wechselt der Sender das Format, spielt der Empfänger **Rauschen bei etwa −1 dBFS**.
+  - Die Sitzung bleibt auch nach 15 s Sendepause bestehen; `cleanup.sec = 2` als Modul-Argument
+    ändert daran nichts.
+  - Erst ein Neustart des Empfängers hilft.
+  - Für LinuxMeeter ↔ LinuxMeeter (und jede andere PipeWire-Gegenstelle) heißt das: nach einem
+    Formatwechsel den Empfänger dort aus- und einschalten. Das steht im Handbuch.
+  - Ob Voicemeeter als Empfänger das Format pro Paket liest, ist ungeprüft. Das VBAN-Protokoll
+    trägt es in jedem Paket.
+  - Möglicher späterer Ausweg: Die Engine erkennt einen Formatwechsel nicht, weil sie die Pakete
+    nicht sieht. Ein Knopf „Empfänger neu starten“ oder ein automatischer Neustart wäre nur eine
+    Linderung. Nicht umgesetzt.
+- **Doku:** `packaging/README.md` (keine neue Abhängigkeit, Modul aus `libpipewire-0.3-modules`,
+  Firewall-Port Sache des Nutzers); Handbuch: Hinweis beim Format und Zeile in der Fehlersuche;
+  `CLAUDE.md`.
+- **Offen, manuell beim Nutzer:** zwei Rechner im LAN; Voicemeeter in beide Richtungen; Drift
+  über Stunden.
 
 ### Phase 5 – optional
 

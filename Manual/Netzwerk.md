@@ -43,7 +43,7 @@ Weitere Einstellungen:
 
 | Einstellung | Bedeutung |
 |---|---|
-| Format (16 bit, 24 bit, 32 float) | Auflösung im Netz. 16 bit braucht die halbe Datenmenge und reicht zum Hören; 24 bit für Aufnahmen. |
+| Format (16 bit, 24 bit, 32 float) | Auflösung im Netz. 16 bit braucht die halbe Datenmenge und reicht zum Hören; 24 bit für Aufnahmen. Nach einem Wechsel muss ein PipeWire-Empfänger auf der Gegenseite einmal neu starten (siehe „Wenn etwas nicht geht“). |
 | on | Sender an/aus, ohne ihn zu löschen |
 | × | Sender löschen |
 
@@ -142,4 +142,5 @@ Die Zusammenarbeit mit Voicemeeter ist noch nicht an echten Geräten geprüft.
 | Hinweis „Another program also receives VBAN“ | Ein anderes Programm (oder eine eigene PipeWire-Konfiguration) empfängt ebenfalls VBAN. Laufen zwei Empfänger auf demselben Port, bekommt nur einer die Pakete. Den anderen abschalten oder hier einen anderen Port wählen. |
 | Stream erscheint nicht | Netzwerk-Audio an? Empfänger „listening“? Firewall offen? Sendet die Gegenstelle an die richtige Adresse und den richtigen Port? |
 | Aussetzer, Knacken | Puffer erhöhen (buffer), besonders im WLAN. |
+| Lautes Rauschen, nachdem der Sender das Format (16/24 bit, float) geändert hat | Der Empfänger von PipeWire, also auch LinuxMeeter, behält das Format, mit dem der Stream zuerst ankam. Am Empfänger den Empfänger einmal aus- und einschalten (Haken „on“). Vor einem Formatwechsel am besten die Lautstärke des Kanals am Empfänger herunterziehen. |
 | Ton etwas zu hoch/tief in den ersten Sekunden | Der Empfänger gleicht die Uhren beider Rechner an; nach wenigen Sekunden ist das vorbei. |

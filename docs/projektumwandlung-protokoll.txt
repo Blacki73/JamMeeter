@@ -2645,3 +2645,24 @@ Tests:
   - NET-Knopf;
   - VBAN-Stream in neuem Hardware-Kanal (Auto, Ton auf A2);
   - Fehleingabe mit Fokus.
+
+---
+
+Datum: 2026-12-04 – Netzwerk-Audio Phase 4 (Tests und Doku)
+Anlass (Nutzerwunsch): „ja bitte“ (Phase 3 committen, weiter mit Phase 4;
+docs/PlanNetzwerkAudio.md).
+Lösung:
+- Audio-Tests erweitert:
+  - Rundlauf über localhost in allen drei Formaten (S24, F32, S16: −6,02 dBFS);
+  - neuer Test: 5.1-Bus über VBAN in einen Hardware-Kanal auf Auto (wird 5.1, Ton auf A1).
+- Befund beim Test (beobachtet, PipeWire 1.4.2):
+  - vban-recv behält das Format einer Sitzung; nach einem Formatwechsel des Senders spielt es
+    Rauschen nahe 0 dBFS;
+  - weder eine Sendepause (15 s) noch cleanup.sec beendet die Sitzung, nur ein Neustart des
+    Empfängers;
+  - dokumentiert in Handbuch, Plan und CLAUDE.md; der Test startet den Empfänger pro Format neu.
+- packaging/README.md: keine neue Abhängigkeit, Firewall-Hinweis.
+Betroffene Komponenten: crates/lm-engine/tests/audio.rs, Manual/Netzwerk.md, packaging/README.md,
+CLAUDE.md, docs/PlanNetzwerkAudio.md.
+Tests:
+- make test-audio 33/33 grün.

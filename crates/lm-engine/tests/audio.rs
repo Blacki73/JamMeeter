@@ -1695,6 +1695,24 @@ fn mixer_vban_round_trip_over_localhost() {
     let l = m.wait_level("tone over VBAN on A2", |m| m.bus_level(BusId::A2, 400)[0], |l| (l + 6.02).abs() < 0.5);
     assert!((l + 6.02).abs() < 0.5, "A2 {l:.2}");
 
+    // Every wire format keeps the level. PipeWire's vban-recv fixes a
+    // session's format at its first packet and keeps the session (stream name
+    // + address) even when the sender pauses: after a format change it plays
+    // noise near 0 dBFS until the receiver restarts (seen with PipeWire 1.4,
+    // docs/PlanNetzwerkAudio.md). So: change the format, restart the
+    // receiver, then the stream comes back under the same key and the strip
+    // relinks by itself.
+    for format in [lm_protocol::VbanFormat::S24, lm_protocol::VbanFormat::F32, lm_protocol::VbanFormat::S16] {
+        m.send(EngineCommand::UpdateVbanSend { send: VbanSend { format, ..send.clone() } });
+        m.send(EngineCommand::UpdateVbanReceiver { receiver: VbanReceiver { enabled: false, ..receiver.clone() } });
+        m.pump(500);
+        m.send(EngineCommand::UpdateVbanReceiver { receiver: receiver.clone() });
+        m.pump(1500);
+        let l = m.wait_level(&format!("{format:?} over VBAN"), |m| m.bus_level(BusId::A2, 400)[0], |l| (l + 6.02).abs() < 0.5);
+        assert!((l + 6.02).abs() < 0.5, "{format:?}: A2 {l:.2}");
+    }
+    assert!(m.network_errors.is_empty(), "{:?}", m.network_errors);
+
     // Off: modules and their nodes go, the strip waits offline.
     m.send(EngineCommand::SetNetworkEnabled { on: false });
     m.pump(1000);
@@ -1716,4 +1734,64 @@ fn mixer_vban_round_trip_over_localhost() {
         m.rig.settle(50);
     }
     assert!(vban_nodes(&m).is_empty(), "after quitting: {:?}", vban_nodes(&m));
+}
+
+/// A 5.1 bus over VBAN (docs/PlanNetzwerkAudio.md, phase 4): the stream
+/// carries six channels but no positions (ports `UNK`); a hardware strip on
+/// it, set to Auto as the GUI does, must become 5.1 (channels by count,
+/// `node_layout`) and pass the tone on. Port 6996.
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn mixer_vban_carries_a_51_bus() {
+    use lm_protocol::{ChannelLayout, StripKind, UpmixMethod, UpmixParams, VbanReceiver, VbanSend};
+    const PORT: u16 = 6996;
+    const KEY: &str = "vban:LM-A2@127.0.0.1";
+    let mut m = MixerRig::new();
+    m.send(EngineCommand::SetRoute { strip: SYSTEM, bus: BusId::A1, on: false });
+    m.send(EngineCommand::SetRoute { strip: SYSTEM, bus: BusId::A2, on: true });
+    m.send(EngineCommand::SetBusTarget { bus: BusId::A2, hw_key: SURROUND.into() });
+    m.send(EngineCommand::SetBusLayout { bus: BusId::A2, layout: Some(ChannelLayout::S5_1) });
+    m.send(EngineCommand::SetBusUpmix { bus: BusId::A2, params: UpmixParams { method: UpmixMethod::Copy, ..UpmixParams::default() } });
+    m.send(EngineCommand::AddVbanSend { bus: BusId::A2 });
+    m.pump(500);
+    let st = m.state.clone().unwrap();
+    m.send(EngineCommand::UpdateVbanSend { send: VbanSend { host: "127.0.0.1".into(), port: PORT, ..st.network.sends[0].clone() } });
+    m.send(EngineCommand::UpdateVbanReceiver { receiver: VbanReceiver { port: PORT, latency_ms: 20, ..st.network.receivers[0].clone() } });
+    m.send(EngineCommand::SetNetworkEnabled { on: true });
+    m.play_into_system();
+    let mut dev = None;
+    for _ in 0..40 {
+        m.pump(100);
+        dev = m.state.as_ref().unwrap().devices.iter().find(|d| d.node_name == KEY).cloned();
+        if dev.as_ref().is_some_and(|d| d.channels == 6) {
+            break;
+        }
+    }
+    let dev = dev.unwrap_or_else(|| panic!("no {KEY}: {:?}", m.network_errors));
+    assert_eq!(dev.channels, 6);
+    assert_eq!(dev.layout, Some(ChannelLayout::S5_1), "six UNK ports count as 5.1");
+
+    m.send(EngineCommand::AddStrip { kind: StripKind::Hardware });
+    m.pump(800);
+    let probe = m.state.as_ref().unwrap().strips.iter().map(|s| s.id).max().unwrap();
+    m.send(EngineCommand::SetStripDevice { strip: probe, hw_key: KEY.into() });
+    m.send(EngineCommand::SetStripLayout { strip: probe, layout: None });
+    for (b, on) in [(BusId::A1, true), (BusId::A2, false), (BusId::B1, false), (BusId::B2, false)] {
+        m.send(EngineCommand::SetRoute { strip: probe, bus: b, on });
+    }
+    let mut layout = None;
+    for _ in 0..30 {
+        m.pump(100);
+        layout = m.state.as_ref().unwrap().strips.iter().find(|s| s.id == probe).map(|s| s.layout);
+        if layout == Some(ChannelLayout::S5_1) {
+            break;
+        }
+    }
+    assert_eq!(layout, Some(ChannelLayout::S5_1), "Auto follows the stream's six channels");
+    // Copy upmix: every channel of the 5.1 stream carries the tone; the
+    // 5.1 strip is downmixed onto stereo A1, so it arrives clearly louder
+    // than silence (the exact sum depends on the downmix matrix).
+    let l = m.wait_level("5.1 over VBAN on A1", |m| m.bus_level(BusId::A1, 400)[0], |l| l > -20.0);
+    assert!(l > -20.0, "A1 {l:.2}");
+    m.stop();
 }

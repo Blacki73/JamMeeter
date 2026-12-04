@@ -62,6 +62,12 @@ bundled lilv would otherwise search the build host's paths. The plugins
 themselves are the user's: `lsp-plugins-lv2` is a suggestion, not a
 dependency.
 
+Network audio (VBAN, `Manual/Netzwerk.md`) adds no dependency: it loads
+PipeWire's own `libpipewire-module-vban-send`/`-recv` from the system
+(Debian/Ubuntu: `libpipewire-0.3-modules`, pulled in by `pipewire`), only while
+the user switches it on. No package opens a firewall port; receiving needs UDP
+6980 (or the configured port) let through by the user.
+
 The .deb declares these as `Depends` (PipeWire, WirePlumber, xkbcommon, plus
 the shared libraries `dpkg-shlibdeps` finds, liblilv among them),
 `Recommends` (pipewire-pulse, pactl, GPU/X11/Wayland libraries) and
