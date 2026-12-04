@@ -143,6 +143,8 @@ pub struct App {
     pub profile_menu: Option<ProfileMenu>,
     /// Last je laufendem Plugin (Strip, Slot) → Anteil der Audiodauer.
     pub plugin_load: HashMap<(u32, u32), f32>,
+    /// Gemeldete Latenz je laufendem Plugin (Strip, Slot) → ms.
+    pub plugin_latency: HashMap<(u32, u32), f32>,
     /// Installierte LV2-Plugins (leer, bis der Scan der Engine fertig ist).
     pub plugin_catalog: Vec<lm_protocol::PluginInfo>,
     /// Letzte Plugin-Fehlermeldung der Engine (im FX-Fenster angezeigt).
@@ -416,6 +418,7 @@ impl App {
             can_edit_strips: false,
             plugins_safe_mode: false,
             plugin_load: HashMap::new(),
+            plugin_latency: HashMap::new(),
             profiles: Vec::new(),
             profile_menu: None,
             plugin_catalog: Vec::new(),
@@ -798,6 +801,7 @@ impl App {
                         Task::none()
                     }
                     EngineEvent::PluginLoad(loads) => {
+                        self.plugin_latency = loads.iter().map(|l| ((l.strip, l.slot), l.latency_ms)).collect();
                         self.plugin_load = loads.into_iter().map(|l| ((l.strip, l.slot), l.load)).collect();
                         Task::none()
                     }
@@ -1003,6 +1007,13 @@ impl App {
                                 .filter(|((s, _), _)| *s == strip.id)
                                 .map(|((_, slot), l)| (*slot, *l))
                                 .collect(),
+                            latency: self
+                                .plugin_latency
+                                .iter()
+                                .filter(|((s, _), _)| *s == strip.id)
+                                .map(|((_, slot), l)| (*slot, *l))
+                                .collect(),
+                            chain_latency_ms: strip.plugin_latency_ms,
                         })
                         .map(Message::FxPanel),
                     )

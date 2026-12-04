@@ -82,10 +82,18 @@ Bluetooth-Box), kommt der Ton auf dem langsameren Gerät später an – bei Blue
 200–300 ms. **SYNC** (unter M/S im Kanal) gleicht das aus: Der Ton auf dem schnelleren Ausgang
 wird so lange verzögert, bis beide gleichzeitig klingen.
 
-- SYNC wirkt **nur auf diesen Kanal**. Andere Kanäle auf denselben Ausgängen (z. B. Chat) bleiben
-  ohne Verzögerung.
-- Es zählen nur die Ausgänge A1/A2, auf die der Kanal gerade geht. B1/B2 (virtuelle Mikrofone)
-  werden nie verzögert.
+- SYNC verzögert **nur diesen Kanal**. Kanäle ohne SYNC werden nie verzögert.
+- Es zählen nur die Ausgänge A1/A2, auf die der Kanal gerade geht. Für die Gerätelatenz werden
+  B1/B2 (virtuelle Mikrofone) nicht verzögert.
+- **Latenz eigener Plugins:** Plugins mit Vorausschau (Limiter, manche Rauschunterdrücker)
+  verzögern ihren Kanal um einige Millisekunden. Teilen sich Kanäle einen Ausgang (auch B1/B2),
+  wartet ein Kanal mit SYNC dort auf den langsameren: Läuft z. B. am Mikrofon eine
+  Rauschunterdrückung mit 10 ms und spielen Mikrofon und Spiel auf B1, kommt das Spiel mit SYNC
+  auf B1 10 ms später, also gleichzeitig mit der Stimme. Der Kanal mit dem Plugin braucht dafür
+  selbst kein SYNC (Hardware-Kanäle haben keins). Unter SYNC steht dann z. B. „B1 +10“.
+  Die Latenz zeigt das FX-Fenster pro Plugin und für die ganze Kette; sie folgt den Einstellungen
+  (z. B. Lookahead) automatisch und zählt nicht, solange das Plugin aus oder die Kette im Bypass
+  ist.
 - Unter dem eingeschalteten SYNC steht, **was gerade verzögert wird**, z. B. „A1 +243“ = der Ton
   dieses Kanals kommt auf A1 243 ms später. „±0“ = nichts wird verzögert (der Kanal geht nur auf
   einen A-Ausgang, oder beide Geräte melden die gleiche Latenz).
@@ -409,9 +417,11 @@ Hinweis.
   herausfinden, welches den Absturz verursacht. **OK** blendet den Hinweis aus.
 - Normales Beenden (Fenster schließen, Abmelden, Strg+C im Terminal) zählt nicht als Absturz.
 
+Die Latenz eines Plugins steht neben seinem Namen („Latenz 5,0 ms“), die der ganzen Kette oben
+im Fenster. SYNC gleicht sie zwischen Kanälen aus (siehe „Ausgänge synchronisieren“).
+
 Noch nicht möglich: das Speichern des
-internen Plugin-Zustands über die Regler hinaus (z. B. geladene Impulsantworten) und das
-Ausgleichen der Plugin-Latenz bei SYNC.
+internen Plugin-Zustands über die Regler hinaus (z. B. geladene Impulsantworten).
 
 ## Ausgänge (Buses)
 

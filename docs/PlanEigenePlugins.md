@@ -30,7 +30,8 @@ Stand: 2026-12-03. Detailplan zu Phase 4 aus `docs/PlanEngineEinzelnode.md` (dor
 >   `lm_host::Plugin` mit gemeinsamen `Params`. Das eigene Fenster hängt an der linken
 >   Instanz (Nachrichten des Fensters gehen an beide). 1 → 2 (Mono rein, Stereo raus) bleibt
 >   abgelehnt.
-> - Offen sind Latenz in SYNC und LV2-State.
+> - Schritt 7 umgesetzt: Latenz in SYNC (siehe dort, mit Abweichung vom ursprünglichen Plan).
+> - Offen ist LV2-State.
 > - Eigene Plugin-Oberfläche (Nachtrag): X11-UIs in einem eigenen Fenster
 >   (`lm-host/src/ui.rs`), Reglerwerte in beide Richtungen, Atom-Nachrichten und
 >   Ausgabe-Regler über `UiLink` (Grafiken, Pegel). Offen: GTK/Qt-UIs (bräuchten suil),
@@ -307,6 +308,20 @@ Deshalb gibt es drei Maßnahmen:
   SYNC-Berechnung eingerechnet (`sync_delays_ms`). Mit SYNC gleicht der Kanal dann auch
   Plugin-Latenz aus; das FX-Fenster zeigt sie an.
 - Ohne SYNC gibt es keinen Ausgleich. Das entspricht dem heutigen Verhalten, wenn SYNC aus ist.
+
+**Umgesetzt (2026-12-04), Nutzerentscheidung „Kanäle angleichen“:** Innerhalb eines Kanals hebt
+sich Plugin-Latenz auf (alle Ausgänge sind gleich spät), deshalb gleicht SYNC jetzt zwischen
+Kanälen aus:
+- `lm_host::Params::latency_samples()`: `Plugin::run` liest den Latenz-Ausgang
+  (`latency_port_index`) nach jedem Lauf in ein Atomic (bei Dual-Mono die linke Instanz).
+- `plugin_tick` summiert pro Kanal über eingeschaltete Slots (Bypass → 0) nach
+  `StripState.plugin_latency_ms`; bei Änderung neu rechnen. `PluginLoad.latency_ms` pro Slot.
+- `sync_delays_all`: (Kanal, Bus)-Paare werden zu Gruppen verbunden: gleicher Bus, oder beide
+  A-Busse eines Kanals mit SYNC. Jede Gruppe kommt so spät an wie ihr langsamstes Paar
+  (Plugin- + Gerätelatenz); verzögert werden nur Kanäle mit SYNC, Kanäle ohne SYNC zählen als
+  feste Referenz. B-Busse werden nur für Plugin-Latenz verzögert. Ohne Plugin-Latenz ist das
+  Ergebnis dasselbe wie vorher.
+- FX-Fenster: Latenz pro Plugin und der Kette.
 
 ## 5. Reihenfolge und Aufwand (grob)
 

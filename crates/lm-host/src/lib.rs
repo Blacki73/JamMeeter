@@ -146,7 +146,14 @@ impl Host {
             out_ports: outputs.iter().map(|i| i.0 as u32).collect(),
             outputs: outputs.iter().map(|_| AtomicU32::new(0)).collect(),
         });
+        // The control output carrying the plugin's latency (lv2:reportsLatency).
+        let latency_port = plugin
+            .raw()
+            .latency_port_index()
+            .map(PortIndex)
+            .filter(|i| outputs.contains(i));
         let controls = Arc::new(Controls {
+            latency: AtomicU32::new(f32::NAN.to_bits()),
             values: ports.iter().map(|p| AtomicU32::new(p.default_value.to_bits())).collect(),
             ports: ports.iter().map(|p| p.index).collect(),
             symbols: ports.iter().enumerate().map(|(i, p)| (p.symbol.clone(), i)).collect(),
@@ -174,6 +181,7 @@ impl Host {
             controls: controls.clone(),
             atom_in_ports: atom_ins.iter().map(|i| i.0 as u32).collect(),
             atom_out_ports: atom_outs.iter().map(|i| i.0 as u32).collect(),
+            latency_port,
             outputs,
             link,
             scratch: vec![0; UI_MSG_MAX],
@@ -203,6 +211,9 @@ fn find_bundle(name: &str) -> Option<PathBuf> {
 
 /// Control-port values shared between engine thread (writer) and RT (reader).
 struct Controls {
+    /// Latency the plugin reports (samples, f32 bits) after its last run;
+    /// NaN = it reports none or has not run yet.
+    latency: AtomicU32,
     /// f32 bits, one per control input port.
     values: Vec<AtomicU32>,
     ports: Vec<PortIndex>,
@@ -255,6 +266,13 @@ impl Params {
         self.0.symbols.get(symbol).map(|&i| f32::from_bits(self.0.values[i].load(Ordering::Relaxed)))
     }
 
+    /// Latency (samples) the plugin reported in its last run; None if it
+    /// reports none (or has not run yet). Read on any thread.
+    pub fn latency_samples(&self) -> Option<f32> {
+        let v = f32::from_bits(self.0.latency.load(Ordering::Relaxed));
+        (v.is_finite() && v >= 0.0).then_some(v)
+    }
+
     /// The instance's connection for its window ([`ui::open`]).
     pub fn ui_link(&self) -> Arc<UiLink> {
         self.0.link.clone()
@@ -281,6 +299,8 @@ pub struct Plugin {
     controls: Arc<Controls>,
     atom_in_ports: Vec<u32>,
     atom_out_ports: Vec<u32>,
+    /// Control output with the plugin's latency, if it reports one.
+    latency_port: Option<PortIndex>,
     outputs: Vec<PortIndex>,
     link: Arc<UiLink>,
     /// One window message on its way into an atom input (RT: preallocated).
@@ -376,6 +396,9 @@ impl Plugin {
         if !ok {
             out_l[..n].copy_from_slice(&input[0][..n]);
             out_r[..n].copy_from_slice(&input[1][..n]);
+        }
+        if let Some(v) = self.latency_port.and_then(|i| self.insts[0].instance.control_output(i)) {
+            self.controls.latency.store(v.to_bits(), Ordering::Relaxed);
         }
         if ui {
             self.publish_to_ui();

@@ -832,6 +832,59 @@ fn mixer_sync_delays_the_faster_bus() {
 
 // ---- user plugins (docs/PlanEigenePlugins.md) -------------------------------
 
+const LSP_LIMITER: &str = "http://lsp-plug.in/plugins/lv2/limiter_stereo";
+
+/// Plugin latency in SYNC (docs/PlanEigenePlugins.md, step 7): System runs
+/// LSP's limiter with 20 ms lookahead, Music nothing; both play on A1 with
+/// SYNC. The engine reads the latency the plugin reports and delays Music on
+/// A1 by it (what the RT side applies, read back into the state). Bypassing
+/// the chain or switching SYNC off on Music removes the delay; System needs
+/// no SYNC of its own to set the pace.
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn mixer_sync_compensates_plugin_latency_between_strips() {
+    const MUSIC: u32 = 2;
+    let mut m = MixerRig::new();
+    m.wait_catalog();
+    for strip in [SYSTEM, MUSIC] {
+        m.send(EngineCommand::SetStripSync { strip, on: true });
+    }
+    m.send(EngineCommand::AddPlugin { strip: SYSTEM, uri: LSP_LIMITER.into(), index: None });
+    m.pump(300);
+    let slot = m.strip_plugins(SYSTEM)[0].slot_id;
+    m.send(EngineCommand::SetPluginParam { strip: SYSTEM, slot, symbol: "lk".into(), value: 20.0 });
+    m.pump(800);
+    let st = m.state.clone().unwrap();
+    let (sys, music) = (&st.strips[0], &st.strips[1]);
+    assert!(sys.plugin_latency_ms >= 20.0 && sys.plugin_latency_ms < 22.0, "limiter latency {} ms", sys.plugin_latency_ms);
+    let d = music.sync_delay_ms.get(&BusId::A1).copied().unwrap_or(0.0);
+    assert!((d - sys.plugin_latency_ms).abs() < 0.1, "Music waits {d} ms for System's {} ms", sys.plugin_latency_ms);
+    assert!(!sys.sync_delay_ms.contains_key(&BusId::A1), "System itself is not delayed: {:?}", sys.sync_delay_ms);
+
+    m.send(EngineCommand::SetFxBypass { strip: SYSTEM, bypass: true });
+    m.pump(500);
+    let st = m.state.clone().unwrap();
+    assert_eq!(st.strips[0].plugin_latency_ms, 0.0, "bypassed chain: no latency");
+    assert!(st.strips[1].sync_delay_ms.is_empty(), "{:?}", st.strips[1].sync_delay_ms);
+
+    // The strip with the plugin needs no SYNC itself: it sets the pace
+    // (a hardware mic has no SYNC button).
+    m.send(EngineCommand::SetFxBypass { strip: SYSTEM, bypass: false });
+    m.send(EngineCommand::SetStripSync { strip: SYSTEM, on: false });
+    m.pump(500);
+    let st = m.state.clone().unwrap();
+    let d = st.strips[1].sync_delay_ms.get(&BusId::A1).copied().unwrap_or(0.0);
+    assert!((d - st.strips[0].plugin_latency_ms).abs() < 0.1, "Music still waits: {d}");
+
+    m.send(EngineCommand::SetStripSync { strip: MUSIC, on: false });
+    m.pump(500);
+    let st = m.state.clone().unwrap();
+    assert!(st.strips[0].plugin_latency_ms >= 20.0);
+    assert!(st.strips[1].sync_delay_ms.is_empty(), "no SYNC, no delay");
+    assert!(m.plugin_errors.is_empty(), "{:?}", m.plugin_errors);
+    m.stop();
+}
+
 /// The LSP release on Ubuntu 26.04 ships the x16/x32 variants only.
 const LSP_EQ: &str = "http://lsp-plug.in/plugins/lv2/para_equalizer_x16_stereo";
 

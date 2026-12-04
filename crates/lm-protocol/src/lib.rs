@@ -216,6 +216,10 @@ pub struct StripState {
     /// The whole user plugin chain bypassed (FX button).
     #[serde(default)]
     pub fx_bypass: bool,
+    /// Runtime: latency of the running user plugins (sum of those switched
+    /// on, 0 while the chain is bypassed), in ms. SYNC compensates it.
+    #[serde(default)]
+    pub plugin_latency_ms: f32,
 }
 
 /// One user plugin in a strip's chain.
@@ -532,6 +536,9 @@ pub struct PluginLoad {
     pub strip: StripId,
     pub slot: u32,
     pub load: f32,
+    /// Latency the plugin reports (ms); 0 when it reports none.
+    #[serde(default)]
+    pub latency_ms: f32,
 }
 
 /// Peak level (dBFS, louder channel, over one ~33 ms meter tick) of a strip
@@ -591,6 +598,7 @@ mod tests {
             apps: Vec::new(),
             plugins: Vec::new(),
             fx_bypass: false,
+            plugin_latency_ms: 0.0,
         }
     }
 

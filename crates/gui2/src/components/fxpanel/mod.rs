@@ -70,6 +70,15 @@ pub struct FxView<'a> {
     pub ui_open: Vec<u32>,
     /// Last je laufendem Slot (Anteil der Audiodauer, 1.0 = 100 %).
     pub load: Vec<(u32, f32)>,
+    /// Gemeldete Latenz je laufendem Slot (ms).
+    pub latency: Vec<(u32, f32)>,
+    /// Latenz der ganzen Kette (eingeschaltete Plugins), ms; SYNC gleicht sie aus.
+    pub chain_latency_ms: f32,
+}
+
+/// Latenz als Text: „20,1 ms“.
+pub fn latency_label(ms: f32) -> String {
+    format!("{ms:.1} ms").replace('.', ",")
 }
 
 /// Ab dieser Last wird die Anzeige rot (die Engine schaltet ein Plugin aus,
@@ -210,6 +219,13 @@ pub fn view<'a>(v: FxView<'a>) -> Element<'a, FxPanelMsg> {
         text("EFFECTS").size(12),
         text(v.strip_label.to_string()).size(12).color(palette::TEXT_2),
         space().width(Length::Fill),
+        text(if v.chain_latency_ms > 0.05 {
+            format!("Latenz {} (SYNC gleicht aus)", latency_label(v.chain_latency_ms))
+        } else {
+            String::new()
+        })
+        .size(10)
+        .color(palette::TEXT_3),
         button(text(if v.bypass { "BYPASS" } else { "AKTIV" }).size(10))
             .padding(Padding::from([4, 10]))
             .style(enbtn(!v.bypass))
@@ -243,6 +259,7 @@ pub fn view<'a>(v: FxView<'a>) -> Element<'a, FxPanelMsg> {
                 v.catalog.iter().find(|p| p.uri == slot.uri),
                 v.param_search,
                 v.ui_open.contains(&slot.slot_id),
+                v.latency.iter().find(|(s, _)| *s == slot.slot_id).map(|(_, l)| *l).filter(|l| *l > 0.05),
             ),
             None => placeholder(if v.slots.is_empty() {
                 "Noch keine Plugins. Mit „+ Plugin“ eines einfügen."
@@ -383,12 +400,16 @@ fn params_view<'a>(
     info: Option<&'a PluginInfo>,
     search: &'a str,
     ui_open: bool,
+    latency_ms: Option<f32>,
 ) -> Element<'a, FxPanelMsg> {
     let id = slot.slot_id;
     let mut title = row![text(slot.name.clone()).size(12).color(palette::TEXT_1)].spacing(6).align_y(Alignment::Center);
     // Mono-Plugin: läuft je Kanal einmal; das eigene Fenster zeigt den linken.
     if info.is_some_and(|i| i.mono) {
         title = title.push(text(mono_note(info.is_some_and(|i| i.ui))).size(9).color(palette::TEXT_3));
+    }
+    if let Some(ms) = latency_ms {
+        title = title.push(text(format!("Latenz {}", latency_label(ms))).size(9).color(palette::TEXT_3));
     }
     title = title.push(space().width(Length::Fill));
     // Eigene Oberfläche des Plugins (eigenes Fenster), wenn es eine hat.
@@ -586,6 +607,12 @@ mod tests {
 
     fn param(kind: ParamKind, min: f32, max: f32, unit: Option<&str>) -> ParamInfo {
         ParamInfo { symbol: "x".into(), name: "X".into(), min, max, default: min, kind, choices: Vec::new(), unit: unit.map(str::to_string) }
+    }
+
+    #[test]
+    fn latency_reads_in_ms_with_a_comma() {
+        assert_eq!(latency_label(20.0833), "20,1 ms");
+        assert_eq!(latency_label(0.0), "0,0 ms");
     }
 
     #[test]

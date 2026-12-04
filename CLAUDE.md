@@ -258,6 +258,12 @@ fader. Pieces:
   to that strip's mailbox; the RT callback swaps it in and parks the old one, which the
   engine frees on its own thread. Other strips are never rebuilt. A busy mailbox queues
   the newest chain in `insert_queue`.
+- Latency: `Params::latency_samples()` (the `lv2:reportsLatency` output, read after each run);
+  `plugin_tick` sums enabled slots into `StripState.plugin_latency_ms` (0 when bypassed) and
+  `PluginLoad.latency_ms`. `sync_delays_all` aligns arrivals across strips: (strip, bus) pairs
+  on the same bus, and the A buses of one SYNC strip, form groups that arrive as late as their
+  slowest member (plugin + device latency); only SYNC strips are delayed, others are references;
+  B buses are delayed only for plugin latency.
 - Plugin parameters are the plugin's own control ports (`lm_host::Params`, atomics);
   `SetPluginParam` sends no `State` (like gain). Saved per slot as `symbol → value`; LV2
   state is not saved yet. A plugin that is not installed stays in the list as `missing`

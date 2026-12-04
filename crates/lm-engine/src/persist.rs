@@ -162,6 +162,7 @@ fn sanitize(p: &mut Profile) {
         s.solo = false;
         s.sync_delay_ms.clear(); // runtime value, recomputed by the engine
         s.apps.clear(); // runtime value
+        s.plugin_latency_ms = 0.0; // runtime value, measured from the running plugins
         for slot in &mut s.plugins {
             slot.missing = false; // re-checked against the plugin catalog
         }
@@ -237,6 +238,7 @@ mod tests {
             apps: Vec::new(),
             plugins: Vec::new(),
             fx_bypass: false,
+            plugin_latency_ms: 0.0,
         }
     }
 

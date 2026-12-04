@@ -2090,3 +2090,37 @@ Nutzer-Rückmeldung: Die Kanäle des Arctis Nova sind mit a8cfab8 richtig verbun
 BUGS.md: BUG-019 auf „Behoben, vom Nutzer bestätigt“. Die Ursache (Port-IDs des Geräts nicht in
 Kanalreihenfolge) bleibt eine Schlussfolgerung; eine pw-link-Ausgabe liegt nicht vor.
 Betroffene Komponenten: BUGS.md, docs/projektumwandlung-protokoll.txt. Tests: keine (nur Doku).
+
+---
+
+Datum: 2026-12-04 – Plugin-Latenz in SYNC (PlanEigenePlugins Schritt 7)
+Ursache: Plugins mit Vorausschau (Limiter, Rauschunterdrückung) verzögern ihren Kanal; Kanäle auf
+demselben Ausgang kamen versetzt an. Innerhalb eines Kanals hebt sich die Latenz auf, deshalb
+reicht das Einrechnen in die bisherige SYNC-Rechnung pro Kanal nicht. Nutzerentscheidung:
+„Kanäle angleichen“.
+Lösung:
+- lm-host: Plugin::run liest den Latenz-Ausgang (lv2:reportsLatency) nach jedem Lauf in ein
+  Atomic; Params::latency_samples().
+- Engine: plugin_tick summiert pro Kanal (eingeschaltete Slots, Bypass → 0) nach
+  StripState.plugin_latency_ms (Laufzeitwert, sanitize setzt 0); bei Änderung SYNC neu.
+  PluginLoad.latency_ms pro Slot.
+- sync_delays_all ersetzt sync_delays_ms: Gruppen aus (Kanal, Bus)-Paaren (gleicher Bus; A-Busse
+  eines SYNC-Kanals), jede Gruppe kommt so spät wie ihr langsamstes Paar. Nur SYNC-Kanäle werden
+  verzögert, Kanäle ohne SYNC (z. B. Hardware-Mikrofon) geben den Takt vor. B-Busse nur für
+  Plugin-Latenz. Ohne Plugin-Latenz unverändert.
+- gui2: FX-Fenster zeigt Latenz pro Plugin und der Kette („Latenz 5,0 ms (SYNC gleicht aus)“).
+- Protokoll + types.ts: StripState.pluginLatencyMs, PluginLoad.latencyMs.
+Betroffene Komponenten: lm-host (lib.rs, tests.rs), lm-protocol, src/lib/types.ts, lm-engine
+(engine.rs, persist.rs, tests/audio.rs), gui2 (app.rs, fxpanel), CLAUDE.md,
+Manual/Kanalbedienung.md, docs/PlanEigenePlugins.md.
+Tests:
+- lm-host reported_latency_follows_the_lookahead: LSP-Limiter 5 ms → ~240 Samples, 10 ms → +240;
+  Gate meldet 0.
+- Unit sync_tests 10/10 (4 alte unverändert grün; neu: Kanäle auf einem Bus, ohne SYNC nie
+  verzögert, Kanal ohne SYNC gibt Takt vor, Geräte- + Plugin-Latenz in einer Gruppe, unverbundene
+  Kanäle unabhängig, A-Busse eines Kanals ohne SYNC nicht verbunden).
+- Audio mixer_sync_compensates_plugin_latency_between_strips: Limiter 20 ms auf System → Music
+  wartet auf A1 so lange; Bypass → 0; System ohne SYNC gibt weiter den Takt vor; Music ohne SYNC
+  → keine Verzögerung.
+- Xvfb: Kanäle zeigen „A1 +5“, FX-Fenster Latenz 5,0 ms.
+- Nicht geprüft: hörbarer Abgleich mit echter Rauschunterdrückung beim Nutzer.

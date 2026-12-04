@@ -88,6 +88,8 @@ export interface StripState {
   apps?: StripApp[];
   plugins?: PluginSlot[];
   fxBypass?: boolean;
+  /** Runtime: latency of the running user plugins (ms); SYNC compensates it. */
+  pluginLatencyMs?: number;
 }
 
 /** One application playing into a virtual strip. */
@@ -143,6 +145,8 @@ export interface PluginLoad {
   strip: number;
   slot: number;
   load: number;
+  /** Latency the plugin reports (ms); 0 when it reports none. */
+  latencyMs?: number;
 }
 
 /** One batched meter update, ~30/s. Channel layout: [peakL, peakR, rmsL, rmsR] in dBFS. */

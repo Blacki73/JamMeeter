@@ -446,6 +446,7 @@ impl Engine {
                 apps: Vec::new(),
                 plugins: Vec::new(),
                 fx_bypass: false,
+                plugin_latency_ms: 0.0,
             });
             next_id += 1;
         }
@@ -469,6 +470,7 @@ impl Engine {
                 apps: Vec::new(),
                 plugins: Vec::new(),
                 fx_bypass: false,
+                plugin_latency_ms: 0.0,
             });
             next_id += 1;
         }
@@ -768,6 +770,7 @@ impl Engine {
             apps: Vec::new(),
             plugins: Vec::new(),
             fx_bypass: false,
+            plugin_latency_ms: 0.0,
         };
         tracing::info!("add strip {id} ({kind:?}, {:?})", strip.label);
         let mut devices = self.mixer.as_mut().map(|m| std::mem::take(&mut m.devices)).unwrap_or_default();
@@ -895,7 +898,8 @@ impl Engine {
             .filter(|b| b.target_hw_key.is_some())
             .map(|b| SyncBus { bus: b.id, latency_ms: reported.get(&b.id).copied().unwrap_or(0.0), extra_ms: b.extra_delay_ms })
             .collect();
-        (self.app.strips.iter().map(|s| sync_delays_ms(s, &latency)).collect(), latency)
+        let plugin_ms: Vec<f32> = self.app.strips.iter().map(|s| s.plugin_latency_ms).collect();
+        (sync_delays_all(&self.app.strips, &plugin_ms, &latency), latency)
     }
 
     /// Output sync: write every strip's per-bus send delay into the RT controls.
@@ -1768,6 +1772,7 @@ impl Engine {
         }
         let mut faulted = Vec::new();
         let mut overloaded = Vec::new();
+        let ms_per_sample = 1000.0 / self.graph_rate() as f32;
         self.load_ticks += 1;
         let report = self.load_ticks >= LOAD_REPORT_TICKS;
         let mut loads = Vec::new();
@@ -1781,7 +1786,12 @@ impl Engine {
                     overloaded.push((*strip, l.slot_id, l.load.peak));
                 }
                 if report {
-                    loads.push(lm_protocol::PluginLoad { strip: *strip, slot: l.slot_id, load: l.load.take_peak() });
+                    loads.push(lm_protocol::PluginLoad {
+                        strip: *strip,
+                        slot: l.slot_id,
+                        load: l.load.take_peak(),
+                        latency_ms: l.params.latency_samples().unwrap_or(0.0) * ms_per_sample,
+                    });
                 }
             }
         }
@@ -1809,7 +1819,33 @@ impl Engine {
             );
             self.plugin_error(*strip, Some(*slot), msg);
         }
-        if !faulted.is_empty() || !overloaded.is_empty() {
+        // Plugin latency per strip (plugins switched on, chain not bypassed):
+        // SYNC follows it, e.g. when a lookahead is changed.
+        let mut latency_changed = false;
+        for s in &mut self.app.strips {
+            let total = if s.fx_bypass {
+                0.0
+            } else {
+                self.live_inserts.get(&s.id).map_or(0.0, |slots| {
+                    slots
+                        .iter()
+                        .filter(|l| l.flags.enabled.load(std::sync::atomic::Ordering::Relaxed))
+                        .filter_map(|l| l.params.latency_samples())
+                        .sum::<f32>()
+                        * ms_per_sample
+                })
+            };
+            if (total - s.plugin_latency_ms).abs() > 0.01 {
+                tracing::info!(target: "lm_diag", "strip {} plugin latency {:.2} -> {total:.2} ms", s.id, s.plugin_latency_ms);
+                s.plugin_latency_ms = total;
+                latency_changed = true;
+            }
+        }
+        if latency_changed {
+            self.mixer_sync_delays();
+            self.refresh_sync_display();
+        }
+        if !faulted.is_empty() || !overloaded.is_empty() || latency_changed {
             self.send_state();
         }
         let rate = self.graph_rate();
@@ -2230,24 +2266,69 @@ struct SyncBus {
     extra_ms: f32,
 }
 
-/// Output sync for one strip: per A bus, how long its send must wait so that
-/// it sounds together with the slowest A bus the strip plays on (by reported
-/// latency), plus the user's extra delay of that bus. Strips without sync,
-/// B buses (virtual microphones: no device to align) and buses the strip does
-/// not feed get no delay.
-fn sync_delays_ms(strip: &StripState, buses: &[SyncBus]) -> HashMap<BusId, f32> {
-    let mut out = HashMap::new();
-    if !strip.sync {
-        return out;
-    }
-    let active: Vec<SyncBus> = buses
+/// Output sync (delays in ms, in `strips` order).
+///
+/// A strip's signal reaches a listener on bus `b` after its plugin latency
+/// (`plugin_ms`), its send delay and the device latency of `b`. Arrivals are
+/// made equal within each group of linked (strip, bus) pairs:
+/// - pairs on the same bus are linked (game and mic on B1 arrive together,
+///   whatever plugins either runs);
+/// - the A buses of a strip *with SYNC* are linked (speakers and Bluetooth
+///   box play it together — the original SYNC).
+///
+/// Only strips with SYNC are delayed. Strips without SYNC still count as a
+/// fixed reference on their buses: a mic (hardware strips have no SYNC)
+/// with a 10 ms noise suppressor makes the SYNC strips on its bus wait
+/// 10 ms. Without plugin latency they never raise a group's target, so
+/// they change nothing compared with SYNC across one strip's outputs.
+///
+/// Each group arrives as late as its slowest pair; the user's extra delay of
+/// an A bus adds on top. B buses are delayed only when plugin latency needs
+/// it (entries > 0).
+fn sync_delays_all(strips: &[StripState], plugin_ms: &[f32], buses: &[SyncBus]) -> Vec<HashMap<BusId, f32>> {
+    let is_a = |b: BusId| matches!(b, BusId::A1 | BusId::A2);
+    let device = |b: BusId| buses.iter().find(|x| x.bus == b).map_or((0.0, 0.0), |x| (x.latency_ms, x.extra_ms));
+    let nodes: Vec<(usize, BusId)> = strips
         .iter()
-        .copied()
-        .filter(|b| matches!(b.bus, BusId::A1 | BusId::A2) && strip.routes.get(&b.bus).copied().unwrap_or(false))
+        .enumerate()
+        .flat_map(|(i, s)| BusId::ALL.into_iter().filter(move |b| s.routes.get(b).copied().unwrap_or(false)).map(move |b| (i, b)))
         .collect();
-    let Some(slowest) = active.iter().map(|b| b.latency_ms).reduce(f32::max) else { return out };
-    for b in active {
-        out.insert(b.bus, (slowest - b.latency_ms + b.extra_ms).max(0.0));
+    // Union-find over the pairs.
+    let mut parent: Vec<usize> = (0..nodes.len()).collect();
+    fn root(p: &mut [usize], mut x: usize) -> usize {
+        while p[x] != x {
+            p[x] = p[p[x]];
+            x = p[x];
+        }
+        x
+    }
+    for a in 0..nodes.len() {
+        for c in a + 1..nodes.len() {
+            let ((i, b), (j, d)) = (nodes[a], nodes[c]);
+            if b == d || (i == j && strips[i].sync && is_a(b) && is_a(d)) {
+                let (ra, rc) = (root(&mut parent, a), root(&mut parent, c));
+                parent[ra] = rc;
+            }
+        }
+    }
+    let arrival = |(i, b): (usize, BusId)| plugin_ms.get(i).copied().unwrap_or(0.0) + device(b).0;
+    let mut target: HashMap<usize, f32> = HashMap::new();
+    for (k, node) in nodes.iter().enumerate() {
+        let r = root(&mut parent, k);
+        let t = target.entry(r).or_insert(f32::MIN);
+        *t = t.max(arrival(*node));
+    }
+    let mut out = vec![HashMap::new(); strips.len()];
+    for (k, &(i, b)) in nodes.iter().enumerate() {
+        if !strips[i].sync {
+            continue; // reference only
+        }
+        let r = root(&mut parent, k);
+        let extra = if is_a(b) { device(b).1 } else { 0.0 };
+        let d = (target[&r] - arrival((i, b)) + extra).max(0.0);
+        if is_a(b) || d > 0.0 {
+            out[i].insert(b, d);
+        }
     }
     out
 }
@@ -2255,6 +2336,11 @@ fn sync_delays_ms(strip: &StripState, buses: &[SyncBus]) -> HashMap<BusId, f32> 
 #[cfg(test)]
 mod sync_tests {
     use super::*;
+
+    /// One strip on its own (the original SYNC).
+    fn sync_delays_ms(strip: &StripState, buses: &[SyncBus]) -> HashMap<BusId, f32> {
+        sync_delays_all(std::slice::from_ref(strip), &[0.0], buses).remove(0)
+    }
 
     fn strip(sync: bool, routes: &[BusId]) -> StripState {
         StripState {
@@ -2276,6 +2362,7 @@ mod sync_tests {
             apps: Vec::new(),
             plugins: Vec::new(),
             fx_bypass: false,
+            plugin_latency_ms: 0.0,
         }
     }
 
@@ -2312,6 +2399,80 @@ mod sync_tests {
         let d = sync_delays_ms(&strip(true, &[BusId::A1, BusId::B1]), &buses);
         assert_eq!(d.get(&BusId::A1).copied(), Some(0.0));
         assert!(!d.contains_key(&BusId::B1), "B buses are never delayed");
+    }
+
+    fn on(id: u32, routes: &[BusId]) -> StripState {
+        StripState { id, ..strip(true, routes) }
+    }
+
+    /// Mic with a noise suppressor (10 ms) and the game, both on B1 with SYNC:
+    /// the game waits for the mic on B1. Plugin latency of a single strip
+    /// alone changes nothing (all its outputs are late together).
+    #[test]
+    fn strips_on_one_bus_wait_for_the_plugin_latency_of_the_others() {
+        let strips = [on(1, &[BusId::B1]), on(2, &[BusId::B1])];
+        let d = sync_delays_all(&strips, &[10.0, 0.0], &[]);
+        assert!(d[0].is_empty(), "the late one is not delayed: {:?}", d[0]);
+        assert!((d[1][&BusId::B1] - 10.0).abs() < 1e-4);
+        // Alone, its own latency cancels out.
+        let d = sync_delays_all(&strips[..1], &[10.0], &[]);
+        assert!(d[0].is_empty());
+    }
+
+    #[test]
+    fn strips_without_sync_are_never_delayed() {
+        let strips = [on(1, &[BusId::B1]), StripState { id: 2, ..strip(false, &[BusId::B1]) }];
+        let d = sync_delays_all(&strips, &[10.0, 0.0], &[]);
+        assert!(d[1].is_empty());
+    }
+
+    /// The mic is a hardware strip (no SYNC button) with a 10 ms noise
+    /// suppressor; the game has SYNC: on B1 the game waits for the mic.
+    #[test]
+    fn a_strip_without_sync_still_sets_the_pace_on_its_bus() {
+        let mic = StripState { id: 1, kind: StripKind::Hardware, ..strip(false, &[BusId::B1]) };
+        let strips = [mic, on(2, &[BusId::A1, BusId::B1])];
+        let buses = [bus(BusId::A1, 21.3, 0.0), bus(BusId::A2, 264.0, 0.0)];
+        let d = sync_delays_all(&strips, &[10.0, 0.0], &buses);
+        assert!(d[0].is_empty(), "the mic itself is not delayed");
+        assert!((d[1][&BusId::B1] - 10.0).abs() < 1e-4, "{:?}", d[1]);
+        assert_eq!(d[1][&BusId::A1], 0.0, "A1 is not linked to B1");
+    }
+
+    /// A strip without SYNC on A1 and the Bluetooth A2 must not pull the
+    /// Bluetooth latency into a SYNC strip that plays only on A1.
+    #[test]
+    fn outputs_of_a_strip_without_sync_are_not_linked() {
+        let buses = [bus(BusId::A1, 21.3, 0.0), bus(BusId::A2, 264.0, 0.0)];
+        let strips = [StripState { id: 1, ..strip(false, &[BusId::A1, BusId::A2]) }, on(2, &[BusId::A1])];
+        let d = sync_delays_all(&strips, &[0.0, 0.0], &buses);
+        assert_eq!(d[1][&BusId::A1], 0.0);
+    }
+
+    /// Device and plugin latency together: X (5 ms plugin) plays on speakers
+    /// and the Bluetooth box, Y only on the speakers. On the speakers both
+    /// must arrive together, and X on both outputs together.
+    #[test]
+    fn device_and_plugin_latency_align_in_one_group() {
+        let buses = [bus(BusId::A1, 21.3, 0.0), bus(BusId::A2, 264.0, 0.0)];
+        let strips = [on(1, &[BusId::A1, BusId::A2]), on(2, &[BusId::A1])];
+        let d = sync_delays_all(&strips, &[5.0, 0.0], &buses);
+        let arrive = |s: usize, b: BusId, p: f32, dev: f32| p + d[s][&b] + dev;
+        let t = arrive(0, BusId::A2, 5.0, 264.0);
+        assert!((arrive(0, BusId::A1, 5.0, 21.3) - t).abs() < 1e-3);
+        assert!((arrive(1, BusId::A1, 0.0, 21.3) - t).abs() < 1e-3);
+        assert_eq!(d[0][&BusId::A2], 0.0, "the slowest path waits for nothing");
+    }
+
+    /// No shared bus, no link: one strip only on A1, another only on A2 stay
+    /// undelayed (as before).
+    #[test]
+    fn strips_without_a_shared_bus_stay_independent() {
+        let buses = [bus(BusId::A1, 21.3, 0.0), bus(BusId::A2, 264.0, 0.0)];
+        let strips = [on(1, &[BusId::A1]), on(2, &[BusId::A2])];
+        let d = sync_delays_all(&strips, &[5.0, 0.0], &buses);
+        assert_eq!(d[0][&BusId::A1], 0.0);
+        assert_eq!(d[1][&BusId::A2], 0.0);
     }
 
     #[test]

@@ -367,3 +367,31 @@ fn attached_link_carries_meters_and_lsp_announcement_starts_the_stream() {
     assert!(n > 0, "the plugin answers the announcement with messages for the window");
     link.attach(false);
 }
+
+/// A plugin with lookahead reports its latency through its latency port;
+/// the value follows its parameters. One without lookahead reports 0 or none.
+#[test]
+fn reported_latency_follows_the_lookahead() {
+    require!(LSP_LIMITER);
+    require!(LSP_GATE);
+    let (mut p, params) = host().instantiate(LSP_LIMITER, RATE).unwrap();
+    assert_eq!(params.latency_samples(), None, "nothing before the first run");
+    let silence = [0.0f32; BLOCK];
+    let (mut l, mut r) = ([0.0f32; BLOCK], [0.0f32; BLOCK]);
+    let mut run = |p: &mut Plugin| {
+        for _ in 0..4 {
+            p.run([&silence, &silence], [&mut l, &mut r], BLOCK);
+        }
+    };
+    run(&mut p);
+    let at_5ms = params.latency_samples().expect("the limiter reports latency");
+    assert!((240.0..240.0 + 64.0).contains(&at_5ms), "5 ms lookahead at 48 kHz: {at_5ms} samples");
+    params.set("lk", 10.0);
+    run(&mut p);
+    let at_10ms = params.latency_samples().unwrap();
+    assert!((at_10ms - at_5ms - 240.0).abs() < 2.0, "+5 ms lookahead = +240 samples: {at_5ms} → {at_10ms}");
+
+    let (mut g, gp) = host().instantiate(LSP_GATE, RATE).unwrap();
+    run(&mut g);
+    assert_eq!(gp.latency_samples().unwrap_or(0.0), 0.0, "a gate has no lookahead");
+}
