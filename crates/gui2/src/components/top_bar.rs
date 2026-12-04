@@ -15,6 +15,8 @@ pub struct TopBarState {
     pub autostart: bool,
     /// Fensterbreite folgt automatisch dem Inhalt.
     pub auto_width: bool,
+    /// Kompaktansicht an.
+    pub compact: bool,
 }
 
 impl Default for TopBarState {
@@ -24,6 +26,7 @@ impl Default for TopBarState {
             take_default_output: false,
             autostart: false,
             auto_width: true,
+            compact: false,
         }
     }
 }
@@ -37,6 +40,8 @@ pub enum TopBarMessage {
     OpenSettings,
     /// Fensterbreite automatisch an alle Kanäle anpassen an/aus.
     ToggleAutoWidth,
+    /// Kompaktansicht an/aus.
+    ToggleCompact,
     /// Klick auf freie Fläche der Leiste: Fenster anwühlen (drag).
     DragStarted,
     Window(WindowControlMessage),
@@ -151,6 +156,39 @@ pub fn view<'a>(
         .style(icon_button_style)
         .on_press(TopBarMessage::OpenSettings);
 
+    // Kompaktansicht (an = Akzentfarbe)
+    let compact = iced::widget::tooltip(
+        button(
+            text("↕")
+                .size(15)
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .center()
+                .color(if state.compact { palette::ACCENT } else { palette::TEXT_3 }),
+        )
+        .width(28)
+        .height(24)
+        .padding(0)
+        .style(icon_button_style)
+        .on_press(TopBarMessage::ToggleCompact),
+        container(
+            text(if state.compact {
+                "Kompaktansicht: nur Fader und Pegel (an)"
+            } else {
+                "Kompaktansicht: nur Fader und Pegel (aus)"
+            })
+            .size(10)
+            .color(palette::TEXT_1),
+        )
+        .padding(6)
+        .style(|_t: &Theme| container::Style {
+            background: Some(Background::Color(palette::BG_3)),
+            border: Border { color: palette::BORDER, width: 1.0, radius: 3.0.into() },
+            ..container::Style::default()
+        }),
+        iced::widget::tooltip::Position::Bottom,
+    );
+
     // Breite automatisch anpassen (an = Akzentfarbe)
     let auto_width = iced::widget::tooltip(
         button(
@@ -194,6 +232,7 @@ pub fn view<'a>(
         space().width(Length::Fill),
         center_controls,
         space().width(Length::Fill),
+        compact,
         auto_width,
         settings,
         window_controls,

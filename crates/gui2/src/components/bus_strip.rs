@@ -73,6 +73,7 @@ pub fn view<'a>(
     devices: &'a [Device],
     snapshot: meter::MeterSnapshot,
     latency_edit: Option<&'a str>,
+    compact: bool,
 ) -> Element<'a, BusStripMessage> {
     let is_virtual = bus.target_hw_key.is_none();
 
@@ -235,6 +236,42 @@ pub fn view<'a>(
                 .height(Length::Fill),
         )
         .push(readout);
+    // Kompaktansicht: alles unter Fader und dB-Anzeige fällt weg.
+    let content = if compact {
+        content
+    } else {
+        bus_strip_lower(content, bus, latency_edit, is_virtual, limiter, delay, mute_solo)
+    };
+
+    container(content)
+        .width(STRIP_WIDTH)
+        .height(Length::Fill)
+        .padding(STRIP_PADDING)
+        .style(move |_theme: &Theme| container::Style {
+            background: Some(Background::Color(palette::BG_2)),
+            border: Border {
+                color: palette::BORDER,
+                width: 1.0,
+                radius: 4.0.into(),
+            },
+            text_color: Some(palette::TEXT_1),
+            ..container::Style::default()
+        })
+        .into()
+}
+
+/// Unterer Teil eines Bus-Strips (normale Ansicht): Latenzzeile, LIM/DELAY, M.
+#[allow(clippy::too_many_arguments)]
+fn bus_strip_lower<'a>(
+    content: iced::widget::Column<'a, BusStripMessage>,
+    bus: &'a BusState,
+    latency_edit: Option<&'a str>,
+    is_virtual: bool,
+    limiter: Element<'a, BusStripMessage>,
+    delay: Option<Element<'a, BusStripMessage>>,
+    mute_solo: Element<'a, BusStripMessage>,
+) -> iced::widget::Column<'a, BusStripMessage> {
+    let mut content = content;
     // B-Busse bekommen eine gleich hohe Lücke, damit Meter und Fader aller
     // Busse auf einer Höhe bleiben.
     content = content.push(if is_virtual {
@@ -254,22 +291,7 @@ pub fn view<'a>(
             },
         )
         .push(mute_solo);
-
-    container(content)
-        .width(STRIP_WIDTH)
-        .height(Length::Fill)
-        .padding(STRIP_PADDING)
-        .style(move |_theme: &Theme| container::Style {
-            background: Some(Background::Color(palette::BG_2)),
-            border: Border {
-                color: palette::BORDER,
-                width: 1.0,
-                radius: 4.0.into(),
-            },
-            text_color: Some(palette::TEXT_1),
-            ..container::Style::default()
-        })
-        .into()
+    content
 }
 
 fn separator() -> Element<'static, BusStripMessage> {

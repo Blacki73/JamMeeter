@@ -394,7 +394,7 @@ impl App {
 
         let prefs = crate::services::window_prefs::load();
         let mut app = Self {
-            top_bar: TopBarState { auto_width: prefs.auto_width, ..TopBarState::default() },
+            top_bar: TopBarState { auto_width: prefs.auto_width, compact: prefs.compact, ..TopBarState::default() },
             window_prefs: prefs,
             window_prefs_dirty: None,
             strips: Vec::new(),
@@ -940,6 +940,7 @@ impl App {
                 renaming: self.renaming.as_ref().map(|(id, text)| (id.as_str(), text.as_str())),
                 latency_edit: self.latency_edit.as_ref().map(|(id, text)| (id.as_str(), text.as_str())),
                 dragging_from: self.app_drag.as_ref().map(|d| d.from.as_str()),
+                compact: self.window_prefs.compact,
                 drop_hover: self.drop_hover.as_deref(),
             },
         )
@@ -1119,6 +1120,27 @@ impl App {
                     None => Some(ProfileMenu::default()),
                 };
                 Task::none()
+            }
+
+            TopBarMessage::ToggleCompact => {
+                let on = !self.window_prefs.compact;
+                self.window_prefs.compact = on;
+                self.top_bar.compact = on;
+                crate::services::window_prefs::save(&self.window_prefs);
+                let target = strip_rack::window_size(&self.view_strips, &self.view_buses, on);
+                self.window_target = Some(target);
+                let Some(id) = self.window_id else { return Task::none() };
+                // Höhe um den aus-/eingeblendeten Teil ändern; eine selbst
+                // gezogene Höhe bleibt so relativ erhalten, die Breite bleibt.
+                let current = self.window_size.unwrap_or(target);
+                let delta = if on { -strip_rack::COMPACT_HIDDEN_HEIGHT } else { strip_rack::COMPACT_HIDDEN_HEIGHT };
+                let min = strip_rack::min_window_size(on);
+                let size = Size::new(current.width, (current.height + delta).max(min.height));
+                tracing::info!("compact view {on}: resize to {size:?}");
+                Task::batch(vec![
+                    iced::window::set_min_size::<Message>(id, Some(min)),
+                    iced::window::resize::<Message>(id, size),
+                ])
             }
 
             TopBarMessage::ToggleAutoWidth => {
@@ -2271,7 +2293,7 @@ impl App {
     /// Fenstergröße an die Rack-Größe anpassen (nicht skalierbar, selbst dimensioniert).
     fn resize_window(&mut self) -> Task<Message> {
         // Inhaltsgröße: der ganze Rack ohne Scrollen sichtbar.
-        let target = strip_rack::window_size(&self.view_strips, &self.view_buses);
+        let target = strip_rack::window_size(&self.view_strips, &self.view_buses, self.window_prefs.compact);
 
         // Feste Breite (Schalter ↔ aus): das Fenster bleibt, wie es ist.
         if !self.window_prefs.auto_width {
@@ -2310,7 +2332,7 @@ impl App {
         // Inhaltsgröße, daher klemmt winit die Anfrage nicht.
         Task::batch(vec![
             iced::window::set_max_size::<Message>(id, None),
-            iced::window::set_min_size::<Message>(id, Some(strip_rack::MIN_WINDOW_SIZE)),
+            iced::window::set_min_size::<Message>(id, Some(strip_rack::min_window_size(self.window_prefs.compact))),
             iced::window::resize::<Message>(id, size),
         ])
     }

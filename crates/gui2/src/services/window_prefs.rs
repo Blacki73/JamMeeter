@@ -13,11 +13,13 @@ pub struct WindowPrefs {
     pub auto_width: bool,
     /// Zuletzt selbst gezogene Breite; gilt nur bei `auto_width = false`.
     pub width: Option<f32>,
+    /// Kompaktansicht (Schalter ↕): nur Kopf, Fader, Pegel, Ausgänge.
+    pub compact: bool,
 }
 
 impl Default for WindowPrefs {
     fn default() -> Self {
-        Self { auto_width: true, width: None }
+        Self { auto_width: true, width: None, compact: false }
     }
 }
 
@@ -62,18 +64,18 @@ mod tests {
 
     #[test]
     fn automatic_width_uses_the_content() {
-        let p = WindowPrefs { auto_width: true, width: Some(700.0) };
+        let p = WindowPrefs { auto_width: true, width: Some(700.0), compact: false };
         assert_eq!(p.startup_size(CONTENT, 400.0), CONTENT);
         assert_eq!(WindowPrefs::default().startup_size(CONTENT, 400.0), CONTENT);
     }
 
     #[test]
     fn fixed_width_keeps_the_saved_width_not_below_the_minimum() {
-        let p = WindowPrefs { auto_width: false, width: Some(700.0) };
+        let p = WindowPrefs { auto_width: false, width: Some(700.0), compact: false };
         assert_eq!(p.startup_size(CONTENT, 400.0), iced::Size::new(700.0, 670.0));
-        let p = WindowPrefs { auto_width: false, width: Some(100.0) };
+        let p = WindowPrefs { auto_width: false, width: Some(100.0), compact: false };
         assert_eq!(p.startup_size(CONTENT, 400.0).width, 400.0);
-        let p = WindowPrefs { auto_width: false, width: None };
+        let p = WindowPrefs { auto_width: false, width: None, compact: false };
         assert_eq!(p.startup_size(CONTENT, 400.0), CONTENT, "nothing saved yet");
     }
 

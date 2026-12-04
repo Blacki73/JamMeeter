@@ -186,6 +186,7 @@ pub fn view<'a>(
     rename: Option<&'a str>,
     can_sync: bool,
     drop_target: bool,
+    compact: bool,
 ) -> Element<'a, InputStripMessage> {
     let is_hardware = strip.kind == "hardware";
 
@@ -417,7 +418,7 @@ pub fn view<'a>(
         .spacing(5)
         .align_y(iced::Alignment::Start);
 
-    let content = column![
+    let mut content = column![
         header,
         container(meter_fader)
             .padding(Padding {
@@ -428,12 +429,17 @@ pub fn view<'a>(
             })
             .height(Length::Fill),
         readout,
-        separator(),
-        panel_buttons,
-        knobs,
-        color,
-        apps_panel(strip, is_hardware),
-    ]
+    ];
+    // Kompaktansicht: alles unter Fader und dB-Anzeige fällt weg.
+    if !compact {
+        content = content
+            .push(separator())
+            .push(panel_buttons)
+            .push(knobs)
+            .push(color)
+            .push(apps_panel(strip, is_hardware));
+    }
+    let content = content
     .spacing(SECTION_GAP)
     .width(Length::Fill)
     .height(Length::Fill);

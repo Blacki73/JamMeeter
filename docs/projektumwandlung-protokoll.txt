@@ -2261,3 +2261,26 @@ Tests:
   [[stream_rules]]) und neu gestartet, Streams liefen weiter → YouTube wieder auf Music,
   System „Firefox (2)“.
 - Nicht geprüft: echtes Firefox nach Neustart des Browsers (Sitzungswiederherstellung).
+
+---
+
+Datum: 2026-12-04 – Kompaktansicht
+Anlass (Nutzerwunsch): Umschalter in der Titelleiste links neben ↔; kompakt zunächst alle
+Elemente unterhalb der Regler ausblenden.
+Lösung:
+- gui2: Knopf ↕ (top_bar, ToggleCompact, Tooltip); WindowPrefs.compact in window.json.
+- Eingangskanal: unter Fader + dB-Anzeige entfallen Trennlinie, EQ/DYN/FX, GATE/COMP,
+  Color-Pad, Programmliste. Bus: Latenzzeile, Trennlinie, LIM/DELAY, M (bus_strip_lower).
+  Die dB-Anzeige zählt zum Fader und bleibt.
+- strip_rack: Größen mit `compact`; COMPACT_HIDDEN_HEIGHT 270 (im Screenshot nachgemessen:
+  Fader der Eingangskanäle gleich lang wie normal); min_window_size(compact) 600/330.
+  Umschalten ändert die Höhe um 270 px (selbst gezogene Höhe bleibt relativ), Breite bleibt.
+  Startgröße berücksichtigt compact.
+Betroffene Komponenten: gui2 (components/top_bar.rs, strip_rack.rs, input_strip.rs,
+bus_strip.rs, services/window_prefs.rs, app.rs, main.rs), Manual/Titelleiste.md, CLAUDE.md.
+Tests:
+- Unit: kompakte Größe = normale − 270, Breite gleich, Mindesthöhe; Startgröße aus Kanalzahlen
+  = aus Strips in beiden Ansichten. gui2 46/46.
+- Xvfb: 1028×670 → ↕ → 1028×400 (nur Kopf, Fader, Pegel, Ausgänge, M/S, SYNC; Tooltip) → ↕ →
+  1028×670; window.json speichert compact.
+- Nicht geprüft: Start direkt in der Kompaktansicht auf dem Nutzersystem (Wayland).

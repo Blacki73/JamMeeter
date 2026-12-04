@@ -1,7 +1,7 @@
 # Titelleiste
 
-Von links nach rechts: Name, **Profil**, **DEFAULT OUT**, **AUTOSTART**, **↔** (Fensterbreite),
-**⚙** (Audio-Einstellungen) und die Fensterknöpfe.
+Von links nach rechts: Name, **Profil**, **DEFAULT OUT**, **AUTOSTART**, **↕** (Kompaktansicht),
+**↔** (Fensterbreite), **⚙** (Audio-Einstellungen) und die Fensterknöpfe.
 
 ## Profile
 
@@ -36,6 +36,24 @@ Ein Klick auf den Profilnamen öffnet die Liste:
 
 Gespeichert sind die Profile unter `~/.config/linuxmeeter/profiles/<Name>.toml`.
 
+## Kompaktansicht (↕)
+
+- **↕ leuchtet (an):** Unter jedem Fader und seiner dB-Anzeige wird alles ausgeblendet:
+  - in den Eingangskanälen EQ/DYN/FX, GATE/COMP, das Color-Pad und die Programmliste,
+  - in den Bussen die Latenzzeile, LIM/DELAY und M.
+
+  Sichtbar bleiben Kopf (Name, Gerät), Pegel, Fader und die Knöpfe daneben (A1–B2, M/S, SYNC).
+  Das Fenster wird um diesen Teil (270 Pixel) niedriger; die Fader der Eingangskanäle bleiben
+  so lang wie vorher.
+- **↕ grau (aus, Standard):** normale Ansicht; das Fenster wird wieder um denselben Betrag höher.
+- Die Breite ändert sich nicht. Eine selbst gezogene Höhe bleibt relativ erhalten (kompakt
+  270 Pixel niedriger). Kompakt darf das Fenster bis 330 statt 600 Pixel niedrig werden.
+- Offene Fenster (EQ, DYN, FX) bleiben offen. Öffnen lassen sie sich in der Kompaktansicht nicht,
+  weil ihre Knöpfe ausgeblendet sind.
+
+Die Einstellung gilt für die App, nicht pro Profil, und bleibt nach einem Neustart erhalten
+(`~/.config/linuxmeeter/window.json`).
+
 ## Fensterbreite (↔)
 
 - **↔ leuchtet (an, Standard):** Die Fensterbreite passt sich automatisch an, sobald Kanäle
@@ -48,5 +66,5 @@ Die Einstellung gilt für die App, nicht pro Profil (`~/.config/linuxmeeter/wind
 
 ## Fensterhöhe
 
-Das Fenster startet 670 Pixel hoch. Höher gezogen bekommen nur die Fader mehr Platz; die
+Das Fenster startet 670 Pixel hoch (in der Kompaktansicht 400). Höher gezogen bekommen nur die Fader mehr Platz; die
 Höhe bleibt bis zum Beenden erhalten.

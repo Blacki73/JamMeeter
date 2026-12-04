@@ -61,18 +61,18 @@ fn startup_window_size() -> iced::Size {
     use lm_engine::persist;
     use lm_protocol::StripKind;
     let name = persist::load_config().last_profile;
+    let prefs = services::window_prefs::load();
     let target = match persist::load_profile(&name) {
         Some(p) => {
             let hw = p.strips.iter().filter(|s| s.kind == StripKind::Hardware).count();
             let virt = p.strips.len() - hw;
-            strip_rack::window_size_for_counts(hw, virt, p.buses.len())
+            strip_rack::window_size_for_counts(hw, virt, p.buses.len(), prefs.compact)
         }
         None => {
             let (strips, buses, _devices) = App::demo_data();
-            strip_rack::window_size(&strips, &buses)
+            strip_rack::window_size(&strips, &buses, prefs.compact)
         }
     };
-    let prefs = services::window_prefs::load();
     let size = prefs.startup_size(target, strip_rack::MIN_WINDOW_SIZE.width);
     tracing::info!("startup window {size:?}, content {target:?} (profile {name}, auto width {})", prefs.auto_width);
     size
@@ -128,7 +128,7 @@ fn main() -> iced::Result {
         // keine Maximalgröße. Gezogen wird über components::resize_frame.
         .window(iced::window::Settings {
             size: target,
-            min_size: Some(strip_rack::MIN_WINDOW_SIZE),
+            min_size: Some(strip_rack::min_window_size(services::window_prefs::load().compact)),
             max_size: None,
             resizable: true,
             decorations: false,

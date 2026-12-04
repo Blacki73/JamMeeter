@@ -333,8 +333,10 @@ start. gui2: `components/profile_menu.rs` under the profile button.
 
 gui2's own window settings live in `window.json` (`services/window_prefs.rs`): `auto_width`
 (↔ in the title bar; off = `resize_window` never resizes, the dragged width is kept and used
-at start) and that width. The start height is fixed (`strip_rack::WINDOW_HEIGHT` 566 + 104 =
-670 px).
+at start) and that width, and `compact` (↕: input and bus strips drop everything below fader
+and dB readout; the rack is `strip_rack::COMPACT_HIDDEN_HEIGHT` 270 px lower, `min_window_size`
+too; toggling resizes the window by that amount). The start height is fixed
+(`strip_rack::WINDOW_HEIGHT` 566 + 104 = 670 px, compact 400).
 
 ## Conventions and gotchas
 
