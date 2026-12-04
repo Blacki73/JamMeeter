@@ -1,6 +1,6 @@
 # Plan: Themes (Farbschemata, später Gestaltung)
 
-Stand: 2026-12-04. Phase 1 und 2 erledigt (Ergebnisse unten).
+Stand: 2026-12-04. Phase 1 bis 3 erledigt (Ergebnisse unten).
 
 ## Ziel
 
@@ -221,6 +221,26 @@ Stand: 2026-12-04. Phase 1 und 2 erledigt (Ergebnisse unten).
   - unbekannte ID → Dark Amber;
   - Rundlauf.
 - Xvfb: Umschalten live, Neustart behält das Theme.
+
+#### Ergebnisse Phase 3 (2026-12-04)
+
+- **Reiter „Themes“** (`SettingsTab::Themes`, `components/theme_settings.rs`):
+  - fünf Kacheln, je drei pro Zeile;
+  - jede zeigt Grund, einen Kanal mit Meter, Fader, A1 und M sowie ein Dialogfeld mit Akzent,
+    alles in den Farben ihres eigenen Themes;
+  - das aktive Theme trägt einen Akzentrahmen und ✓.
+- **Wechsel:** `theme::select(id)` setzt Tokens und Kennung (unbekannt → Dark Amber) und
+  speichert sofort in `window.json`.
+- **Start:** `apply_startup` setzt das gespeicherte Theme vor dem ersten Frame, damit nichts
+  aufblitzt; `LM_THEME` übersteuert ohne zu speichern.
+- **Canvas-Caches:** Das Color-Pad legt seinen Cache in jedem `view` neu an, ein Leeren beim
+  Wechsel ist also unnötig. Der geplante Generationszähler entfällt.
+- **Tests:**
+  - altes `window.json` ohne `theme` → Dark Amber;
+  - Rundlauf;
+  - `select` mit unbekannter Kennung → Dark Amber.
+- **Xvfb:** Light gewählt → sofort umgeschaltet; nach Neustart weiter Light.
+- **Bildvergleich Dark Amber:** einzige Abweichung ist der neue Reiter in der Seitenleiste.
 
 ### Phase 4 – Eigene Themes (T3)
 

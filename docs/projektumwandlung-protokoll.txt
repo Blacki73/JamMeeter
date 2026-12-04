@@ -2831,3 +2831,21 @@ Tests:
 - gui2 61 (neu: Kontraste, Transparenz, Kennungen);
 - Screenshots aller Ansichten in allen Themes;
 - Bildvergleich Dark Amber gegen vorher: keine Abweichung über 5 %.
+
+---
+
+Datum: 2026-12-04 – Themes Phase 3: Reiter „Themes“ und Speichern
+Anlass (Nutzerwunsch): „ja“ (Phase 2 committen, weiter mit Phase 3; ursprünglich: „über die
+Konfigurationsseite Reiter Themes mehrere unterschiedliche Farblayouts anbieten“).
+Lösung:
+- Neuer Reiter Themes im ⚙-Dialog: Vorschaukacheln, jede in den Farben ihres Themes. Ein Klick
+  wechselt sofort.
+- Gespeichert global in window.json (Feld theme) und gesetzt vor dem ersten Frame. Eine
+  unbekannte Kennung ergibt Dark Amber; LM_THEME übersteuert, ohne zu speichern.
+Betroffene Komponenten: crates/gui2/src/components/{theme_settings,settings_dialog,mod}.rs,
+app.rs, main.rs, theme/{mod,presets}.rs, services/window_prefs.rs, Manual/Titelleiste.md,
+CLAUDE.md, docs/PlanThemes.md.
+Tests:
+- gui2 63 (neu: window.json alt/Rundlauf, select-Rückfall);
+- Xvfb: Wechsel live, Neustart behält Light;
+- Bildvergleich Dark Amber: nur der neue Reiter weicht ab.

@@ -1,7 +1,7 @@
 # Titelleiste
 
 Von links nach rechts: Name, **Profil**, **DEFAULT OUT**, **AUTOSTART**, **↕** (Kompaktansicht),
-**↔** (Fensterbreite), **⚙** (Einstellungen mit den Seiten Audio und Netzwerk-Audio, siehe [Netzwerk](Netzwerk.md)) und
+**↔** (Fensterbreite), **⚙** (Einstellungen mit den Seiten Audio, Netzwerk-Audio – siehe [Netzwerk](Netzwerk.md) – und Themes) und
 die Fensterknöpfe.
 
 ## Profile
@@ -69,3 +69,17 @@ Die Einstellung gilt für die App, nicht pro Profil (`~/.config/linuxmeeter/wind
 
 Das Fenster startet 670 Pixel hoch (in der Kompaktansicht 400). Höher gezogen bekommen nur die Fader mehr Platz; die
 Höhe bleibt bis zum Beenden erhalten.
+
+## Themes (Farbschemata)
+
+Unter **⚙ → Themes** zeigt jede Kachel ein Farbschema in seinen eigenen Farben. Ein Klick
+wechselt sofort, ohne Neustart:
+
+- **Dark Amber** – Standard, das gewohnte Aussehen.
+- **Dark Blue** – dunkel, blauer Akzent, Bedienung türkis.
+- **Graphite Green** – neutrales Grau, grüner Akzent.
+- **Light** – hell, für helle Umgebungen.
+- **High Contrast** – Schwarz/Weiß mit kräftigen Rändern, für schlechte Sicht.
+
+Das Theme gilt für die App, nicht pro Profil, und bleibt nach einem Neustart erhalten
+(`~/.config/linuxmeeter/window.json`, Feld `theme`).

@@ -15,6 +15,7 @@ use lm_protocol::{
 use crate::components::audio_settings::{self, AudioEnv, AudioServicesStatus, AudioSettings};
 use crate::components::network_settings;
 use crate::components::settings_dialog::{self, SettingsTab};
+use crate::components::theme_settings;
 use crate::components::bus_strip::BusStripMessage;
 use crate::components::color_pad::ColorPadState;
 use crate::components::dynpanel::{self, DynPanelMsg};
@@ -69,6 +70,7 @@ pub enum Message {
     UpmixPanel(UpmixPanelMsg),
     Network(network_settings::NetMsg),
     SettingsDialog(settings_dialog::DialogMsg),
+    Theme(theme_settings::ThemeMsg),
     AudioSettings(audio_settings::Message),
     /// Ergebnis von `pw-metadata -n settings`.
     AudioEnvLoaded(Result<AudioEnv, String>),
@@ -722,6 +724,15 @@ impl App {
                 Task::none()
             }
 
+            Message::Theme(theme_settings::ThemeMsg::Select(id)) => {
+                let id = crate::theme::select(&id);
+                if self.window_prefs.theme != id {
+                    self.window_prefs.theme = id.to_string();
+                    crate::services::window_prefs::save(&self.window_prefs);
+                }
+                Task::none()
+            }
+
             Message::Network(message) => {
                 if matches!(message, network_settings::NetMsg::DismissError) {
                     self.network_error = None;
@@ -1168,6 +1179,7 @@ impl App {
                         self.audio_settings.view(device_count).map(Message::AudioSettings)
                     }
                     SettingsTab::Network => self.network_page(),
+                    SettingsTab::Themes => theme_settings::view(&crate::theme::current_id()).map(Message::Theme),
                 };
                 Some(scrim(settings_dialog::view(
                     self.settings_tab,

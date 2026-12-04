@@ -360,7 +360,7 @@ mod tests {
     #[test]
     fn ids_are_unique_and_dark_amber_comes_first() {
         assert_eq!(BUILTIN[0].id, "dark-amber");
-        assert!(std::ptr::eq(BUILTIN[0].tokens, &DARK_AMBER));
+        assert_eq!(*BUILTIN[0].tokens, DARK_AMBER);
         let mut ids: Vec<_> = BUILTIN.iter().map(|b| b.id).collect();
         ids.dedup();
         assert_eq!(ids.len(), BUILTIN.len());

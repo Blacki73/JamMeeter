@@ -15,6 +15,7 @@ pub mod resize_frame;
 pub mod mute_solo_buttons;
 pub mod network_settings;
 pub mod settings_dialog;
+pub mod theme_settings;
 pub mod profile_menu;
 pub mod routing_toggle_group;
 pub mod scale;

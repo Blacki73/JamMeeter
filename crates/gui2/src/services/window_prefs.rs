@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct WindowPrefs {
     /// Breite folgt dem Inhalt (Kanäle dazu/weg). Standard wie bisher: an.
@@ -15,11 +15,14 @@ pub struct WindowPrefs {
     pub width: Option<f32>,
     /// Kompaktansicht (Schalter ↕): nur Kopf, Fader, Pegel, Ausgänge.
     pub compact: bool,
+    /// Gewähltes Theme (Kennung, `theme::presets::BUILTIN`); unbekannt →
+    /// Dark Amber (docs/PlanThemes.md).
+    pub theme: String,
 }
 
 impl Default for WindowPrefs {
     fn default() -> Self {
-        Self { auto_width: true, width: None, compact: false }
+        Self { auto_width: true, width: None, compact: false, theme: crate::theme::DEFAULT_ID.to_string() }
     }
 }
 
@@ -64,19 +67,29 @@ mod tests {
 
     #[test]
     fn automatic_width_uses_the_content() {
-        let p = WindowPrefs { auto_width: true, width: Some(700.0), compact: false };
+        let p = WindowPrefs { auto_width: true, width: Some(700.0), compact: false, ..WindowPrefs::default() };
         assert_eq!(p.startup_size(CONTENT, 400.0), CONTENT);
         assert_eq!(WindowPrefs::default().startup_size(CONTENT, 400.0), CONTENT);
     }
 
     #[test]
     fn fixed_width_keeps_the_saved_width_not_below_the_minimum() {
-        let p = WindowPrefs { auto_width: false, width: Some(700.0), compact: false };
+        let p = WindowPrefs { auto_width: false, width: Some(700.0), compact: false, ..WindowPrefs::default() };
         assert_eq!(p.startup_size(CONTENT, 400.0), iced::Size::new(700.0, 670.0));
-        let p = WindowPrefs { auto_width: false, width: Some(100.0), compact: false };
+        let p = WindowPrefs { auto_width: false, width: Some(100.0), compact: false, ..WindowPrefs::default() };
         assert_eq!(p.startup_size(CONTENT, 400.0).width, 400.0);
-        let p = WindowPrefs { auto_width: false, width: None, compact: false };
+        let p = WindowPrefs { auto_width: false, width: None, compact: false, ..WindowPrefs::default() };
         assert_eq!(p.startup_size(CONTENT, 400.0), CONTENT, "nothing saved yet");
+    }
+
+    #[test]
+    fn theme_defaults_for_old_files_and_round_trips() {
+        let old: WindowPrefs = serde_json::from_str(r#"{"auto_width":false,"width":800.0,"compact":true}"#).unwrap();
+        assert_eq!(old.theme, "dark-amber", "window.json from before themes");
+        assert!(old.compact && !old.auto_width);
+        let p = WindowPrefs { theme: "light".into(), ..WindowPrefs::default() };
+        let back: WindowPrefs = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
+        assert_eq!(back, p);
     }
 
     #[test]

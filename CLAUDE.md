@@ -357,7 +357,7 @@ as a device ("VBAN: <stream> von <ip>"); its `UNK` ports (≥ 3 channels) count 
 Another program's VBAN receiver (`vban_session.*` that is not an `Audio/Source`) sets
 `NetworkStatus.foreign_receiver` plus one hint. `Shutdown` unloads the modules before the graph.
 gui2: the ⚙ dialog is `components/settings_dialog.rs` (tabs on the left, `SettingsTab`
-Audio | Network, the page scrolls on the right; pages draw only their content); the network page is
+Audio | Network | Themes, the page scrolls on the right; pages draw only their content); the network page is
 `components/network_settings.rs` (text
 fields are drafts until Enter, `Drafts`; notes stay in the widget tree so focus does not jump), a
 NET button between UPMIX and M on buses with senders (click toggles them, right click opens ⚙),
@@ -382,7 +382,10 @@ too; toggling resizes the window by that amount). The start height is fixed
   a component; a new role needs a value in every theme (`docs/PlanThemes.md`). `DARK_AMBER` is the
   default and the former look; the other built-in themes are in `theme/presets.rs` (`BUILTIN`,
   ids `dark-amber`, `dark-blue`, `graphite-green`, `light`, `high-contrast`), each held to WCAG
-  contrast rules by its tests. `LM_THEME=<id>` picks one at start (tests, screenshots).
+  contrast rules by its tests. The choice is the ⚙ dialog's Themes tab
+  (`components/theme_settings.rs`, tiles drawn in each theme's own tokens), saved globally as
+  `window.json` `theme`, set before the first frame (`theme::apply_startup`; unknown id → Dark
+  Amber); `LM_THEME=<id>` overrides it without saving (tests, screenshots).
   `App::theme()` builds iced's palette from the tokens (`base_*`).
 - The window self-sizes its width to the strip/bus population
   (`strip_rack::window_size`, `App::resize_window`) unless ↔ is off; it is resizable with

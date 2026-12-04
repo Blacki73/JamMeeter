@@ -17,15 +17,17 @@ pub enum SettingsTab {
     #[default]
     Audio,
     Network,
+    Themes,
 }
 
 impl SettingsTab {
-    pub const ALL: [SettingsTab; 2] = [SettingsTab::Audio, SettingsTab::Network];
+    pub const ALL: [SettingsTab; 3] = [SettingsTab::Audio, SettingsTab::Network, SettingsTab::Themes];
 
     pub fn label(self) -> &'static str {
         match self {
             SettingsTab::Audio => "Audio",
             SettingsTab::Network => "Network (VBAN)",
+            SettingsTab::Themes => "Themes",
         }
     }
 }
