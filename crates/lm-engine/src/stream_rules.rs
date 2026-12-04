@@ -14,40 +14,83 @@
 //!
 //! This is a guess, not an identity: another tab of the same application
 //! that starts playing within `FOLLOW` after a moved tab was closed lands on
-//! the moved tab's strip. Rules live only while LinuxMeeter runs.
+//! the moved tab's strip.
+//!
+//! Rules are saved in the profile as (application, title, strip)
+//! ([`SavedRule`]). Loaded ones match by title only: the `FOLLOW` window
+//! belongs to one session (right after a start every new stream would
+//! otherwise count as a successor).
 
 use std::time::{Duration, Instant};
 
 use lm_protocol::StripId;
+use serde::{Deserialize, Serialize};
 
 /// How long after a moved stream ended a new stream of the same application
 /// counts as its successor (whatever its title).
 pub const FOLLOW: Duration = Duration::from_secs(10);
-/// Ended rules are kept this long for a reload with the same title.
-pub const KEEP: Duration = Duration::from_secs(30 * 60);
 /// At most this many rules (oldest ended ones go first).
 pub const MAX_RULES: usize = 32;
+
+/// A rule as stored in the profile.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SavedRule {
+    pub app: String,
+    /// Last title of the followed stream (Firefox: page title).
+    pub title: String,
+    pub strip: StripId,
+}
 
 #[derive(Debug, Clone, PartialEq)]
 struct Rule {
     app: String,
     title: Option<String>,
     strip: StripId,
-    /// The stream it follows now; `None` once that one ended.
+    /// The stream it follows now; `None` once that one ended (or, loaded
+    /// from the profile, before it found one).
     stream: Option<u32>,
+    /// When its stream ended in this session; `None` while it runs and for
+    /// loaded rules (they never count as just ended).
     ended: Option<Instant>,
 }
 
 #[derive(Debug, Default)]
 pub struct StreamRules {
     rules: Vec<Rule>,
+    /// Something that is saved changed since the last [`take_changed`].
+    changed: bool,
 }
 
 impl StreamRules {
+    /// Rules from the profile (replaces all).
+    pub fn load(&mut self, saved: &[SavedRule]) {
+        self.rules = saved
+            .iter()
+            .map(|r| Rule { app: r.app.clone(), title: Some(r.title.clone()), strip: r.strip, stream: None, ended: None })
+            .collect();
+        self.trim();
+        self.changed = false;
+    }
+
+    /// For the profile: rules that know a title (without one only the
+    /// session's `FOLLOW` window could ever match them).
+    pub fn saved(&self) -> Vec<SavedRule> {
+        self.rules
+            .iter()
+            .filter_map(|r| Some(SavedRule { app: r.app.clone(), title: r.title.clone()?, strip: r.strip }))
+            .collect()
+    }
+
+    /// Whether the saved form may have changed (then the profile is due).
+    pub fn take_changed(&mut self) -> bool {
+        std::mem::take(&mut self.changed)
+    }
+
     /// The user moved `stream` alone to `strip`. Moving it back to its
     /// application's own strip (`home`) drops the rule.
     pub fn moved(&mut self, app: &str, stream: u32, title: Option<&str>, strip: StripId, home: Option<StripId>) {
         self.rules.retain(|r| r.stream != Some(stream));
+        self.changed = true;
         if home == Some(strip) {
             return;
         }
@@ -63,15 +106,15 @@ impl StreamRules {
 
     /// The whole application was moved: its single streams follow it.
     pub fn app_moved(&mut self, app: &str) {
+        let n = self.rules.len();
         self.rules.retain(|r| r.app != app);
+        self.changed |= self.rules.len() != n;
     }
 
     pub fn strip_removed(&mut self, strip: StripId) {
+        let n = self.rules.len();
         self.rules.retain(|r| r.strip != strip);
-    }
-
-    pub fn clear(&mut self) {
-        self.rules.clear();
+        self.changed |= self.rules.len() != n;
     }
 
     pub fn is_empty(&self) -> bool {
@@ -83,6 +126,7 @@ impl StreamRules {
         for r in self.rules.iter_mut().filter(|r| r.stream == Some(stream)) {
             if r.title.as_deref() != Some(title) {
                 r.title = Some(title.to_string());
+                self.changed = true;
             }
         }
     }
@@ -94,17 +138,16 @@ impl StreamRules {
         }
     }
 
-    /// Whether a new stream of `app` could be a successor: then its
+    /// Whether a new stream of `app` could take over a rule: then its
     /// placement waits for its title.
-    pub fn waiting(&self, app: &str, now: Instant) -> bool {
-        self.rules.iter().any(|r| r.app == app && r.ended.is_some_and(|t| now.duration_since(t) < KEEP))
+    pub fn waiting(&self, app: &str) -> bool {
+        self.rules.iter().any(|r| r.app == app && r.stream.is_none())
     }
 
     /// A new stream of `app` (title if known by now): the strip of the rule
     /// it takes over, if any. Same title first (the most recently ended),
     /// else the most recently ended rule within [`FOLLOW`].
     pub fn place(&mut self, app: &str, stream: u32, title: Option<&str>, now: Instant) -> Option<StripId> {
-        self.forget_old(now);
         let open = |r: &&mut Rule| r.app == app && r.stream.is_none();
         let latest = |a: &&mut Rule, b: &&mut Rule| a.ended.cmp(&b.ended);
         let by_title = title.and_then(|t| {
@@ -122,26 +165,29 @@ impl StreamRules {
         rule.stream = Some(stream);
         rule.ended = None;
         if let Some(t) = title {
-            rule.title = Some(t.to_string());
+            if rule.title.as_deref() != Some(t) {
+                rule.title = Some(t.to_string());
+                self.changed = true;
+            }
         }
         Some(rule.strip)
     }
 
-    fn forget_old(&mut self, now: Instant) {
-        self.rules.retain(|r| r.ended.is_none_or(|t| now.duration_since(t) < KEEP));
-    }
-
     fn trim(&mut self) {
         while self.rules.len() > MAX_RULES {
-            // Oldest ended first; running ones only if nothing else is left.
+            // Not matched this session (loaded) first, then the oldest
+            // ended; running ones only if nothing else is left. New rules
+            // are pushed last, so among equals the oldest goes.
             let i = self
                 .rules
                 .iter()
-                .enumerate()
-                .filter(|(_, r)| r.ended.is_some())
-                .min_by_key(|(_, r)| r.ended)
-                .map_or(0, |(i, _)| i);
+                .position(|r| r.stream.is_none() && r.ended.is_none())
+                .or_else(|| {
+                    self.rules.iter().enumerate().filter(|(_, r)| r.ended.is_some()).min_by_key(|(_, r)| r.ended).map(|(i, _)| i)
+                })
+                .unwrap_or(0);
             self.rules.remove(i);
+            self.changed = true;
         }
     }
 
@@ -171,7 +217,7 @@ mod tests {
         let mut r = StreamRules::default();
         r.moved(FF, 10, Some("Soul With Me - YouTube"), MUSIC, Some(SYSTEM));
         r.ended(10, at(t0, 1));
-        assert!(r.waiting(FF, at(t0, 2)));
+        assert!(r.waiting(FF));
         assert_eq!(r.place(FF, 11, Some("Soul With Me - YouTube"), at(t0, 60)), Some(MUSIC));
         // The new stream is followed now.
         r.ended(11, at(t0, 70));
@@ -212,7 +258,7 @@ mod tests {
         let mut r = StreamRules::default();
         r.moved(FF, 10, Some("Tab A"), MUSIC, Some(SYSTEM));
         // Still running: a new tab is not its successor.
-        assert!(!r.waiting(FF, t0));
+        assert!(!r.waiting(FF));
         assert_eq!(r.place(FF, 11, Some("Tab B"), t0), None);
         r.ended(10, t0);
         assert_eq!(r.place("haruna", 12, Some("Tab A"), at(t0, 1)), None, "other application");
@@ -255,19 +301,57 @@ mod tests {
     }
 
     #[test]
-    fn old_rules_are_forgotten_and_the_count_is_capped() {
+    fn the_count_is_capped_and_the_newest_survive() {
         let t0 = Instant::now();
         let mut r = StreamRules::default();
-        r.moved(FF, 10, Some("A"), MUSIC, Some(SYSTEM));
-        r.ended(10, t0);
-        assert_eq!(r.place(FF, 11, Some("A"), t0 + KEEP + Duration::from_secs(1)), None);
-        assert!(!r.waiting(FF, t0 + KEEP));
         for i in 0..(MAX_RULES as u32 + 5) {
-            r.moved(FF, 100 + i, Some("x"), MUSIC, Some(SYSTEM));
+            r.moved(FF, 100 + i, Some(&format!("t{i}")), MUSIC, Some(SYSTEM));
             r.ended(100 + i, at(t0, i as u64));
         }
         assert_eq!(r.len(), MAX_RULES);
-        // The newest survive.
-        assert_eq!(r.place(FF, 999, Some("x"), at(t0, 40)), Some(MUSIC));
+        assert_eq!(r.place(FF, 999, Some("t0"), at(t0, 999)), None, "oldest dropped");
+        assert_eq!(r.place(FF, 998, Some("t36"), at(t0, 999)), Some(MUSIC));
+    }
+
+    /// Saved in the profile and loaded at the next start: a tab with that
+    /// title goes to its strip, also an hour later; the FOLLOW window does
+    /// not apply (any tab right after the start would be taken).
+    #[test]
+    fn saved_rules_match_by_title_after_a_restart() {
+        let t0 = Instant::now();
+        let mut r = StreamRules::default();
+        r.moved(FF, 10, Some("Soul With Me - YouTube"), MUSIC, Some(SYSTEM));
+        r.moved(FF, 11, None, MUSIC, Some(SYSTEM));
+        assert!(r.take_changed());
+        let saved = r.saved();
+        assert_eq!(saved, [SavedRule { app: FF.into(), title: "Soul With Me - YouTube".into(), strip: MUSIC }], "no title, not saved");
+
+        let mut next = StreamRules::default();
+        next.load(&saved);
+        assert!(!next.take_changed());
+        assert!(next.waiting(FF));
+        assert_eq!(next.place(FF, 20, Some("Andere Seite"), t0), None, "no FOLLOW window for loaded rules");
+        assert_eq!(next.place(FF, 21, Some("Soul With Me - YouTube"), at(t0, 3600)), Some(MUSIC));
+        // Its title follows the stream and is saved again.
+        next.title(21, "Nächstes Video - YouTube");
+        assert!(next.take_changed());
+        assert_eq!(next.saved()[0].title, "Nächstes Video - YouTube");
+    }
+
+    #[test]
+    fn changes_mark_the_profile_due() {
+        let t0 = Instant::now();
+        let mut r = StreamRules::default();
+        assert!(!r.take_changed());
+        r.moved(FF, 10, Some("A"), MUSIC, Some(SYSTEM));
+        assert!(r.take_changed() && !r.take_changed());
+        r.title(10, "A");
+        assert!(!r.take_changed(), "same title");
+        r.ended(10, t0);
+        assert!(!r.take_changed(), "an ended stream changes nothing saved");
+        r.app_moved("haruna");
+        assert!(!r.take_changed());
+        r.strip_removed(MUSIC);
+        assert!(r.take_changed());
     }
 }

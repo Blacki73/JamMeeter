@@ -2235,3 +2235,29 @@ pavucontrol zu den ganzen Programmen verschoben. Manual/README.md: Übersicht er
 Unbestätigt im Text gekennzeichnet („vermutlich“): nächstes YouTube-Video auf demselben Stream.
 Betroffene Komponenten: Manual/Kanalbedienung.md, Manual/README.md.
 Tests: keine (nur Doku).
+
+---
+
+Datum: 2026-12-04 – Tab-Zuordnung im Profil
+Anlass (Nutzerwunsch): Die Zuordnung einzeln verschobener Tabs auch im Profil speichern.
+Lösung:
+- stream_rules.rs: SavedRule (app, title, strip); StreamRules::saved/load/take_changed.
+  Geladene Regeln greifen nur über den Titel (das 10-s-Fenster gilt nur in der Sitzung, sonst
+  würde nach dem Start jeder neue Tab übernommen). Kein Ablauf nach 30 min mehr; begrenzt auf 32
+  (zuerst ungenutzte geladene, dann die ältesten beendeten). waiting() = offene Regel der
+  Anwendung.
+- persist: Profile.stream_rules (fehlt im TOML, wenn leer); sanitize verwirft Regeln auf nicht
+  vorhandene oder nicht virtuelle Kanäle.
+- Engine: save_now speichert sie; adopt_profile lädt sie vor dem Einordnen laufender Streams
+  (Start, Profilwechsel); Änderungen (auch Titel des verfolgten Streams) setzen dirty.
+Betroffene Komponenten: lm-engine (stream_rules.rs, persist.rs, engine.rs), Manual/
+Kanalbedienung.md, CLAUDE.md.
+Tests:
+- Unit: Speichern/Laden (ohne Titel nicht gespeichert, nach dem Laden kein 10-s-Fenster,
+  Titeltreffer nach einer Stunde, Titel folgt und wird erneut gespeichert), Änderungsmarke,
+  Obergrenze; persist: Roundtrip mit Sonderzeichen/Emoji, sanitize, alter Profiltext ohne
+  Schlüssel.
+- Xvfb mit WirePlumber: YouTube-Stream auf Music gezogen, LinuxMeeter beendet (Profil enthält
+  [[stream_rules]]) und neu gestartet, Streams liefen weiter → YouTube wieder auf Music,
+  System „Firefox (2)“.
+- Nicht geprüft: echtes Firefox nach Neustart des Browsers (Sitzungswiederherstellung).

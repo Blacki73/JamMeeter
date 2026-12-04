@@ -23,6 +23,10 @@ pub struct Profile {
     /// applications are moved there again, also after a restart.
     #[serde(default)]
     pub app_strips: BTreeMap<String, StripId>,
+    /// Single streams (browser tabs) moved out of their application's
+    /// group, by application and last title (`stream_rules`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stream_rules: Vec<crate::stream_rules::SavedRule>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -178,6 +182,7 @@ fn sanitize(p: &mut Profile) {
     // Assignments to strips that no longer exist or are not virtual.
     let virtual_ids: Vec<StripId> = p.strips.iter().filter(|s| s.kind == StripKind::Virtual).map(|s| s.id).collect();
     p.app_strips.retain(|_, id| virtual_ids.contains(id));
+    p.stream_rules.retain(|r| virtual_ids.contains(&r.strip));
     for b in &mut p.buses {
         b.online = true;
         // Runtime value from the engine, re-measured every start.
@@ -259,7 +264,26 @@ mod tests {
                 device_latency_ms: None,
             }],
             app_strips: BTreeMap::new(),
+            stream_rules: Vec::new(),
         }
+    }
+
+    /// Tab assignments survive the file; ones to a strip that is gone or
+    /// not virtual are dropped; an old profile without them loads.
+    #[test]
+    fn stream_rules_round_trip_and_are_sanitized() {
+        use crate::stream_rules::SavedRule;
+        let mut p = profile(vec![strip(1, StripKind::Hardware), strip(2, StripKind::Virtual)]);
+        let rule = |strip| SavedRule { app: "Firefox".into(), title: "Soul With Me - \"YouTube\" 🎵".into(), strip };
+        p.stream_rules = vec![rule(2), rule(1), rule(9)];
+        let text = toml::to_string(&p).expect("serialize");
+        let mut back: Profile = toml::from_str(&text).expect("parse");
+        sanitize(&mut back);
+        assert_eq!(back.stream_rules, [rule(2)]);
+        p.stream_rules.clear();
+        let text = toml::to_string(&p).unwrap();
+        assert!(!text.contains("stream_rules"), "nothing saved, no key");
+        assert!(toml::from_str::<Profile>(&text).unwrap().stream_rules.is_empty());
     }
 
     /// Solo is a live performance state. Restoring it would leave the user

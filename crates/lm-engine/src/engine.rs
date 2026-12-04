@@ -299,7 +299,7 @@ impl Engine {
             return;
         }
         let app = app_key(n);
-        if self.stream_rules.waiting(&app, std::time::Instant::now()) {
+        if self.stream_rules.waiting(&app) {
             // Maybe a moved tab reloaded: decide once its title is known.
             self.fresh_streams.insert(id, 0);
             return;
@@ -313,6 +313,10 @@ impl Engine {
     /// that may follow one (`stream_rules`): its strip, else the
     /// application's remembered one.
     fn place_fresh_streams(&mut self) {
+        // Tab assignments are part of the profile (5 s debounce).
+        if self.stream_rules.take_changed() {
+            self.dirty = true;
+        }
         if self.stream_rules.is_empty() {
             self.fresh_streams.clear();
             return;
@@ -397,6 +401,7 @@ impl Engine {
             take_default_output: self.app.take_default_output,
             strips: self.app.strips.clone(),
             buses: self.app.buses.clone(),
+            stream_rules: self.stream_rules.saved(),
         };
         if let Err(e) = crate::persist::save_profile(&self.app.profile_name, &profile) {
             tracing::warn!("profile save failed: {e}");
@@ -462,7 +467,7 @@ impl Engine {
         self.app.profile_name = name;
         self.app_strips = p.app_strips;
         self.app_pending.clear();
-        self.stream_rules.clear();
+        self.stream_rules.load(&p.stream_rules);
         self.fresh_streams.clear();
         // Applications already playing: back to their strips.
         let streams: Vec<u32> = self.model.nodes.keys().copied().collect();
@@ -555,7 +560,13 @@ impl Engine {
             bus(BusId::B1, "Stream Mic", None),
             bus(BusId::B2, "Aux", None),
         ];
-        Some(crate::persist::Profile { take_default_output: false, strips, buses, app_strips: BTreeMap::new() })
+        Some(crate::persist::Profile {
+            take_default_output: false,
+            strips,
+            buses,
+            app_strips: BTreeMap::new(),
+            stream_rules: Vec::new(),
+        })
     }
 
     /// Builds the engine node, devices and routes for whatever `self.app` describes.

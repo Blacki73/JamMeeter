@@ -118,7 +118,7 @@ der Titel desselben Streams; prüfen lässt sich das an einer gleichbleibenden `
 1. Solange sein Stream läuft, bleibt er auf dem Kanal, auch wenn sich der Titel ändert.
 2. Endet der Stream, übernimmt ein neuer Stream **desselben Programms** den Kanal, wenn er
    - **denselben Titel** hat, den der verschobene Stream zuletzt hatte (Neuladen; auch wenn das
-     Video erst später startet, bis zu 30 Minuten), oder sonst
+     Video erst viel später startet), oder sonst
    - **innerhalb von 10 s** nach dem Ende startet (andere Seite im selben Tab, die gleich
      abspielt).
 3. Ein neuer Stream, auf den beides nicht zutrifft, geht zum Kanal des Programms.
@@ -130,9 +130,14 @@ der Titel desselben Streams; prüfen lässt sich das an einer gleichbleibenden `
 - Haben zwei Tabs denselben Titel (z. B. dasselbe Video), kann der falsche übernommen werden.
 - Eine neue Seite, auf der man erst nach mehr als 10 s auf Abspielen drückt und die einen
   anderen Titel hat, landet wieder beim Programm. Dann den Tab einfach erneut ziehen.
-- Die Zuordnung einzelner Tabs gilt nur, **solange LinuxMeeter läuft** (Seitentitel werden
-  nicht im Profil gespeichert). Nach einem Neustart kommen verschobene Tabs zum Kanal des
-  Programms zurück.
+- Die Zuordnung einzelner Tabs wird **im Profil gespeichert**, mit Programmname und dem
+  letzten **Seitentitel** (er steht also in der Profildatei unter `~/.config/linuxmeeter/`).
+  Nach einem Neustart von LinuxMeeter, von Firefox oder des Rechners kommt ein Tab mit diesem
+  Titel wieder auf seinen Kanal. Nach einem Neustart zählt **nur der Titel**: Die 10-s-Regel gilt
+  erst wieder für Tabs, die in dieser Sitzung verschoben wurden oder ihre Regel übernommen
+  haben.
+- Gemerkt werden höchstens 32 Tabs; danach fallen die ältesten weg. Tabs ohne Titel werden nicht
+  gespeichert. Jedes Profil hat seine eigenen Zuordnungen.
 - Aufgehoben wird sie, wenn man den Tab auf den Kanal des Programms zurückzieht, die ganze
   Gruppe verschiebt, das Profil wechselt oder den Kanal entfernt.
 
