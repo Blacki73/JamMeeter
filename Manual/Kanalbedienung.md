@@ -420,8 +420,12 @@ Hinweis.
 Die Latenz eines Plugins steht neben seinem Namen („Latenz 5,0 ms“), die der ganzen Kette oben
 im Fenster. SYNC gleicht sie zwischen Kanälen aus (siehe „Ausgänge synchronisieren“).
 
-Noch nicht möglich: das Speichern des
-internen Plugin-Zustands über die Regler hinaus (z. B. geladene Impulsantworten).
+Auch der **innere Zustand** eines Plugins über die Regler hinaus wird im Profil gespeichert,
+z. B. die im Plugin-Fenster geladene Datei einer Faltung (LSP Impulse Responses). LinuxMeeter
+liest ihn alle paar Sekunden aus dem laufenden Plugin und beim Speichern; nach einem Neustart
+oder Profilwechsel lädt das Plugin die Datei wieder. Gespeichert wird nur der **Pfad**:
+Wird die Datei verschoben oder gelöscht, fehlt sie dem Plugin beim nächsten Start.
+**RESET** setzt nur die Regler zurück, eine geladene Datei bleibt.
 
 ## Ausgänge (Buses)
 

@@ -2124,3 +2124,37 @@ Tests:
   → keine Verzögerung.
 - Xvfb: Kanäle zeigen „A1 +5“, FX-Fenster Latenz 5,0 ms.
 - Nicht geprüft: hörbarer Abgleich mit echter Rauschunterdrückung beim Nutzer.
+
+---
+
+Datum: 2026-12-04 – LV2-State eigener Plugins (PlanEigenePlugins, letzter offener Punkt)
+Ursache: Gespeichert wurden nur Port-Werte. Innerer Zustand (z. B. die im Fenster von LSP Impulse
+Responses geladene Datei) ging bei Neustart und Profilwechsel verloren.
+Lösung:
+- lm-host: Plugin::state_tap() → StateTap; Host::save_state liest den State der laufenden
+  Instanz über lilv (ohne Port-Werte, Turtle). Laut state.h darf save() gleichzeitig mit run()
+  laufen; die im Plan angenommene Rückgabe der Kette vom RT-Thread ist unnötig (Plan
+  korrigiert). Ein Weak zeigt, ob das Plugin noch existiert (Plugins werden nur auf dem
+  Engine-Thread freigegeben). Host::restore_state vor dem ersten Lauf (beide Instanzen bei
+  Dual-Mono). Neue direkte Abhängigkeiten lv2_raw, lv2-sys (schon im Lockfile über livi/lilv).
+- lm-host: Thread „lv2-worker“ ruft alle 5 ms run_workers() (work:schedule). Meine Vermutung,
+  LSP lade ohne ihn keine Dateien, war falsch: Gegenprobe ohne Worker ebenfalls grün. Er bleibt
+  für Plugins, die den Worker wirklich nutzen (nicht getestet, kein solches Plugin installiert).
+- lm-protocol/types.ts: PluginSlot.state (Option<String>, fehlt in TOML wenn leer).
+- Engine: capture_plugin_states alle ~2 s im plugin_tick (Änderung → dirty) und in save_now;
+  build_inserts stellt wieder her (Fehler → Warnung, State bleibt im Slot). Nicht laufende
+  Slots (fehlend, Sicherheitsstart) behalten ihren State.
+Betroffene Komponenten: crates/lm-host (Cargo.toml, lib.rs, tests.rs), crates/lm-protocol,
+src/lib/types.ts, crates/lm-engine (engine.rs, persist.rs, plugins.rs, tests/audio.rs),
+CLAUDE.md, Manual/Kanalbedienung.md, docs/PlanEigenePlugins.md.
+Tests:
+- lm-host state_carries_a_loaded_file_to_a_new_instance: WAV per patch:Set geladen (wie LSPs
+  Fenster; Property-URI <plugin>/ports#ifn0, nicht das //ports# der TTL), Pfad im State, neue
+  Instanz aus dem State klingt gleich (±5 %), Tap nach Drop → None, State eines anderen
+  Plugins abgelehnt.
+- persist: Profil-Roundtrip mit mehrzeiligem Turtle samt Anführungszeichen; ohne State kein
+  Schlüssel.
+- Audio mixer_plugin_state_survives_a_restart: IR-Plugin nur nass ohne Datei → still; State mit
+  WAV ins Profil, Neustart → −12,04 dB (0,5-Ton durch 0,5-Impuls); State vom laufenden Plugin
+  gelesen und ohne Befehl gespeichert; bleibt nach dem Beenden im Profil.
+- Nicht geprüft: Laden über das echte LSP-Fenster beim Nutzer; Plugins mit Worker.

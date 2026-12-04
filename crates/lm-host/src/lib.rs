@@ -47,6 +47,8 @@ pub enum HostError {
     NotFound(String),
     NotStereo { uri: String, inputs: usize, outputs: usize },
     Instantiate(String),
+    /// A saved LV2 state could not be read or does not fit the plugin.
+    State(String),
 }
 
 impl std::fmt::Display for HostError {
@@ -57,6 +59,7 @@ impl std::fmt::Display for HostError {
                 write!(f, "{uri}: expected 2 audio in / 2 out (or 1/1), has {inputs}/{outputs}")
             }
             HostError::Instantiate(u) => write!(f, "LV2 plugin failed to instantiate: {u}"),
+            HostError::State(e) => write!(f, "LV2 plugin state: {e}"),
         }
     }
 }
@@ -67,7 +70,18 @@ impl std::error::Error for HostError {}
 pub struct Host {
     world: World,
     features: Arc<livi::Features>,
+    /// Set on drop: ends the worker thread.
+    stop_workers: Arc<AtomicBool>,
 }
+
+impl Drop for Host {
+    fn drop(&mut self) {
+        self.stop_workers.store(true, Ordering::Relaxed);
+    }
+}
+
+/// How often the worker thread looks for scheduled work.
+const WORKER_PERIOD: std::time::Duration = std::time::Duration::from_millis(5);
 
 // SAFETY: lilv worlds are not thread-safe for concurrent use, but may be moved
 // between threads. The engine builds a `Host` on a loader thread (loading takes
@@ -100,7 +114,22 @@ impl Host {
         let features = world
             .try_build_features(FeaturesBuilder { min_block_length: 1, max_block_length: MAX_BLOCK })
             .expect("static block bounds are valid");
-        Self { world, features }
+        // LV2 Worker (work:schedule): plugins do slow jobs off the RT thread
+        // through it, e.g. LSP loading an impulse response or sample file
+        // (from its window or when a saved state is restored). livi only
+        // queues the jobs; this thread runs them for every instance.
+        let stop_workers = Arc::new(AtomicBool::new(false));
+        let (wm, stop) = (features.worker_manager().clone(), stop_workers.clone());
+        let spawned = std::thread::Builder::new().name("lv2-worker".into()).spawn(move || {
+            while !stop.load(Ordering::Relaxed) {
+                wm.run_workers();
+                std::thread::sleep(WORKER_PERIOD);
+            }
+        });
+        if let Err(e) = spawned {
+            tracing::warn!("LV2 worker thread not started: {e}");
+        }
+        Self { world, features, stop_workers }
     }
 
     pub fn has(&self, uri: &str) -> bool {
@@ -177,6 +206,7 @@ impl Host {
 
         let plugin = Plugin {
             uri: uri.to_string(),
+            alive: Arc::new(()),
             insts,
             controls: controls.clone(),
             atom_in_ports: atom_ins.iter().map(|i| i.0 as u32).collect(),
@@ -187,6 +217,105 @@ impl Host {
             scratch: vec![0; UI_MSG_MAX],
         };
         Ok((plugin, Params(controls)))
+    }
+}
+
+// ---- LV2 state ------------------------------------------------------------
+//
+// Besides its control ports a plugin may keep internal state (LSP: loaded
+// impulse responses and samples, i.e. file paths set from its window). It is
+// saved through the LV2 State extension as a Turtle string and stored in the
+// profile.
+//
+// Saving reads the instance while the RT thread runs it: the LV2 State spec
+// gives `save()` its own threading class that may run concurrently with
+// `run()`. Restoring happens before the chain reaches the RT thread
+// (`restore()` must not run concurrently with `run()`).
+
+/// Subject URI of a serialized state (only needs to be stable).
+const STATE_URI: &str = "urn:linuxmeeter:plugin-state";
+
+/// The engine thread's handle to a plugin's first instance, for saving its
+/// LV2 state while the plugin runs on the RT thread. Holds no ownership: it
+/// notices when the plugin has been dropped.
+pub struct StateTap {
+    uri: String,
+    alive: std::sync::Weak<()>,
+    instance: *const livi::Instance,
+}
+
+// SAFETY: the pointer is only dereferenced in `Host::save_state` on the
+// thread that owns the `Host`, and only while `alive` shows the plugin exists.
+unsafe impl Send for StateTap {}
+
+impl Plugin {
+    /// A handle for [`Host::save_state`]. The instance lives in a heap
+    /// allocation that does not move when the `Plugin` moves.
+    pub fn state_tap(&self) -> StateTap {
+        StateTap {
+            uri: self.uri.clone(),
+            alive: Arc::downgrade(&self.alive),
+            instance: &self.insts[0].instance,
+        }
+    }
+}
+
+impl Host {
+    /// The URID map and unmap features livi built (both share one map).
+    fn urid_features(&self) -> (lv2_raw::LV2UridMap, lv2_sys::LV2_URID_Unmap, [&lv2_raw::LV2Feature; 2]) {
+        static NONE: &std::ffi::CStr = c"urn:linuxmeeter:none";
+        let dummy = lv2_raw::LV2Feature { uri: NONE.as_ptr(), data: std::ptr::null_mut() };
+        // SAFETY: livi's first two features are urid:map and urid:unmap; their
+        // data point to the LV2 structs, which are plain handle + fn pointer.
+        let mut it = self.features.iter_features(&dummy);
+        let (m, u) = (it.next().unwrap(), it.next().unwrap());
+        let map = unsafe { std::ptr::read(m.data as *const lv2_raw::LV2UridMap) };
+        let unmap = unsafe { std::ptr::read(u.data as *const lv2_sys::LV2_URID_Unmap) };
+        // The feature references outlive this call (they live in `features`).
+        let feats: [&lv2_raw::LV2Feature; 2] = unsafe { [&*(m as *const _), &*(u as *const _)] };
+        (map, unmap, feats)
+    }
+
+    /// The running plugin's LV2 state (without port values) as a Turtle
+    /// string; None when the plugin is gone or lilv fails.
+    pub fn save_state(&self, tap: &StateTap) -> Option<String> {
+        if tap.alive.strong_count() == 0 {
+            return None;
+        }
+        let plugin = self.world.plugin_by_uri(&tap.uri)?;
+        let (mut map, mut unmap, feats) = self.urid_features();
+        let flags = lv2_sys::LV2_State_Flags(
+            lv2_sys::LV2_State_Flags::LV2_STATE_IS_POD.0 | lv2_sys::LV2_State_Flags::LV2_STATE_IS_PORTABLE.0,
+        );
+        // SAFETY: `alive` shows the plugin (and with it the instance) still
+        // exists; plugins are dropped only on this thread, so it cannot go
+        // away during the call. Reading the instance concurrently with the
+        // RT thread's `run()` is what LV2 allows for `save()`; no Rust
+        // reference to the instance's mutable parts is formed.
+        let instance = unsafe { &*tap.instance }.raw().instance();
+        let state = plugin.raw().new_state_from_instance(
+            instance,
+            &mut map,
+            None,
+            None,
+            None,
+            None,
+            None, // port values live in the slot's params, not in the state
+            flags,
+            feats,
+        )?;
+        state.to_string(&mut map, &mut unmap, STATE_URI, None)
+    }
+
+    /// Restore a state saved with [`Host::save_state`] into every instance
+    /// of a plugin that is not running yet. Port values in it are ignored:
+    /// the plugin's `Params` set them on the first run.
+    pub fn restore_state(&self, plugin: &mut Plugin, state: &str) -> Result<(), HostError> {
+        let st = self.world.state_from_string(&self.features, state).map_err(|e| HostError::State(format!("{e:?}")))?;
+        for inst in &mut plugin.insts {
+            inst.instance.restore_state(&st).map_err(|e| HostError::State(format!("{e:?}")))?;
+        }
+        Ok(())
     }
 }
 
@@ -295,6 +424,8 @@ struct Inst {
 /// instances; graphs, meters and control outputs come from the left one.
 pub struct Plugin {
     uri: String,
+    /// Only `StateTap`s hold weak references: they see when it is gone.
+    alive: Arc<()>,
     insts: Vec<Inst>,
     controls: Arc<Controls>,
     atom_in_ports: Vec<u32>,

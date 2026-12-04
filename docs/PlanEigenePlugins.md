@@ -31,7 +31,7 @@ Stand: 2026-12-03. Detailplan zu Phase 4 aus `docs/PlanEngineEinzelnode.md` (dor
 >   Instanz (Nachrichten des Fensters gehen an beide). 1 → 2 (Mono rein, Stereo raus) bleibt
 >   abgelehnt.
 > - Schritt 7 umgesetzt: Latenz in SYNC (siehe dort, mit Abweichung vom ursprünglichen Plan).
-> - Offen ist LV2-State.
+> - LV2-State umgesetzt (2026-12-04), ohne Handshake: siehe „LV2-State“ unten.
 > - Eigene Plugin-Oberfläche (Nachtrag): X11-UIs in einem eigenen Fenster
 >   (`lm-host/src/ui.rs`), Reglerwerte in beide Richtungen, Atom-Nachrichten und
 >   Ausgabe-Regler über `UiLink` (Grafiken, Pegel). Offen: GTK/Qt-UIs (bräuchten suil),
@@ -223,6 +223,20 @@ Tests:
   - **[ungeprüft]** Ob `state:mapPath` und `state:makePath` (Dateipfade) von livi unterstützt
     werden. Bis dahin werden solche Plugins im Katalog als „Zustand wird nicht gespeichert“
     markiert.
+  - **Umgesetzt (2026-12-04), anders als oben geplant:** Kein Handshake nötig. Laut
+    `state.h` (LV2 State) hat `save()` eine eigene Thread-Klasse und darf gleichzeitig mit
+    `run()` laufen; nur `restore()` nicht. Die Annahme oben war falsch.
+    - lm-host: `Plugin::state_tap()` → `StateTap` (Zeiger auf die erste Instanz + `Weak` auf
+      das Plugin); `Host::save_state` liest per lilv ohne Port-Werte (die stehen in
+      `params`), Turtle-Text; `Host::restore_state` über livi vor dem ersten Lauf, bei
+      Dual-Mono in beide Instanzen.
+    - Dateipfade: lilv schreibt sie als absolute `file://`-URI; `mapPath` stellt lilv selbst.
+      Kein Kopieren der Dateien.
+    - Engine: `PluginSlot.state`; Lesen alle ~2 s und vor jedem Speichern; Wiederherstellen
+      in `build_inserts`.
+    - Nebenbei: `Host` bedient den LV2-Worker (`run_workers` auf eigenem Thread). LSP
+      braucht ihn nicht (lädt Dateien auch ohne, geprüft), andere Plugins mit
+      `work:schedule` schon.
 
 Tests:
 - Protokoll-Roundtrip der neuen Typen (camelCase wie `types.ts`).
@@ -364,7 +378,7 @@ bedienen. Schritt 5 gehört vor eine Veröffentlichung, weil fremde Plugins abst
 | Plugin legt im RT-Thread Speicher an oder sperrt | nicht verhinderbar; Laufzeitanzeige macht es sichtbar |
 | Plugin braucht ein nicht unterstütztes LV2-Feature | Vorabprüfung im Katalog (Schritt 1) |
 | Viele Ports (LSP) → unübersichtliche Parameteransicht | Suchfeld; später Gruppierung oder native GUI (Phase 6) |
-| Zustand mit Dateien (Impulsantworten) | erst nur Port-Werte; State-Handshake später |
+| Zustand mit Dateien (Impulsantworten) | LV2-State im Profil, Pfad als `file://`-URI (umgesetzt) |
 | Vollscan dauert bei vielen Plugins lange | eingebaute Kette zuerst; Katalog nachgeladen |
 
 ## 8. Offene Entscheidungen

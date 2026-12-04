@@ -118,15 +118,22 @@ struct Engine {
     marker_set: bool,
     /// 30 Hz ticks since the last `PluginLoad` event.
     load_ticks: u32,
+    /// 30 Hz ticks since the plugins' LV2 state was last read.
+    state_ticks: u32,
 }
 
 /// One instantiated user plugin, engine side.
 struct LiveSlot {
     slot_id: u32,
     params: lm_host::Params,
+    /// Reads the plugin's LV2 state while it runs (`capture_plugin_states`).
+    state: lm_host::StateTap,
     flags: Arc<SlotFlags>,
     load: LoadWatch,
 }
+
+/// The plugins' LV2 state is read every this many 30 Hz ticks (~2 s).
+const STATE_TICKS: u32 = 60;
 
 /// `PluginLoad` is sent every this many 30 Hz ticks (~3 per second).
 const LOAD_REPORT_TICKS: u32 = 10;
@@ -319,6 +326,7 @@ impl Engine {
         if !self.built {
             return;
         }
+        self.capture_plugin_states();
         let profile = crate::persist::Profile {
             app_strips: self.app_strips.clone(),
             take_default_output: self.app.take_default_output,
@@ -1643,6 +1651,7 @@ impl Engine {
             enabled: true,
             params: BTreeMap::new(),
             missing: false,
+            state: None,
         };
         tracing::info!("strip {strip}: add plugin {uri} as slot {}", slot.slot_id);
         crate::plugins::insert(&mut s.plugins, slot, index);
@@ -1687,6 +1696,13 @@ impl Engine {
             }
             let missing = match host.instantiate(&slot.uri, rate as f64) {
                 Ok((mut plugin, params)) => {
+                    if let Some(st) = &slot.state {
+                        // Kept in the slot even when it fails: a newer plugin
+                        // version may read it again.
+                        if let Err(e) = host.restore_state(&mut plugin, st) {
+                            tracing::warn!("strip {id} slot {}: {e}", slot.slot_id);
+                        }
+                    }
                     for (k, v) in &slot.params {
                         params.set(k, *v);
                     }
@@ -1696,8 +1712,9 @@ impl Engine {
                     if l.iter().chain(&r).all(|x| x.is_finite()) {
                         let flags = Arc::new(SlotFlags::default());
                         flags.enabled.store(slot.enabled, std::sync::atomic::Ordering::Relaxed);
+                        let state = plugin.state_tap();
                         parts.push((Box::new(plugin), flags.clone()));
-                        live.push(LiveSlot { slot_id: slot.slot_id, params, flags, load: LoadWatch::default() });
+                        live.push(LiveSlot { slot_id: slot.slot_id, params, state, flags, load: LoadWatch::default() });
                         false
                     } else {
                         errors.push((slot.slot_id, format!("{} liefert ungültige Werte und bleibt aus.", slot.name)));
@@ -1741,6 +1758,28 @@ impl Engine {
     /// 30 Hz: pick up the LV2 host when the scan is done, free replaced
     /// chains, retry queued offers, report faulted plugins, follow rate
     /// changes.
+    /// Read the LV2 state of every running plugin into its slot (engine
+    /// thread, while the plugins run). Slots that are not running (missing,
+    /// off in safe mode) keep the state they have. True when one changed.
+    fn capture_plugin_states(&mut self) -> bool {
+        let Some(host) = &self.host else { return false };
+        let mut changed = false;
+        for strip in &mut self.app.strips {
+            let Some(live) = self.live_inserts.get(&strip.id) else { continue };
+            for l in live {
+                let Some(state) = host.save_state(&l.state) else { continue };
+                if let Some(slot) = strip.plugins.iter_mut().find(|p| p.slot_id == l.slot_id) {
+                    if slot.state.as_deref() != Some(state.as_str()) {
+                        tracing::debug!(target: "lm_diag", "strip {} slot {}: LV2 state changed", strip.id, l.slot_id);
+                        slot.state = Some(state);
+                        changed = true;
+                    }
+                }
+            }
+        }
+        changed
+    }
+
     fn plugin_tick(&mut self) {
         if !self.uis.is_empty() {
             self.ui_tick();
@@ -1758,6 +1797,15 @@ impl Engine {
                 let _ = self.evt_tx.send(EngineEvent::PluginCatalog(self.catalog.clone()));
                 self.rebuild_all_inserts();
                 self.publish_state(); // `missing` flags are known now
+            }
+        }
+        // Internal state changes without any command (a file loaded in the
+        // plugin's own window): look every ~2 s, save when it moved.
+        self.state_ticks += 1;
+        if self.state_ticks >= STATE_TICKS {
+            self.state_ticks = 0;
+            if self.capture_plugin_states() {
+                self.dirty = true;
             }
         }
         let Some(m) = &self.mixer else { return };
@@ -1966,6 +2014,7 @@ fn run(
         safe_start: false,
         marker_set: false,
         load_ticks: 0,
+        state_ticks: 0,
     }));
     tracing::info!("single-node engine ({ENGINE_NODE})");
     {

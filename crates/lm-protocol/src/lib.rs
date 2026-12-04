@@ -240,6 +240,11 @@ pub struct PluginSlot {
     /// passes audio through and stays in the profile.
     #[serde(default)]
     pub missing: bool,
+    /// The plugin's internal LV2 state (Turtle, without port values: those
+    /// are `params`), e.g. a loaded impulse response file. Taken from the
+    /// running plugin, restored when it is instantiated.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state: Option<String>,
 }
 
 /// One application playing into a virtual strip.

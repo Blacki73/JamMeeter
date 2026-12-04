@@ -177,6 +177,8 @@ export interface PluginSlot {
   enabled: boolean;
   params?: Record<string, number>;
   missing?: boolean;
+  /** Internal LV2 state of the plugin (Turtle, without port values). */
+  state?: string;
 }
 
 export interface PluginInfo {

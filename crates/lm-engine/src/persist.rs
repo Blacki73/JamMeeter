@@ -278,6 +278,10 @@ mod tests {
                 enabled: id == 4,
                 params: [("gt".to_string(), 0.25), ("mode".to_string(), 2.0)].into(),
                 missing: true,
+                // Turtle as lilv writes it: several lines, quotes, angle brackets.
+                state: (id == 4).then(|| {
+                    "<urn:linuxmeeter:plugin-state>\n\ta pset:Preset ;\n\tstate:state [\n\t\t<urn:a/ports#ifn0> \"/home/x/IR \\\"Hall\\\".wav\"\n\t] .\n".to_string()
+                }),
             });
         }
         let mut p = profile(vec![s, strip(2, StripKind::Virtual)]);
@@ -290,6 +294,8 @@ mod tests {
         assert!(back.strips[0].fx_bypass);
         assert!(!back.strips[0].plugins[0].missing, "missing is runtime state");
         assert!(back.strips[1].plugins.is_empty());
+        assert!(back.strips[0].plugins[0].state.as_deref().is_some_and(|s| s.contains("IR \\\"Hall")));
+        assert!(!text.contains("state = \"\"") && back.strips[0].plugins[1].state.is_none(), "no state, no key");
     }
 
     #[test]

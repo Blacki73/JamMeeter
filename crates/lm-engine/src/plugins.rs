@@ -45,7 +45,7 @@ mod tests {
     use super::*;
 
     fn slot(id: u32) -> PluginSlot {
-        PluginSlot { slot_id: id, uri: format!("urn:{id}"), name: format!("P{id}"), enabled: true, params: Default::default(), missing: false }
+        PluginSlot { slot_id: id, uri: format!("urn:{id}"), name: format!("P{id}"), enabled: true, params: Default::default(), missing: false, state: None }
     }
 
     fn ids(v: &[PluginSlot]) -> Vec<u32> {

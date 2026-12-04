@@ -395,3 +395,147 @@ fn reported_latency_follows_the_lookahead() {
     run(&mut g);
     assert_eq!(gp.latency_samples().unwrap_or(0.0), 0.0, "a gate has no lookahead");
 }
+
+const LSP_IR: &str = "http://lsp-plug.in/plugins/lv2/impulse_responses_stereo";
+
+/// A mono 16-bit WAV at 48 kHz: an impulse response of three echoes.
+fn write_ir_wav(path: &std::path::Path) {
+    let mut samples = vec![0i16; 4800];
+    samples[0] = 16000;
+    samples[1200] = 12000;
+    samples[2400] = 8000;
+    let data: Vec<u8> = samples.iter().flat_map(|v| v.to_le_bytes()).collect();
+    let mut f = Vec::new();
+    f.extend_from_slice(b"RIFF");
+    f.extend_from_slice(&(36 + data.len() as u32).to_le_bytes());
+    f.extend_from_slice(b"WAVEfmt ");
+    f.extend_from_slice(&16u32.to_le_bytes());
+    f.extend_from_slice(&1u16.to_le_bytes()); // PCM
+    f.extend_from_slice(&1u16.to_le_bytes()); // mono
+    f.extend_from_slice(&48000u32.to_le_bytes());
+    f.extend_from_slice(&96000u32.to_le_bytes());
+    f.extend_from_slice(&2u16.to_le_bytes());
+    f.extend_from_slice(&16u16.to_le_bytes());
+    f.extend_from_slice(b"data");
+    f.extend_from_slice(&(data.len() as u32).to_le_bytes());
+    f.extend_from_slice(&data);
+    std::fs::write(path, f).unwrap();
+}
+
+/// An atom (header + body) `patch:Set` of `property` to an `atom:Path`:
+/// what LSP's window sends when a file is chosen.
+fn patch_set_path(property: &str, path: &str) -> Vec<u8> {
+    let f = &host().features;
+    let urid = |s: &str| f.urid(&std::ffi::CString::new(s).unwrap());
+    let pad8 = |v: &mut Vec<u8>| v.resize(v.len().div_ceil(8) * 8, 0);
+    let mut body = Vec::new();
+    body.extend_from_slice(&0u32.to_ne_bytes()); // id
+    body.extend_from_slice(&urid("http://lv2plug.in/ns/ext/patch#Set").to_ne_bytes());
+    // patch:property = URID
+    body.extend_from_slice(&urid("http://lv2plug.in/ns/ext/patch#property").to_ne_bytes());
+    body.extend_from_slice(&0u32.to_ne_bytes());
+    body.extend_from_slice(&4u32.to_ne_bytes());
+    body.extend_from_slice(&urid("http://lv2plug.in/ns/ext/atom#URID").to_ne_bytes());
+    body.extend_from_slice(&urid(property).to_ne_bytes());
+    pad8(&mut body);
+    // patch:value = Path
+    let mut text = path.as_bytes().to_vec();
+    text.push(0);
+    body.extend_from_slice(&urid("http://lv2plug.in/ns/ext/patch#value").to_ne_bytes());
+    body.extend_from_slice(&0u32.to_ne_bytes());
+    body.extend_from_slice(&(text.len() as u32).to_ne_bytes());
+    body.extend_from_slice(&urid("http://lv2plug.in/ns/ext/atom#Path").to_ne_bytes());
+    body.extend_from_slice(&text);
+    pad8(&mut body);
+    let mut msg = (body.len() as u32).to_ne_bytes().to_vec();
+    msg.extend_from_slice(&urid("http://lv2plug.in/ns/ext/atom#Object").to_ne_bytes());
+    msg.extend_from_slice(&body);
+    msg
+}
+
+/// Run an impulse (then silence) through the plugin; the output's energy
+/// after the dry part, i.e. what the loaded impulse response adds.
+fn echo_energy(p: &mut Plugin) -> f32 {
+    let mut energy = 0.0;
+    for b in 0..80 {
+        let mut x = [0.0f32; BLOCK];
+        if b == 0 {
+            x[0] = 1.0;
+        }
+        let (mut l, mut r) = ([0.0f32; BLOCK], [0.0f32; BLOCK]);
+        p.run([&x, &x], [&mut l, &mut r], BLOCK);
+        if b * BLOCK > 1000 {
+            energy += l.iter().chain(&r).map(|v| v * v).sum::<f32>();
+        }
+    }
+    energy
+}
+
+/// Run blocks until `done` (the worker thread loads files meanwhile).
+fn run_until(p: &mut Plugin, mut done: impl FnMut(&mut Plugin) -> bool) -> bool {
+    let x = [0.0f32; BLOCK];
+    for _ in 0..400 {
+        let (mut l, mut r) = ([0.0f32; BLOCK], [0.0f32; BLOCK]);
+        p.run([&x, &x], [&mut l, &mut r], BLOCK);
+        if done(p) {
+            return true;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    false
+}
+
+/// LV2 state: a file loaded into LSP's impulse responses (as from its
+/// window) is part of the saved state, and a new instance restored from it
+/// loads the file again (through the LV2 worker) and sounds the same.
+#[test]
+fn state_carries_a_loaded_file_to_a_new_instance() {
+    require!(LSP_IR);
+    let dir = std::env::temp_dir().join(format!("lm-host-state-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let wav = dir.join("echo.wav");
+    write_ir_wav(&wav);
+    let h = host();
+
+    // Both channels convolve with file 1 (default: no source). Port values
+    // are not part of the state: they come from the params, as in a slot.
+    let sources = |p: &crate::Params| {
+        p.set("cs_l", 1.0);
+        p.set("cs_r", 1.0);
+    };
+    let (mut a, pa) = h.instantiate(LSP_IR, RATE).unwrap();
+    sources(&pa);
+    let dry = echo_energy(&mut a);
+    let link = a.link.clone();
+    link.attach(true);
+    assert!(link.from_ui.write(a.atom_in_ports[0], &[&patch_set_path(&format!("{LSP_IR}/ports#ifn0"), wav.to_str().unwrap())]));
+    let tap = a.state_tap();
+    let path = wav.to_str().unwrap();
+    assert!(
+        run_until(&mut a, |_| h.save_state(&tap).is_some_and(|s| s.contains(path))),
+        "the chosen file shows up in the state: {:?}",
+        h.save_state(&tap)
+    );
+    link.attach(false);
+    let saved = h.save_state(&tap).unwrap();
+    // Let the worker finish loading, then measure.
+    run_until(&mut a, |p| echo_energy(p) > dry * 2.0 + 1e-6);
+    let wet = echo_energy(&mut a);
+    assert!(wet > dry * 2.0 + 1e-6, "the impulse response is audible: dry {dry}, with file {wet}");
+
+    let (mut b, pb) = h.instantiate(LSP_IR, RATE).unwrap();
+    sources(&pb);
+    h.restore_state(&mut b, &saved).unwrap();
+    let restored = run_until(&mut b, |p| echo_energy(p) > wet * 0.5);
+    let again = echo_energy(&mut b);
+    assert!(restored && (again / wet - 1.0).abs() < 0.05, "restored instance sounds like the first: {again} vs {wet}");
+    assert!(h.save_state(&b.state_tap()).unwrap().contains(path));
+
+    // A tap outlives its plugin harmlessly.
+    drop(a);
+    assert!(h.save_state(&tap).is_none());
+    // A state for another plugin is refused.
+    let (mut c, _) = h.instantiate(LSP_COMP, RATE).unwrap();
+    assert!(h.restore_state(&mut c, &saved).is_err());
+    std::fs::remove_dir_all(&dir).ok();
+}

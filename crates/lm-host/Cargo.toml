@@ -9,6 +9,9 @@ description = "LV2 plugin host for the single-node engine (no PipeWire dependenc
 livi = "0.9"
 # Port details livi does not expose (toggled, enumeration, units, latency).
 lilv = "0.3.1"
+# Raw LV2 types for saving plugin state through lilv (same versions livi uses).
+lv2_raw = "0.3"
+lv2-sys = "2"
 lm-protocol = { path = "../lm-protocol" }
 # The plugin's own window (ui.rs): its X11 top-level and loading the UI library.
 x11rb = "0.13"

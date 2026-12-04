@@ -1754,6 +1754,8 @@ dependencies = [
  "lilv",
  "livi",
  "lm-protocol",
+ "lv2-sys",
+ "lv2_raw",
  "tracing",
  "x11rb",
 ]

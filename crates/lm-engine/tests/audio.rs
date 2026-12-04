@@ -1164,3 +1164,86 @@ fn mixer_plugin_changes_leave_other_strips_alone() {
     m.stop();
 }
 
+
+const LSP_IR: &str = "http://lsp-plug.in/plugins/lv2/impulse_responses_stereo";
+
+/// A mono 16-bit WAV at 48 kHz holding one impulse of 0.5: convolving with
+/// it halves the signal (−6 dB).
+fn write_half_impulse_wav(path: &std::path::Path) {
+    let data: Vec<u8> = std::iter::once(16384i16).chain(std::iter::repeat_n(0, 479)).flat_map(|v| v.to_le_bytes()).collect();
+    let mut f = Vec::new();
+    f.extend_from_slice(b"RIFF");
+    f.extend_from_slice(&(36 + data.len() as u32).to_le_bytes());
+    f.extend_from_slice(b"WAVEfmt ");
+    f.extend_from_slice(&16u32.to_le_bytes());
+    for v in [1u16, 1] {
+        f.extend_from_slice(&v.to_le_bytes()); // PCM, mono
+    }
+    for v in [48000u32, 96000] {
+        f.extend_from_slice(&v.to_le_bytes());
+    }
+    for v in [2u16, 16] {
+        f.extend_from_slice(&v.to_le_bytes());
+    }
+    f.extend_from_slice(b"data");
+    f.extend_from_slice(&(data.len() as u32).to_le_bytes());
+    f.extend_from_slice(&data);
+    std::fs::write(path, f).unwrap();
+}
+
+/// LV2 state through the profile: LSP's impulse responses, wet only, on
+/// file 1. Without a file the strip is silent. A state naming a file (as the
+/// engine saves it after the file was chosen in the plugin's window) is
+/// restored at start: the tone comes through, convolved (−6 dB). The engine
+/// reads the state back from the running plugin and keeps it in the profile.
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn mixer_plugin_state_survives_a_restart() {
+    let config = std::path::PathBuf::from(std::env::var("XDG_CONFIG_HOME").expect("set by the harness"));
+    let wav = config.join("half.wav");
+    write_half_impulse_wav(&wav);
+    let mut m = MixerRig::new();
+    m.wait_catalog();
+    m.play_into_system();
+    m.send(EngineCommand::AddPlugin { strip: SYSTEM, uri: LSP_IR.into(), index: None });
+    m.pump(300);
+    let slot = m.strip_plugins(SYSTEM).last().expect("slot added").slot_id;
+    for (symbol, value) in [("cs_l", 1.0), ("cs_r", 1.0), ("dry", 0.0)] {
+        m.send(EngineCommand::SetPluginParam { strip: SYSTEM, slot, symbol: symbol.into(), value });
+    }
+    m.wait_level("no file: silent", |m| m.system_peak(), |l| l < -60.0);
+    m.stop();
+
+    let mut p = lm_engine::persist::load_profile("Default").expect("profile saved");
+    let s = p.strips.iter_mut().find(|s| s.id == SYSTEM).unwrap();
+    let file_uri = format!("file://{}", wav.display());
+    s.plugins[0].state = Some(format!(
+        "<urn:linuxmeeter:plugin-state>\n\ta pset:Preset ;\n\tlv2:appliesTo <{LSP_IR}> ;\n\tstate:state [\n\t\t<{LSP_IR}/ports#ifn0> <{file_uri}>\n\t] .\n"
+    ));
+    lm_engine::persist::save_profile("Default", &p).unwrap();
+
+    m.restart();
+    m.wait_catalog();
+    let l = m.wait_level("restored file convolves", |m| m.system_peak(), |l| (l - -12.04).abs() < 0.5);
+    assert!((l - -12.04).abs() < 0.5, "0.5 tone through a 0.5 impulse: {l:.2} dBFS");
+    // Read back from the running plugin (every ~2 s; it adds its KVT entry,
+    // so it differs from what we wrote) and saved by the 5 s timer, without
+    // any command or shutdown.
+    let system_state = || {
+        let p = lm_engine::persist::load_profile("Default").unwrap();
+        p.strips.iter().find(|s| s.id == SYSTEM).unwrap().plugins[0].state.clone().unwrap_or_default()
+    };
+    for _ in 0..30 {
+        if system_state().contains("KVT") {
+            break;
+        }
+        m.pump(500);
+    }
+    let back = system_state();
+    assert!(back.contains(&file_uri) && back.contains("KVT"), "state taken from the plugin and saved: {back}");
+    m.stop();
+    let saved = lm_engine::persist::load_profile("Default").unwrap();
+    let st = saved.strips.iter().find(|s| s.id == SYSTEM).unwrap().plugins[0].state.clone().unwrap_or_default();
+    assert!(st.contains(&file_uri), "kept in the profile: {st}");
+    assert!(m.plugin_errors.is_empty(), "{:?}", m.plugin_errors);
+}

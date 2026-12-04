@@ -265,9 +265,16 @@ fader. Pieces:
   slowest member (plugin + device latency); only SYNC strips are delayed, others are references;
   B buses are delayed only for plugin latency.
 - Plugin parameters are the plugin's own control ports (`lm_host::Params`, atomics);
-  `SetPluginParam` sends no `State` (like gain). Saved per slot as `symbol → value`; LV2
-  state is not saved yet. A plugin that is not installed stays in the list as `missing`
-  and passes audio.
+  `SetPluginParam` sends no `State` (like gain). Saved per slot as `symbol → value`. A
+  plugin that is not installed stays in the list as `missing` and passes audio.
+- LV2 state (internal state beyond ports, e.g. LSP's loaded impulse-response file):
+  `PluginSlot.state`, Turtle without port values. `Host::save_state(&StateTap)` reads the
+  *running* instance on the engine thread (LV2 allows `save()` concurrently with `run()`;
+  the tap's `Weak` sees a dropped plugin — plugins are only dropped on the engine thread);
+  `capture_plugin_states` runs every ~2 s in `plugin_tick` (marks dirty on change) and in
+  `save_now`. `build_inserts` calls `Host::restore_state` before the probe run (restore must
+  not overlap `run`). Slots not running keep their state. `Host` also runs a `lv2-worker`
+  thread (`run_workers` every 5 ms) for plugins using `work:schedule`.
 - `mixer_install_node` (strip added/removed) and a graph rate change rebuild every chain.
 - Safety (step 5): `persist::plugins_marker()` (`plugins-running` in the config dir) is
   written before the first plugin is instantiated and removed only by a clean `Shutdown`
