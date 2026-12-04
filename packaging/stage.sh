@@ -22,7 +22,7 @@ prefix=$2
 bin=$3
 here=$(cd "$(dirname "$0")" && pwd)
 top=$(dirname "$here")
-icons="$top/src-tauri/icons"
+icons="$top/packaging/icons"
 dest="$root$prefix"
 
 [ -x "$bin" ] || { echo "stage.sh: $bin not built (make build)" >&2; exit 1; }

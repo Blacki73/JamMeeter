@@ -118,11 +118,11 @@ fn build(
     }
 }
 
-/// Native equivalent of MuteSoloButtons.svelte.
+/// Mute/solo buttons of a strip.
 ///
 /// The component does not own the mute/solo state.
 /// State changes are reported through callbacks, matching
-/// the original Svelte component's controlled-prop behavior.
+/// a controlled component (state owned by the caller).
 #[derive(Debug, Clone)]
 pub struct MuteSoloButtons<Message> {
     mute: bool,

@@ -28,7 +28,7 @@ pub enum NameEdit<'a> {
     Editing(&'a str),
 }
 
-/// Farben wie in den übrigen Komponenten (tokens.css).
+/// Farben wie in den übrigen Komponenten (Werte des früheren tokens.css).
 mod palette {
     use iced::Color;
     pub const BG_3: Color = Color::from_rgb(36.0 / 255.0, 39.0 / 255.0, 44.0 / 255.0);

@@ -57,25 +57,27 @@ fn init_logging() {
     }
 }
 
-fn startup_window_size() -> iced::Size {
+/// Startgröße und Mindestgröße des Fensters (beide hängen von der Busanzahl
+/// des zuletzt benutzten Profils ab).
+fn startup_window_size() -> (iced::Size, iced::Size) {
     use lm_engine::persist;
     use lm_protocol::StripKind;
     let name = persist::load_config().last_profile;
     let prefs = services::window_prefs::load();
-    let target = match persist::load_profile(&name) {
+    let (target, bus_count) = match persist::load_profile(&name) {
         Some(p) => {
             let hw = p.strips.iter().filter(|s| s.kind == StripKind::Hardware).count();
             let virt = p.strips.len() - hw;
-            strip_rack::window_size_for_counts(hw, virt, p.buses.len(), prefs.compact)
+            (strip_rack::window_size_for_counts(hw, virt, p.buses.len(), prefs.compact), p.buses.len())
         }
         None => {
             let (strips, buses, _devices) = App::demo_data();
-            strip_rack::window_size(&strips, &buses, prefs.compact)
+            (strip_rack::window_size(&strips, &buses, prefs.compact), buses.len())
         }
     };
     let size = prefs.startup_size(target, strip_rack::MIN_WINDOW_SIZE.width);
     tracing::info!("startup window {size:?}, content {target:?} (profile {name}, auto width {})", prefs.auto_width);
-    size
+    (size, strip_rack::min_window_size(prefs.compact, bus_count))
 }
 
 /// SIGTERM (Abmelden, `kill`), SIGINT (Strg+C) und SIGHUP beenden wie das
@@ -115,7 +117,7 @@ fn main() -> iced::Result {
     // Gespeicherte PipeWire-Overrides (Audio-Settings-Dialog) vor dem Engine-Start setzen.
     services::audio_settings::apply_saved_on_startup();
 
-    let target = startup_window_size();
+    let (target, min_size) = startup_window_size();
     let _ = app::STARTUP_WINDOW.set(target);
 
     let result = iced::application(App::init, App::update, App::view)
@@ -123,12 +125,12 @@ fn main() -> iced::Result {
         .theme(App::theme)
         .subscription(App::subscription)
         // Eigene Titelleiste via TopBar/window_controls (wie im Original).
-        // Anders als im Original (tauri.conf: resizable=false) ist das Fenster
+        // Anders als im Tauri-Original (resizable=false) ist das Fenster
         // skalierbar (BUG-008): Startgröße = Inhaltsgröße, Mindestgröße fest,
         // keine Maximalgröße. Gezogen wird über components::resize_frame.
         .window(iced::window::Settings {
             size: target,
-            min_size: Some(strip_rack::min_window_size(services::window_prefs::load().compact)),
+            min_size: Some(min_size),
             max_size: None,
             resizable: true,
             decorations: false,

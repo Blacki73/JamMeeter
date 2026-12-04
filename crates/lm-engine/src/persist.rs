@@ -183,7 +183,20 @@ fn sanitize(p: &mut Profile) {
     let virtual_ids: Vec<StripId> = p.strips.iter().filter(|s| s.kind == StripKind::Virtual).map(|s| s.id).collect();
     p.app_strips.retain(|_, id| virtual_ids.contains(id));
     p.stream_rules.retain(|r| virtual_ids.contains(&r.strip));
+    // Buses: sorted (A before B, then number — the order of the engine
+    // node's ports), unique, at most MAX_BUSES; a B bus has no target.
+    // Routes and sync delays only to buses that exist.
+    p.buses.sort_by_key(|b| b.id);
+    p.buses.dedup_by_key(|b| b.id);
+    p.buses.truncate(lm_protocol::MAX_BUSES);
+    let bus_ids: Vec<lm_protocol::BusId> = p.buses.iter().map(|b| b.id).collect();
+    for s in &mut p.strips {
+        s.routes.retain(|b, _| bus_ids.contains(b));
+    }
     for b in &mut p.buses {
+        if !b.id.is_a() {
+            b.target_hw_key = None;
+        }
         b.online = true;
         // Runtime value from the engine, re-measured every start.
         b.device_latency_ms = None;
@@ -220,7 +233,7 @@ mod tests {
     use std::collections::BTreeMap;
 
     fn routes(on: &[BusId]) -> BTreeMap<BusId, bool> {
-        BusId::ALL.iter().map(|b| (*b, on.contains(b))).collect()
+        BusId::DEFAULTS.iter().map(|b| (*b, on.contains(b))).collect()
     }
 
     fn strip(id: u32, kind: StripKind) -> StripState {
@@ -320,6 +333,35 @@ mod tests {
         assert!(back.strips[1].plugins.is_empty());
         assert!(back.strips[0].plugins[0].state.as_deref().is_some_and(|s| s.contains("IR \\\"Hall")));
         assert!(!text.contains("state = \"\"") && back.strips[0].plugins[1].state.is_none(), "no state, no key");
+    }
+
+    #[test]
+    fn sanitize_orders_buses_and_drops_routes_to_missing_ones() {
+        use lm_protocol::BusKind;
+        let a3 = BusId::new(BusKind::A, 3);
+        let b3 = BusId::new(BusKind::B, 3);
+        let mut s = strip(1, StripKind::Virtual);
+        s.routes.insert(a3, true);
+        s.routes.insert(b3, true); // its bus is not in the profile
+        let mut p = profile(vec![s]);
+        let mut extra = p.buses[0].clone();
+        extra.id = a3;
+        let mut b = p.buses[0].clone();
+        b.id = BusId::B1; // a B bus never has a hardware target
+        p.buses = vec![b, extra.clone(), p.buses[0].clone(), extra];
+        sanitize(&mut p);
+        let ids: Vec<BusId> = p.buses.iter().map(|b| b.id).collect();
+        assert_eq!(ids, [BusId::A1, a3, BusId::B1], "sorted, duplicates dropped");
+        assert_eq!(p.buses[2].target_hw_key, None);
+        assert_eq!(p.strips[0].routes.get(&a3), Some(&true));
+        assert!(!p.strips[0].routes.contains_key(&b3));
+        assert!(!p.strips[0].routes.contains_key(&BusId::A2), "A2 is not in this profile");
+        // Extra buses survive the profile file (routes keyed "A3").
+        let text = toml::to_string(&p).unwrap();
+        assert!(text.contains("A3 = true"), "{text}");
+        let back: Profile = toml::from_str(&text).unwrap();
+        assert_eq!(back.buses.iter().map(|b| b.id).collect::<Vec<_>>(), ids);
+        assert_eq!(back.strips[0].routes.get(&a3), Some(&true));
     }
 
     #[test]

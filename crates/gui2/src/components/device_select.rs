@@ -8,7 +8,7 @@ use iced::{Background, Border, Color, Element, Length, Padding, Theme};
 /// Platz rechts für den Pfeil des Dropdowns.
 const HANDLE_SPACE: f32 = 18.0;
 
-/// Name eines fehlenden Geräts (tokens.css `--text-3`).
+/// Name eines fehlenden Geräts (Textfarbe 3).
 const MISSING_TEXT: Color = Color::from_rgb(0x6B as f32 / 255.0, 0x70 as f32 / 255.0, 0x78 as f32 / 255.0);
 /// Tooltip wie `bus_strip::hint` (BG_3, Rand, TEXT_1).
 const TIP_BG: Color = Color::from_rgb(36.0 / 255.0, 39.0 / 255.0, 44.0 / 255.0);

@@ -19,7 +19,7 @@ use lm_engine::engine::spawn;
 use lm_protocol::{AppState, BusId, EngineCommand, EngineEvent, Target};
 
 fn bus_id(s: &str) -> Option<BusId> {
-    BusId::ALL.iter().copied().find(|b| format!("{b:?}").eq_ignore_ascii_case(s))
+    BusId::parse(s)
 }
 
 fn print_state(s: &AppState) {

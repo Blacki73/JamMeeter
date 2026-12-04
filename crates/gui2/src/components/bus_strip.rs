@@ -74,6 +74,7 @@ pub fn view<'a>(
     snapshot: meter::MeterSnapshot,
     latency_edit: Option<&'a str>,
     rename: Option<&'a str>,
+    remove: Option<bool>,
     compact: bool,
 ) -> Element<'a, BusStripMessage> {
     let is_virtual = bus.target_hw_key.is_none();
@@ -108,7 +109,7 @@ pub fn view<'a>(
         device_display,
         device_options,
         is_virtual,
-        None,
+        remove,
         match rename {
             Some(value) => strip_header::NameEdit::Editing(value),
             None => strip_header::NameEdit::Renamable,

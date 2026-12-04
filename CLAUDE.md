@@ -4,14 +4,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A VoiceMeeter-style virtual audio mixer for Linux: Tauri 2 shell + Svelte 5 frontend +
-a Rust PipeWire engine. Input strips (hardware capture or virtual sinks apps play into)
-run gate → comp → EQ, feed a routing matrix, and land on four buses (A1/A2 → hardware
-sinks, B1/B2 → virtual microphones). Everything runs in one PipeWire `pw_filter` node
+A VoiceMeeter-style virtual audio mixer for Linux, all Rust: a native iced GUI
+(`crates/gui2`) and a PipeWire engine. Input strips (hardware capture or virtual sinks apps play into)
+run gate → comp → EQ, feed a routing matrix, and land on buses: A1, A2 … → hardware sinks,
+B1, B2 … → virtual microphones (four by default, `AddBus`/`RemoveBus`, at most
+`lm_protocol::MAX_BUSES` = 8; `BusId` is kind + number, serialized "A3"). Everything runs in one PipeWire `pw_filter` node
 (`lm.engine`); the effects are built-in Rust (`crates/lm-dsp`), no plugins needed.
 Optionally each strip carries user LV2 plugins (FX, after the EQ, before the fader).
-The GUI is native Rust/iced (`crates/gui2`); the Tauri/Svelte parts described below are
-legacy.
+The former Tauri/Svelte frontend (`src/`, `src-tauri/`, `mockup/`) was removed on
+2026-12-04 and lives only in git history.
 
 ## Commands
 
@@ -30,9 +31,8 @@ make graph        # headless engine REPL — `state`, `route 1 a1 0`, `gain 1 -6
 
 Also available: `test-all`, `clippy`, `fmt`, `fmt-check`, `run` (already-built release
 binary), `uninstall-app`, `clean`. Environment variables pass through from the command line:
-`make app LM_DIAG=1`. The Makefile has no pnpm/Tauri targets any more: the
-Svelte/Tauri frontend (`src/`, `src-tauri/`) is legacy, outside the Cargo workspace and has no
-`package.json`; `src-tauri/icons` is still what `install-app` installs.
+`make app LM_DIAG=1`. The app icons (`install-app`, .deb, AppImage) are in
+`packaging/icons/`.
 
 `LM_DIAG=1` (gui2) additionally writes `linuxmeeter-diag-<UTC>.log` into the current
 directory: engine logs at debug (target `lm_diag`: `default.*` metadata, new streams,
@@ -50,11 +50,10 @@ Three layers, in ascending order of what they need:
 
 **`make test` — pure logic, no audio system.** Rust unit tests live in `#[cfg(test)]`
 modules beside the code (`params`, `links`, `meter`, `persist`, `mixer::dsp`, `mixer::fx`,
-`lm-dsp`, `lm-protocol`, `lm-host`, gui2). The legacy `src/**/*.test.ts` vitest suite is no
-longer run by the Makefile. Between them they pin the things that are silently wrong rather
+`lm-dsp`, `lm-protocol`, `lm-host`, gui2). Between them they pin the things that are silently wrong rather
 than loudly broken: `match_ports` channel pairing, the mixing matrix and its ramps, effect
 responses measured against the curves the GUI draws, profile migration, meter dBFS
-arithmetic, the camelCase IPC contract with `types.ts`, and the fader taper.
+arithmetic, the camelCase serde format of `lm-protocol`, and the fader taper.
 
 **`make test-audio` — real PipeWire, real samples.** (The `mixer_*plugin*` tests insert
 LSP's parametric EQ as a user plugin and fail if `lsp-plugins-lv2` is missing.)
@@ -86,11 +85,11 @@ Three layers, each with a hard boundary:
 
 - **`crates/lm-protocol`** — every type crossing a boundary (`AppState`, `StripState`,
   `EngineCommand`, `EngineEvent`, `MeterFrame`). No dependencies beyond serde.
-- **`crates/lm-engine`** — all PipeWire code. Deliberately Tauri-free so it runs headless
-  under `examples/`.
-- **`src-tauri`** — thin shell: `#[tauri::command]` wrappers that forward to the engine,
-  an event-pump thread, tray icon, autostart, close-to-tray.
-- **`src/`** — Svelte 5 (runes) frontend, vanilla CSS.
+- **`crates/lm-engine`** — all PipeWire code. GUI-free so it runs headless under
+  `examples/`.
+- **`crates/gui2`** — the iced GUI: `app.rs` (state, `update`, `view`), `components/`
+  (strips, panels), `engine.rs` (the only bridge to the engine), `services/` (window
+  prefs, autostart, audio settings).
 
 ### The engine thread
 
@@ -98,10 +97,11 @@ Three layers, each with a hard boundary:
 sole owner of all audio state. Communication is strictly:
 
 - in: `pipewire::channel::Sender<EngineCommand>` (attached to the loop)
-- out: `std::sync::mpsc::Receiver<EngineEvent>` → pumped into webview events
-  (`state_changed`, `meters`) by a thread in `src-tauri/src/main.rs`
+- out: `std::sync::mpsc::Receiver<EngineEvent>` → a thread in `crates/gui2/src/engine.rs`
+  forwards every event into a tokio broadcast channel that the iced subscription reads
+  (`Message::Engine`)
 
-Never reach into engine internals from the Tauri side; add an `EngineCommand` variant.
+Never reach into engine internals from the GUI; add an `EngineCommand` variant.
 
 ### Graph construction
 
@@ -123,8 +123,10 @@ Node naming is the stable identity used everywhere (profiles, routes, links) —
 `node_base()` on `StripState`/`BusState` and `strip_port_prefix`/`bus_port_prefix`. Never
 key anything on transient PipeWire global ids.
 
-The engine node's ports are fixed at creation, so adding or removing a strip recreates
-`lm.engine` (`mixer_install_node`); the virtual devices stay, the LinkManager relinks the
+The engine node's ports are fixed at creation, so adding or removing a strip or a bus recreates
+`lm.engine` (`mixer_install_node`); a bus's index (route bit, RT arrays sized `dsp::BUSES` =
+`MAX_BUSES`) is its position in `app.buses`, which is always sorted (A before B, then number —
+`persist::sanitize` enforces it); the virtual devices stay, the LinkManager relinks the
 new ports, and every parameter is published again. Changing a strip's capture device or
 an A bus's target is only a relink (`mixer_relink_strip` / `mixer_relink_bus`).
 
@@ -161,53 +163,20 @@ The RT callback accumulates peak + sum-of-squares per strip and bus into a `Mete
 `MeterFrame` (`app.strips`, then `app.buses` order). No capture streams, no links, no
 session-manager cooperation.
 
-On the frontend, **meter data never touches Svelte reactive state**. Frames land in a
-plain `Map` in `src/lib/state/meters.ts`; a single shared `requestAnimationFrame` loop
-advances ballistics (attack/decay, 1.5 s peak hold, clip latch) and calls each registered
-canvas renderer. Keep it that way — routing 30 fps × N strips through runes destroys
-frame time.
-
-**The render loop is idle-driven, and that is load-bearing.** Each meter is its own
-canvas, so every repaint is a Skia GPU pass; drawing all of them unconditionally at
-display refresh cost ~45% of a core by itself. Four rules keep it cheap, and all four
-are needed:
-
-- capped at `MAX_FPS` (30, matching the engine's drain rate — anything faster only
-  interpolates between frames that already arrived);
-- only meters whose displayed values actually moved are redrawn (`MeterState.dirty`);
-- when a tick draws nothing the loop *stops*, and `ingestFrame` / `markDirty` restart it;
-- it does not run while `document.hidden`.
-
-Movement is judged against `EPSILON_DB` (0.1 dB — sub-pixel at the rendered scale), which
-is what stops noise-floor jitter from waking the loop on a silent mixer. The peak and
-peak-hold attacks compare with `>=`, not `>`: with `>` a steady tone decays one frame and
-re-attacks the next, flickering forever and never letting the loop settle.
-
-Anything that clears a canvas outside the loop (backing-store resize, coming back from
-off-screen) owes a `markDirty(key)` — the loop will not repaint it otherwise.
-
-Symmetrically on the backend: `EngineCommand::SetMetersEnabled` gates the 30 Hz drain,
-and `src-tauri/src/main.rs` turns it off whenever the window is hidden. Every emitted
-frame costs a `webkit_web_view_run_javascript` (Tauri emits events by compiling a fresh
-script string), so a mixer parked in the tray should not be producing them. Audio is
+In gui2, frames go into `state::meters::MeterManager` (`ingest_frame`); the 33 ms
+`Message::Tick` advances the ballistics (peak fall, RMS smoothing, 1.5 s peak hold, clip
+latch at −0.3 dBFS; movement judged against `EPSILON_DB` 0.1 dB) and the strips draw
+`MeterSnapshot`s. `EngineCommand::SetMetersEnabled` gates the engine's 30 Hz drain; audio is
 unaffected either way — the accumulators keep filling, which is why re-enabling drains and
 discards first rather than opening on a stale latched peak.
 
-### Frontend state
+### GUI state (gui2)
 
-`src/lib/ipc.ts` is the **only** file that talks to the backend; everything else imports
-`ipc`. Outside Tauri (or with `VITE_MOCK=1`) it swaps in `src/lib/mock.ts`, a simulated
-backend whose meters respond to real gain/mute/solo/routing — that's what makes
-`make dev` a usable design environment. Any new IPC call must be added to the `Ipc`
-interface, the Tauri impl, **and** the mock.
-
-`mixer.svelte.ts` is optimistic: local state updates immediately, then forwards. Fader
-drags throttle to one IPC call per animation frame; while a drag is active, incoming
-backend state echoes are ignored for that target so the fader doesn't fight itself.
-Gain commands intentionally emit no `State` event from the engine for the same reason.
-
-`src/lib/types.ts` mirrors `lm-protocol` (serde renames to camelCase at the boundary).
-**Change both together** — nothing checks this for you.
+`App` keeps the engine's `AppState` (`strips`, `buses`, `devices`) and derives the view
+structs from it (`rebuild_view_data`). Edits are optimistic: local state changes at once,
+then `engine::send(EngineCommand::…)`. Gain commands intentionally emit no `State` event
+from the engine, so fader drags never fight an echo. `lm-protocol` serializes camelCase at
+the JSON boundary; its tests pin that format.
 
 ### EQ band layout
 
@@ -340,18 +309,11 @@ too; toggling resizes the window by that amount). The start height is fixed
 
 ## Conventions and gotchas
 
-- **`mockup/index.html` is the living design spec**; `src/styles/tokens.css` is the
-  ported single source of truth for color/layout. Accent is amber `#FFB020`. Use the
-  tokens, don't hardcode colors.
-- The window is **non-resizable** and self-sizes: `StripRack.svelte` measures its groups
-  and calls `setContentSize` whenever the strip/bus population changes.
-- Tauri 2 window APIs silently no-op without `src-tauri/capabilities/default.json`
-  granting `core:window:allow-*`. Don't remove or trim that file.
-- WebKitGTK caches Vite modules across dev-server restarts and renders the UI unstyled;
-  `beforeDevCommand` in `tauri.conf.json` wipes `~/.local/share/com.stacksloth.linuxmeeter/WebKitCache`
-  for that reason (legacy Tauri frontend only).
-- The Tauri dev watcher does not reliably restart after an external `cargo build` —
-  restart `make app` after Rust changes when behavior looks stale.
+- Colors: accent is amber `#FFB020` (`gui2::theme::ACCENT`); the components carry the
+  former `tokens.css` values in small `palette` modules. Reuse those, don't invent new ones.
+- The window self-sizes its width to the strip/bus population
+  (`strip_rack::window_size`, `App::resize_window`) unless ↔ is off; it is resizable with
+  a minimum size (BUG-008).
 - `lm-engine`, `lm-dsp`, `pipewire`, and `libspa` are built at `opt-level = 3` even in dev
   profiles; the RT callback runs per-sample and debug builds starve audio otherwise.
 - Default-output takeover writes the `default.configured.audio.sink` metadata key. The

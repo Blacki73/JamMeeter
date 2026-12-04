@@ -13,7 +13,7 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 use lm_protocol::{
-    AppState, BusId, BusState, CompParams, DeviceInfo, EngineCommand, EngineEvent, EqParams,
+    AppState, BusId, BusKind, BusState, CompParams, DeviceInfo, EngineCommand, EngineEvent, EqParams,
     GateParams, LimiterParams, PluginInfo, AppStream, StripApp, StripId, StripKind, StripState, Target,
 };
 use pipewire::context::ContextRc;
@@ -176,8 +176,10 @@ struct Mixer {
     controls: Arc<MixControls>,
 }
 
-fn bus_index(id: BusId) -> usize {
-    BusId::ALL.iter().position(|b| *b == id).expect("BusId::ALL is complete")
+/// Index of a bus in the RT controls and node ports: its position in
+/// `app.buses` (kept sorted; every change of the list rebuilds the node).
+fn bus_index(buses: &[BusState], id: BusId) -> Option<usize> {
+    buses.iter().position(|b| b.id == id)
 }
 
 /// Where a strip's audio comes from: its own virtual sink, or the hardware device.
@@ -812,8 +814,9 @@ impl Engine {
             old.node = None; // destroy before creating the replacement
         }
         let ids: Vec<StripId> = self.app.strips.iter().map(|s| s.id).collect();
-        let controls = Arc::new(MixControls::new(ids.len()));
-        let node = match MixerNode::new(&self.core, &ids, controls.clone()) {
+        let bus_ids: Vec<BusId> = self.app.buses.iter().map(|b| b.id).collect();
+        let controls = Arc::new(MixControls::new(ids.len(), bus_ids.len()));
+        let node = match MixerNode::new(&self.core, &ids, &bus_ids, controls.clone()) {
             Ok(n) => Some(n),
             Err(e) => {
                 tracing::error!("{ENGINE_NODE} failed: {e}");
@@ -855,7 +858,7 @@ impl Engine {
             gain_db: 0.0,
             mute: false,
             solo: false,
-            routes: BusId::ALL.iter().map(|b| (*b, default_routes.contains(b))).collect(),
+            routes: self.app.buses.iter().map(|b| (b.id, default_routes.contains(&b.id))).collect(),
             gate: GateParams::default(),
             comp: CompParams::default(),
             eq: EqParams::default(),
@@ -960,6 +963,69 @@ impl Engine {
         }
     }
 
+    /// `AddBus`: the next free number of that kind, at most `MAX_BUSES` in
+    /// all. An A bus starts on the hardware default output (refused while no
+    /// sink exists: an A bus is defined by having a target); a B bus gets its
+    /// virtual microphone. Strips start unrouted to it. The node is rebuilt
+    /// for the new port set, as when a strip is added.
+    fn mixer_add_bus(&mut self, kind: BusKind) {
+        if self.app.buses.len() >= lm_protocol::MAX_BUSES {
+            tracing::warn!("add bus: already {} buses", self.app.buses.len());
+            return;
+        }
+        let Some(n) = (1..=u8::MAX).find(|n| !self.app.buses.iter().any(|b| b.id == BusId::new(kind, *n))) else { return };
+        let id = BusId::new(kind, n);
+        let (label, target) = match kind {
+            BusKind::A => {
+                let Some(sink) = self.default_sink.clone().or_else(|| self.first_node("Audio/Sink")) else {
+                    tracing::warn!("add bus {id}: no audio output to send it to");
+                    return;
+                };
+                (format!("Output {n}"), Some(sink))
+            }
+            BusKind::B => (format!("Mic {n}"), None),
+        };
+        let mut b = bus(id, &label, target);
+        b.online = b.target_hw_key.as_deref().is_none_or(|k| self.model.node_by_name(k).is_some());
+        tracing::info!("add bus {id} ({:?}, target {:?})", b.label, b.target_hw_key);
+        self.app.buses.push(b.clone());
+        self.app.buses.sort_by_key(|b| b.id);
+        for s in &mut self.app.strips {
+            s.routes.insert(id, false);
+        }
+        let mut devices = self.mixer.as_mut().map(|m| std::mem::take(&mut m.devices)).unwrap_or_default();
+        if kind == BusKind::B {
+            if let Some(node) = self.create_bus_device(&b, self.own_device_ports()) {
+                devices.insert(b.node_base(), node);
+            }
+        }
+        self.links.set_endpoint_route(Endpoint::ports(ENGINE_NODE, &bus_port_prefix(id)), bus_sink(&b), true);
+        self.mixer_install_node(devices);
+        self.reconcile();
+    }
+
+    /// `RemoveBus`: drops its routes, links and (B) its virtual microphone;
+    /// the node is rebuilt without its ports. The last bus stays.
+    fn mixer_remove_bus(&mut self, id: BusId) {
+        if self.app.buses.len() <= 1 {
+            tracing::warn!("remove bus {id}: the last bus stays");
+            return;
+        }
+        let Some(pos) = self.app.buses.iter().position(|b| b.id == id) else { return };
+        let b = self.app.buses.remove(pos);
+        tracing::info!("remove bus {id} ({:?})", b.label);
+        for s in &mut self.app.strips {
+            s.routes.remove(&id);
+            s.sync_delay_ms.remove(&id);
+        }
+        self.bus_latency.borrow_mut().retain(|_, (bus, _)| *bus != id);
+        self.links.clear_routes_from(&Endpoint::ports(ENGINE_NODE, &bus_port_prefix(id)));
+        let mut devices = self.mixer.as_mut().map(|m| std::mem::take(&mut m.devices)).unwrap_or_default();
+        devices.remove(&b.node_base()); // drops the virtual mic, if any
+        self.mixer_install_node(devices);
+        self.reconcile();
+    }
+
     /// `RemoveStrip` (single-node engine).
     fn mixer_remove_strip(&mut self, id: StripId) {
         let Some(pos) = self.app.strips.iter().position(|s| s.id == id) else { return };
@@ -995,12 +1061,13 @@ impl Engine {
                 .routes
                 .iter()
                 .filter(|(_, on)| **on)
-                .fold(0u32, |acc, (b, _)| acc | 1 << bus_index(*b));
+                .filter_map(|(b, _)| bus_index(&self.app.buses, *b))
+                .fold(0u32, |acc, i| acc | 1 << i);
             ctl.routes.store(bits, std::sync::atomic::Ordering::Relaxed);
             ctl.fx_bypass.store(s.fx_bypass, std::sync::atomic::Ordering::Relaxed);
         }
-        for b in &self.app.buses {
-            m.controls.buses[bus_index(b.id)].gain.store(dsp::bus_gain(b.gain_db, b.mute));
+        for (b, ctl) in self.app.buses.iter().zip(&m.controls.buses) {
+            ctl.gain.store(dsp::bus_gain(b.gain_db, b.mute));
         }
         self.mixer_sync_delays();
     }
@@ -1041,8 +1108,8 @@ impl Engine {
         let rate = m.controls.rate.load(std::sync::atomic::Ordering::Relaxed);
         let (delays, _) = self.compute_sync_delays();
         for (delays, ctl) in delays.iter().zip(&m.controls.strips) {
-            for (b, d) in BusId::ALL.iter().zip(&ctl.delay) {
-                let ms = delays.get(b).copied().unwrap_or(0.0);
+            for (b, d) in self.app.buses.iter().zip(&ctl.delay) {
+                let ms = delays.get(&b.id).copied().unwrap_or(0.0);
                 d.store((ms * rate as f32 / 1000.0).round() as u32, std::sync::atomic::Ordering::Relaxed);
             }
         }
@@ -1059,10 +1126,11 @@ impl Engine {
             .strips
             .iter()
             .map(|ctl| {
-                BusId::ALL
+                self.app
+                    .buses
                     .iter()
                     .zip(&ctl.delay)
-                    .map(|(b, d)| (*b, d.load(std::sync::atomic::Ordering::Relaxed)))
+                    .map(|(b, d)| (b.id, d.load(std::sync::atomic::Ordering::Relaxed)))
                     .filter(|(_, n)| *n > 0 && rate > 0)
                     .map(|(b, n)| (b, n as f32 * 1000.0 / rate as f32))
                     .collect()
@@ -1330,7 +1398,9 @@ impl Engine {
     fn apply_limiter(&self, bus: &BusState) {
         // No node yet: mixer_install_node publishes everything then.
         if let Some(m) = &self.mixer {
-            m.controls.buses[bus_index(bus.id)].limiter.publish(&fx::encode_limiter(&bus.limiter));
+            if let Some(ctl) = bus_index(&self.app.buses, bus.id).and_then(|i| m.controls.buses.get(i)) {
+                ctl.limiter.publish(&fx::encode_limiter(&bus.limiter));
+            }
         }
     }
 
@@ -1498,6 +1568,14 @@ impl Engine {
             }
             EngineCommand::RemoveStrip { strip } => {
                 self.mixer_remove_strip(strip);
+                self.send_state();
+            }
+            EngineCommand::AddBus { kind } => {
+                self.mixer_add_bus(kind);
+                self.send_state();
+            }
+            EngineCommand::RemoveBus { bus } => {
+                self.mixer_remove_bus(bus);
                 self.send_state();
             }
             EngineCommand::SetBusTarget { bus, hw_key } => {
@@ -1673,7 +1751,7 @@ impl Engine {
         lm_protocol::MeterFrame {
             seq: self.seq,
             strips: m.controls.strips.iter().map(|c| c.meter.drain()).collect(),
-            buses: self.app.buses.iter().map(|b| m.controls.buses[bus_index(b.id)].meter.drain()).collect(),
+            buses: m.controls.buses.iter().map(|c| c.meter.drain()).collect(),
         }
     }
 }
@@ -2072,7 +2150,7 @@ fn device_descriptions(strips: &[StripState], buses: &[BusState]) -> HashMap<Str
 }
 
 fn routes(on: &[BusId]) -> std::collections::BTreeMap<BusId, bool> {
-    BusId::ALL.iter().map(|b| (*b, on.contains(b))).collect()
+    BusId::DEFAULTS.iter().map(|b| (*b, on.contains(b))).collect()
 }
 
 /// Remember the description of every assigned device that is present, so a
@@ -2243,7 +2321,7 @@ fn run(
                         if let Some(p) = parse::port(global.id, props) {
                             let on_engine = e.model.nodes.get(&p.node_id).is_some_and(|n| n.name == ENGINE_NODE);
                             if on_engine {
-                                let bus = BusId::ALL.into_iter().find(|b| p.name.starts_with(&bus_port_prefix(*b)));
+                                let bus = e.app.buses.iter().map(|b| b.id).find(|b| p.name.starts_with(&bus_port_prefix(*b)));
                                 if let (Some(bus), Some(registry)) = (bus, registry_weak.upgrade()) {
                                     e.watch_bus_port(&registry, global, bus);
                                 }
@@ -2347,7 +2425,7 @@ fn run(
     };
     core.sync(0)?;
 
-    // --- commands from the Tauri side ---
+    // --- commands from the GUI ---
     let _attached = {
         let engine = engine.clone();
         let ml = mainloop.clone();
@@ -2495,12 +2573,12 @@ struct SyncBus {
 /// an A bus adds on top. B buses are delayed only when plugin latency needs
 /// it (entries > 0).
 fn sync_delays_all(strips: &[StripState], plugin_ms: &[f32], buses: &[SyncBus]) -> Vec<HashMap<BusId, f32>> {
-    let is_a = |b: BusId| matches!(b, BusId::A1 | BusId::A2);
+    let is_a = |b: BusId| b.is_a();
     let device = |b: BusId| buses.iter().find(|x| x.bus == b).map_or((0.0, 0.0), |x| (x.latency_ms, x.extra_ms));
     let nodes: Vec<(usize, BusId)> = strips
         .iter()
         .enumerate()
-        .flat_map(|(i, s)| BusId::ALL.into_iter().filter(move |b| s.routes.get(b).copied().unwrap_or(false)).map(move |b| (i, b)))
+        .flat_map(|(i, s)| s.routes.iter().filter(|(_, on)| **on).map(move |(b, _)| (i, *b)))
         .collect();
     // Union-find over the pairs.
     let mut parent: Vec<usize> = (0..nodes.len()).collect();
@@ -2562,7 +2640,7 @@ mod sync_tests {
             gain_db: 0.0,
             mute: false,
             solo: false,
-            routes: BusId::ALL.iter().map(|b| (*b, routes.contains(b))).collect(),
+            routes: BusId::DEFAULTS.iter().map(|b| (*b, routes.contains(b))).collect(),
             gate: GateParams::default(),
             comp: CompParams::default(),
             eq: EqParams::default(),

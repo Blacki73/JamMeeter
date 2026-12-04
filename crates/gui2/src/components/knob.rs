@@ -24,7 +24,7 @@ const LABEL_HEIGHT: f32 = 14.0;
 const LABEL_SIZE: f32 = 10.0;
 const VALUE_SIZE: f32 = 9.0;
 
-/// Farben der Beschriftung (wie Knob.svelte: --text-2, --text-1, --bg-4).
+/// Farben der Beschriftung (Textfarben 2 und 1, Hintergrund 4).
 const LABEL_COLOR: Color = Color::from_rgb8(145, 148, 155);
 const VALUE_COLOR: Color = Color::from_rgb8(225, 225, 230);
 const LABEL_HOVER_BG: Color = Color::from_rgb8(55, 55, 63);
@@ -118,7 +118,7 @@ impl Default for KnobState {
     }
 }
 
-/// Controlled native equivalent of Knob.svelte.
+/// Controlled rotary knob (value owned by the caller).
 ///
 /// The parent owns `value` and `enabled`.
 /// Function pointers construct the corresponding Iced messages.
@@ -209,7 +209,7 @@ impl<Message: Clone + 'static> Knob<Message> {
 
     pub fn view(&self) -> Element<'static, Message> {
         // Regler und Beschriftung sind ein einziger Canvas: nur so kennt die
-        // Beschriftung den Hover-Zustand des Reglers (wie Knob.svelte: Name,
+        // Beschriftung den Hover-Zustand des Reglers (Name,
         // beim Überfahren der Wert).
         canvas(KnobCanvas {
             id: self.id,
@@ -297,7 +297,7 @@ fn in_label(position: Point) -> bool {
 }
 
 impl<Message> KnobCanvas<Message> {
-    /// Beschriftung wie Knob.svelte: Name; solange die Maus über dem Regler
+    /// Beschriftung: Name; solange die Maus über dem Regler
     /// ist (oder gezogen wird), stattdessen der formatierte Wert.
     fn draw_label(&self, frame: &mut Frame, state: &KnobState, size: Size) {
         let show_value = state.hovered || state.dragging;

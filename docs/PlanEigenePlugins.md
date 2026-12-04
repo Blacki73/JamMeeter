@@ -171,7 +171,7 @@ Tests:
 
 ### Schritt 3 – Protokoll, Engine-Befehle, Profil
 
-`lm-protocol` und `src/lib/types.ts` werden gemeinsam geändert.
+`lm-protocol` wird geändert (das frühere `src/lib/types.ts` ist entfallen).
 
 - **Typen:**
   - `PluginInfo` und `ParamInfo` (aus Schritt 1, serialisierbar).

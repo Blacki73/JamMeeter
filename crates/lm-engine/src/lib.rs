@@ -1,7 +1,7 @@
 //! PipeWire audio engine for linuxmeeter.
 //!
 //! Everything in this crate runs on (or is driven from) a dedicated engine
-//! thread that owns the PipeWire main loop. No Tauri dependencies here so the
+//! thread that owns the PipeWire main loop. No GUI dependencies here so the
 //! engine stays testable headless.
 
 pub mod engine;

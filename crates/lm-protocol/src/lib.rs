@@ -1,24 +1,98 @@
-//! Shared types between the audio engine, the Tauri shell, and (via serde)
-//! the frontend. Serialization is camelCase to match the TypeScript mirror in
-//! `src/lib/types.ts` — keep the two in sync.
+//! Shared types between the audio engine and the GUI (`crates/gui2`).
+//! Serialization is camelCase; the saved profiles (TOML) use the same keys, so
+//! renaming a field or its serde attributes breaks existing profiles.
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+/// Kind of output bus: A = hardware output, B = virtual microphone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-pub enum BusId {
-    A1,
-    A2,
-    B1,
-    B2,
+pub enum BusKind {
+    A,
+    B,
+}
+
+/// Most buses a profile can have (A and B together). The RT side keeps
+/// fixed per-bus arrays of this size, and routes are a bitmask.
+pub const MAX_BUSES: usize = 8;
+
+/// A bus: kind plus number, written "A1", "B3" (serde, profiles, GUI).
+/// Ordered A before B, then by number — the order buses are shown and the
+/// engine node's ports are created in.
+/// `Debug` prints the plain name ("A1") like `Display`: node port names
+/// (`bus.a1.FL`) and logs are built from it.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct BusId {
+    pub kind: BusKind,
+    pub n: u8,
 }
 
 impl BusId {
-    pub const ALL: [BusId; 4] = [BusId::A1, BusId::A2, BusId::B1, BusId::B2];
+    pub const A1: BusId = BusId::new(BusKind::A, 1);
+    pub const A2: BusId = BusId::new(BusKind::A, 2);
+    pub const B1: BusId = BusId::new(BusKind::B, 1);
+    pub const B2: BusId = BusId::new(BusKind::B, 2);
+    /// The buses of a new profile.
+    pub const DEFAULTS: [BusId; 4] = [BusId::A1, BusId::A2, BusId::B1, BusId::B2];
+
+    pub const fn new(kind: BusKind, n: u8) -> Self {
+        Self { kind, n }
+    }
+
+    /// A bus (hardware output)?
+    pub fn is_a(&self) -> bool {
+        self.kind == BusKind::A
+    }
+
+    /// "A1", "B3".
+    pub fn name(&self) -> String {
+        self.to_string()
+    }
+
+    /// Parses "A1" … "B99" (also lowercase); `None` for anything else.
+    pub fn parse(s: &str) -> Option<BusId> {
+        let mut chars = s.chars();
+        let kind = match chars.next()?.to_ascii_uppercase() {
+            'A' => BusKind::A,
+            'B' => BusKind::B,
+            _ => return None,
+        };
+        let digits = chars.as_str();
+        if digits.is_empty() || digits.len() > 2 || !digits.bytes().all(|c| c.is_ascii_digit()) {
+            return None;
+        }
+        let n: u8 = digits.parse().ok()?;
+        (n >= 1).then_some(BusId { kind, n })
+    }
 
     /// Lowercase node-name fragment: `lm.bus.a1`.
     pub fn node_base(&self) -> String {
-        format!("lm.bus.{}", format!("{self:?}").to_lowercase())
+        format!("lm.bus.{}", self.name().to_lowercase())
+    }
+}
+
+impl std::fmt::Display for BusId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{:?}{}", self.kind, self.n)
+    }
+}
+
+impl std::fmt::Debug for BusId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self, f)
+    }
+}
+
+impl Serialize for BusId {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(&self.name())
+    }
+}
+
+impl<'de> Deserialize<'de> for BusId {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let s = String::deserialize(d)?;
+        BusId::parse(&s).ok_or_else(|| serde::de::Error::custom(format!("invalid bus id {s:?}")))
     }
 }
 
@@ -470,6 +544,13 @@ pub enum EngineCommand {
     /// capture device; virtual strips get their own virtual sink. Single-node
     /// engine only (see `AppState::can_edit_strips`).
     AddStrip { kind: StripKind },
+    /// Add a bus of this kind with the next free number (at most
+    /// [`MAX_BUSES`]). A: outputs to a hardware sink (the default output
+    /// until one is chosen); B: gets its own virtual microphone.
+    AddBus { kind: BusKind },
+    /// Remove a bus, its routes and (B) its virtual microphone. The last bus
+    /// is never removed.
+    RemoveBus { bus: BusId },
     /// Remove an input strip, its routes and (virtual) its sink.
     RemoveStrip { strip: StripId },
     /// Rename a strip. For a virtual strip the system device ("LM <label>")
@@ -628,7 +709,7 @@ mod tests {
             gain_db: 0.0,
             mute: false,
             solo: false,
-            routes: BusId::ALL.iter().map(|b| (*b, false)).collect(),
+            routes: BusId::DEFAULTS.iter().map(|b| (*b, false)).collect(),
             gate: GateParams::default(),
             comp: CompParams::default(),
             eq: EqParams::default(),
@@ -664,7 +745,7 @@ mod tests {
         assert_eq!(BusId::B2.node_base(), "lm.bus.b2");
     }
 
-    // ---- IPC contract with src/lib/types.ts --------------------------------
+    // ---- serde format (camelCase; profiles store the same keys) -------------
 
     /// `Target` is untagged: the frontend sends `{"strip": 3}` / `{"bus": "A1"}`.
     /// If this drifts, every command silently fails to deserialize.
@@ -683,8 +764,7 @@ mod tests {
         );
     }
 
-    /// The TypeScript mirror expects camelCase. These are the exact keys
-    /// `src/lib/types.ts` reads.
+    /// camelCase keys, as saved profiles contain them.
     #[test]
     fn app_state_uses_camel_case_keys() {
         let json = serde_json::to_value(AppState {
@@ -719,7 +799,7 @@ mod tests {
         assert!(json["devices"][0].get("mediaClass").is_some());
     }
 
-    /// StripKind is snake_case on the wire: types.ts declares "virtual" | "hardware".
+    /// StripKind is snake_case on the wire: "virtual" | "hardware".
     #[test]
     fn strip_kind_is_lowercase_on_the_wire() {
         assert_eq!(serde_json::to_value(StripKind::Virtual).unwrap(), "virtual");
@@ -756,7 +836,7 @@ mod tests {
         assert_eq!(back, f);
     }
 
-    /// Commands are externally tagged; this is what src-tauri forwards.
+    /// Commands are externally tagged.
     #[test]
     fn engine_commands_round_trip() {
         let cmds = vec![
@@ -815,7 +895,7 @@ mod tests {
     /// Profiles written before the gate range existed keep −24 dB; the field
     /// travels as `rangeDb`.
     /// Plugin catalog entries travel camelCase like everything else
-    /// (`types.ts` `PluginInfo`); `kind` is a lowercase string.
+    /// (`PluginInfo`); `kind` is a lowercase string.
     #[test]
     fn plugin_info_is_camel_case() {
         let p = PluginInfo {
@@ -871,9 +951,34 @@ mod tests {
     }
 
     #[test]
-    fn bus_ids_cover_two_hardware_and_two_virtual() {
-        assert_eq!(BusId::ALL.len(), 4);
-        assert_eq!(BusId::ALL, [BusId::A1, BusId::A2, BusId::B1, BusId::B2]);
+    fn default_buses_are_two_hardware_and_two_virtual() {
+        assert_eq!(BusId::DEFAULTS, [BusId::A1, BusId::A2, BusId::B1, BusId::B2]);
+        assert!(BusId::A2.is_a() && !BusId::B1.is_a());
+    }
+
+    /// Bus ids are "A1" … "B8" everywhere (profiles, GUI); old profiles with
+    /// the four fixed buses read unchanged. Order: A before B, then number.
+    #[test]
+    fn bus_ids_are_kind_and_number() {
+        let a3 = BusId::new(BusKind::A, 3);
+        assert_eq!(a3.name(), "A3");
+        assert_eq!(format!("{a3:?}"), "A3", "Debug names ports and logs");
+        assert_eq!(a3.node_base(), "lm.bus.a3");
+        assert_eq!(BusId::parse("B7"), Some(BusId::new(BusKind::B, 7)));
+        assert_eq!(BusId::parse("a1"), Some(BusId::A1));
+        for bad in ["", "A", "C1", "A0", "A1x", "A123", "B-1"] {
+            assert_eq!(BusId::parse(bad), None, "{bad:?}");
+        }
+        assert_eq!(serde_json::to_string(&a3).unwrap(), r#""A3""#);
+        assert_eq!(serde_json::from_str::<BusId>(r#""B2""#).unwrap(), BusId::B2);
+        assert!(serde_json::from_str::<BusId>(r#""X1""#).is_err());
+        let mut v = vec![BusId::B1, BusId::new(BusKind::A, 3), BusId::A1, BusId::new(BusKind::B, 10), BusId::new(BusKind::B, 2)];
+        v.sort();
+        let names: Vec<String> = v.iter().map(BusId::name).collect();
+        assert_eq!(names, ["A1", "A3", "B1", "B2", "B10"]);
+        // As map keys (routes) in JSON and TOML.
+        let routes: BTreeMap<BusId, bool> = [(BusId::A1, true), (a3, false)].into_iter().collect();
+        assert_eq!(serde_json::to_string(&routes).unwrap(), r#"{"A1":true,"A3":false}"#);
     }
 
     #[test]
@@ -893,6 +998,8 @@ mod tests {
             EngineCommand::RemoveStrip { strip: 7 },
             EngineCommand::SetStripLabel { strip: 2, label: "Spiele".into() },
             EngineCommand::SetBusLabel { bus: BusId::B1, label: "Stream".into() },
+            EngineCommand::AddBus { kind: BusKind::A },
+            EngineCommand::RemoveBus { bus: BusId::new(BusKind::B, 3) },
             EngineCommand::SetStripSync { strip: 2, on: true },
             EngineCommand::MoveStreams { streams: vec![41, 42], strip: 3, remember: true },
             EngineCommand::MoveStreams { streams: vec![41], strip: 3, remember: false },

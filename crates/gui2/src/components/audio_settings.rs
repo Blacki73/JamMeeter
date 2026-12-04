@@ -240,7 +240,7 @@ fn section(label: &str) -> Element<'_, Message> {
     text(label).size(10).color(palette::TEXT_3).into()
 }
 
-/// Panel-Farben wie im EQ-/DYN-Panel (tokens.css).
+/// Panel-Farben wie im EQ-/DYN-Panel.
 mod palette {
     use iced::Color;
 

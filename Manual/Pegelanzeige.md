@@ -81,7 +81,7 @@ die Obergrenze. Er bleibt rot, auch wenn das Signal danach wieder leiser ist, da
 | Anzeige | gemessenes Signal |
 |---|---|
 | Eingangskanal (System, Music, Chat, Mikrofon …) | Ausgang des Kanals – nach Gate, Kompressor, EQ und Lautstärkeregler. Regler herunterziehen oder Stummschalten senkt also auch die Anzeige. |
-| Ausgang (A1, A2, B1, B2) | Das fertige Signal nach dem Limiter – das, was am Gerät bzw. am virtuellen Mikrofon ankommt. |
+| Ausgang (A1, A2, B1, B2 …) | Das fertige Signal nach dem Limiter – das, was am Gerät bzw. am virtuellen Mikrofon ankommt. |
 
 ## Hardware-Eingänge: Segmentanzeige
 

@@ -29,23 +29,20 @@ und docs/projektumwandlung-status.txt. Reihenfolge der Abschnitte = empfohlene P
       vorhanden: lto=thin, codegen-units=1, panic=abort).
 - [ ] Manuelle Funktionsprüfung am echten Audio-Graph (`pw-dump`, `pw-link`) nach Bugfixes.
 
-## 3. Alte Svelte/Tauri-Reste entfernen (Plan-Schritt 1, technisch noch offen)
+## 3. Alte Svelte/Tauri-Reste entfernen (Plan-Schritt 1) – erledigt 2026-12-04
 
-- [ ] `src/` (Svelte-Frontend), `src-tauri/`, `package.json`, `pnpm-lock.yaml`, `node_modules/`,
-      `vitest.config.ts` entfernen – **erst nachdem gui2 funktional gleichwertig ist**
-      (Abschnitt 1 oben abgeschlossen), sonst verliert man die Referenzimplementierung für die
-      offenen Bugs.
-- [ ] Prüfen, ob `mockup/index.html` / `src/styles/tokens.css` (Design-Referenz laut CLAUDE.md)
-      vorher nach `crates/gui2` übernommen werden muss, bevor `src/` gelöscht wird.
+- [x] `src/`, `src-tauri/`, `mockup/`, `index.html`, `vitest.config.ts`, `node_modules/` entfernt
+      (`package.json`/`pnpm-lock.yaml` gab es schon nicht mehr); Icons nach `packaging/icons/`.
+- [x] Design-Werte aus `tokens.css` stecken bereits in den gui2-Komponenten (`palette`-Module,
+      `theme.rs`); nichts musste übernommen werden.
 
 ## 4. Build-/Projektkonfiguration auf reines Cargo umstellen (Plan-Schritt 4)
 
-- [ ] Makefile ist noch komplett auf den alten Stack ausgelegt (`PNPM`, `pnpm tauri dev`,
-      `pnpm tauri build`, `vitest`, `svelte-check`, Icon-Installation aus `src-tauri/icons/`).
-      Muss auf `cargo run -p gui2`, `cargo build --release -p gui2`, `cargo test` umgestellt
-      werden.
-- [ ] CI-Konfiguration (falls vorhanden, z. B. unter `.github/`) entsprechend anpassen.
-- [ ] Packaging/PKGBUILD (siehe `packaging/`) auf das neue Binary umstellen.
+- [x] Makefile auf Cargo umgestellt (`make app`, `build`, `test`, …; Stand 2026-12-04 geprüft).
+- [ ] CI (`.github/workflows/rust.yml`) ruft nur Cargo auf, kein Node mehr. Nicht geprüft: ob
+      dort die Systempakete (PipeWire-, lilv-Entwicklungsdateien) fehlen und ob
+      `clippy -D warnings` mit den vorhandenen Warnungen durchläuft.
+- [x] Packaging/PKGBUILD bauen und verpacken `gui2`.
 
 ## 5. Tests
 
@@ -57,8 +54,7 @@ und docs/projektumwandlung-status.txt. Reihenfolge der Abschnitte = empfohlene P
 
 ## 6. Dokumentation
 
-- [ ] `CLAUDE.md` und `README.md` beschreiben noch die Tauri+Svelte-Architektur – nach Abschluss
-      der Umwandlung auf `gui2`/iced aktualisieren.
+- [x] `CLAUDE.md` beschreibt gui2/iced (2026-12-04); ein `README.md` gibt es nicht.
 - [ ] `docs/projektumwandlung-protokoll.txt` und `docs/projektumwandlung-status.txt` laufend nach
       jeder Änderung fortschreiben statt nachträglich zu rekonstruieren (siehe Eintrag
       2026-12-02 im Protokoll).

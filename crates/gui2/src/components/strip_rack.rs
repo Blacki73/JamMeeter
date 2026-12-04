@@ -8,6 +8,7 @@ use crate::components::color_pad;
 use crate::components::input_strip;
 use crate::components::meter;
 use crate::state::mixer::{BusState, Device, Strip};
+use lm_protocol::{BusKind, MAX_BUSES};
 
 /// Rack-Höhe beim Start; mit [`WINDOW_EXTRA_HEIGHT`] ein 670 px hohes Fenster
 /// (Nutzerwunsch 2026-12-04, vorher 904). Mehr Höhe gibt nur dem Fader Platz.
@@ -48,6 +49,8 @@ pub enum RackMessage {
     BusStrip(bus_strip::BusStripMessage),
     /// „+“ neben „Hardware“ bzw. „Virtual“: `"hardware"` oder `"virtual"`.
     AddStrip(&'static str),
+    /// „+A“ / „+B“ neben „Buses“.
+    AddBus(BusKind),
     /// Beim Ziehen eines Programms: Maus über / weg von einem virtuellen Kanal.
     DropEnter(String),
     DropLeave(String),
@@ -69,6 +72,8 @@ pub struct StripEdit<'a> {
     pub drop_hover: Option<&'a str>,
     /// Kompaktansicht: nur Kopf, Fader, Pegel und Ausgänge.
     pub compact: bool,
+    /// Bus, der auf die Bestätigung des Entfernens wartet („A3“).
+    pub bus_remove_armed: Option<&'a str>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -80,7 +85,8 @@ pub struct RackSize {
 /// Berechnet die benötigte Fensterbreite aus der Anzahl
 /// der Strips und Busse.
 ///
-/// Die Höhe ist fest ([`WINDOW_HEIGHT`]); das Fenster startet 670 px hoch.
+/// Die Höhe ist fest ([`WINDOW_HEIGHT`]; das Fenster startet 670 px hoch),
+/// mehr als vier Busse machen sie höher ([`extra_bus_height`]).
 pub fn desired_size(strips: &[Strip], buses: &[BusState], compact: bool) -> RackSize {
     let hardware_count = strips
         .iter()
@@ -107,10 +113,24 @@ pub fn size_for_counts(hardware_count: usize, virtual_count: usize, bus_count: u
     // 16 px Padding links/rechts sowie 16 px zwischen Gruppen.
     let width = RACK_PADDING * 2.0 + group_widths.iter().sum::<f32>() + GROUP_GAP * 2.0;
 
+    let base = if compact { WINDOW_HEIGHT - COMPACT_HIDDEN_HEIGHT } else { WINDOW_HEIGHT };
     RackSize {
         width,
-        height: if compact { WINDOW_HEIGHT - COMPACT_HIDDEN_HEIGHT } else { WINDOW_HEIGHT },
+        height: base + extra_bus_height(bus_count),
     }
+}
+
+/// Abstand zweier Routing-Knöpfe in der Spalte neben dem Fader (22 px Knopf +
+/// 4 px Lücke, `routing_toggle_group`).
+const ROUTE_BUTTON_PITCH: f32 = 26.0;
+/// Busse, für die [`WINDOW_HEIGHT`] ausgelegt ist.
+const BASE_BUSES: usize = 4;
+
+/// Jeder Bus über vier verlängert die Knopfspalte jedes Eingangskanals um
+/// einen Knopf; das Fenster wird um genau so viel höher, damit die Fader nicht
+/// kürzer werden (Nutzerentscheidung 2026-12-04).
+pub fn extra_bus_height(bus_count: usize) -> f32 {
+    bus_count.saturating_sub(BASE_BUSES) as f32 * ROUTE_BUTTON_PITCH
 }
 
 /// Zuschlag zur Rack-Höhe für Top-Bar und Rand (bisher fest in main.rs/app.rs).
@@ -124,13 +144,11 @@ const MIN_WINDOW_WIDTH: f32 = 400.0;
 const MIN_WINDOW_HEIGHT: f32 = 600.0;
 
 /// Kleinste Fenstergröße der jeweiligen Ansicht (kompakt: um die
-/// ausgeblendete Höhe niedriger).
-pub fn min_window_size(compact: bool) -> iced::Size {
-    if compact {
-        iced::Size::new(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT - COMPACT_HIDDEN_HEIGHT)
-    } else {
-        MIN_WINDOW_SIZE
-    }
+/// ausgeblendete Höhe niedriger; mehr als vier Busse: höher, damit die
+/// Knopfspalte sichtbar bleibt).
+pub fn min_window_size(compact: bool, bus_count: usize) -> iced::Size {
+    let base = if compact { MIN_WINDOW_HEIGHT - COMPACT_HIDDEN_HEIGHT } else { MIN_WINDOW_HEIGHT };
+    iced::Size::new(MIN_WINDOW_WIDTH, base + extra_bus_height(bus_count))
 }
 
 /// Fenstergröße, bei der der ganze Rack ohne Scrollen sichtbar ist.
@@ -161,9 +179,21 @@ mod size_tests {
         let (full, compact) = (window_size_for_counts(1, 3, 4, false), window_size_for_counts(1, 3, 4, true));
         assert_eq!(compact.width, full.width);
         assert_eq!(full.height - compact.height, COMPACT_HIDDEN_HEIGHT);
-        assert!(compact.height >= min_window_size(true).height);
-        assert!(min_window_size(true).height < MIN_WINDOW_SIZE.height);
-        assert_eq!(min_window_size(false), MIN_WINDOW_SIZE);
+        assert!(compact.height >= min_window_size(true, 4).height);
+        assert!(min_window_size(true, 4).height < MIN_WINDOW_SIZE.height);
+        assert_eq!(min_window_size(false, 4), MIN_WINDOW_SIZE);
+    }
+
+    #[test]
+    fn more_than_four_buses_add_one_route_button_each() {
+        for compact in [false, true] {
+            let four = window_size_for_counts(1, 3, 4, compact);
+            let six = window_size_for_counts(1, 3, 6, compact);
+            assert_eq!(six.height - four.height, 2.0 * ROUTE_BUTTON_PITCH);
+            assert_eq!(min_window_size(compact, 6).height - min_window_size(compact, 4).height, 2.0 * ROUTE_BUTTON_PITCH);
+            assert!(six.height >= min_window_size(compact, 6).height);
+            assert_eq!(window_size_for_counts(1, 3, 2, compact).height, four.height, "fewer buses: not lower");
+        }
     }
 }
 
@@ -288,6 +318,8 @@ fn bus_group<'a>(
     snapshots: &'a HashMap<String, meter::MeterSnapshot>,
     edit: StripEdit<'a>,
 ) -> Element<'a, RackMessage> {
+    let can_add = buses.len() < MAX_BUSES;
+    let can_remove = buses.len() > 1;
     let bus_elements = buses
         .iter()
         .map(|bus| {
@@ -295,7 +327,8 @@ fn bus_group<'a>(
 
             let latency = edit.latency_edit.filter(|(id, _)| *id == bus.id.as_str()).map(|(_, t)| t);
             let rename = edit.renaming.filter(|(id, _)| *id == bus.id.as_str()).map(|(_, v)| v);
-            bus_strip::view(bus, devices, snapshot, latency, rename, edit.compact).map(RackMessage::BusStrip)
+            let remove = (edit.enabled && can_remove).then(|| edit.bus_remove_armed == Some(bus.id.as_str()));
+            bus_strip::view(bus, devices, snapshot, latency, rename, remove, edit.compact).map(RackMessage::BusStrip)
         })
         .collect::<Vec<_>>();
 
@@ -305,9 +338,7 @@ fn bus_group<'a>(
 
     container(
         column![
-            container(group_label("Buses"))
-                .height(Length::Fixed(GROUP_HEADER_HEIGHT))
-                .align_y(iced::Alignment::Center),
+            bus_group_header(edit.enabled && can_add),
             strip_row
         ]
             .spacing(GROUP_LABEL_GAP)
@@ -330,6 +361,42 @@ fn group_header(label: &'static str, kind: &'static str, enabled: bool) -> Eleme
         .height(Length::Fixed(GROUP_HEADER_HEIGHT))
         .align_y(iced::Alignment::Center)
         .into()
+}
+
+/// Überschrift „Buses“ mit „+A“ (Hardware-Ausgang) und „+B“ (virtuelles
+/// Mikrofon). Deaktiviert ohne Engine-Zustand und bei [`MAX_BUSES`].
+fn bus_group_header(enabled: bool) -> Element<'static, RackMessage> {
+    let color = if enabled { HEADER_TEXT } else { HEADER_TEXT_DISABLED };
+    let add = |label: &'static str, kind: BusKind, tip: &'static str| -> Element<'static, RackMessage> {
+        let b = button(text(label).size(11).color(color))
+            .padding(Padding::from([0, 4]))
+            .style(plus_button_style)
+            .on_press_maybe(enabled.then_some(RackMessage::AddBus(kind)));
+        iced::widget::tooltip(
+            b,
+            container(text(tip).size(10).color(HEADER_TEXT))
+                .padding(6)
+                .style(|_t: &Theme| container::Style {
+                    background: Some(Background::Color(iced::Color::from_rgb(36.0 / 255.0, 39.0 / 255.0, 44.0 / 255.0))),
+                    border: iced::Border { color: iced::Color::from_rgb(0x2E as f32 / 255.0, 0x32 as f32 / 255.0, 0x38 as f32 / 255.0), width: 1.0, radius: 3.0.into() },
+                    ..container::Style::default()
+                }),
+            iced::widget::tooltip::Position::Bottom,
+        )
+        .into()
+    };
+    container(
+        row![
+            group_label("Buses"),
+            add("+A", BusKind::A, "Hardware-Ausgang hinzufügen (A)"),
+            add("+B", BusKind::B, "Virtuelles Mikrofon hinzufügen (B)"),
+        ]
+        .spacing(4)
+        .align_y(iced::Alignment::Center),
+    )
+    .height(Length::Fixed(GROUP_HEADER_HEIGHT))
+    .align_y(iced::Alignment::Center)
+    .into()
 }
 
 /// Gleiche Höhe für alle Gruppenüberschriften (mit und ohne „+“), damit die

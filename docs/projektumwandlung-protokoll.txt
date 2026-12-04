@@ -2310,3 +2310,78 @@ Tests:
   Systemname); Suite 26/26.
 - Xvfb: Hardware-Kanal „Input 4“ → „Mikro“, A1 „Speakers“ → „Boxen“, B1 „Stream Mic“ →
   „Stream“, Esc bei B2 bricht ab; Profil enthält die neuen Namen.
+
+---
+
+Datum: 2026-12-04 – Altes Svelte/Tauri-Frontend entfernt
+Anlass (Nutzerwunsch): Prüfen, ob die alten Komponenten (Svelte, Vite, HTML, TypeScript …) weg
+können, und sie entfernen; spikes/ bleibt vorerst.
+Prüfung: Workspace = crates/*; Makefile, CI, Containerfile ohne Node/pnpm/Vite/WebKit; gui2 bindet
+nichts aus src/ ein (auch die Schriften nicht). Einzige Abhängigkeit: packaging/stage.sh las die
+Icons aus src-tauri/icons/.
+Lösung:
+- Icons (icon.png, 128x128.png, 32x32.png) per git mv nach packaging/icons/; stage.sh angepasst.
+- Entfernt: src/ (Svelte, TS inkl. types.ts/mock.ts, vitest-Tests, CSS, Schriften), src-tauri/,
+  mockup/index.html, index.html, vitest.config.ts; ungetrackte Reste src-tauri/gen und
+  node_modules/ gelöscht, ihre .gitignore-Einträge entfernt.
+- CLAUDE.md: Einleitung, Architektur (gui2 statt src-tauri/src), Engine-Thread (Event-Weg über
+  gui2/src/engine.rs), Metering (gui2 MeterManager statt rAF/Canvas), „GUI state (gui2)“ statt
+  „Frontend state“, Conventions ohne Tauri/WebKit/tokens.css/mockup.
+- AGENT.md (mit Zustimmung): Abschnitte 1–6 (Umbauplan) durch „Stand: Umwandlung abgeschlossen“
+  ersetzt; Containerfile-, Protokoll-, Referenz- und BUGS-Regeln unverändert.
+- Kommentare: lm-protocol (serde-Format schützt jetzt die Profilschlüssel, camelCase steht so in
+  den TOML-Profilen), lm-engine, gui2-Komponenten ohne Verweise auf gelöschte Dateien.
+- docs/TODO.md (Abschnitte 3, 4, 6), docs/PlanEigenePlugins.md angepasst.
+Nicht angefasst: spikes/, vendor/winit (enthält zum Crate gehörendes JS), docs/UI Port.md und die
+Protokoll-/Statusdateien (Historie), BUGS.md.
+Betroffene Komponenten: Repository-Struktur, packaging/stage.sh, .gitignore, CLAUDE.md, AGENT.md,
+lm-protocol, lm-engine, gui2 (nur Kommentare), docs.
+Tests:
+- make test: alle Workspace-Tests grün (gui2 46, lm-engine 104, lm-dsp/lm-host/lm-protocol …).
+- make check: fehlerfrei.
+- make install-app DESTDIR=<tmp> PREFIX=/usr/local: Binary, Desktop-Eintrag, alle drei Icons.
+- packaging/build-packages.sh all (DIST=<tmp>): .deb mit den drei Icons, AppImage gebaut.
+
+---
+
+Datum: 2026-12-04 – Busse hinzufügen und entfernen (An / Bn)
+Anlass (Nutzerwunsch): Wie Hardware- und virtuelle Kanäle sollen sich auch Busse hinzufügen
+lassen, getrennt nach Hardware-Ausgang (An) und virtuellem Ausgabegerät/Mikrofon (Bn).
+Entscheidungen des Nutzers: Knopfspalte neben dem Fader wächst, das Fenster wird höher (Fader
+bleiben gleich lang), höchstens 8 Busse; Entfernen mit × wie bei Kanälen für alle Busse, der
+letzte bleibt.
+BUGS.md gelesen; berührt: BUG-004 (Knopfspalte), BUG-008/009/017 (Fenstergröße) – deren
+Verhalten bleibt (selbst gezogene Höhe relativ erhalten, kein Resize ohne Größenänderung,
+Startgröße aus dem Profil inkl. Busanzahl).
+Lösung:
+- lm-protocol: BusId ist jetzt { kind: BusKind::A|B, n } statt Enum A1..B2; serde/Debug/Display
+  als "A3" (Profile und Portnamen unverändert: alte Profile laden, `bus.a1.FL` bleibt);
+  BusId::parse, DEFAULTS (ersetzt ALL), MAX_BUSES = 8; Ordnung A vor B, dann Nummer.
+  Neue Befehle AddBus { kind }, RemoveBus { bus }.
+- lm-engine: mixer::dsp – Bus-Arrays mit Kapazität MAX_BUSES, tatsächliche Anzahl
+  MixControls::new(strips, buses); MixerNode::new legt Ports für die übergebenen Busse an.
+  Bus-Index = Position in app.buses (immer sortiert). mixer_add_bus: nächste freie Nummer, A auf
+  die Standardausgabe (ohne Senke abgelehnt), B mit eigenem virtuellen Mikrofon („LM Mic n“),
+  Kanäle unverbunden, Node neu. mixer_remove_bus: Routen, Sync-Anzeige, Latenz-Watches, Links
+  und Gerät weg, Node neu; letzter Bus bleibt. Sync-Gruppen über die tatsächlichen Routen.
+  persist::sanitize: Busse sortiert, eindeutig, ≤ 8, B ohne Ziel, Routen nur zu vorhandenen
+  Bussen. examples/graph.rs: BusId::parse.
+- gui2: „+A“/„+B“ mit Tooltip neben „Buses“ (aus bei 8), × im Bus-Kopf (zweistufig, gemeinsames
+  remove_armed), Routing-Knöpfe aus den vorhandenen Bussen. strip_rack::extra_bus_height:
+  26 px (Knopf + Lücke) pro Bus über 4, in Inhalts- und Mindestgröße (auch kompakt).
+  resize_window ändert die Höhe um die Änderung der Inhaltshöhe (auch bei festem ↔, dann nur
+  die Höhe). main: Mindestgröße beim Start aus der Busanzahl des Profils.
+Betroffene Komponenten: lm-protocol, lm-engine (engine.rs, mixer/dsp.rs, mixer/node.rs,
+persist.rs, examples/graph.rs, tests/audio.rs), gui2 (app.rs, main.rs, strip_rack.rs,
+bus_strip.rs), Manual/Kanalbedienung.md, Pegelanzeige.md, README.md, CLAUDE.md.
+Tests:
+- Unit: BusId (Namen, parse, serde, Sortierung, Map-Schlüssel, Debug), alle Busse bis 8 im
+  Mixkern adressierbar, sanitize (Sortierung, Duplikate, Routen, TOML mit „A3 = true“),
+  Portpräfix A3, Fensterhöhe pro Bus (normal/kompakt, Mindestgröße). Workspace grün.
+- Audio: mixer_buses_can_be_added_and_removed (A3 auf der Senke, B3 als
+  Audio/Source/Virtual „LM Mic 3“, beide und A1 mit −6,02 dBFS nach dem Neuaufbau, Entfernen
+  von B3 samt Gerät und Routen, A3 läuft weiter, Obergrenze 8, letzter Bus bleibt); Suite 27/27.
+- Xvfb mit WirePlumber: +A → A3 „Output 3“, Fenster 1028×670 → 1156×696; +B → B3, 1284×722;
+  Knopfspalte A1 A2 A3 B1 B2 B3 M S SYNC passt; System auf A3 → Pegel auf A3; × B3 zweimal →
+  entfernt, 1156×696; Neustart mit gespeichertem A3 startet direkt 1156×696; kompakt 1156×426.
+- Bekannt: Das × kürzt lange Busnamen („Headphone…“), wie bei Kanälen.

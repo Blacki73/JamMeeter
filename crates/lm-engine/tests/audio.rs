@@ -793,6 +793,62 @@ fn mixer_rename_updates_idle_device_and_spares_busy_one() {
     m.stop();
 }
 
+/// Adding buses: an A bus outputs to the hardware sink, a B bus gets its own
+/// virtual microphone; both carry audio routed to them, and the existing
+/// buses keep working after the node rebuild. Removing drops the bus, its
+/// device and its routes; at most MAX_BUSES, and the last bus stays.
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn mixer_buses_can_be_added_and_removed() {
+    use lm_protocol::{BusKind, MAX_BUSES};
+    let a3 = BusId::new(BusKind::A, 3);
+    let b3 = BusId::new(BusKind::B, 3);
+    let mut m = MixerRig::new();
+    m.send(EngineCommand::AddBus { kind: BusKind::A });
+    m.send(EngineCommand::AddBus { kind: BusKind::B });
+    m.pump(1500);
+    let st = m.state.clone().unwrap();
+    let ids: Vec<BusId> = st.buses.iter().map(|b| b.id).collect();
+    assert_eq!(ids, [BusId::A1, BusId::A2, a3, BusId::B1, BusId::B2, b3], "sorted, next free numbers");
+    let bus = |id| st.buses.iter().find(|b| b.id == id).unwrap().clone();
+    assert_eq!(bus(a3).target_hw_key.as_deref(), Some(SINK));
+    assert_eq!(bus(b3).target_hw_key, None);
+    assert!(st.strips.iter().all(|s| s.routes.get(&a3) == Some(&false)), "new buses start unrouted");
+    assert_eq!(m.rig.node_media_class("lm.bus.b3").as_deref(), Some("Audio/Source/Virtual"));
+    assert_eq!(m.rig.node_description("lm.bus.b3").as_deref(), Some("LM Mic 3"));
+
+    m.send(EngineCommand::SetRoute { strip: 1, bus: a3, on: true });
+    m.send(EngineCommand::SetRoute { strip: 1, bus: b3, on: true });
+    m.play_into_system();
+    for id in [a3, b3, BusId::A1] {
+        let l = m.wait_level("new bus", |m| m.bus_level(id, 400)[0], |l| (l + 6.02).abs() < 0.5);
+        assert!((l + 6.02).abs() < 0.5, "{id}: {l:.2}");
+    }
+    assert!(m.rig.link_count("lm.engine", SINK) >= 4, "A1 and A3 both linked to the sink");
+
+    m.send(EngineCommand::RemoveBus { bus: b3 });
+    m.pump(1500);
+    let st = m.state.clone().unwrap();
+    assert!(!st.buses.iter().any(|b| b.id == b3));
+    assert!(st.strips.iter().all(|s| !s.routes.contains_key(&b3)), "routes to the bus are gone");
+    assert_eq!(m.rig.node_media_class("lm.bus.b3"), None, "its virtual mic is gone");
+    let l = m.wait_level("A3 after removing B3", |m| m.bus_level(a3, 400)[0], |l| (l + 6.02).abs() < 0.5);
+    assert!((l + 6.02).abs() < 0.5, "A3 after the rebuild: {l:.2}");
+
+    // At most MAX_BUSES; the last bus is never removed.
+    for _ in 0..MAX_BUSES {
+        m.send(EngineCommand::AddBus { kind: BusKind::B });
+    }
+    m.pump(2500);
+    assert_eq!(m.state.clone().unwrap().buses.len(), MAX_BUSES);
+    for b in m.state.clone().unwrap().buses {
+        m.send(EngineCommand::RemoveBus { bus: b.id });
+    }
+    m.pump(2500);
+    assert_eq!(m.state.clone().unwrap().buses.len(), 1, "the last bus stays");
+    m.stop();
+}
+
 /// Renaming buses: an A bus only changes its label; an idle B bus's virtual
 /// mic takes the new system name at once and still carries audio (recorded
 /// through a capture stream); one being recorded from keeps its old name.

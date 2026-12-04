@@ -26,7 +26,7 @@ const GRID_FREQS: [f32; 9] = [50.0, 100.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0,
 const DOUBLE_CLICK_TIME: Duration = Duration::from_millis(350);
 const HIT_RADIUS: f32 = 14.0;
 
-/// Panel-Farben aus tokens.css (amber accent).
+/// Panel-Farben (Werte des früheren tokens.css, Akzent amber).
 mod palette {
     use iced::Color;
 
@@ -45,7 +45,7 @@ mod palette {
     pub const WHITE_FAINT3: Color = Color { r: 1.0, g: 1.0, b: 1.0, a: 0.03 };
     /// Analyse vor dem EQ: blasses Grau.
     pub const SPEC_PRE: Color = Color { r: 0.61, g: 0.63, b: 0.67, a: 0.16 };
-    /// Analyse nach dem EQ: Meter-Grün (tokens.css --meter-green).
+    /// Analyse nach dem EQ: Meter-Grün (Meter-Grün der Pegelanzeigen).
     pub const SPEC_POST: Color = Color { r: 0x2B as f32 / 255.0, g: 0xD9 as f32 / 255.0, b: 0x6A as f32 / 255.0, a: 0.75 };
     pub const SPEC_POST_FILL: Color = Color { r: 0x2B as f32 / 255.0, g: 0xD9 as f32 / 255.0, b: 0x6A as f32 / 255.0, a: 0.10 };
 }

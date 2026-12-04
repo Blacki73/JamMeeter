@@ -403,7 +403,7 @@ impl App {
             view_strips: Vec::new(),
             view_buses: Vec::new(),
             view_devices: Vec::new(),
-            bus_ids: all_bus_ids(),
+            bus_ids: default_bus_ids(),
             snapshots: HashMap::new(),
             pads: HashMap::new(),
             meters: MeterManager::new(),
@@ -633,6 +633,10 @@ impl App {
                         let kind = if kind == "hardware" { StripKind::Hardware } else { StripKind::Virtual };
                         engine::send(EngineCommand::AddStrip { kind });
                     }
+                    RackMessage::AddBus(kind) => {
+                        self.remove_armed = None;
+                        engine::send(EngineCommand::AddBus { kind });
+                    }
                 }
                 // Optimistische UI: lokal geänderte Werte sofort ins View-Data
                 // übernehmen; die Engine sendet für Gain/Parameter keinen State.
@@ -778,11 +782,8 @@ impl App {
                                 self.fx_selected = slots.and_then(|v| v.first()).map(|p| p.slot_id);
                             }
                         }
-                        if self
-                            .remove_armed
-                            .as_ref()
-                            .is_some_and(|id| !self.strips.iter().any(|s| &s.id.to_string() == id))
-                        {
+                        // Kanal oder Bus, der auf „entfernen?“ wartete, ist weg.
+                        if self.remove_armed.as_ref().is_some_and(|id| self.label_of(id).is_none()) {
                             self.remove_armed = None;
                         }
                         if self.renaming.as_ref().is_some_and(|(id, _)| self.label_of(id).is_none()) {
@@ -953,6 +954,7 @@ impl App {
                 latency_edit: self.latency_edit.as_ref().map(|(id, text)| (id.as_str(), text.as_str())),
                 dragging_from: self.app_drag.as_ref().map(|d| d.from.as_str()),
                 compact: self.window_prefs.compact,
+                bus_remove_armed: self.remove_armed.as_deref(),
                 drop_hover: self.drop_hover.as_deref(),
             },
         )
@@ -1146,7 +1148,7 @@ impl App {
                 // gezogene Höhe bleibt so relativ erhalten, die Breite bleibt.
                 let current = self.window_size.unwrap_or(target);
                 let delta = if on { -strip_rack::COMPACT_HIDDEN_HEIGHT } else { strip_rack::COMPACT_HIDDEN_HEIGHT };
-                let min = strip_rack::min_window_size(on);
+                let min = strip_rack::min_window_size(on, self.view_buses.len());
                 let size = Size::new(current.width, (current.height + delta).max(min.height));
                 tracing::info!("compact view {on}: resize to {size:?}");
                 Task::batch(vec![
@@ -1193,7 +1195,7 @@ impl App {
             }
 
             TopBarMessage::OpenSettings => {
-                // Im Svelte-Original ohne Funktion; hier öffnet das Zahnrad den
+                // Im früheren Svelte-Frontend ohne Funktion; hier öffnet das Zahnrad den
                 // Audio-Settings-Dialog (BUG-006).
                 self.panel = Some(Panel::Settings);
                 self.audio_settings.editing = false;
@@ -1633,15 +1635,23 @@ impl App {
                 }
             }
 
-            // Busse haben keinen Entfernen-Knopf; Umbenennen wird in `update`
-            // behandelt (braucht Fokus-Tasks).
+            // Umbenennen wird in `update` behandelt (braucht Fokus-Tasks).
             BusStripMessage::Header(
                 _,
-                StripHeaderMessage::RemoveClicked
-                | StripHeaderMessage::RenameStart
-                | StripHeaderMessage::RenameInput(_)
-                | StripHeaderMessage::RenameSubmit,
+                StripHeaderMessage::RenameStart | StripHeaderMessage::RenameInput(_) | StripHeaderMessage::RenameSubmit,
             ) => {}
+
+            BusStripMessage::Header(bus_id, StripHeaderMessage::RemoveClicked) => {
+                // Wie bei Kanälen: erster Klick fragt nach, zweiter entfernt.
+                if self.remove_armed.as_deref() == Some(bus_id.as_str()) {
+                    self.remove_armed = None;
+                    if let Some(bus) = parse_bus(&bus_id) {
+                        engine::send(EngineCommand::RemoveBus { bus });
+                    }
+                } else {
+                    self.remove_armed = Some(bus_id);
+                }
+            }
 
             BusStripMessage::Header(bus_id, StripHeaderMessage::DeviceChanged(node_name)) => {
                 if let Some(bus) = parse_bus(&bus_id) {
@@ -2200,6 +2210,7 @@ impl App {
 
     /// Engine-Zustand in die View-Structs der Komponenten überführen.
     fn rebuild_view_data(&mut self) {
+        self.bus_ids = self.buses.iter().map(|b| bus_name(b.id)).collect();
         self.view_strips = self.gui_strips();
         self.view_buses = self.gui_buses();
         self.view_devices = self.gui_devices();
@@ -2231,11 +2242,12 @@ impl App {
                 eq: Eq {
                     enabled: strip.eq.enabled,
                 },
-                routes: BusId::ALL
+                routes: self
+                    .buses
                     .iter()
                     .map(|bus| Route {
-                        bus_id: bus_name(*bus),
-                        enabled: strip.routes.get(bus).copied().unwrap_or(false),
+                        bus_id: bus_name(bus.id),
+                        enabled: strip.routes.get(&bus.id).copied().unwrap_or(false),
                     })
                     .collect(),
                 mute: strip.mute,
@@ -2315,13 +2327,9 @@ impl App {
     /// Fenstergröße an die Rack-Größe anpassen (nicht skalierbar, selbst dimensioniert).
     fn resize_window(&mut self) -> Task<Message> {
         // Inhaltsgröße: der ganze Rack ohne Scrollen sichtbar.
-        let target = strip_rack::window_size(&self.view_strips, &self.view_buses, self.window_prefs.compact);
-
-        // Feste Breite (Schalter ↔ aus): das Fenster bleibt, wie es ist.
-        if !self.window_prefs.auto_width {
-            self.window_target = Some(target);
-            return Task::none();
-        }
+        let compact = self.window_prefs.compact;
+        let target = strip_rack::window_size(&self.view_strips, &self.view_buses, compact);
+        let min = strip_rack::min_window_size(compact, self.view_buses.len());
 
         // Jeder Engine-State (z. B. nach Auswahl einer Audioquelle) landet hier.
         // Ändert sich die Anzahl der Strips/Busse nicht, bleibt das Fenster, wie
@@ -2331,16 +2339,29 @@ impl App {
         }
 
         let Some(id) = self.window_id else {
+            if !self.window_prefs.auto_width {
+                self.window_target = Some(target);
+                return Task::none();
+            }
             // Fenster-ID noch unbekannt: holen; Message::WindowId holt das
             // Anpassen dann nach.
             return iced::window::oldest().map(Message::WindowId);
         };
 
-        // Breite an den neuen Inhalt anpassen; eine vom Nutzer gewählte Höhe
-        // bleibt erhalten (BUG-008). Vor dem ersten Resized-Event gilt die
-        // Inhaltshöhe.
-        let height = self.window_size.map_or(target.height, |size| size.height);
-        let size = Size::new(target.width, height);
+        // Höhe: Ändert sich die Inhaltshöhe (mehr/weniger Busse → längere
+        // Knopfspalte), ändert sich die Fensterhöhe um genau so viel; eine vom
+        // Nutzer gewählte Höhe bleibt so relativ erhalten (BUG-008). Vor dem
+        // ersten Resized-Event gilt die Inhaltshöhe.
+        let current = self.window_size.unwrap_or(target);
+        let dh = self.window_target.map_or(0.0, |prev| target.height - prev.height);
+        let height = (current.height + dh).max(min.height);
+        // Breite: dem Inhalt folgen, bei festem ↔ bleibt sie.
+        let width = if self.window_prefs.auto_width { target.width } else { current.width };
+        self.window_target = Some(target);
+        if !self.window_prefs.auto_width && dh == 0.0 {
+            return Task::none();
+        }
+        let size = Size::new(width, height);
 
         tracing::info!(
             "resize to {size:?} (content {target:?}, strips={}, buses={})",
@@ -2348,16 +2369,15 @@ impl App {
             self.view_buses.len()
         );
 
-        self.window_target = Some(target);
-
         // Keine Maximalgröße mehr; die Mindestgröße liegt unter jeder
         // Inhaltsgröße, daher klemmt winit die Anfrage nicht.
         Task::batch(vec![
             iced::window::set_max_size::<Message>(id, None),
-            iced::window::set_min_size::<Message>(id, Some(strip_rack::min_window_size(self.window_prefs.compact))),
+            iced::window::set_min_size::<Message>(id, Some(min)),
             iced::window::resize::<Message>(id, size),
         ])
     }
+
 }
 
 /// Scrim-Overlay: dunkler halbtransparenter Belag, Dialog zentriert.
@@ -2414,7 +2434,7 @@ fn apply_audio(rate: u32, quantum: u32, apply_on_startup: bool) -> Task<Message>
     )
 }
 
-/// Autostart-Datei wie im Original (src-tauri main.rs): XDG autostart-Entry.
+/// Autostart-Datei wie im früheren Tauri-Frontend: XDG autostart-Entry.
 fn autostart_path() -> std::path::PathBuf {
     let config = std::env::var("XDG_CONFIG_HOME")
         .map(std::path::PathBuf::from)
@@ -2447,25 +2467,19 @@ fn engine_stream() -> tokio_stream::wrappers::BroadcastStream<EngineEvent> {
     tokio_stream::wrappers::BroadcastStream::new(engine::events())
 }
 
-/// Bus-ID als Anzeigename: "A1", "A2", "B1", "B2".
+/// Bus-ID als Anzeigename: "A1", "B3".
 fn bus_name(bus: BusId) -> String {
-    format!("{bus:?}")
+    bus.name()
 }
 
 /// Anzeigename als Bus-ID zurückparsen.
 fn parse_bus(name: &str) -> Option<BusId> {
-    match name {
-        "A1" => Some(BusId::A1),
-        "A2" => Some(BusId::A2),
-        "B1" => Some(BusId::B1),
-        "B2" => Some(BusId::B2),
-        _ => None,
-    }
+    BusId::parse(name)
 }
 
-/// Reihenfolge der Busse für das Routing-Raster.
-fn all_bus_ids() -> Vec<String> {
-    BusId::ALL.iter().map(|bus| bus_name(*bus)).collect()
+/// Busse eines neuen Profils, bis die Engine ihren Zustand meldet.
+fn default_bus_ids() -> Vec<String> {
+    BusId::DEFAULTS.iter().map(|bus| bus_name(*bus)).collect()
 }
 
 /// Runden auf 0.1 dB.

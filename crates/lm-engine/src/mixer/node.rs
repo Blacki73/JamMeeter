@@ -31,7 +31,7 @@ pub fn strip_port_prefix(id: StripId) -> String {
 
 /// Port-name prefix of a bus's outputs on [`ENGINE_NODE`] (`bus.a1.`).
 pub fn bus_port_prefix(id: BusId) -> String {
-    format!("bus.{}.", format!("{id:?}").to_lowercase())
+    format!("bus.{}.", id.name().to_lowercase())
 }
 
 /// Everything the RT callback touches. Allocated once, freed after the filter
@@ -194,10 +194,11 @@ pub struct MixerNode {
 }
 
 impl MixerNode {
-    /// `strips` in the same order as `controls.strips`; buses are always
-    /// [`BusId::ALL`] (A1, A2, B1, B2), matching `controls.buses`.
-    pub fn new(core: &CoreRc, strips: &[StripId], controls: Arc<MixControls>) -> Result<Self, String> {
+    /// `strips` and `buses` in the same order as `controls.strips` and
+    /// `controls.buses` (the engine keeps `app.buses` sorted: A before B).
+    pub fn new(core: &CoreRc, strips: &[StripId], buses: &[BusId], controls: Arc<MixControls>) -> Result<Self, String> {
         assert_eq!(strips.len(), controls.strips.len());
+        assert_eq!(buses.len(), controls.buses.len());
         let name = CString::new(ENGINE_NODE).expect("static name");
         let events = Box::new(pws::pw_filter_events {
             version: pws::PW_VERSION_FILTER_EVENTS,
@@ -252,8 +253,8 @@ impl MixerNode {
                     add_port(filter, spa::SPA_DIRECTION_INPUT, &format!("{p}FR"), "FR"),
                 ]);
             }
-            for bus in BusId::ALL {
-                let p = bus_port_prefix(bus);
+            for bus in buses {
+                let p = bus_port_prefix(*bus);
                 (*rt).out_ports.push([
                     add_port(filter, spa::SPA_DIRECTION_OUTPUT, &format!("{p}FL"), "FL"),
                     add_port(filter, spa::SPA_DIRECTION_OUTPUT, &format!("{p}FR"), "FR"),
@@ -383,5 +384,7 @@ mod tests {
         assert_eq!(strip_port_prefix(3), "strip.3.");
         assert_eq!(bus_port_prefix(BusId::A1), "bus.a1.");
         assert_eq!(bus_port_prefix(BusId::B2), "bus.b2.");
+        let a3 = BusId::new(lm_protocol::BusKind::A, 3);
+        assert_eq!(bus_port_prefix(a3), "bus.a3.");
     }
 }

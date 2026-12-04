@@ -32,8 +32,10 @@ const INITIAL_RATE: u32 = 48_000;
 /// short enough to feel instant.
 pub const RAMP_SECONDS: f32 = 0.010;
 
-/// Number of buses (A1, A2, B1, B2) — fixed by the protocol.
-pub const BUSES: usize = 4;
+/// Capacity of the per-bus arrays ([`lm_protocol::MAX_BUSES`]); the node's
+/// actual bus count is `MixControls::buses.len()` (fixed per node: adding or
+/// removing a bus recreates the node, like a strip).
+pub const BUSES: usize = lm_protocol::MAX_BUSES;
 
 /// Longest per-send delay (output sync, e.g. waiting for a Bluetooth sink):
 /// 1 s at 96 kHz, 2 s at 48 kHz. Larger requests are clamped.
@@ -62,7 +64,7 @@ impl AtomicF32 {
 pub struct StripControls {
     /// Linear gain including mute/solo (0.0 = silent).
     pub gain: AtomicF32,
-    /// Bit `b` set = strip feeds bus `b`.
+    /// Bit `b` set = strip feeds bus `b` (index into `MixControls::buses`).
     pub routes: AtomicU32,
     pub meter: Arc<MeterAccum>,
     /// Per-bus send delay in samples (output sync); 0 = none.
@@ -219,7 +221,8 @@ impl RtStats {
 }
 
 impl MixControls {
-    pub fn new(strips: usize) -> Self {
+    pub fn new(strips: usize, buses: usize) -> Self {
+        assert!(buses <= BUSES, "at most {BUSES} buses");
         Self {
             strips: (0..strips)
                 .map(|_| StripControls {
@@ -232,7 +235,7 @@ impl MixControls {
                     fx_bypass: AtomicBool::new(false),
                 })
                 .collect(),
-            buses: (0..BUSES)
+            buses: (0..buses)
                 .map(|_| BusControls {
                     gain: AtomicF32::new(1.0),
                     meter: Arc::new(MeterAccum::default()),
@@ -345,6 +348,7 @@ impl MixCore {
             .collect();
         let bus_gain = controls.buses.iter().map(|c| Ramp::new(c.gain.load())).collect();
         let strips = controls.strips.len();
+        let buses = controls.buses.len();
         let cur_delay = controls
             .strips
             .iter()
@@ -356,10 +360,10 @@ impl MixCore {
             route,
             bus_gain,
             strip_buf: [vec![0.0; MAX_BLOCK], vec![0.0; MAX_BLOCK]],
-            bus_buf: (0..BUSES).map(|_| [vec![0.0; MAX_BLOCK], vec![0.0; MAX_BLOCK]]).collect(),
+            bus_buf: (0..buses).map(|_| [vec![0.0; MAX_BLOCK], vec![0.0; MAX_BLOCK]]).collect(),
             strip_fx: (0..strips).map(|_| StripFx::new(INITIAL_RATE)).collect(),
             strip_inserts: (0..strips).map(|_| None).collect(),
-            bus_fx: (0..BUSES).map(|_| BusFx::new(INITIAL_RATE)).collect(),
+            bus_fx: (0..buses).map(|_| BusFx::new(INITIAL_RATE)).collect(),
             fx_rate: INITIAL_RATE,
             limiters: true,
             ring: (0..strips).map(|_| [vec![0.0; RING_LEN], vec![0.0; RING_LEN]]).collect(),
@@ -369,7 +373,7 @@ impl MixCore {
     }
 
     /// Process one cycle of `n` samples at `rate` Hz. `inputs.len()` must equal
-    /// the strip count, `outputs.len()` must equal [`BUSES`].
+    /// the strip count, `outputs.len()` the bus count.
     pub fn process(&mut self, rate: u32, n: usize, inputs: &[StripIn<'_>], outputs: &mut [BusOut<'_>]) {
         self.controls.rate.store(rate, Ordering::Relaxed);
         if rate != self.fx_rate && rate > 0 {
@@ -404,10 +408,11 @@ impl MixCore {
         }
 
         let controls = Arc::clone(&self.controls);
+        let buses = controls.buses.len();
         for (s, ctl) in controls.strips.iter().enumerate() {
             self.strip_gain[s].set(ctl.gain.load(), ramp_len);
             let bits = ctl.routes.load(Ordering::Relaxed);
-            for b in 0..BUSES {
+            for b in 0..buses {
                 self.route[s][b].set(if bits & (1 << b) != 0 { 1.0 } else { 0.0 }, ramp_len);
             }
             let input = inputs.get(s).copied().unwrap_or([None, None]);
@@ -480,7 +485,7 @@ impl MixCore {
             }
 
             // Matrix: add the post-fader strip into every routed bus.
-            for b in 0..BUSES {
+            for b in 0..buses {
                 let new_d = ctl.delay[b].load(Ordering::Relaxed).min(MAX_DELAY_SAMPLES as u32);
                 let old_d = self.cur_delay[s][b];
                 self.cur_delay[s][b] = new_d;
@@ -601,6 +606,8 @@ mod tests {
     use super::*;
 
     const RATE: u32 = 48_000;
+    /// The four buses of a default profile.
+    const BUSES_IN_TESTS: usize = 4;
 
     /// Mixing core without bus limiters: matrix, ramps and delays compared
     /// sample by sample.
@@ -622,7 +629,8 @@ mod tests {
     /// channels; returns the bus outputs of the last cycle.
     fn run(core: &mut MixCore, strips: usize, input: &[f32], cycles: usize) -> Vec<[Vec<f32>; 2]> {
         let n = input.len();
-        let mut outs: Vec<[Vec<f32>; 2]> = (0..BUSES).map(|_| [vec![0.0; n], vec![0.0; n]]).collect();
+        let buses = core.controls().buses.len();
+        let mut outs: Vec<[Vec<f32>; 2]> = (0..buses).map(|_| [vec![0.0; n], vec![0.0; n]]).collect();
         for _ in 0..cycles {
             let ins: Vec<StripIn> = (0..strips).map(|_| [Some(input), Some(input)]).collect();
             let mut o: Vec<BusOut> = outs
@@ -643,7 +651,7 @@ mod tests {
         let mut a = [Vec::new(), Vec::new()];
         for chunk in input.chunks(block) {
             let n = chunk.len();
-            let mut outs: Vec<[Vec<f32>; 2]> = (0..BUSES).map(|_| [vec![0.0; n], vec![0.0; n]]).collect();
+            let mut outs: Vec<[Vec<f32>; 2]> = (0..BUSES_IN_TESTS).map(|_| [vec![0.0; n], vec![0.0; n]]).collect();
             let ins: Vec<StripIn> = vec![[Some(chunk), Some(chunk)]];
             let mut o: Vec<BusOut> =
                 outs.iter_mut().map(|[l, r]| [Some(l.as_mut_slice()), Some(r.as_mut_slice())]).collect();
@@ -660,7 +668,7 @@ mod tests {
 
     #[test]
     fn send_delay_shifts_only_that_bus() {
-        let ctl = Arc::new(MixControls::new(1));
+        let ctl = Arc::new(MixControls::new(1, BUSES_IN_TESTS));
         ctl.strips[0].routes.store(0b0011, Ordering::Relaxed); // A1 + A2
         ctl.strips[0].delay[0].store(14_400, Ordering::Relaxed); // A1: 300 ms @ 48 kHz
         let mut core = plain(ctl);
@@ -674,7 +682,7 @@ mod tests {
 
     #[test]
     fn delay_is_clamped_to_the_ring() {
-        let ctl = Arc::new(MixControls::new(1));
+        let ctl = Arc::new(MixControls::new(1, BUSES_IN_TESTS));
         ctl.strips[0].routes.store(0b0001, Ordering::Relaxed);
         ctl.strips[0].delay[0].store(u32::MAX, Ordering::Relaxed);
         let mut core = plain(ctl);
@@ -686,7 +694,7 @@ mod tests {
 
     #[test]
     fn changing_the_delay_crossfades_without_jumps() {
-        let ctl = Arc::new(MixControls::new(1));
+        let ctl = Arc::new(MixControls::new(1, BUSES_IN_TESTS));
         ctl.strips[0].routes.store(0b0001, Ordering::Relaxed);
         let mut core = plain(ctl.clone());
         // DC: any discontinuity between old and new read position would show
@@ -704,7 +712,7 @@ mod tests {
 
     #[test]
     fn unity_route_passes_the_signal_unchanged() {
-        let ctl = Arc::new(MixControls::new(1));
+        let ctl = Arc::new(MixControls::new(1, BUSES_IN_TESTS));
         ctl.strips[0].routes.store(0b0001, Ordering::Relaxed); // A1
         let mut core = plain(ctl.clone());
         let input = sine(0.5, 1024);
@@ -716,9 +724,27 @@ mod tests {
         assert!((m[2] - -9.03).abs() < 0.05, "strip rms {}", m[2]);
     }
 
+    /// A node with the most buses: route bits address every one of them, and
+    /// each carries only what is routed to it.
+    #[test]
+    fn every_bus_up_to_the_maximum_is_addressable() {
+        let ctl = Arc::new(MixControls::new(1, BUSES));
+        ctl.strips[0].routes.store(1 << (BUSES - 1) | 1 << 2, Ordering::Relaxed);
+        ctl.strips[0].delay[BUSES - 1].store(0, Ordering::Relaxed);
+        let mut core = plain(ctl.clone());
+        let input = sine(0.5, 1024);
+        let out = run(&mut core, 1, &input, 2);
+        assert_eq!(out.len(), BUSES);
+        for (b, o) in out.iter().enumerate() {
+            let routed = b == 2 || b == BUSES - 1;
+            assert_eq!(peak(&o[0]) > 0.4, routed, "bus {b}");
+        }
+        assert_eq!(out[BUSES - 1][1], input, "last bus bit-exact at unity");
+    }
+
     #[test]
     fn strip_gain_moves_the_bus_level_by_the_requested_db() {
-        let ctl = Arc::new(MixControls::new(1));
+        let ctl = Arc::new(MixControls::new(1, BUSES_IN_TESTS));
         ctl.strips[0].routes.store(0b0001, Ordering::Relaxed);
         ctl.strips[0].gain.store(fader_linear(-12.0));
         let mut core = plain(ctl.clone());
@@ -728,7 +754,7 @@ mod tests {
 
     #[test]
     fn two_strips_sum_into_one_bus() {
-        let ctl = Arc::new(MixControls::new(2));
+        let ctl = Arc::new(MixControls::new(2, BUSES_IN_TESTS));
         ctl.strips[0].routes.store(0b0100, Ordering::Relaxed); // B1
         ctl.strips[1].routes.store(0b0100, Ordering::Relaxed);
         let mut core = plain(ctl);
@@ -738,7 +764,7 @@ mod tests {
 
     #[test]
     fn mute_reaches_silence_after_the_ramp() {
-        let ctl = Arc::new(MixControls::new(1));
+        let ctl = Arc::new(MixControls::new(1, BUSES_IN_TESTS));
         ctl.strips[0].routes.store(0b0001, Ordering::Relaxed);
         let mut core = plain(ctl.clone());
         run(&mut core, 1, &sine(0.5, 1024), 1);
@@ -751,7 +777,7 @@ mod tests {
 
     #[test]
     fn route_change_ramps_instead_of_clicking() {
-        let ctl = Arc::new(MixControls::new(1));
+        let ctl = Arc::new(MixControls::new(1, BUSES_IN_TESTS));
         let mut core = plain(ctl.clone());
         let dc = vec![1.0f32; 1024];
         ctl.strips[0].routes.store(0b0001, Ordering::Relaxed);
@@ -766,7 +792,7 @@ mod tests {
 
     #[test]
     fn bus_gain_and_mute_apply_after_the_sum() {
-        let ctl = Arc::new(MixControls::new(1));
+        let ctl = Arc::new(MixControls::new(1, BUSES_IN_TESTS));
         ctl.strips[0].routes.store(0b0010, Ordering::Relaxed); // A2
         ctl.buses[1].gain.store(bus_gain(-6.0, false));
         let mut core = plain(ctl.clone());
@@ -790,7 +816,7 @@ mod tests {
 
     #[test]
     fn disconnected_inputs_and_outputs_are_tolerated() {
-        let ctl = Arc::new(MixControls::new(1));
+        let ctl = Arc::new(MixControls::new(1, BUSES_IN_TESTS));
         ctl.strips[0].routes.store(0b1111, Ordering::Relaxed);
         let mut core = plain(ctl);
         let ins: Vec<StripIn> = vec![[None, None]];
@@ -802,7 +828,7 @@ mod tests {
 
     #[test]
     fn cycles_longer_than_max_block_are_chunked() {
-        let ctl = Arc::new(MixControls::new(1));
+        let ctl = Arc::new(MixControls::new(1, BUSES_IN_TESTS));
         ctl.strips[0].routes.store(0b0001, Ordering::Relaxed);
         let mut core = plain(ctl);
         let input = sine(0.5, MAX_BLOCK + 100);
@@ -816,7 +842,7 @@ mod tests {
     fn built_in_effects_follow_the_published_parameters() {
         use super::super::fx::{encode_eq, encode_gate, encode_limiter};
         use lm_protocol::{EqBandKind, EqParams, GateParams, LimiterParams};
-        let ctl = Arc::new(MixControls::new(1));
+        let ctl = Arc::new(MixControls::new(1, BUSES_IN_TESTS));
         ctl.strips[0].routes.store(0b0001, Ordering::Relaxed);
         let mut core = MixCore::new(ctl.clone());
         let input = sine(0.5, 4800); // −6.02 dBFS, 1 kHz
@@ -845,7 +871,7 @@ mod tests {
     fn insert_chains_are_per_strip_and_come_back() {
         use super::super::inserts::tests::{flags, Gain};
         use super::super::inserts::Insert;
-        let ctl = Arc::new(MixControls::new(2));
+        let ctl = Arc::new(MixControls::new(2, BUSES_IN_TESTS));
         ctl.strips[0].routes.store(0b0001, Ordering::Relaxed); // A1
         ctl.strips[1].routes.store(0b0010, Ordering::Relaxed); // A2
         let mut core = plain(ctl.clone());
@@ -869,7 +895,7 @@ mod tests {
 
     #[test]
     fn process_reports_the_graph_rate() {
-        let ctl = Arc::new(MixControls::new(1));
+        let ctl = Arc::new(MixControls::new(1, BUSES_IN_TESTS));
         let mut core = plain(ctl.clone());
         run(&mut core, 1, &sine(0.5, 256), 1);
         assert_eq!(ctl.rate.load(Ordering::Relaxed), RATE);

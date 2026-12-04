@@ -3,7 +3,7 @@ use iced::{Background, Border, Color, Element, Length, Theme};
 
 use crate::state::mixer::Route;
 
-/// Native Entsprechung von RoutingToggleGroup.svelte.
+/// Umschalter der Bus-Zuordnung (A1 … B2) eines Kanals.
 ///
 /// Rendert die Routing-Knöpfe eines Strips: ein Knopf je Bus
 /// (A1, A2, B1, B2), aktiv, wenn die Route dieses Busses enabled ist.

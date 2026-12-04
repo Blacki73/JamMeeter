@@ -6,8 +6,9 @@ alles, was in den Mixer hineingeht –, rechts unter „Buses“ die **Ausgänge
 - **Hardware**: Eingänge von echten Geräten, z. B. ein Mikrofon.
 - **Virtual**: virtuelle Ausgabegeräte (z. B. „System“, „Music“, „Chat“). Programme wählen sie in
   den Audioeinstellungen des Systems als Ausgabegerät; dort heißen sie „LM System“, „LM Music“ …
-- **Buses**: A1/A2 geben auf echte Geräte aus (Lautsprecher, Kopfhörer), B1/B2 sind virtuelle
-  Mikrofone, die andere Programme (Discord, OBS …) als Mikrofon auswählen können.
+- **Buses**: A-Busse (A1, A2 …) geben auf echte Geräte aus (Lautsprecher, Kopfhörer), B-Busse
+  (B1, B2 …) sind virtuelle Mikrofone, die andere Programme (Discord, OBS …) als Mikrofon
+  auswählen können.
 
 ## Kanäle hinzufügen und entfernen
 
@@ -26,7 +27,27 @@ alles, was in den Mixer hineingeht –, rechts unter „Buses“ die **Ausgänge
   wiederhergestellt.
 - Während ein Kanal hinzugefügt oder entfernt wird, ist der Ton aller Kanäle kurz
   unterbrochen (Bruchteil einer Sekunde).
-- Busse (A1, A2, B1, B2) sind fest; weitere Busse sind geplant.
+
+## Busse hinzufügen und entfernen
+
+- **Hinzufügen:** Neben **Buses** stehen **+A** und **+B**:
+  - **+A** legt einen Hardware-Ausgang an („A3 Output 3“). Er spielt zunächst auf die
+    Standardausgabe des Systems; das Gerät wählt man wie bei A1 in der Auswahlliste im Kopf.
+    Ohne Ausgabegerät im System lässt sich kein A-Bus anlegen.
+  - **+B** legt ein neues virtuelles Mikrofon an („B3 Mic 3“, im System „LM Mic 3“), das
+    Programme als Mikrofon auswählen können.
+  - Neue Busse bekommen die nächste freie Nummer und stehen sortiert: erst alle A-, dann alle
+    B-Busse. Kein Kanal geht anfangs auf den neuen Bus.
+- **Höchstens 8 Busse** (A und B zusammen); dann sind +A und +B ausgegraut.
+- Jeder weitere Bus verlängert die Knopfspalte neben jedem Fader um einen Knopf. Ab dem fünften
+  Bus wird das Fenster deshalb pro Bus 26 Pixel höher, damit die Fader nicht kürzer werden (auch
+  in der Kompaktansicht); mit weniger Bussen wird es entsprechend niedriger.
+- **Entfernen:** **×** oben rechts im Bus, es erscheint **entfernen?**, noch einmal klicken.
+  Der Bus verschwindet samt Einstellungen, alle Kanäle verlieren diesen Ausgang; bei einem
+  B-Bus verschwindet auch sein virtuelles Mikrofon (Programme, die davon aufnahmen, bekommen
+  ein anderes Mikrofon). Der **letzte Bus** lässt sich nicht entfernen (kein ×).
+- Busse lassen sich in jedem Profil anders zusammenstellen; sie werden im Profil gespeichert.
+- Auch beim Hinzufügen und Entfernen eines Busses ist der Ton kurz unterbrochen.
 
 ## Kanäle und Busse umbenennen
 
@@ -157,10 +178,10 @@ Bluetooth-Box), kommt der Ton auf dem langsameren Gerät später an – bei Blue
 wird so lange verzögert, bis beide gleichzeitig klingen.
 
 - SYNC verzögert **nur diesen Kanal**. Kanäle ohne SYNC werden nie verzögert.
-- Es zählen nur die Ausgänge A1/A2, auf die der Kanal gerade geht. Für die Gerätelatenz werden
-  B1/B2 (virtuelle Mikrofone) nicht verzögert.
+- Es zählen nur die A-Ausgänge, auf die der Kanal gerade geht. Für die Gerätelatenz werden
+  B-Busse (virtuelle Mikrofone) nicht verzögert.
 - **Latenz eigener Plugins:** Plugins mit Vorausschau (Limiter, manche Rauschunterdrücker)
-  verzögern ihren Kanal um einige Millisekunden. Teilen sich Kanäle einen Ausgang (auch B1/B2),
+  verzögern ihren Kanal um einige Millisekunden. Teilen sich Kanäle einen Ausgang (auch einen B-Bus),
   wartet ein Kanal mit SYNC dort auf den langsameren: Läuft z. B. am Mikrofon eine
   Rauschunterdrückung mit 10 ms und spielen Mikrofon und Spiel auf B1, kommt das Spiel mit SYNC
   auf B1 10 ms später, also gleichzeitig mit der Stimme. Der Kanal mit dem Plugin braucht dafür
@@ -177,7 +198,7 @@ wird so lange verzögert, bis beide gleichzeitig klingen.
 - Rechts daneben steht das Feld **[ 0 ] ms**: eine **zusätzliche Verzögerung dieses Ausgangs**
   für alle Kanäle mit SYNC. Sie **wirkt sofort beim Tippen**, Enter ist nicht nötig.
   Bereich −500 … 1500 ms.
-- Denselben Wert stellt der Drehregler **DELAY** neben **LIM** ein (nur A1/A2). **0 steht oben
+- Denselben Wert stellt der Drehregler **DELAY** neben **LIM** ein (nur A-Busse). **0 steht oben
   in der Mitte**, nach rechts positiv (grüner Bogen), nach links negativ (roter Bogen). Um 0 ist
   er fein (wenige ms pro Mausbewegung), zu den Enden hin grob. Bedienung wie bei den anderen
   Reglern: ziehen (hoch/runter), Mausrad, Pfeiltasten (mit Umschalt feiner), **Doppelklick = 0**.
@@ -250,9 +271,9 @@ Die Pegelanzeige ist im Kapitel [Pegelanzeige](Pegelanzeige.md) beschrieben.
 0 dB bedeutet: unverändert. Darüber wird das Signal lauter, darunter leiser. Die Zahl unter dem
 Regler zeigt den eingestellten Wert.
 
-## Ausgänge A1, A2, B1, B2
+## Ausgänge A1, A2, B1, B2 …
 
-Die vier Knöpfe rechts neben dem Regler legen fest, **wohin der Kanal geht**. Jeder Knopf
+Die Knöpfe rechts neben dem Regler (einer pro Bus) legen fest, **wohin der Kanal geht**. Jeder Knopf
 schaltet einen Ausgang an oder aus; ein Kanal kann auf beliebig viele Ausgänge gleichzeitig gehen.
 Ein leuchtender Knopf bedeutet: Der Kanal ist auf diesem Ausgang zu hören.
 
@@ -506,7 +527,7 @@ Wird die Datei verschoben oder gelöscht, fehlt sie dem Plugin beim nächsten St
 ```
 ┌───────────────────────┐
 │ A1 Speakers           │ ◄ Kennung und Name
-│ [ Arctis Nova 7     ▾]│ ◄ Zielgerät (nur A1/A2)
+│ [ Arctis Nova 7     ▾]│ ◄ Zielgerät (nur A-Busse)
 │ ▌▌ Skala  Fader       │
 │        0.0            │
 │ ───────────────────── │
@@ -516,8 +537,8 @@ Wird die Datei verschoben oder gelöscht, fehlt sie dem Plugin beim nächsten St
 └───────────────────────┘
 ```
 
-- **Zielgerät** (A1, A2): auf welches Gerät der Ausgang spielt. „none“ = kein Gerät.
-  B1/B2 zeigen „virtual source“: Sie sind virtuelle Mikrofone und haben kein Zielgerät.
+- **Zielgerät** (A-Busse): auf welches Gerät der Ausgang spielt. „none“ = kein Gerät.
+  B-Busse zeigen „virtual source“: Sie sind virtuelle Mikrofone und haben kein Zielgerät.
 - **Fader**: Gesamtlautstärke des Ausgangs, Bedienung wie beim Eingangskanal.
 - **LIM (Begrenzer)**: Verhindert, dass der Ausgang die eingestellte Obergrenze überschreitet –
   Schutz vor Übersteuerung. Leisere Signale bleiben unverändert; der Begrenzer hebt nichts an. Bereich −12 bis 0 dB, Standard −1 dB. Maus über den Regler zeigt den
