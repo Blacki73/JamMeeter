@@ -44,7 +44,7 @@ Die Dateien werden außerdem beim Start und beim Öffnen des Reiters gelesen.
 Theme in der Farbstimmung von Voicemeeter Banana: Schieferblau, Knöpfe mit Rand (aktiv mintgrün,
 inaktiv grau), mintgrüne Fader-Bahn mit rundem Knopf, Reglerringe, segmentierte grüne Meter, Akzent cyan. Es
 nutzt `[colors]` für alle Rollen und `[shape]` für runde Fader-Knöpfe, Ring-Regler, Dreiecke vor
-A1 … B2, segmentierte Meter und leicht gerundete Ecken. Die Anordnung bleibt die von LinuxMeeter: Ein Theme ändert Farben und Formen, nicht das
+A1 … B2, LEDs im Rahmen, breitere Meter und Kanäle und gerundete Ecken. Die Anordnung bleibt die von LinuxMeeter: Ein Theme ändert Farben und Formen, nicht das
 Layout. Zum Ausprobieren nach
 `~/.config/linuxmeeter/themes/` kopieren und im Reiter **RELOAD** drücken:
 
@@ -103,7 +103,8 @@ border = 0
 | `pill` | Knöpfe voll gerundet (true/false) |
 | `knob` | Regler: "arc" (Bogen), "bar" (Balken) oder "ring" (voller Ring mit Punkt; farbig, sobald verstellt) |
 | `fader_cap` | Fader: "classic", "pill" oder "round" (breite Bahn, runder Knopf mit dB-Wert) |
-| `meter_segmented` | Pegelanzeigen als LED-Kette (true/false). In allen eingebauten Themes `true`; `false` zeigt bei virtuellen Kanälen und Bussen durchgehende Balken |
+| `meter_style` | Pegelanzeige: "bar" (durchgehender Balken; Hardware-Eingänge zeigen trotzdem LEDs), "led" (LED-Kette, Standard), "led_framed" (größere LEDs in dunklem, gerundetem Rahmen), "led_round" (LEDs mit runden Ecken), "gradient" (Balken mit weichem Farbverlauf), "line" (nur eine leuchtende Linie am Pegel). Das ältere Feld `meter_segmented` (true = "led", false = "bar") wird weiter gelesen |
+| `meter_width` | Breite einer Stereo-Pegelanzeige (px, 6–30, Standard 10) |
 | `header` | Dialogtitel: "line" (Text) oder "bar" (Farbbalken) |
 | `frame` | Rahmen: "box" (Kasten) oder "elbow" (Farbbalken, Name im Balken) |
 | `font` | Schrift: "system" oder "condensed" (schmal, mitgeliefert) |
@@ -111,10 +112,18 @@ border = 0
 | `route_arrow` | Dreieck ▶ vor den Routing-Knöpfen A1 … B2 (true/false) |
 | `fader_scale` | dB-Skala neben dem Fader (true/false). `false`: keine Skala, der Fader wird um ihre Breite breiter; die Kanalbreite bleibt |
 | `fader_readout` | dB-Wert unter dem Fader (true/false). `false` lässt die Zeile leer, passend zu `fader_cap = "round"`, das den Wert im Knopf zeigt |
+| `strip_width` | Breite eines Eingangskanals (px, 100–200, Standard 120); das Fenster passt sich an |
+| `bus_width` | Breite eines Busses (px, 100–200, Standard 120) |
 
-Formen ändern nie die Größe der Kanäle und Fenster; nur `fader_scale = false` verteilt den
-Platz innerhalb eines Kanals neu (Fader statt Skala). Hinweise zum Zusammenspiel mit
-den Farben:
+Größen ändern nur die dafür vorgesehenen Felder: `strip_width` und `bus_width` (das Fenster wird
+beim Wählen des Themes entsprechend breiter oder schmaler, außer ↔ ist aus), `meter_width` und
+`fader_scale = false` (Fader statt Skala). Alle anderen Formen ändern weder Größe noch Anordnung.
+
+Die Farben der Pegelbereiche stehen unter `[colors]`: `meter_low` (bis −18 dB), `meter_mid` (bis
+−6 dB), `meter_high` (bis 0 dBFS) und `meter_clip` (Übersteuerung und Clip-Anzeige). Sie gelten
+für jeden Stil; `gradient` blendet weich zwischen ihnen über.
+
+Hinweise zum Zusammenspiel mit den Farben:
 
 - **`button = "filled"`:** Die Randfarbe eines Knopfs wird zu seiner Füllung, inaktive Knöpfe
   also in `border` (Hauptfenster), `panel_border` (Dialoge) und `button_border` (M/S), aktive in

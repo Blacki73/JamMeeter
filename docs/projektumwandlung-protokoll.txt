@@ -3229,3 +3229,46 @@ Lösung:
   - fader_cap = "#6B7B86B3".
 Betroffene Komponenten: Manual/themes/voicemeeter-style.toml.
 Tests: gui2 83 (Beispieldatei fehlerfrei); Xvfb: Knopf neben dem Original.
+
+---
+
+Datum: 2026-12-05 – Theme: Kanalbreiten, Meterbreite und Meter-Stile
+Anlass (Nutzerwunsch): „Jetzt sollte über das theme noch die gesamtbreite der Kanäle anpassbar
+sein und die breite der pegelanzeige so wie verschiedene stiele der pegelanzeige, eben so wie die
+farben der einzelnen bereiche der pegelanzeige.“
+Entscheidungen des Nutzers:
+- alle vier neuen Meter-Stile;
+- Breiten getrennt für Eingang und Bus;
+- vorher zwei Commits.
+Lösung:
+- Neue Formfelder (20 statt 17):
+  - `strip_width` und `bus_width`: 100–200 px, Standard 120. Daraus rechnet strip_rack die
+    Fensterbreite; App passt das Fenster beim Wählen und beim RELOAD des Themes an.
+  - `meter_width`: Stereo-Meter 6–30 px, Standard 10. Mehrkanal wird mindestens so breit.
+  - `meter_style` mit sechs Stilen:
+    - bar: wie bisher; Hardware-Eingänge zeigen trotzdem LEDs;
+    - led: Standard;
+    - led_framed: dunkle gerundete Wanne, 4-px-LEDs, 2 px Rand;
+    - led_round: gerundete LEDs;
+    - gradient: weicher Verlauf low → mid → high, clip über 0 dBFS;
+    - line: 2-px-Linie am RMS, gedimmte Linie am Peak.
+- `meter_segmented` ist durch Shapes::meter (MeterStyle) ersetzt. Das Feld wird in Theme-Dateien
+  weiter gelesen (true = led, false = bar), aber nicht mehr exportiert.
+- Farben der Pegelbereiche: gab es schon (`meter_low`, `meter_mid`, `meter_high`, `meter_clip`
+  in [colors]); jetzt im Handbuch erklärt.
+- Voicemeeter Style:
+  - led_framed, meter_width 16, strip_width 130 (Fenster 1058 px);
+  - meter_segmented entfernt.
+- Starship-Datei neu exportiert.
+Betroffene Komponenten: theme/shapes.rs, theme/presets.rs, theme/mod.rs, theme/user.rs,
+components/meter.rs, components/theme_settings.rs, components/input_strip.rs,
+components/bus_strip.rs, components/strip_rack.rs, app.rs, Manual/themes/*.toml,
+Manual/Themes.md, Manual/Pegelanzeige.md, CLAUDE.md.
+Tests:
+- gui2 86. Neu:
+  - Formfelder und altes meter_segmented, Bereichsgrenzen;
+  - Stereo-Balken bei anderen Meterbreiten;
+  - Farbverlauf.
+- Eingebaute Themes pixelgleich zum Stand davor (11 Ansichten, AE 0).
+- Xvfb mit Tönen (−4/−14/−30 dBFS per pw-play): alle sechs Stile; Voicemeeter Style neben dem
+  Original.

@@ -21,7 +21,9 @@ Pegelanzeige. Sie zeigt, wie laut das Signal gerade ist und ob es übersteuert.
 ```
 
 Die Anzeige besteht aus zwei schmalen LED-Ketten: links der linke, rechts der rechte
-Stereokanal. Unbeleuchtete LEDs sind abgedunkelt sichtbar; ohne Signal leuchtet keine. Mono-Kanäle zeigen ebenfalls zwei (gleiche) Balken.
+Stereokanal. Unbeleuchtete LEDs sind abgedunkelt sichtbar; ohne Signal leuchtet keine. Stil,
+Breite und Farben der Anzeige legt das Theme fest (z. B. Balken, Farbverlauf, LEDs im Rahmen;
+siehe [Themes](Themes.md#formen-abschnitt-shape)). Mono-Kanäle zeigen ebenfalls zwei (gleiche) Balken.
 
 **Surround** (Kanalformat mit mehr als zwei Kanälen, siehe
 [Kanalformat und Surround](Kanalbedienung.md#kanalformat-und-surround)): ein dünner Balken pro

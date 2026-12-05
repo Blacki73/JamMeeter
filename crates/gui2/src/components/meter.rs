@@ -6,12 +6,15 @@ use iced::widget::canvas::{self, Canvas, Frame, Geometry, Path};
 use iced::widget::container;
 use iced::{Color, Element, Length, Point, Rectangle, Renderer, Size, Theme};
 
+use crate::theme::MeterStyle;
 use crate::utils::db::{db_to_pos, pos_to_db, FADER_MAX_DB};
 
 /// Kanäle eines Snapshots (so viele, wie ein Format höchstens hat).
 pub const CH: usize = lm_protocol::MAX_CHANNELS;
 
-/// Breite eines Stereo-Meters: zwei Balken à 4 px, 2 px Abstand.
+/// Standardbreite eines Stereo-Meters (`Shapes::meter_width`): zwei Balken
+/// à 4 px, 2 px Abstand.
+#[cfg(test)]
 const METER_WIDTH: f32 = 10.0;
 /// Mehrkanal: Balkenbreite und Abstand, solange `max_width` reicht.
 const MULTI_BAR: f32 = 2.0;
@@ -65,17 +68,21 @@ impl Default for MeterSnapshot {
 /// Breite des Meters für `channels` Balken, höchstens `max_width`
 /// (Stereo bleibt 10 px; die Kanalbreite ändert sich nie).
 pub fn meter_width(channels: usize, max_width: f32) -> f32 {
+    // Stereo-Breite aus dem Theme (`Shapes::meter_width`, Standard 10 px).
+    let stereo = crate::theme::s().meter_width;
     if channels <= 2 {
-        METER_WIDTH
+        stereo
     } else {
-        (channels as f32 * (MULTI_BAR + MULTI_GAP) - MULTI_GAP).min(max_width).max(METER_WIDTH)
+        (channels as f32 * (MULTI_BAR + MULTI_GAP) - MULTI_GAP).min(max_width.max(stereo)).max(stereo)
     }
 }
 
 /// Lage der Balken: (Breite eines Balkens, Abstand von Balken zu Balken).
 fn bar_geometry(channels: usize, width: f32) -> (f32, f32) {
     if channels <= 2 {
-        return (4.0, 6.0);
+        // Zwei Balken mit 2 px Abstand (10 px breit: 4 + 2 + 4).
+        let bar = ((width - 2.0) / 2.0).max(1.0);
+        return (bar, bar + 2.0);
     }
     let n = channels as f32;
     // Abstand 1 px, solange jeder Balken noch mindestens 1 px breit bleibt.
@@ -97,10 +104,12 @@ pub fn view(
     max_width: f32,
 ) -> Element<'static, MeterMessage> {
     let width = meter_width(snapshot.channels, max_width);
-    let canvas = Canvas::new(MeterCanvas {
-        snapshot,
-        segmented: segmented || crate::theme::s().meter_segmented,
-    })
+    // Hardware-Eingänge zeigen auch im Balken-Stil LEDs (wie seit jeher).
+    let style = match crate::theme::s().meter {
+        MeterStyle::Bar if segmented => MeterStyle::Led,
+        style => style,
+    };
+    let canvas = Canvas::new(MeterCanvas { snapshot, style })
     .width(width)
     .height(Length::Fill);
 
@@ -112,7 +121,7 @@ pub fn view(
 
 struct MeterCanvas {
     snapshot: MeterSnapshot,
-    segmented: bool,
+    style: MeterStyle,
 }
 
 #[derive(Default)]
@@ -138,7 +147,7 @@ impl canvas::Program<MeterMessage> for MeterCanvas {
             &mut frame,
             bounds.size(),
             self.snapshot,
-            self.segmented,
+            self.style,
         );
 
         vec![frame.into_geometry()]
@@ -247,24 +256,34 @@ fn draw_meter(
     frame: &mut Frame,
     size: Size,
     snapshot: MeterSnapshot,
-    segmented: bool,
+    style: MeterStyle,
 ) {
     let width = size.width;
     let height = size.height;
 
-    // Hintergrund einschließlich Clip-Indikator.
-    let background = Path::rectangle(
-        Point::ORIGIN,
-        Size::new(width, height),
-    );
-    frame.fill(&background, t().panel_deep);
+    // Hintergrund einschließlich Clip-Indikator. Im Rahmen-Stil eine gerundete
+    // dunkle Wanne mit zartem Rand; die Balken liegen 2 px weiter innen.
+    let framed = style == MeterStyle::LedFramed;
+    if framed {
+        let tub = Path::rounded_rectangle(Point::ORIGIN, Size::new(width, height), 3.0.into());
+        frame.fill(&tub, t().panel_deep);
+        let rim = Path::rounded_rectangle(Point::new(0.5, 0.5), Size::new(width - 1.0, height - 1.0), 3.0.into());
+        frame.stroke(&rim, canvas::Stroke::default().with_color(alpha(t().ink, 0.14)).with_width(1.0));
+    } else {
+        let background = Path::rectangle(
+            Point::ORIGIN,
+            Size::new(width, height),
+        );
+        frame.fill(&background, t().panel_deep);
+    }
+    let inset = if framed { FRAME_INSET } else { 0.0 };
 
     // Unterhalb dieser Linie wird gezeichnet; der Clip-Streifen liegt darüber.
     // Pegel bis 0 dBFS liegen auf der Skala weit unterhalb davon.
     let bar_top = CLIP_HEIGHT + GAP;
 
     if height <= bar_top {
-        draw_clip(frame, width, snapshot.clip);
+        draw_clip(frame, width, snapshot.clip, inset);
         return;
     }
 
@@ -274,74 +293,67 @@ fn draw_meter(
         let y = y_for(db, height).round();
 
         let tick = Path::rectangle(
-            Point::new(0.0, y),
-            Size::new(width, 1.0),
+            Point::new(inset, y),
+            Size::new(width - 2.0 * inset, 1.0),
         );
 
         frame.fill(&tick, color);
     }
 
-    // Stereo: zwei Balken à 4 px mit 2 px Abstand; Mehrkanal: schmale
-    // Balken über die ganze Breite.
+    // Stereo: zwei Balken mit 2 px Abstand; Mehrkanal: schmale Balken über
+    // die ganze Breite.
     let channels = snapshot.channels.clamp(2, CH);
-    let (bar, step) = bar_geometry(channels, width);
+    let (bar, step) = bar_geometry(channels, width - 2.0 * inset);
     for channel in 0..channels {
-        let x = channel as f32 * step;
+        let x = inset + channel as f32 * step;
         let rms = clamp_db(snapshot.rms[channel]);
         let peak = clamp_db(snapshot.peak[channel]);
         let hold = snapshot.hold[channel];
 
-        if segmented {
-            let mut y = height - 4.0;
-
-            // Segmente bis zur Skalenoberkante (+12 dB), unter dem Clip-Streifen.
-            let segments_top = bar_top;
-
-            while y >= segments_top {
-                // Pegel an der Segmentunterkante, gleicher Maßstab wie y_for.
-                let segment_db = pos_to_db(1.0 - (y + 3.0) / height);
-
-                // Bei Stille (Pegel am Skalenende) bleibt alles dunkel, auch
-                // die untersten Segmente, die rechnerisch unter -60 dB liegen.
-                let color = if segment_lit(rms, segment_db) {
-                    zone_color(segment_db)
-                } else if segment_lit(peak, segment_db) {
-                    // BUG-005: Bereich zwischen RMS und Peak gedimmt füllen.
-                    Color {
-                        a: PEAK_FILL_ALPHA,
-                        ..zone_color(segment_db)
-                    }
-                } else {
-                    unlit_segment(segment_db)
-                };
-
-                let segment = Path::rectangle(
-                    Point::new(x, y),
-                    Size::new(bar, 3.0),
-                );
-
-                frame.fill(&segment, color);
-                y -= 4.0;
+        match style {
+            MeterStyle::Led => draw_leds(frame, x, bar, height, bar_top, rms, peak, Leds::PLAIN),
+            MeterStyle::LedRound => draw_leds(frame, x, bar, height, bar_top, rms, peak, Leds::ROUND),
+            MeterStyle::LedFramed => {
+                draw_leds(frame, x, bar, height - inset, bar_top + inset, rms, peak, Leds::FRAMED)
             }
-        } else {
-            // BUG-005: Peak-Bereich gedimmt hinter dem RMS-Balken, damit der
-            // Ausschlag bis zur Peak-Markierung reicht (im Original blieb
-            // zwischen RMS und Peak eine schwarze Lücke).
-            fill_zones(frame, x, bar, peak, height, PEAK_FILL_ALPHA);
+            MeterStyle::Gradient => {
+                fill_gradient(frame, x, bar, peak, height, PEAK_FILL_ALPHA);
+                fill_gradient(frame, x, bar, rms, height, 0.95);
+            }
+            MeterStyle::Line => {
+                // Zarte Spur, darauf eine 2 px Linie am RMS-Pegel und eine
+                // gedimmte am Peak.
+                let track = Path::rectangle(Point::new(x, bar_top), Size::new(bar, height - bar_top));
+                frame.fill(&track, alpha(t().ink, 0.04));
+                if peak > BAR_MIN_DB {
+                    let y = y_for(peak, height).round() - 1.0;
+                    frame.fill(&Path::rectangle(Point::new(x, y), Size::new(bar, 2.0)), alpha(zone_color(peak), 0.45));
+                }
+                if rms > BAR_MIN_DB {
+                    let y = y_for(rms, height).round() - 1.0;
+                    frame.fill(&Path::rectangle(Point::new(x, y), Size::new(bar, 2.0)), zone_color(rms));
+                }
+            }
+            MeterStyle::Bar => {
+                // BUG-005: Peak-Bereich gedimmt hinter dem RMS-Balken, damit der
+                // Ausschlag bis zur Peak-Markierung reicht (im Original blieb
+                // zwischen RMS und Peak eine schwarze Lücke).
+                fill_zones(frame, x, bar, peak, height, PEAK_FILL_ALPHA);
 
-            // Gefüllte RMS-Anzeige mit drei Pegelzonen.
-            fill_zones(frame, x, bar, rms, height, 0.9);
+                // Gefüllte RMS-Anzeige mit drei Pegelzonen.
+                fill_zones(frame, x, bar, rms, height, 0.9);
 
-            // Peak-Markierung.
-            if peak > BAR_MIN_DB {
-                let y = y_for(peak, height).round() - 1.0;
+                // Peak-Markierung.
+                if peak > BAR_MIN_DB {
+                    let y = y_for(peak, height).round() - 1.0;
 
-                let marker = Path::rectangle(
-                    Point::new(x, y),
-                    Size::new(bar, 2.0),
-                );
+                    let marker = Path::rectangle(
+                        Point::new(x, y),
+                        Size::new(bar, 2.0),
+                    );
 
-                frame.fill(&marker, zone_color(peak));
+                    frame.fill(&marker, zone_color(peak));
+                }
             }
         }
 
@@ -358,7 +370,99 @@ fn draw_meter(
         }
     }
 
-    draw_clip(frame, width, snapshot.clip);
+    draw_clip(frame, width, snapshot.clip, inset);
+}
+
+/// Abstand der Balken zum Rand im Rahmen-Stil.
+const FRAME_INSET: f32 = 2.0;
+
+/// Maße einer LED-Kette: Segmenthöhe, Raster, Eckenradius.
+#[derive(Clone, Copy)]
+struct Leds {
+    height: f32,
+    pitch: f32,
+    radius: f32,
+}
+
+impl Leds {
+    /// `MeterStyle::Led`: 3 px Segmente im 4-px-Raster (wie seit jeher).
+    const PLAIN: Leds = Leds { height: 3.0, pitch: 4.0, radius: 0.0 };
+    /// `MeterStyle::LedRound`: wie PLAIN, Ecken gerundet.
+    const ROUND: Leds = Leds { height: 3.0, pitch: 4.0, radius: 1.5 };
+    /// `MeterStyle::LedFramed`: größere Segmente.
+    const FRAMED: Leds = Leds { height: 4.0, pitch: 5.0, radius: 0.5 };
+}
+
+/// LED-Kette eines Kanals von `bottom` aufwärts bis `top`.
+#[allow(clippy::too_many_arguments)]
+fn draw_leds(frame: &mut Frame, x: f32, bar: f32, bottom: f32, top: f32, rms: f32, peak: f32, leds: Leds) {
+    // Die Skala bezieht sich immer auf die volle Höhe des Meters.
+    let height = frame.size().height;
+    let mut y = bottom - leds.pitch;
+
+    // Segmente bis zur Skalenoberkante (+12 dB), unter dem Clip-Streifen.
+    while y >= top {
+        // Pegel an der Segmentunterkante, gleicher Maßstab wie y_for.
+        let segment_db = pos_to_db(1.0 - (y + leds.height) / height);
+
+        // Bei Stille (Pegel am Skalenende) bleibt alles dunkel, auch
+        // die untersten Segmente, die rechnerisch unter -60 dB liegen.
+        let color = if segment_lit(rms, segment_db) {
+            zone_color(segment_db)
+        } else if segment_lit(peak, segment_db) {
+            // BUG-005: Bereich zwischen RMS und Peak gedimmt füllen.
+            Color {
+                a: PEAK_FILL_ALPHA,
+                ..zone_color(segment_db)
+            }
+        } else {
+            unlit_segment(segment_db)
+        };
+
+        let segment = if leds.radius > 0.0 {
+            Path::rounded_rectangle(Point::new(x, y), Size::new(bar, leds.height), leds.radius.into())
+        } else {
+            Path::rectangle(Point::new(x, y), Size::new(bar, leds.height))
+        };
+
+        frame.fill(&segment, color);
+        y -= leds.pitch;
+    }
+}
+
+/// Farbe im Verlauf-Stil: weich von `meter_low` (bis -24 dB) über `meter_mid`
+/// (-12 dB) nach `meter_high` (-3 dB), über 0 dBFS `meter_clip`.
+fn gradient_color(db: f32) -> Color {
+    let t = t();
+    let stops = [(-24.0, t.meter_low), (-12.0, t.meter_mid), (-3.0, t.meter_high)];
+    if db > 0.0 {
+        return t.meter_clip;
+    }
+    if db <= stops[0].0 {
+        return stops[0].1;
+    }
+    for w in stops.windows(2) {
+        let ((a, ca), (b, cb)) = (w[0], w[1]);
+        if db <= b {
+            return crate::theme::mix(ca, cb, (db - a) / (b - a));
+        }
+    }
+    t.meter_high
+}
+
+/// Balken bis `level` im Farbverlauf, in 2-px-Streifen.
+fn fill_gradient(frame: &mut Frame, x: f32, bar: f32, level: f32, height: f32, opacity: f32) {
+    if level <= BAR_MIN_DB {
+        return;
+    }
+    let top = y_for(level, height);
+    let mut y = y_for(BAR_MIN_DB, height);
+    while y > top {
+        let y0 = (y - 2.0).max(top);
+        let db = pos_to_db(1.0 - (y0 + y) / 2.0 / height);
+        frame.fill(&Path::rectangle(Point::new(x, y0), Size::new(bar, y - y0)), alpha(gradient_color(db), opacity));
+        y = y0;
+    }
 }
 
 /// Füllt den Balken eines Kanals von -60 dB bis `level` in den Zonenfarben.
@@ -387,10 +491,10 @@ fn fill_zones(
     }
 }
 
-fn draw_clip(frame: &mut Frame, width: f32, clipped: bool) {
+fn draw_clip(frame: &mut Frame, width: f32, clipped: bool, inset: f32) {
     let indicator = Path::rectangle(
-        Point::ORIGIN,
-        Size::new(width, CLIP_HEIGHT),
+        Point::new(inset, inset),
+        Size::new(width - 2.0 * inset, CLIP_HEIGHT),
     );
 
     frame.fill(
@@ -455,6 +559,23 @@ mod tests {
         assert!(!segment_lit(BAR_MIN_DB, bottom));
         assert!(segment_lit(-59.0, bottom));
         assert!(segment_lit(-20.0, -30.0) && !segment_lit(-40.0, -30.0));
+    }
+
+    #[test]
+    fn stereo_bars_share_any_meter_width() {
+        assert_eq!(bar_geometry(2, 16.0), (7.0, 9.0));
+        assert_eq!(bar_geometry(2, 6.0), (2.0, 4.0));
+    }
+
+    #[test]
+    fn gradient_runs_from_low_to_high_and_clips_above_zero() {
+        let k = t();
+        assert_eq!(gradient_color(-50.0), k.meter_low);
+        assert_eq!(gradient_color(-12.0), k.meter_mid);
+        assert_eq!(gradient_color(-3.0), k.meter_high);
+        assert_eq!(gradient_color(0.5), k.meter_clip);
+        let between = gradient_color(-18.0);
+        assert!(between != k.meter_low && between != k.meter_mid);
     }
 
     #[test]

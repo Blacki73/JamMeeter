@@ -16,7 +16,6 @@ use crate::theme::{label, text};
 
 /// Abstand in der Zeile Meter, Skala, Fader.
 const METER_FADER_SPACING: f32 = 5.0;
-const STRIP_WIDTH: f32 = 120.0;
 const STRIP_PADDING: f32 = 8.0;
 const CONTENT_GAP: f32 = 10.0;
 /// Breitestes Meter (9 Kanäle à 2 px + 1 px Abstand): passt neben Skala und
@@ -298,7 +297,7 @@ pub fn view<'a>(
     };
 
     container(body)
-        .width(STRIP_WIDTH)
+        .width(crate::theme::s().bus_width)
         .height(Length::Fill)
         .padding(crate::components::elbow::outer_padding(STRIP_PADDING))
         .style(move |_theme: &Theme| container::Style {

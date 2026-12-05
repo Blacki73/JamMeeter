@@ -16,7 +16,6 @@ use crate::components::scale;
 use crate::components::strip_header;
 use crate::theme::{label, text};
 
-const STRIP_WIDTH: f32 = 120.0;
 const STRIP_PADDING: f32 = 8.0;
 const SECTION_GAP: f32 = 10.0;
 /// Schmalerer Fader als im Bus-Strip (34 px), damit rechts daneben die
@@ -421,7 +420,7 @@ pub fn view<'a>(
     };
 
     container(body)
-        .width(STRIP_WIDTH)
+        .width(crate::theme::s().strip_width)
         .height(Length::Fill)
         .padding(crate::components::elbow::outer_padding(STRIP_PADDING))
         .style(move |_theme: &Theme| container::Style {

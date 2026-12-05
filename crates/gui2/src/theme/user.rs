@@ -19,7 +19,7 @@ use iced::Color;
 
 use super::presets::{self, BUILTIN};
 use super::shapes::{
-    ButtonStyle, CapStyle, FontStyle, FrameStyle, HeaderStyle, KnobStyle, Shapes, SHAPES_DEFAULT,
+    ButtonStyle, CapStyle, FontStyle, FrameStyle, HeaderStyle, KnobStyle, MeterStyle, Shapes, SHAPES_DEFAULT,
 };
 use super::tokens::Tokens;
 
@@ -180,7 +180,8 @@ pub const SHAPE_FIELDS: &[(&str, &str)] = &[
     ("pill", "Knöpfe voll gerundet (true/false)"),
     ("knob", "Regler: \"arc\" (Bogen), \"bar\" (Balken) oder \"ring\" (voller Ring mit Punkt)"),
     ("fader_cap", "Fader: \"classic\", \"pill\" oder \"round\" (breite Bahn, runder Knopf mit dB-Wert)"),
-    ("meter_segmented", "Pegelanzeigen in Segmenten (true/false)"),
+    ("meter_style", "Pegelanzeige: \"bar\" (Balken), \"led\" (LED-Kette), \"led_framed\" (LEDs im Rahmen), \"led_round\" (runde LEDs), \"gradient\" (Farbverlauf), \"line\" (nur Linie)"),
+    ("meter_width", "Breite einer Stereo-Pegelanzeige (px, 6–30)"),
     ("header", "Dialogtitel: \"line\" (Text) oder \"bar\" (Farbbalken)"),
     ("frame", "Rahmen: \"box\" (Kasten) oder \"elbow\" (Farbbalken, Name im Balken)"),
     ("font", "Schrift: \"system\" oder \"condensed\" (schmal, mitgeliefert)"),
@@ -188,6 +189,8 @@ pub const SHAPE_FIELDS: &[(&str, &str)] = &[
     ("route_arrow", "Dreieck ▶ vor den Routing-Knöpfen A1 … B2 (true/false)"),
     ("fader_scale", "dB-Skala neben dem Fader (true/false; false: breiterer Fader statt Skala)"),
     ("fader_readout", "dB-Wert unter dem Fader (true/false; false passt zu fader_cap = \"round\")"),
+    ("strip_width", "Breite eines Eingangskanals (px, 100–200)"),
+    ("bus_width", "Breite eines Busses (px, 100–200)"),
 ];
 
 /// Setzt ein Feld von `[shape]`; Fehlermeldung ohne Zeilennummer.
@@ -199,6 +202,14 @@ fn set_shape(sh: &mut Shapes, field: &str, value: &toml::Value) -> Result<(), St
             _ => return Err(format!("{field}: Zahl erwartet (0–{max})")),
         };
         if (0.0..=max).contains(&n) { Ok(n) } else { Err(format!("{field}: {n} liegt nicht in 0–{max}")) }
+    }
+    fn range(field: &str, v: &toml::Value, min: f32, max: f32) -> Result<f32, String> {
+        let n = match v {
+            toml::Value::Integer(i) => *i as f32,
+            toml::Value::Float(f) => *f as f32,
+            _ => return Err(format!("{field}: Zahl erwartet ({min}–{max})")),
+        };
+        if (min..=max).contains(&n) { Ok(n) } else { Err(format!("{field}: {n} liegt nicht in {min}–{max}")) }
     }
     fn flag(field: &str, v: &toml::Value) -> Result<bool, String> {
         v.as_bool().ok_or_else(|| format!("{field}: true oder false erwartet"))
@@ -219,7 +230,12 @@ fn set_shape(sh: &mut Shapes, field: &str, value: &toml::Value) -> Result<(), St
         "pill" => sh.pill = flag(field, value)?,
         "knob" => sh.knob = choice(field, value, KNOBS)?,
         "fader_cap" => sh.fader_cap = choice(field, value, CAPS)?,
-        "meter_segmented" => sh.meter_segmented = flag(field, value)?,
+        "meter_style" => sh.meter = choice(field, value, METERS)?,
+        // Älteres Feld (bis 2026-12-05): true = LED-Kette, false = Balken.
+        "meter_segmented" => sh.meter = if flag(field, value)? { MeterStyle::Led } else { MeterStyle::Bar },
+        "meter_width" => sh.meter_width = range(field, value, 6.0, 30.0)?,
+        "strip_width" => sh.strip_width = range(field, value, 100.0, 200.0)?,
+        "bus_width" => sh.bus_width = range(field, value, 100.0, 200.0)?,
         "header" => sh.header = choice(field, value, HEADERS)?,
         "frame" => sh.frame = choice(field, value, FRAMES)?,
         "font" => sh.font = choice(field, value, FONTS)?,
@@ -244,6 +260,14 @@ const KNOBS: &[(&str, KnobStyle)] = &[("arc", KnobStyle::Arc), ("bar", KnobStyle
 const CAPS: &[(&str, CapStyle)] = &[("classic", CapStyle::Classic), ("pill", CapStyle::Pill), ("round", CapStyle::Round)];
 const HEADERS: &[(&str, HeaderStyle)] = &[("line", HeaderStyle::Line), ("bar", HeaderStyle::Bar)];
 const FRAMES: &[(&str, FrameStyle)] = &[("box", FrameStyle::Box), ("elbow", FrameStyle::Elbow)];
+const METERS: &[(&str, MeterStyle)] = &[
+    ("bar", MeterStyle::Bar),
+    ("led", MeterStyle::Led),
+    ("led_framed", MeterStyle::LedFramed),
+    ("led_round", MeterStyle::LedRound),
+    ("gradient", MeterStyle::Gradient),
+    ("line", MeterStyle::Line),
+];
 const FONTS: &[(&str, FontStyle)] = &[("system", FontStyle::System), ("condensed", FontStyle::Condensed)];
 
 /// Wert eines Formfelds als TOML-Text (für EXPORT).
@@ -262,7 +286,10 @@ fn shape_value(sh: &Shapes, field: &str) -> String {
         "pill" => sh.pill.to_string(),
         "knob" => name(KNOBS, sh.knob),
         "fader_cap" => name(CAPS, sh.fader_cap),
-        "meter_segmented" => sh.meter_segmented.to_string(),
+        "meter_style" => name(METERS, sh.meter),
+        "meter_width" => num(sh.meter_width),
+        "strip_width" => num(sh.strip_width),
+        "bus_width" => num(sh.bus_width),
         "header" => name(HEADERS, sh.header),
         "frame" => name(FRAMES, sh.frame),
         "font" => name(FONTS, sh.font),
@@ -505,7 +532,7 @@ mod tests {
         assert!(p.errors.is_empty(), "{:?}", p.errors);
         assert_eq!(p.name.as_deref(), Some("Voicemeeter Style"));
         assert_eq!(p.shapes.button, crate::theme::ButtonStyle::Outline);
-        assert!(p.shapes.meter_segmented);
+        assert_eq!(p.shapes.meter, MeterStyle::LedFramed);
         assert_eq!(p.shapes.fader_cap, crate::theme::CapStyle::Round);
         assert_eq!(p.shapes.knob, crate::theme::KnobStyle::Ring);
         assert!(p.shapes.route_arrow);
@@ -526,6 +553,23 @@ mod tests {
             let (x, y) = (t.get(role).unwrap(), b.tokens.get(role).unwrap());
             assert_eq!(format_color(x), format_color(y), "{role}");
         }
+    }
+
+    #[test]
+    fn meter_style_widths_and_the_old_segmented_field() {
+        let p = parse("[shape]\nmeter_style = \"gradient\"\nmeter_width = 14\nstrip_width = 150\nbus_width = 100\n");
+        assert!(p.errors.is_empty(), "{:?}", p.errors);
+        assert_eq!(p.shapes.meter, MeterStyle::Gradient);
+        assert_eq!((p.shapes.meter_width, p.shapes.strip_width, p.shapes.bus_width), (14.0, 150.0, 100.0));
+        // Altes Feld bleibt lesbar: false = Balken, true = LED-Kette.
+        assert_eq!(parse("[shape]\nmeter_segmented = false\n").shapes.meter, MeterStyle::Bar);
+        assert_eq!(parse("[shape]\nmeter_segmented = true\n").shapes.meter, MeterStyle::Led);
+        // Grenzen: Wert bleibt der von base, Meldung nennt den Bereich.
+        let p = parse("[shape]\nstrip_width = 90\nmeter_width = 40\n");
+        let e = p.errors.join("\n");
+        assert!(e.contains("strip_width: 90 liegt nicht in 100–200"), "{e}");
+        assert!(e.contains("meter_width: 40 liegt nicht in 6–30"), "{e}");
+        assert_eq!((p.shapes.strip_width, p.shapes.meter_width), (120.0, 10.0));
     }
 
     #[test]

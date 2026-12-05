@@ -188,7 +188,7 @@ fn preview(k: &'static Tokens, sh: &'static Shapes) -> Element<'static, ThemeMsg
     };
     let bar = move |color: iced::Color, h: f32| container(Space::new().width(4).height(h)).style(fill(color));
     // Meter: Rinne mit grün/gelb/rot; segmentiert als Blöcke.
-    let meter_col = if sh.meter_segmented {
+    let meter_col = if sh.meter != crate::theme::MeterStyle::Bar {
         let mut c = column![].spacing(1);
         for (color, n) in [(k.meter_high, 1), (k.meter_mid, 2), (k.meter_low, 5)] {
             for _ in 0..n {

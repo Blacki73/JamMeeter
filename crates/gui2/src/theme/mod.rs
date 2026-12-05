@@ -15,7 +15,7 @@ use std::sync::RwLock;
 
 use iced::Theme;
 
-pub use shapes::{ButtonStyle, CapStyle, FontStyle, FrameStyle, HeaderStyle, KnobStyle, Shapes, SHAPES_DEFAULT};
+pub use shapes::{ButtonStyle, CapStyle, FontStyle, FrameStyle, HeaderStyle, KnobStyle, MeterStyle, Shapes, SHAPES_DEFAULT};
 pub use tokens::{alpha, mix, Tokens, DARK_AMBER};
 
 static CURRENT: RwLock<&'static Tokens> = RwLock::new(&DARK_AMBER);

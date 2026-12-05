@@ -9,7 +9,7 @@
 use iced::Color;
 
 use super::shapes::{
-    ButtonStyle, CapStyle, FontStyle, FrameStyle, HeaderStyle, KnobStyle, Shapes, SHAPES_DEFAULT,
+    ButtonStyle, CapStyle, FontStyle, FrameStyle, HeaderStyle, KnobStyle, MeterStyle, Shapes, SHAPES_DEFAULT,
 };
 use super::tokens::{hex, hexa, Tokens, DARK_AMBER};
 
@@ -391,7 +391,10 @@ pub const STARSHIP_SHAPES: Shapes = Shapes {
     pill: true,
     knob: KnobStyle::Bar,
     fader_cap: CapStyle::Pill,
-    meter_segmented: true,
+    meter: MeterStyle::Led,
+    meter_width: 10.0,
+    strip_width: 120.0,
+    bus_width: 120.0,
     header: HeaderStyle::Bar,
     frame: FrameStyle::Elbow,
     font: FontStyle::Condensed,

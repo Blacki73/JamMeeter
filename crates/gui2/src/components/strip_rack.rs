@@ -24,9 +24,6 @@ const RACK_PADDING: f32 = 16.0;
 const GROUP_GAP: f32 = 16.0;
 const STRIP_GAP: f32 = 8.0;
 
-// An die tatsächlichen Maße deiner Strip-Komponenten anpassen.
-const INPUT_STRIP_WIDTH: f32 = 120.0;
-const BUS_STRIP_WIDTH: f32 = 120.0;
 
 const GROUP_LABEL_HEIGHT: f32 = 14.0;
 
@@ -99,9 +96,10 @@ pub fn desired_size(strips: &[Strip], buses: &[BusState], compact: bool) -> Rack
 /// Rack-Größe allein aus den Kanalzahlen (Hardware-, virtuelle Strips, Busse).
 pub fn size_for_counts(hardware_count: usize, virtual_count: usize, bus_count: usize, compact: bool) -> RackSize {
     let group_widths = [
-        group_width(hardware_count, INPUT_STRIP_WIDTH),
-        group_width(virtual_count, INPUT_STRIP_WIDTH),
-        group_width(bus_count, BUS_STRIP_WIDTH),
+        // Kanalbreiten aus dem Theme (`Shapes::strip_width`/`bus_width`).
+        group_width(hardware_count, crate::theme::s().strip_width),
+        group_width(virtual_count, crate::theme::s().strip_width),
+        group_width(bus_count, crate::theme::s().bus_width),
     ];
 
     // Entspricht dem horizontalen CSS-Layout:

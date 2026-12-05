@@ -396,8 +396,11 @@ too; toggling resizes the window by that amount). The start height is fixed
   `App::theme()` builds iced's palette from the tokens (`base_*`). Shapes likewise: radii and
   border widths come only from `crate::theme::s()` (`theme/shapes.rs`, `radius_small` 2 /
   `radius_mid` 3 / `radius_large` 4 / `radius_dialog` 6, `border` 1; `SHAPES_DEFAULT` = the
-  classic look plus LED meters everywhere (`meter_segmented`, since BUG-020's follow-up), every
-  classic theme uses it). Shapes never change geometry (sizes, paddings); the one exception is `fader_scale = false` (scale width goes to the fader inside the strip).
+  classic look plus LED meters everywhere (`meter: MeterStyle::Led`), every classic theme uses
+  it). Shapes change no geometry (paddings, heights) except the declared size fields:
+  `strip_width`/`bus_width` (100–200 px, default 120; `strip_rack` sizes the window from them,
+  `App` resizes on theme select/reload), `meter_width` (stereo meter, default 10) and
+  `fader_scale = false` (scale width goes to the fader inside the strip).
   Text: never `iced::widget::text` — use `crate::theme::text` (theme font; pure symbols such as
   × + ⚙ stay in the system font) and `crate::theme::label` for fixed captions (upper case when
   `Shapes::uppercase`; names, paths, messages stay as they are). `pick_list`/`text_input`/
@@ -408,7 +411,8 @@ too; toggling resizes the window by that amount). The start height is fixed
   `theme::style::filled(..)` (`filled_block` for tall tiles) — unchanged for `ButtonStyle::Outline`,
   for `Filled` the outline's border color becomes the fill; `pill` rounds them. Dialog titles use
   `theme::style::title(..)` (`HeaderStyle`); `Shapes::knob` (`Arc`/`Bar`/`Ring`, `knob.rs::draw_bar`/`draw_ring`),
-  `fader_cap` (`Classic`/`Pill`/`Round`: wide track, round knob with the dB value), `meter_segmented` switch the canvas drawings; `route_arrow` puts ▶ before A1 … B2; `fader_readout = false` blanks the dB line under the fader (height kept); `fader_scale = false`
+  `fader_cap` (`Classic`/`Pill`/`Round`: wide track, round knob with the dB value), `meter` (`MeterStyle`: `Bar`/`Led`/`LedFramed`/`LedRound`/`Gradient`/`Line`; TOML `meter_style`,
+  the old `meter_segmented` is still read) switch the canvas drawings; `route_arrow` puts ▶ before A1 … B2; `fader_readout = false` blanks the dB line under the fader (height kept); `fader_scale = false`
   drops the scale and gives its width to the fader (`scale::freed_width`; strip width kept). A text inside a
   `filled` button sets its color with `.color_maybe(style::label_color(c))`, so `Filled` can
   pick the readable one.

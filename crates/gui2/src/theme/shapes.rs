@@ -24,8 +24,14 @@ pub struct Shapes {
     pub knob: KnobStyle,
     /// Kappe des Faders.
     pub fader_cap: CapStyle,
-    /// Pegelanzeige durchgehend oder in Segmenten.
-    pub meter_segmented: bool,
+    /// Stil der Pegelanzeigen (`components/meter.rs`).
+    pub meter: MeterStyle,
+    /// Breite einer Stereo-Pegelanzeige in px (Mehrkanal: mindestens so breit).
+    pub meter_width: f32,
+    /// Breite eines Eingangskanals in px (Fenster passt sich an).
+    pub strip_width: f32,
+    /// Breite eines Busses in px.
+    pub bus_width: f32,
     /// Titel der Dialoge.
     pub header: HeaderStyle,
     /// Rahmen von Kanälen, Bussen und Dialogen.
@@ -80,6 +86,23 @@ pub enum CapStyle {
     Round,
 }
 
+/// Stil der Pegelanzeigen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MeterStyle {
+    /// Durchgehender Balken in Zonen; Hardware-Eingänge zeigen trotzdem LEDs.
+    Bar,
+    /// LED-Kette (Standard).
+    Led,
+    /// Größere LEDs in einem dunklen, gerundeten Rahmen.
+    LedFramed,
+    /// LEDs mit runden Ecken.
+    LedRound,
+    /// Durchgehender Balken mit weichem Farbverlauf grün → gelb → rot.
+    Gradient,
+    /// Nur eine leuchtende Linie am Pegel (dazu Peak-Hold).
+    Line,
+}
+
 /// Rahmen von Kanälen, Bussen und Dialogen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FrameStyle {
@@ -120,7 +143,10 @@ pub const SHAPES_DEFAULT: Shapes = Shapes {
     knob: KnobStyle::Arc,
     fader_cap: CapStyle::Classic,
     // LED-Kette in allen Kanälen und Bussen (vorher nur Hardware-Eingänge).
-    meter_segmented: true,
+    meter: MeterStyle::Led,
+    meter_width: 10.0,
+    strip_width: 120.0,
+    bus_width: 120.0,
     header: HeaderStyle::Line,
     frame: FrameStyle::Box,
     font: FontStyle::System,

@@ -771,7 +771,9 @@ impl App {
                         };
                     }
                 }
-                Task::none()
+                // Kanalbreiten kommen aus dem Theme: Fenster anpassen (nur wenn
+                // sich die Zielgröße ändert, sonst nichts).
+                self.resize_window()
             }
 
             Message::Network(message) => {
