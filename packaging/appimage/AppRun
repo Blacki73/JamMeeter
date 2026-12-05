@@ -14,4 +14,4 @@ if [ -z "${LV2_PATH:-}" ]; then
     done
     export LV2_PATH
 fi
-exec "$here/usr/bin/linuxmeeter" "$@"
+exec "$here/usr/bin/jammeeter" "$@"

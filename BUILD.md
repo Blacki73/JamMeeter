@@ -1,4 +1,4 @@
-# LinuxMeeter bauen, testen und ausführen
+# JAMMeeter bauen, testen und ausführen
 
 Einstiegspunkt ist immer das `Makefile`; `make` ohne Ziel listet alle Ziele.
 Referenzplattform ist **Ubuntu 26.04 LTS** (PipeWire 1.6, WirePlumber 0.5).
@@ -10,8 +10,8 @@ Referenzplattform ist **Ubuntu 26.04 LTS** (PipeWire 1.6, WirePlumber 0.5).
 Das `Containerfile` enthält alles für Bauen, Tests und Paketbau.
 
 ```sh
-podman build -t linuxmeeter-dev -f Containerfile .
-podman run --rm -it -v "$PWD":/workspace:Z linuxmeeter-dev
+podman build -t jammeeter-dev -f Containerfile .
+podman run --rm -it -v "$PWD":/workspace:Z jammeeter-dev
 ```
 
 Im Container kann die App gebaut und getestet werden. Zum Bedienen der GUI
@@ -40,14 +40,14 @@ Plugin-Audiotests (`make test-audio`).
 ```sh
 make app                          # GUI (Debug-Build) gegen den laufenden PipeWire-Graphen
                                   # Konsole: nur Statuszeilen, Warnungen, Fehler
-make app ARGS=--verbose           # alle Infos auf der Konsole (wie `linuxmeeter -v`)
-make app ARGS=--debug             # zusätzlich Debug-Ausgaben von LinuxMeeter
+make app ARGS=--verbose           # alle Infos auf der Konsole (wie `jammeeter -v`)
+make app ARGS=--debug             # zusätzlich Debug-Ausgaben von JAMMeeter
 make app LOG=debug                # beliebiger RUST_LOG-Filter (übersteuert ARGS)
 make app LOG=lm_engine=debug      # nur die Engine ausführlich
 make app LM_DIAG=1                # plus Diagnose-Log
 ```
 
-`LM_DIAG=1` schreibt zusätzlich `linuxmeeter-diag-<UTC>.log` ins aktuelle
+`LM_DIAG=1` schreibt zusätzlich `jammeeter-diag-<UTC>.log` ins aktuelle
 Verzeichnis. Die Datei enthält Engine-Logs und System-Schnappschüsse: pactl,
 pw-dump, pw-top, wpctl und das WirePlumber-Journal. Die Schnappschüsse kommen
 nach 5 s, nach 20 s und danach jede Minute. Diese Datei bitte an Fehlerberichte
@@ -92,7 +92,7 @@ pw-record --target lm.bus.b1 out.wav
 - keinem Session-Manager,
 - umgeleitetem `XDG_CONFIG_HOME`.
 
-Die laufende Audiositzung und die Profile unter `~/.config/linuxmeeter` bleiben
+Die laufende Audiositzung und die Profile unter `~/.config/jammeeter` bleiben
 dadurch unberührt. Die Tests messen echte Pegel, zum Beispiel: 0,5-Sinus = −6,02 dBFS,
 −12 dB Gain = 12 dB weniger. Sie laufen nacheinander (`--test-threads=1`).
 
@@ -131,15 +131,15 @@ make release VERSION=0.2.0 MAINTAINER="Name <mail@example.org>"
 
 | Ergebnis | Läuft auf |
 |---|---|
-| `dist/linuxmeeter_<ver>_amd64.deb` | Ubuntu 26.04 LTS und neuer: `sudo apt install ./dist/linuxmeeter_*.deb` |
-| `dist/LinuxMeeter-<ver>-x86_64.AppImage` | x86_64-Distributionen mit glibc ≥ 2.43 |
+| `dist/jammeeter_<ver>_amd64.deb` | Ubuntu 26.04 LTS und neuer: `sudo apt install ./dist/jammeeter_*.deb` |
+| `dist/JAMMeeter-<ver>-x86_64.AppImage` | x86_64-Distributionen mit glibc ≥ 2.43 |
 | `packaging/PKGBUILD` | Arch/Manjaro (`makepkg -si` im Verzeichnis `packaging/`) |
 
 Release-Pakete im Ubuntu-26.04-Container bauen. Die glibc und die
 Bibliotheksnamen des Bausystems landen in den Paketen:
 
 ```sh
-podman run --rm -v "$PWD":/workspace:Z linuxmeeter-dev make release
+podman run --rm -v "$PWD":/workspace:Z jammeeter-dev make release
 ```
 
 Ohne die Variablen gilt:
@@ -148,7 +148,7 @@ Ohne die Variablen gilt:
 - **Maintainer im .deb:** ein neutraler Platzhalter.
 
 Beim ersten AppImage-Bau werden `appimagetool` und die Runtime nach
-`~/.cache/linuxmeeter-packaging` geladen und per SHA-256 geprüft. Mehr dazu
+`~/.cache/jammeeter-packaging` geladen und per SHA-256 geprüft. Mehr dazu
 und wie ein weiteres Paketformat dazukommt: `packaging/README.md`.
 
 ### Ohne Paket installieren
@@ -161,7 +161,7 @@ make uninstall-app                       # mit demselben PREFIX
 
 Installiert werden:
 
-- `linuxmeeter` (das Programm),
+- `jammeeter` (das Programm),
 - der Desktop-Eintrag,
 - die Icons,
 - die Lizenz.

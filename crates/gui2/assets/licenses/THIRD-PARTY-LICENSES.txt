@@ -1,7 +1,7 @@
-LinuxMeeter – Lizenzen der Drittanbieter-Bibliotheken
+JAMMeeter – Lizenzen der Drittanbieter-Bibliotheken
 ======================================================
 
-LinuxMeeter selbst steht unter der GNU General Public License v3.0 oder
+JAMMeeter selbst steht unter der GNU General Public License v3.0 oder
 später (Datei LICENSE bzw. copyright). Dieses Dokument enthält die Lizenzen
 der eingebauten Rust-Bibliotheken und der mitgelieferten C-Bibliotheken.
 Erzeugt von scripts/licenses.py aus Cargo.lock (275 Rust-Pakete, x86_64-unknown-linux-gnu).

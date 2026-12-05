@@ -4,7 +4,7 @@
 //! (`clock.force-rate`, `clock.force-quantum`) über das CLI-Tool `pw-metadata`
 //! und fragt den Status der User-Dienste über `systemctl --user` ab.
 //! Die Overrides gelten nur bis zum Neustart von PipeWire; „beim Start anwenden“
-//! wird deshalb in `~/.config/linuxmeeter/audio-settings.json` gespeichert.
+//! wird deshalb in `~/.config/jammeeter/audio-settings.json` gespeichert.
 //!
 //! Alle Funktionen blockieren kurz (Prozessaufruf) und werden aus
 //! `Task::perform` heraus aufgerufen.
@@ -97,10 +97,7 @@ fn unit_state(unit: &str) -> String {
 }
 
 fn saved_path() -> PathBuf {
-    let config = std::env::var("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".config"));
-    config.join("linuxmeeter").join("audio-settings.json")
+    lm_engine::persist::config_dir().join("audio-settings.json")
 }
 
 pub fn load_saved() -> SavedSettings {

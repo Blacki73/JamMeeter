@@ -64,7 +64,7 @@ obigen Einträge für den Zeitraum 11-04 bis 11-06 wurden nachträglich anhand v
 und Verzeichnisinhalten (nicht anhand von Einzel-Commits, da dieses Verzeichnis kein eigenes
 Git-Repository ist) rekonstruiert und können lückenhaft sein. Zusätzlich existiert eine ältere,
 getrennte Kopie des Projekts unter dem äußeren Git-Repository (`/workspace`, Branch `native_rust`,
-HEAD `7343b67`), deren Stand bei `crates/gui2`/"temporary gui" endet und hinter diesem
+HEAD `e956919`), deren Stand bei `crates/gui2`/"temporary gui" endet und hinter diesem
 Verzeichnis zurückliegt; dort wurde keine weitere Protokolldatei gepflegt.
 Nächster Schritt: Protokoll laufend nach jeder Änderung fortschreiben (nicht erst nachträglich
 rekonstruieren); `docs/projektumwandlung-status.txt` auf den aktuellen Stand bringen.
@@ -1232,7 +1232,7 @@ Tests:
 - AppImage (APPIMAGE_EXTRACT_AND_RUN=1): Fenster, 6 lm.*-Knoten, LV2/DSP aufgebaut; LD_DEBUG zeigt
   lilv/serd/sord/sratom aus dem Image, libpipewire vom System; Schließen per × → 0 lm.*-Knoten.
   Hinweis: kill auf den AppImage-Starterprozess beendet die App nicht (Kindprozess läuft weiter).
-- PKGBUILD ohne makepkg simuliert (Funktionen mit srcdir/pkgdir): pkgver r35.316ed1c, prepare,
+- PKGBUILD ohne makepkg simuliert (Funktionen mit srcdir/pkgdir): pkgver r35.c089b6d, prepare,
   build, check (83 + 21 Tests), package → 6 Dateien. Nicht geprüft: echter makepkg-Lauf/namcap auf
   Arch.
 - make install-app/uninstall-app (DESTDIR) über stage.sh: 6 Dateien, danach 0.
@@ -1612,7 +1612,7 @@ Lösung:
   (Limiter) sind RT-Zustand und übernehmen neue Werte selbst (sync).
 - mixer/dsp.rs: MixCore besitzt die Effekte ab dem ersten Zyklus; ein Ratenwechsel ruft
   set_rate. Die Analyse-Abgriffe sitzen fest zwischen den Stufen. Entfernt: Dsp, DspMailbox,
-  StripTaps, lm_host::Chain (Phase D bringt eine Mailbox pro Kanal zurück, Muster in 275018e).
+  StripTaps, lm_host::Chain (Phase D bringt eine Mailbox pro Kanal zurück, Muster in 30554eb).
   MAX_BLOCK ist jetzt eine eigene Konstante (8192).
 - engine.rs: apply_gate/comp/eq/limiter veröffentlichen im Mixer-Modus in die ParamBanks.
   mixer_install_node veröffentlicht alle Werte neu. Entfernt: build_dsp, DspParams,
@@ -1808,7 +1808,7 @@ Auftrag Nutzer: Kann man beim Klick auf das geladene Plugin im FX-Fenster die Ob
 Plugins zeigen? Antwort: ja, als eigenes Fenster (nicht eingebettet: iced zeichnet alles selbst,
 unter Wayland ist kein fremdes Fenster einbettbar). Umsetzung zuerst für X11-UIs, mit
 Reglerabgleich in beide Richtungen und im selben Prozess. Vom Nutzer bestätigt („ja“).
-Vorher wurde der Stand der Schritte 1–4 committet (26906c6).
+Vorher wurde der Stand der Schritte 1–4 committet (94afd76).
 Ursache: neue Funktion. Die Regler-Liste allein ist bei großen Plugins (LSP: 35–157 Regler)
 unübersichtlich.
 Lösung:
@@ -1866,7 +1866,7 @@ Bekannte Grenzen:
 
 Datum: 2026-12-03 – Phase D, Nachtrag 2: Grafiken und Pegel im Plugin-Fenster
 Auftrag Nutzer: Im LSP-Fenster zeigten Spektrum, Kurven und Pegel nichts („ja bitte“ zu Stufe 1:
-Ausgabe-Regler, und Stufe 2: Atom-Nachrichten). Vorher Commit des Fenster-Stands (f424f5c).
+Ausgabe-Regler, und Stufe 2: Atom-Nachrichten). Vorher Commit des Fenster-Stands (ad672c8).
 Ursache:
 - Die Anzeigen kommen vom laufenden Plugin: Pegel über Ausgabe-Regler, Grafiken über
   LV2-Atom-Nachrichten. Beides wurde nicht weitergereicht.
@@ -2086,7 +2086,7 @@ Aufgabe 1 – Umschaltbare Profile im Dropdown der Titelleiste
 ---
 
 Datum: 2026-12-04 – BUG-019 bestätigt
-Nutzer-Rückmeldung: Die Kanäle des Arctis Nova sind mit a8cfab8 richtig verbunden.
+Nutzer-Rückmeldung: Die Kanäle des Arctis Nova sind mit be1e28f richtig verbunden.
 BUGS.md: BUG-019 auf „Behoben, vom Nutzer bestätigt“. Die Ursache (Port-IDs des Geräts nicht in
 Kanalreihenfolge) bleibt eine Schlussfolgerung; eine pw-link-Ausgabe liegt nicht vor.
 Betroffene Komponenten: BUGS.md, docs/projektumwandlung-protokoll.txt. Tests: keine (nur Doku).
@@ -2427,7 +2427,7 @@ clippy für die neuen Dateien sauber. Audiotests nicht nötig (Engine unverände
 ---
 
 Datum: 2026-12-04 – Mehrkanal: Entscheidungen für Phase 2
-Commit d3acc12 (Phase 0 und 1). Nutzerentscheidungen: Meter = Balken pro Kanal; FX nur auf FL/FR;
+Commit 8b2e240 (Phase 0 und 1). Nutzerentscheidungen: Meter = Balken pro Kanal; FX nur auf FL/FR;
 Standardformat 2.0; Formatwechsel virtueller Kanäle sofort; eigener Knopf UPMIX im Bus.
 Eingetragen in docs/PlanMehrkanal.md (Abschnitt „Entscheidungen“). Kein Code geändert.
 
@@ -2892,7 +2892,7 @@ Tests: keine (Plan).
 Datum: 2026-12-04 – Themes Phase 5a: Formsatz (Radien, Randstärke)
 Anlass (Nutzerwunsch): „ja bitte, erstelle aber zuvor ein git tag mit dem namen simple theme um den
 aktuellen stand zu markieren.“ Der Tag heißt simple-theme (Git erlaubt keine Leerzeichen) und
-steht auf 6df4392.
+steht auf 303a9a4.
 Lösung:
 - theme/shapes.rs: Shapes mit radius_small/mid/large/dialog und border; SHAPES_DEFAULT = heutige
   Werte.
@@ -2903,7 +2903,7 @@ Betroffene Komponenten: crates/gui2/src/theme/{shapes,mod,presets,user}.rs,
 crates/gui2/src/components/* (19 Dateien), CLAUDE.md, docs/PlanThemes.md.
 Tests:
 - gui2 72 (neu: classic_themes_keep_the_default_shapes);
-- Bildvergleich aller 11 Ansichten gegen baed14b: pixelgenau gleich (AE 0).
+- Bildvergleich aller 11 Ansichten gegen 2abb10c: pixelgenau gleich (AE 0).
 
 ---
 
@@ -2922,7 +2922,7 @@ main.rs, app.rs, components/* (21 Dateien), packaging/{stage.sh,README.md}, CLAU
 docs/PlanThemes.md.
 Tests:
 - gui2 74 (neu: Symbolregel, Schriftname);
-- Bildvergleich Standard gegen baed14b: pixelgenau gleich;
+- Bildvergleich Standard gegen 2abb10c: pixelgenau gleich;
 - Probelauf mit Condensed und Großbuchstaben: alle Ansichten lesbar, nichts läuft über;
 - stage.sh legt die Lizenzdatei ab.
 
@@ -2945,7 +2945,7 @@ top_bar,eqpanel,dynpanel,fxpanel,upmixpanel,settings_dialog,profile_menu,network
 audio_settings,theme_settings}.rs, CLAUDE.md, docs/PlanThemes.md.
 Tests:
 - gui2 76 (neu: style-Tests);
-- Bildvergleich Standard gegen baed14b: pixelgenau gleich;
+- Bildvergleich Standard gegen 2abb10c: pixelgenau gleich;
 - Probelauf mit allen Varianten: Hauptfenster und Dialoge geprüft.
 
 ---
@@ -2967,7 +2967,7 @@ strip_header,eqpanel/mod,dynpanel/mod,fxpanel/mod,upmixpanel,settings_dialog}.rs
 theme/{shapes,tokens,presets,style,mod}.rs, CLAUDE.md, docs/PlanThemes.md.
 Tests:
 - gui2 76 (Filled-Test erweitert: Randstärke 0);
-- Bildvergleich Standard gegen baed14b: pixelgenau gleich;
+- Bildvergleich Standard gegen 2abb10c: pixelgenau gleich;
 - Probelauf mit Ellbogen: Hauptfenster, EQ und Einstellungen geprüft.
 
 ---
@@ -2988,7 +2988,7 @@ profile_menu}.rs, Manual/{Themes,Titelleiste}.md, CLAUDE.md, docs/PlanThemes.md.
 Tests:
 - gui2 76 (Kontrasttests mit neuer Regel, Starship Console besteht);
 - Screenshots aller Ansichten in Starship Console plus Reiter Themes;
-- Bildvergleich Standard gegen baed14b: pixelgenau gleich.
+- Bildvergleich Standard gegen 2abb10c: pixelgenau gleich.
 
 ---
 
@@ -3314,3 +3314,50 @@ Tests:
   - alle Lizenzen GPL-3-vereinbar.
 - Xvfb: beide Seiten. ÖFFNEN schreibt die Datei identisch; im Container fehlt xdg-open, die Seite
   meldet das mit Pfad.
+
+---
+
+Datum: 2026-12-05 – Umbenennung LinuxMeeter → JAMMeeter, neue Projekt-URL
+Anlass (Nutzerwunsch): „die projekt url hat sich geändert. es wird in zukunft unter
+https://github.com/Blacki73/JamMeeter.git liegen. Ändere daher auch den Namen der Anwendung an
+allen Stellen auf JAMMeeter. Pushe aber noch nichts“.
+Entscheidungen des Nutzers:
+- alles umbenennen, mit Umzug;
+- vorher zwei Commits (0b96101 Theme, d72fd62 About/Lizenzen).
+Lösung:
+- Anzeige „JAMMeeter“ (Titelleiste JAMMEETER, Fenstertitel, Hilfe, Meldungen, Engine-Knoten
+  „JAMMeeter Engine“, Plugin-Fenster-Klasse, Theme-Export, Lizenztexte).
+- Technisch „jammeeter“:
+  - Programm, application_id und StartupWMClass;
+  - Desktop-Eintrag packaging/jammeeter.desktop (git mv) und Icons;
+  - share/doc/jammeeter, Pakete jammeeter (.deb), JAMMeeter-<ver>.AppImage, jammeeter-git
+    (PKGBUILD);
+  - Log-Ziel jammeeter, Diagnose-Datei jammeeter-diag-*.log, Cache ~/.cache/jammeeter;
+  - Container jammeeter-dev.
+- Projekt-URL https://github.com/Blacki73/JamMeeter: About-Seite, PKGBUILD (url, git-Quelle),
+  .deb Homepage.
+- Umzug:
+  - persist::migrate_old_config_dir benennt ~/.config/linuxmeeter einmal in ~/.config/jammeeter
+    um, nur wenn der neue Ordner fehlt. Aufruf in main vor allem anderen.
+  - app::migrate_autostart ersetzt einen alten autostart/linuxmeeter.desktop.
+  - gui2-Dienste (window.json, audio-settings.json, themes) nutzen persist::config_dir.
+- Pakete ersetzen den alten Namen:
+  - .deb Conflicts/Replaces: linuxmeeter;
+  - PKGBUILD conflicts linuxmeeter(-git), replaces linuxmeeter-git;
+  - make install-app entfernt eine alte ~/.local-Installation.
+- Bewusst unverändert:
+  - urn:linuxmeeter:plugin-state (steht in gespeicherten Profilen);
+  - PipeWire-Knoten lm.* und Gerätenamen „LM <Name>“ (stabile Kennung, Profile/Routen);
+  - Crate-Namen gui2/lm-*;
+  - Verweis aufs Originalprojekt in AGENT.md;
+  - BUGS.md und dieses Protokoll (Verlauf);
+  - spikes/ und vendor/.
+- git remote origin zeigt weiter auf das alte Repository (nicht geändert; kein Push).
+Betroffene Komponenten: 45 Dateien (Code, Paketierung, Handbuch, docs, CLAUDE.md, BUILD.md),
+crates/lm-engine/src/persist.rs, crates/gui2/src/main.rs, app.rs,
+services/{window_prefs,audio_settings}.rs, theme/user.rs, packaging/*, Makefile,
+crates/gui2/assets/licenses (neu erzeugt).
+Tests:
+- cargo test --workspace (gui2 89, lm-engine 125 inkl. neuem Umzugstest, lm-host 25);
+- make test-audio 33/33;
+- Xvfb mit altem Ordner: Umzug, Profil geladen, Autostart ersetzt, Titel JAMMeeter.

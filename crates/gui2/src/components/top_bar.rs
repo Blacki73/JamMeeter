@@ -70,7 +70,7 @@ pub fn view<'a>(
                     ..container::Style::default()
                 }
             }),
-        label("LINUXMEETER")
+        label("JAMMEETER")
             .size(11)
             .color(t().text_2),
     ]

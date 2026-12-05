@@ -1,7 +1,7 @@
 //! Seite „Themes“ des Einstellungsdialogs (docs/PlanThemes.md, Phase 3):
 //! eine Kachel pro Theme, jede in den Farben ihres eigenen Themes gezeichnet;
 //! ein Klick wählt es (sofort sichtbar, gespeichert in `window.json`).
-//! Darunter die eigenen Themes aus `~/.config/linuxmeeter/themes/` (Phase 4)
+//! Darunter die eigenen Themes aus `~/.config/jammeeter/themes/` (Phase 4)
 //! mit RELOAD, EXPORT und OPEN FOLDER.
 
 use iced::widget::{button, column, container, row, Space};

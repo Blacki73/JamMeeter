@@ -1,5 +1,5 @@
 //! Eigene Themes (docs/PlanThemes.md, Phase 4): TOML-Dateien in
-//! `~/.config/linuxmeeter/themes/`.
+//! `~/.config/jammeeter/themes/`.
 //!
 //! ```toml
 //! name = "Mein Studio"
@@ -51,10 +51,7 @@ pub struct Parsed {
 
 /// Ordner der eigenen Themes.
 pub fn dir() -> PathBuf {
-    let config = std::env::var("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".config"));
-    config.join("linuxmeeter").join("themes")
+    lm_engine::persist::config_dir().join("themes")
 }
 
 /// Liest alle `*.toml` aus `dir`, nach Dateiname sortiert. Ein fehlender
@@ -326,7 +323,7 @@ pub fn format_color(c: Color) -> String {
 /// eigene Themes.
 pub fn export(name: &str, base: &str, tokens: &Tokens, shapes: &Shapes) -> String {
     let mut out = format!(
-        "# LinuxMeeter-Theme. Fehlende Rollen kommen aus `base`\n\
+        "# JAMMeeter-Theme. Fehlende Rollen kommen aus `base`\n\
          # (dark-amber, dark-blue, graphite-green, light, high-contrast, starship-console);\n\
          # Formen (Rahmen, Knöpfe, Schrift) unter [shape]; ohne ihn gelten die von `base`.\n\
          # Farben: \"#RRGGBB\" oder \"#RRGGBBAA\" (AA = Deckkraft).\n\n\

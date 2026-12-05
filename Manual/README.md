@@ -1,10 +1,14 @@
-# LinuxMeeter – Handbuch
+# JAMMeeter – Handbuch
 
 Bedienungsanleitung für den Mixer. Die Kapitel beschreiben jeweils einen Teil der Oberfläche.
 
-Aus einem Terminal gestartet, zeigt `linuxmeeter` nur wenige Statuszeilen (Profil, Geräte,
-Audio-Takt, Plugins, Netzwerk) sowie Warnungen und Fehler. `linuxmeeter --verbose` zeigt alles,
-`linuxmeeter --debug` noch mehr; das hilft bei Fehlerberichten. `linuxmeeter --help` listet die
+JAMMeeter hieß bis Dezember 2026 LinuxMeeter. Beim ersten Start übernimmt es die bisherigen
+Einstellungen (Profile, Themes, Fenster) aus `~/.config/linuxmeeter` nach `~/.config/jammeeter`
+und ersetzt einen eingeschalteten Autostart-Eintrag. Das Programm heißt jetzt `jammeeter`.
+
+Aus einem Terminal gestartet, zeigt `jammeeter` nur wenige Statuszeilen (Profil, Geräte,
+Audio-Takt, Plugins, Netzwerk) sowie Warnungen und Fehler. `jammeeter --verbose` zeigt alles,
+`jammeeter --debug` noch mehr; das hilft bei Fehlerberichten. `jammeeter --help` listet die
 Optionen.
 
 | Kapitel | Inhalt |

@@ -3,4 +3,4 @@
 *.log
 
 # Diagnose-Logs (LM_DIAG=1)
-linuxmeeter-diag-*.log
+jammeeter-diag-*.log

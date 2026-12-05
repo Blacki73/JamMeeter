@@ -1,10 +1,10 @@
-# Entwicklungs-, Test- und Paketbau-Umgebung für LinuxMeeter.
+# Entwicklungs-, Test- und Paketbau-Umgebung für JAMMeeter.
 # Zielplattform (Vorgabe): Ubuntu 26.04 LTS – PipeWire 1.6, WirePlumber 0.5,
 # LSP-Plugins 1.2.27, lilv 0.26, glibc 2.43. Hier gebaute .deb/AppImages laufen
 # daher auf Ubuntu 26.04 und Systemen mit glibc ≥ 2.43.
 #
-#   podman build -t linuxmeeter-dev -f Containerfile .
-#   podman run --rm -it -v "$PWD":/workspace:Z linuxmeeter-dev
+#   podman build -t jammeeter-dev -f Containerfile .
+#   podman run --rm -it -v "$PWD":/workspace:Z jammeeter-dev
 FROM ubuntu:26.04
 
 ENV DEBIAN_FRONTEND=noninteractive \

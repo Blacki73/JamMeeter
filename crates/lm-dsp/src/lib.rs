@@ -1,4 +1,4 @@
-//! Built-in effects of the LinuxMeeter mixer: gate, compressor, EQ (15 bands
+//! Built-in effects of the JAMMeeter mixer: gate, compressor, EQ (15 bands
 //! + preamp) and the bus limiter. Plain Rust, no plugins, no PipeWire, so the
 //! mixer is fully usable without any LV2 plugin installed.
 //!

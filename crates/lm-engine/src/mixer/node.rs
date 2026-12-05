@@ -234,7 +234,7 @@ impl MixerNode {
         unsafe {
             let props = properties! {
                 "node.name" => ENGINE_NODE,
-                "node.description" => "LinuxMeeter Engine",
+                "node.description" => "JAMMeeter Engine",
                 "media.type" => "Audio",
                 "media.category" => "Filter",
                 "media.role" => "DSP",

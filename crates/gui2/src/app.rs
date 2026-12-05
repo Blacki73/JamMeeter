@@ -2691,12 +2691,18 @@ fn apply_audio(rate: u32, quantum: u32, apply_on_startup: bool) -> Task<Message>
 
 /// Autostart-Datei wie im früheren Tauri-Frontend: XDG autostart-Entry.
 fn autostart_path() -> std::path::PathBuf {
-    let config = std::env::var("XDG_CONFIG_HOME")
-        .map(std::path::PathBuf::from)
-        .unwrap_or_else(|_| {
-            std::path::PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".config")
-        });
-    config.join("autostart").join("linuxmeeter.desktop")
+    lm_engine::persist::config_home().join("autostart").join("jammeeter.desktop")
+}
+
+/// Vor der Umbenennung in JAMMeeter hieß der Autostart-Eintrag
+/// `linuxmeeter.desktop`. War er an, wird er durch den neuen ersetzt (mit dem
+/// Pfad des laufenden Programms). Einmal beim Start, vor `App::new`.
+pub fn migrate_autostart() {
+    let old = lm_engine::persist::config_home().join("autostart").join("linuxmeeter.desktop");
+    if old.exists() && !autostart_path().exists() {
+        set_autostart(true);
+        std::fs::remove_file(&old).ok();
+    }
 }
 
 fn set_autostart(enabled: bool) {
@@ -2709,7 +2715,7 @@ fn set_autostart(enabled: bool) {
             .map(|p| p.display().to_string())
             .unwrap_or_default();
         let content = format!(
-            "[Desktop Entry]\nType=Application\nName=LinuxMeeter\nExec={exec} --minimized\nX-GNOME-Autostart-enabled=true\n"
+            "[Desktop Entry]\nType=Application\nName=JAMMeeter\nExec={exec} --minimized\nX-GNOME-Autostart-enabled=true\n"
         );
         std::fs::write(&path, content).ok();
     } else {

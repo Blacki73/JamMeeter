@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build distributable packages of linuxmeeter from an already built release
+# Build distributable packages of jammeeter from an already built release
 # binary (`make build`). Output goes to dist/.
 #
 # usage: build-packages.sh FORMAT...      FORMAT: deb | appimage | all
@@ -14,7 +14,7 @@
 #   (see packaging/README.md)
 #   DIST        output directory              (default dist)
 #   MAINTAINER  .deb Maintainer field         (default: neutral placeholder)
-#   TOOLS_DIR   cache for downloaded tools    (default ~/.cache/linuxmeeter-packaging)
+#   TOOLS_DIR   cache for downloaded tools    (default ~/.cache/jammeeter-packaging)
 set -euo pipefail
 
 FORMATS=(deb appimage)
@@ -25,8 +25,8 @@ cd "$top"
 
 BIN=${BIN:-target/release/gui2}
 DIST=${DIST:-dist}
-MAINTAINER=${MAINTAINER:-LinuxMeeter maintainers <linuxmeeter@localhost>}
-TOOLS_DIR=${TOOLS_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/linuxmeeter-packaging}
+MAINTAINER=${MAINTAINER:-JAMMeeter maintainers <jammeeter@localhost>}
+TOOLS_DIR=${TOOLS_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/jammeeter-packaging}
 SUMMARY="VoiceMeeter-style virtual audio mixer for PipeWire"
 
 # Pinned AppImage tooling (checked by SHA-256; bump both together).
@@ -90,8 +90,8 @@ package_deb() {
     local shlibs=""
     if command -v dpkg-shlibdeps >/dev/null; then
         mkdir -p "$work/debian"
-        printf 'Source: linuxmeeter\n\nPackage: linuxmeeter\nArchitecture: any\n' > "$work/debian/control"
-        shlibs=$(cd "$work" && dpkg-shlibdeps -O "root/usr/bin/linuxmeeter" 2>/dev/null \
+        printf 'Source: jammeeter\n\nPackage: jammeeter\nArchitecture: any\n' > "$work/debian/control"
+        shlibs=$(cd "$work" && dpkg-shlibdeps -O "root/usr/bin/jammeeter" 2>/dev/null \
             | sed -n 's/^shlibs:Depends=//p')
     fi
     [ -n "$shlibs" ] || shlibs="libc6 (>= 2.35), libpipewire-0.3-0"
@@ -110,8 +110,10 @@ package_deb() {
 
     mkdir -p "$root/DEBIAN"
     cat > "$root/DEBIAN/control" <<EOF
-Package: linuxmeeter
+Package: jammeeter
 Version: $ver
+Conflicts: linuxmeeter
+Replaces: linuxmeeter
 Architecture: $arch
 Maintainer: $MAINTAINER
 Installed-Size: $size
@@ -120,7 +122,7 @@ Recommends: $recommends
 Suggests: $suggests
 Section: sound
 Priority: optional
-Homepage: https://github.com/dslapelis/linuxmeeter
+Homepage: https://github.com/Blacki73/JamMeeter
 Description: $SUMMARY
  Input strips (hardware capture or virtual sinks applications play into) run
  gate, compressor and EQ, feed a routing matrix and land on four buses:
@@ -129,7 +131,7 @@ Description: $SUMMARY
  strip. Native Rust GUI.
 EOF
     mkdir -p "$DIST"
-    local out="$DIST/linuxmeeter_${ver}_${arch}.deb"
+    local out="$DIST/jammeeter_${ver}_${arch}.deb"
     dpkg-deb --root-owner-group -Zxz --build "$root" "$out" >/dev/null
     rm -rf "$work"
     log "deb      -> $out"
@@ -147,14 +149,14 @@ package_appimage() {
     tool=$(fetch "$APPIMAGETOOL_URL" "$APPIMAGETOOL_SHA256" appimagetool-1.9.1-x86_64.AppImage)
     runtime=$(fetch "$RUNTIME_URL" "$RUNTIME_SHA256" runtime-20251108-x86_64)
     work=$(mktemp -d)
-    appdir="$work/LinuxMeeter.AppDir"
+    appdir="$work/JAMMeeter.AppDir"
     stage "$appdir" # → AppDir/usr/{bin,share}
 
     # Bundle the listed libraries from wherever the binary resolves them.
     mkdir -p "$appdir/usr/lib"
     local lib path
     for lib in "${APPIMAGE_LIBS[@]+"${APPIMAGE_LIBS[@]}"}"; do
-        path=$(ldd "$appdir/usr/bin/linuxmeeter" | awk -v l="$lib" '$1 == l { print $3 }')
+        path=$(ldd "$appdir/usr/bin/jammeeter" | awk -v l="$lib" '$1 == l { print $3 }')
         if [ -z "$path" ]; then
             # Indirect dependency (e.g. serd via sord): search the linker cache.
             path=$(ldconfig -p | awk -v l="$lib" '$1 == l { print $NF; exit }')
@@ -167,12 +169,12 @@ package_appimage() {
     done
 
     install -m755 "$here/appimage/AppRun" "$appdir/AppRun"
-    cp "$appdir/usr/share/applications/linuxmeeter.desktop" "$appdir/linuxmeeter.desktop"
-    cp "$appdir/usr/share/icons/hicolor/512x512/apps/linuxmeeter.png" "$appdir/linuxmeeter.png"
-    ln -s linuxmeeter.png "$appdir/.DirIcon"
+    cp "$appdir/usr/share/applications/jammeeter.desktop" "$appdir/jammeeter.desktop"
+    cp "$appdir/usr/share/icons/hicolor/512x512/apps/jammeeter.png" "$appdir/jammeeter.png"
+    ln -s jammeeter.png "$appdir/.DirIcon"
 
     mkdir -p "$DIST"
-    local out="$DIST/LinuxMeeter-${ver}-x86_64.AppImage"
+    local out="$DIST/JAMMeeter-${ver}-x86_64.AppImage"
     # Extract-and-run: works without FUSE (containers, CI).
     APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 VERSION="$ver" \
         "$tool" --no-appstream --runtime-file "$runtime" "$appdir" "$out" >"$work/appimagetool.log" 2>&1 \

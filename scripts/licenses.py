@@ -66,7 +66,7 @@ def linked_packages(m):
         for d in nodes[i]["deps"]:
             if any(k["kind"] is None for k in d["dep_kinds"]):
                 stack.append(d["pkg"])
-    # Eigene Crates (lm-*) gehören zu LinuxMeeter selbst.
+    # Eigene Crates (lm-*) gehören zu JAMMeeter selbst.
     own = {i for i in seen if i in ws}
     return sorted((pkgs[i] for i in seen - own), key=lambda p: (p["name"], p["version"]))
 
@@ -140,10 +140,10 @@ def main():
             groups[text].append(f"{p['name']} {p['version']} ({name})")
 
     out = [
-        "LinuxMeeter – Lizenzen der Drittanbieter-Bibliotheken",
+        "JAMMeeter – Lizenzen der Drittanbieter-Bibliotheken",
         "=" * 54,
         "",
-        "LinuxMeeter selbst steht unter der GNU General Public License v3.0 oder",
+        "JAMMeeter selbst steht unter der GNU General Public License v3.0 oder",
         "später (Datei LICENSE bzw. copyright). Dieses Dokument enthält die Lizenzen",
         "der eingebauten Rust-Bibliotheken und der mitgelieferten C-Bibliotheken.",
         f"Erzeugt von scripts/licenses.py aus Cargo.lock ({len(pkgs)} Rust-Pakete, {TARGET}).",

@@ -320,7 +320,7 @@ impl MixerRig {
         // Fresh profile every test: the engine saves on shutdown, and a gain
         // left at −12 dB by one test must not leak into the next.
         if let Ok(cfg) = std::env::var("XDG_CONFIG_HOME") {
-            let _ = std::fs::remove_dir_all(std::path::Path::new(&cfg).join("linuxmeeter"));
+            let _ = std::fs::remove_dir_all(std::path::Path::new(&cfg).join("jammeeter"));
         }
         let rig = Rig::new();
         // A previous test's engine must be gone, or its lm.strip.1 would
@@ -1262,7 +1262,7 @@ impl MixerRig {
 
 fn plugins_marker() -> std::path::PathBuf {
     std::path::Path::new(&std::env::var("XDG_CONFIG_HOME").expect("set by the harness"))
-        .join("linuxmeeter/plugins-running")
+        .join("jammeeter/plugins-running")
 }
 
 impl MixerRig {

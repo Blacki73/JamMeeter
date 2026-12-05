@@ -60,7 +60,7 @@ alles, was in den Mixer hineingeht –, rechts unter „Buses“ die **Ausgänge
 - Virtuelle Kanäle: Der Name des Ausgabegeräts im System folgt („LM Music“ → „LM Spiele“):
   - Spielt gerade **kein** Programm in den Kanal, ändert er sich sofort.
   - Spielt ein Programm hinein, bleibt der alte Systemname bis zum nächsten Start von
-    LinuxMeeter – sonst würde das Programm vom Gerät getrennt.
+    JAMMeeter – sonst würde das Programm vom Gerät getrennt.
 - B-Busse: Ebenso folgt der Name des virtuellen Mikrofons („LM Stream Mic“ → „LM Stream“), sofort,
   wenn gerade **kein** Programm davon aufnimmt, sonst beim nächsten Start.
 - Hardware-Kanäle und A-Busse: Nur der Name im Mixer ändert sich; die Geräte (Mikrofon,
@@ -86,18 +86,18 @@ Loslassen über einer anderen Stelle oder **Esc** bricht ab.
 Das entspricht dem Verschieben in der Lautstärkeregelung des Systems (z. B. pavucontrol):
 Der Session-Manager (WirePlumber) verbindet den Stream um.
 
-**LinuxMeeter merkt sich die Wahl** im Profil, pro Programm (unter dem Namen, der im Kanal
+**JAMMeeter merkt sich die Wahl** im Profil, pro Programm (unter dem Namen, der im Kanal
 steht). Es leitet das Programm zurück auf diesen Kanal:
 
 - wenn es später erneut abspielt,
 - wenn es weitere Streams öffnet,
-- nach einem Neustart von LinuxMeeter, auch wenn das Programm schon vorher lief.
+- nach einem Neustart von JAMMeeter, auch wenn das Programm schon vorher lief.
 
 Das gilt auch, wenn das Programm selbst ein anderes Ausgabegerät verlangt. Wird ein Programm
 woanders gebraucht, einfach wieder auf einen anderen Kanal ziehen. Wird ein Kanal entfernt,
-vergisst LinuxMeeter die Programme, die dorthin gehörten.
+vergisst JAMMeeter die Programme, die dorthin gehörten.
 
-Verschieben in pavucontrol merkt sich LinuxMeeter **nicht**. Ein später neu gestarteter Stream
+Verschieben in pavucontrol merkt sich JAMMeeter **nicht**. Ein später neu gestarteter Stream
 landet dann wieder auf dem gemerkten Kanal.
 
 ### Gruppen aufklappen: einzelne Streams
@@ -114,9 +114,9 @@ Anzeige). Meldet ein Stream keinen Titel, steht dort „Stream <Nummer>“.
   Seitenwechsel wiedererkannt wird, steht im nächsten Abschnitt.
 - Den Namen der Gruppe zu ziehen verschiebt wie bisher das ganze Programm und merkt es sich.
 
-### Wie LinuxMeeter Programme und Tabs wiedererkennt
+### Wie JAMMeeter Programme und Tabs wiedererkennt
 
-**Ganze Programme** erkennt LinuxMeeter an ihrem Namen (`application.name`, z. B. „Firefox“).
+**Ganze Programme** erkennt JAMMeeter an ihrem Namen (`application.name`, z. B. „Firefox“).
 Diese Zuordnung steht im Profil und gilt dauerhaft (siehe oben).
 
 **Einzelne Tabs oder Fenster** lassen sich nicht so sicher erkennen. Ein Browser meldet jeden
@@ -156,8 +156,8 @@ der Titel desselben Streams; prüfen lässt sich das an einer gleichbleibenden `
 - Eine neue Seite, auf der man erst nach mehr als 10 s auf Abspielen drückt und die einen
   anderen Titel hat, landet wieder beim Programm. Dann den Tab einfach erneut ziehen.
 - Die Zuordnung einzelner Tabs wird **im Profil gespeichert**, mit Programmname und dem
-  letzten **Seitentitel** (er steht also in der Profildatei unter `~/.config/linuxmeeter/`).
-  Nach einem Neustart von LinuxMeeter, von Firefox oder des Rechners kommt ein Tab mit diesem
+  letzten **Seitentitel** (er steht also in der Profildatei unter `~/.config/jammeeter/`).
+  Nach einem Neustart von JAMMeeter, von Firefox oder des Rechners kommt ein Tab mit diesem
   Titel wieder auf seinen Kanal. Nach einem Neustart zählt **nur der Titel**: Die 10-s-Regel gilt
   erst wieder für Tabs, die in dieser Sitzung verschoben wurden oder ihre Regel übernommen
   haben.
@@ -255,9 +255,9 @@ Die Pegelanzeige ist im Kapitel [Pegelanzeige](Pegelanzeige.md) beschrieben.
   Systems ein, indem man „LM System“, „LM Music“ … als Ausgabegerät wählt.
 - **Gerät ausgeschaltet oder abgesteckt** (z. B. eine Bluetooth-Box): Das Feld zeigt weiter den
   zuletzt bekannten Namen („JBL Grip“), aber **grau**. Ein Hinweis beim Darüberfahren sagt „Nicht
-  verbunden“. Die Zuordnung bleibt: Ist das Gerät wieder da, spielt LinuxMeeter wieder darauf.
+  verbunden“. Die Zuordnung bleibt: Ist das Gerät wieder da, spielt JAMMeeter wieder darauf.
   Gilt genauso für die Ausgabegeräte von A1 und A2. Der Name wird im Profil gespeichert. Dafür
-  muss das Gerät einmal verbunden gewesen sein, während LinuxMeeter lief.
+  muss das Gerät einmal verbunden gewesen sein, während JAMMeeter lief.
 
 ## Kanalformat und Surround
 
@@ -501,7 +501,7 @@ bleibt unverändert. **×** (oben rechts) oder **Esc** schließt das Fenster.
 Rechtsklick auf **FX** öffnet das Fenster. Hier hängt man installierte **LV2-Effekte** in den
 Kanal, z. B. Hall, Delay, Rauschunterdrückung oder einen weiteren EQ. Sie laufen **nach dem EQ
 und vor dem Lautstärkeregler**, die Pegelanzeige des Kanals zeigt also schon ihr Ergebnis.
-LinuxMeeter bringt selbst keine solchen Plugins mit. Eine große Auswahl liefert z. B. das Paket
+JAMMeeter bringt selbst keine solchen Plugins mit. Eine große Auswahl liefert z. B. das Paket
 `lsp-plugins-lv2`.
 
 - **Links die Kette:** Die Plugins laufen von oben nach unten.
@@ -528,7 +528,7 @@ LinuxMeeter bringt selbst keine solchen Plugins mit. Eine große Auswahl liefert
   - **RESET** setzt alle Regler des Plugins zurück.
   - **OBERFLÄCHE** (nur bei Plugins mit eigener Oberfläche, z. B. allen LSP-Plugins) öffnet die
     Bedienoberfläche des Plugins in einem eigenen Fenster; ein zweiter Klick schließt sie
-    wieder. Was man dort dreht, übernimmt LinuxMeeter sofort, und umgekehrt zeigt das Fenster
+    wieder. Was man dort dreht, übernimmt JAMMeeter sofort, und umgekehrt zeigt das Fenster
     die Änderungen aus der Reglerliste und RESET. Grafiken, Spektrum und Pegelanzeigen des
     Plugins laufen live mit; bei LSP-EQs ist die Spektrumanalyse ab Werk aus (im Plugin-Fenster
     unter „FFT“ oder in der Reglerliste unter „FFT analysis“ einschalten). LSP zeigt nach jedem
@@ -538,7 +538,7 @@ LinuxMeeter bringt selbst keine solchen Plugins mit. Eine große Auswahl liefert
 
 Kette und Reglerwerte werden im Profil gespeichert. Fehlt ein Plugin beim nächsten Start (z. B.
 deinstalliert), steht es grau mit „(fehlt)“ in der Kette und lässt den Ton unverändert durch.
-Liefert ein Plugin ungültige Werte, schaltet LinuxMeeter es aus und zeigt oben im Fenster einen
+Liefert ein Plugin ungültige Werte, schaltet JAMMeeter es aus und zeigt oben im Fenster einen
 Hinweis.
 
 **Schutz vor fehlerhaften Plugins:**
@@ -546,8 +546,8 @@ Hinweis.
 - Neben jedem eingeschalteten Plugin steht seine **Last**: wie viel Rechenzeit es im Verhältnis
   zur Dauer des Tons braucht (LSP-Effekte meist unter 1 %). Über 50 % wird die Zahl rot.
 - Braucht ein Plugin etwa eine halbe Sekunde lang ständig mehr als die Hälfte der Zeit, schaltet
-  LinuxMeeter es aus, bevor der Ton auf allen Kanälen aussetzt, und meldet das im FX-Fenster.
-- Stürzt LinuxMeeter ab, während eigene Plugins geladen sind, startet es beim nächsten Mal mit
+  JAMMeeter es aus, bevor der Ton auf allen Kanälen aussetzt, und meldet das im FX-Fenster.
+- Stürzt JAMMeeter ab, während eigene Plugins geladen sind, startet es beim nächsten Mal mit
   **allen eigenen Plugins ausgeschaltet** und zeigt oben einen roten Hinweis. Die Plugins
   werden dann erst geladen, wenn man sie im FX-Fenster einzeln wieder einschaltet. So lässt sich
   herausfinden, welches den Absturz verursacht. **OK** blendet den Hinweis aus.
@@ -557,7 +557,7 @@ Die Latenz eines Plugins steht neben seinem Namen („Latenz 5,0 ms“), die der
 im Fenster. SYNC gleicht sie zwischen Kanälen aus (siehe „Ausgänge synchronisieren“).
 
 Auch der **innere Zustand** eines Plugins über die Regler hinaus wird im Profil gespeichert,
-z. B. die im Plugin-Fenster geladene Datei einer Faltung (LSP Impulse Responses). LinuxMeeter
+z. B. die im Plugin-Fenster geladene Datei einer Faltung (LSP Impulse Responses). JAMMeeter
 liest ihn alle paar Sekunden aus dem laufenden Plugin und beim Speichern; nach einem Neustart
 oder Profilwechsel lädt das Plugin die Datei wieder. Gespeichert wird nur der **Pfad**:
 Wird die Datei verschoben oder gelöscht, fehlt sie dem Plugin beim nächsten Start.
@@ -634,7 +634,7 @@ Surround-Format haben, werden nie hochgemischt.
   die Norm vorsieht. Mit dem Haken kommt er leiser auf vorn links/rechts.
 - Upmix kann lauter wirken als Stereo; der Begrenzer (LIM) fängt Spitzen ab.
 - Klick auf **UPMIX** im Ausgang schaltet zwischen „Aus“ und der zuletzt benutzten Methode
-  (anfangs **Einfach**). Die zuletzt benutzte Methode merkt sich LinuxMeeter nur bis zum
+  (anfangs **Einfach**). Die zuletzt benutzte Methode merkt sich JAMMeeter nur bis zum
   Beenden; der gewählte Zustand selbst wird im Profil gespeichert.
 
 ## Tastenkürzel

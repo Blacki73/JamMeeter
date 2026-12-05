@@ -344,7 +344,7 @@ fn run(
     let _ = conn.change_property32(PropMode::REPLACE, win, protocols, AtomEnum::ATOM, &[delete]);
     let _ = conn.change_property8(PropMode::REPLACE, win, AtomEnum::WM_NAME, AtomEnum::STRING, title.as_bytes());
     let _ = conn.change_property8(PropMode::REPLACE, win, net_name, utf8, title.as_bytes());
-    let _ = conn.change_property8(PropMode::REPLACE, win, AtomEnum::WM_CLASS, AtomEnum::STRING, b"linuxmeeter-plugin\0LinuxMeeter\0");
+    let _ = conn.change_property8(PropMode::REPLACE, win, AtomEnum::WM_CLASS, AtomEnum::STRING, b"jammeeter-plugin\0JAMMeeter\0");
     conn.flush().map_err(|e| e.to_string())?;
 
     // --- the UI library

@@ -24,7 +24,7 @@ Ein Klick auf den Profilnamen öffnet die Liste:
 | Neues Profil | **+ Neues Profil (Grundkonfiguration)**, Namen eingeben, Enter oder OK. Das neue Profil sieht aus wie beim allerersten Start (Mic, System, Music, Chat; A1/A2 auf den erkannten Ausgängen) und wird sofort aktiv. |
 | Kopieren | **KOPIEREN** neben einem Profil, Namen eingeben. Die Kopie wird aktiv. Das aktive Profil wird so kopiert, wie es gerade eingestellt ist. |
 | Umbenennen | **UMBENENNEN**, neuen Namen eingeben. |
-| Löschen | **×**, dann **Löschen** bestätigen. Wird das aktive Profil gelöscht, schaltet LinuxMeeter auf das erste andere um. Das letzte Profil lässt sich nicht löschen. |
+| Löschen | **×**, dann **Löschen** bestätigen. Wird das aktive Profil gelöscht, schaltet JAMMeeter auf das erste andere um. Das letzte Profil lässt sich nicht löschen. |
 
 - Esc oder ein Klick neben die Liste schließt sie.
 - Namen: 1–40 Zeichen, ohne `/` und `\`, nicht mit einem Punkt am Anfang, nicht doppelt.
@@ -35,7 +35,7 @@ Ein Klick auf den Profilnamen öffnet die Liste:
 - Offene EQ-, DYN- und FX-Fenster schließen sich beim Umschalten.
 - Beim nächsten Start ist das zuletzt aktive Profil wieder da.
 
-Gespeichert sind die Profile unter `~/.config/linuxmeeter/profiles/<Name>.toml`.
+Gespeichert sind die Profile unter `~/.config/jammeeter/profiles/<Name>.toml`.
 
 ## Kompaktansicht (↕)
 
@@ -53,7 +53,7 @@ Gespeichert sind die Profile unter `~/.config/linuxmeeter/profiles/<Name>.toml`.
   weil ihre Knöpfe ausgeblendet sind.
 
 Die Einstellung gilt für die App, nicht pro Profil, und bleibt nach einem Neustart erhalten
-(`~/.config/linuxmeeter/window.json`).
+(`~/.config/jammeeter/window.json`).
 
 ## Fensterbreite (↔)
 
@@ -63,7 +63,7 @@ Die Einstellung gilt für die App, nicht pro Profil, und bleibt nach einem Neust
   Neustart. Reicht sie nicht für alle Kanäle, lässt sich der Mixer waagerecht scrollen.
 - Beim Wiedereinschalten springt das Fenster sofort auf die passende Breite.
 
-Die Einstellung gilt für die App, nicht pro Profil (`~/.config/linuxmeeter/window.json`).
+Die Einstellung gilt für die App, nicht pro Profil (`~/.config/jammeeter/window.json`).
 
 ## Fensterhöhe
 
@@ -84,21 +84,21 @@ wechselt sofort, ohne Neustart:
   schmaler Schrift.
 
 Das Theme gilt für die App, nicht pro Profil, und bleibt nach einem Neustart erhalten
-(`~/.config/linuxmeeter/window.json`, Feld `theme`). Eigene Themes als Datei: siehe
+(`~/.config/jammeeter/window.json`, Feld `theme`). Eigene Themes als Datei: siehe
 [Themes](Themes.md).
 
 ## About und Lizenzen
 
-**⚙ → About** zeigt Version, Projektseite und Lizenz von LinuxMeeter (GNU GPL v3 oder später);
+**⚙ → About** zeigt Version, Projektseite und Lizenz von JAMMeeter (GNU GPL v3 oder später);
 **GPL ÖFFNEN** öffnet den Lizenztext.
 
-**⚙ → Lizenzen** listet alles, was LinuxMeeter von anderen enthält oder benutzt:
+**⚙ → Lizenzen** listet alles, was JAMMeeter von anderen enthält oder benutzt:
 
 - die mitgelieferte Schrift Antonio (SIL Open Font License 1.1),
 - den LV2-Host lilv mit serd, sord, sratom und zix (ISC; im AppImage enthalten),
 - PipeWire, WirePlumber und die Grafikbibliotheken (vom System, nicht mitgeliefert),
 - alle eingebauten Rust-Pakete mit Version und Lizenz.
 
-**ÖFFNEN** bzw. **ALLE LIZENZTEXTE ÖFFNEN** legen den Text unter `~/.cache/linuxmeeter/` ab und
+**ÖFFNEN** bzw. **ALLE LIZENZTEXTE ÖFFNEN** legen den Text unter `~/.cache/jammeeter/` ab und
 öffnen ihn im Standardprogramm für Textdateien. Dieselben Texte liegen nach der Installation unter
-`/usr/share/doc/linuxmeeter/` (`copyright`, `THIRD-PARTY-LICENSES.txt`, `fonts/Antonio-OFL.txt`).
+`/usr/share/doc/jammeeter/` (`copyright`, `THIRD-PARTY-LICENSES.txt`, `fonts/Antonio-OFL.txt`).

@@ -2,7 +2,7 @@
 
 Unter **⚙ → Themes** wählt man das Farbschema der ganzen App. Jede Kachel zeigt das Theme in
 seinen eigenen Farben; ein Klick wechselt sofort. Die Wahl gilt für alle Profile und bleibt nach
-einem Neustart erhalten (`~/.config/linuxmeeter/window.json`, Feld `theme`).
+einem Neustart erhalten (`~/.config/jammeeter/window.json`, Feld `theme`).
 
 ## Eingebaute Themes
 
@@ -26,7 +26,7 @@ Beschriftungen 4,5:1).
 
 ## Eigene Themes
 
-Eigene Themes sind TOML-Dateien in `~/.config/linuxmeeter/themes/`. Sie erscheinen im Reiter
+Eigene Themes sind TOML-Dateien in `~/.config/jammeeter/themes/`. Sie erscheinen im Reiter
 unter **USER THEMES**. Am einfachsten geht es so:
 
 1. Ein eingebautes Theme wählen, das dem Ziel nahekommt.
@@ -44,13 +44,13 @@ Die Dateien werden außerdem beim Start und beim Öffnen des Reiters gelesen.
 Theme in der Farbstimmung von Voicemeeter Banana: Schieferblau, Knöpfe mit Rand (aktiv mintgrün,
 inaktiv grau), mintgrüne Fader-Bahn mit rundem Knopf, Reglerringe, segmentierte grüne Meter, Akzent cyan. Es
 nutzt `[colors]` für alle Rollen und `[shape]` für runde Fader-Knöpfe, Ring-Regler, Dreiecke vor
-A1 … B2, LEDs im Rahmen, breitere Meter und Kanäle und gerundete Ecken. Die Anordnung bleibt die von LinuxMeeter: Ein Theme ändert Farben und Formen, nicht das
+A1 … B2, LEDs im Rahmen, breitere Meter und Kanäle und gerundete Ecken. Die Anordnung bleibt die von JAMMeeter: Ein Theme ändert Farben und Formen, nicht das
 Layout. Zum Ausprobieren nach
-`~/.config/linuxmeeter/themes/` kopieren und im Reiter **RELOAD** drücken:
+`~/.config/jammeeter/themes/` kopieren und im Reiter **RELOAD** drücken:
 
 ```sh
-mkdir -p ~/.config/linuxmeeter/themes
-cp Manual/themes/voicemeeter-style.toml ~/.config/linuxmeeter/themes/
+mkdir -p ~/.config/jammeeter/themes
+cp Manual/themes/voicemeeter-style.toml ~/.config/jammeeter/themes/
 ```
 
 [`themes/starship-console.toml`](themes/starship-console.toml) ist das eingebaute Theme
@@ -127,7 +127,7 @@ Hinweise zum Zusammenspiel mit den Farben:
 
 - **`button = "filled"`:** Die Randfarbe eines Knopfs wird zu seiner Füllung, inaktive Knöpfe
   also in `border` (Hauptfenster), `panel_border` (Dialoge) und `button_border` (M/S), aktive in
-  `control` bzw. `accent`. Die Schrift wählt LinuxMeeter selbst: `text_on_color` oder `text_1`,
+  `control` bzw. `accent`. Die Schrift wählt JAMMeeter selbst: `text_on_color` oder `text_1`,
   je nachdem, was besser lesbar ist.
 - **`frame = "elbow"`:** Die Rahmen nehmen `frame_input`, `frame_bus` und `frame_dialog`. Der
   Kanalname im Balken steht in `text_on_color`; die Farben sollten also dazu passen (dunkler
@@ -146,7 +146,7 @@ Fehler stehen in der Kachel der Datei, mit Zeilennummer, und in der Konsole:
 
 Das Theme bleibt trotz dieser Fehler wählbar. Nur eine Datei mit TOML-Syntaxfehler
 (z. B. fehlendes `]` oder `"`) ist „not readable“ und nicht wählbar. Fehlt das gewählte eigene
-Theme beim Start oder ist es unlesbar, startet LinuxMeeter in Dark Amber.
+Theme beim Start oder ist es unlesbar, startet JAMMeeter in Dark Amber.
 
 Eigene Themes werden nicht auf Kontrast geprüft.
 

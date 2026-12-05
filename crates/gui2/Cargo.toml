@@ -4,7 +4,7 @@ name = "gui2"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.80"
-description = "LinuxMeeter - Audio mixer for Linux"
+description = "JAMMeeter - Audio mixer for Linux"
 license = "MIT"
 
 [dependencies]

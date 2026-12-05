@@ -67,7 +67,7 @@ Folgerungen:
   Programm-Streams hoch.
 - Ein Stereo-Programm in einem virtuellen 5.1-Kanal kommt dort als FL/FR an; FC/LFE/R* bleiben
   stumm. Hat der Nutzer PipeWires Upmix systemweit eingeschaltet (`20-upmix.conf`), kommt es
-  schon hochgemischt an. LinuxMeeters Bus-Upmix greift nur bei Quellen mit weniger Kanälen,
+  schon hochgemischt an. JAMMeeters Bus-Upmix greift nur bei Quellen mit weniger Kanälen,
   doppelt hochgemischt wird also nicht.
   - Folge für den Bus-Upmix: Er wirkt auf Kanäle mit weniger Kanälen als der Bus, nicht auf
     „Stereo-Inhalt in einem 5.1-Kanal“. Wer Stereo-Programme hochmischen will, lässt den Kanal
@@ -288,7 +288,7 @@ Gut vorbereitet sind:
 
 ## Grundentscheidungen (Vorschlag)
 
-1. **Up- und Downmix rechnet LinuxMeeter selbst** (in `lm-dsp`), nicht PipeWires
+1. **Up- und Downmix rechnet JAMMeeter selbst** (in `lm-dsp`), nicht PipeWires
    `channelmix`.
    - Grund: Die Engine verbindet Mono-Ports direkt (DSP-Modus). PipeWire mischt dabei nicht
      hoch; standardmäßig auch nicht bei Programm-Streams (Phase 0, E2/E4).
@@ -380,8 +380,8 @@ Bus: Σ(native Quellen, M Kanäle) + Upmix(Σ Quellen mit weniger Kanälen) ─ 
   - Bei einem festen Format mit mehr Kanälen, als das Gerät hat, wird auf das Gerät
     heruntergemischt und ein Hinweis angezeigt.
 - **Gerät nur in Stereo**: Viele Soundkarten liefern 5.1 erst, wenn in den Systemeinstellungen
-  das Profil „Analog Surround 5.1“ bzw. „HDMI 7.1“ gewählt ist. LinuxMeeter zeigt dann einen
-  Hinweis. Das Profil direkt aus LinuxMeeter umzuschalten ist eine optionale spätere Phase.
+  das Profil „Analog Surround 5.1“ bzw. „HDMI 7.1“ gewählt ist. JAMMeeter zeigt dann einen
+  Hinweis. Das Profil direkt aus JAMMeeter umzuschalten ist eine optionale spätere Phase.
 - **B-Bus**: Das Format bestimmt das virtuelle Mikrofon. Standard ist 2.0; OBS z. B. kann 5.1
   aufnehmen.
 - **Limiter**: verkoppelt über alle Kanäle.
@@ -467,7 +467,7 @@ Bus: Σ(native Quellen, M Kanäle) + Upmix(Σ Quellen mit weniger Kanälen) ─ 
 4. **Oberfläche**: Formatknopf, Meter, Upmix-Fenster, Hinweise, Handbuch, Screenshots unter
    Xvfb.
 5. **Optional, später**:
-   - Profil der Soundkarte aus LinuxMeeter umschalten;
+   - Profil der Soundkarte aus JAMMeeter umschalten;
    - Stereo-Plugins paarweise auf den Surround-Kanälen;
    - adaptiver Upmix;
    - 7.2 auf echter Hardware prüfen;

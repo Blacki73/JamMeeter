@@ -1,4 +1,4 @@
-# TODO – Rust-Umwandlung linuxmeeter → gui2
+# TODO – Rust-Umwandlung jammeeter → gui2
 
 Stand: 2026-12-02. Basis: AGENT.md (Umwandlungsplan), BUGS.md, docs/projektumwandlung-protokoll.txt
 und docs/projektumwandlung-status.txt. Reihenfolge der Abschnitte = empfohlene Priorität.

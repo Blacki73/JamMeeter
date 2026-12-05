@@ -57,9 +57,9 @@ pub fn requested() -> bool {
     std::env::var("LM_DIAG").is_ok_and(|v| !v.is_empty() && v != "0")
 }
 
-/// Legt `linuxmeeter-diag-<UTC-Zeit>.log` im aktuellen Ordner an.
+/// Legt `jammeeter-diag-<UTC-Zeit>.log` im aktuellen Ordner an.
 pub fn create_file() -> io::Result<(DiagFile, PathBuf)> {
-    let name = format!("linuxmeeter-diag-{}.log", utc_stamp(SystemTime::now(), true));
+    let name = format!("jammeeter-diag-{}.log", utc_stamp(SystemTime::now(), true));
     let path = std::env::current_dir()?.join(name);
     let file = File::create(&path)?;
     Ok((DiagFile(Arc::new(Mutex::new(file))), path))
@@ -69,7 +69,7 @@ pub fn create_file() -> io::Result<(DiagFile, PathBuf)> {
 pub fn start(file: DiagFile) {
     let mut head = String::new();
     head.push_str(&format!(
-        "===== LinuxMeeter Diagnose, Start {} (gui2 {}) =====\n",
+        "===== JAMMeeter Diagnose, Start {} (gui2 {}) =====\n",
         utc_stamp(SystemTime::now(), false),
         env!("CARGO_PKG_VERSION")
     ));

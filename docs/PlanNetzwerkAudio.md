@@ -5,11 +5,11 @@ Ende). Punkte mit **[ungeprüft]** sind weiterhin offen.
 
 ## Ziel
 
-- LinuxMeeter kann Ton über das Netzwerk **senden** und **empfangen**, kompatibel zu VBAN
+- JAMMeeter kann Ton über das Netzwerk **senden** und **empfangen**, kompatibel zu VBAN
   (dem Protokoll von Voicemeeter).
 - Die Funktion ist **aus**, bis der Nutzer sie einschaltet. Solange sie aus ist, wird nichts
   geladen, kein Port geöffnet und kein Knoten angelegt. Das Verhalten ist dann exakt wie heute.
-- Kein eigener Netzwerkcode: PipeWire bringt VBAN mit, LinuxMeeter lädt und verbindet nur.
+- Kein eigener Netzwerkcode: PipeWire bringt VBAN mit, JAMMeeter lädt und verbindet nur.
 
 Nicht Ziel (vorerst):
 - VBAN-Text, VBAN-Fernsteuerung von Voicemeeter, MIDI über VBAN;
@@ -43,7 +43,7 @@ Folgerungen:
   Modul gehört dem Prozess und verschwindet mit ihm. Die Regel „null `lm.*`-Knoten nach dem
   Beenden“ bleibt damit erfüllt.
   - pipewire-rs 0.10 hat dafür keine sichere Hülle. Das alte `filterchain.rs` (git, vor
-    `8175531`) hatte einen kleinen FFI-Shim um `pw_context_load_module` /
+    `ef2673a`) hatte einen kleinen FFI-Shim um `pw_context_load_module` /
     `pw_impl_module_destroy`, der sich wiederverwenden lässt.
 
 ## Phasen
@@ -380,7 +380,7 @@ Weiterhin **[ungeprüft]**:
   - Die Sitzung bleibt auch nach 15 s Sendepause bestehen; `cleanup.sec = 2` als Modul-Argument
     ändert daran nichts.
   - Erst ein Neustart des Empfängers hilft.
-  - Für LinuxMeeter ↔ LinuxMeeter (und jede andere PipeWire-Gegenstelle) heißt das: nach einem
+  - Für JAMMeeter ↔ JAMMeeter (und jede andere PipeWire-Gegenstelle) heißt das: nach einem
     Formatwechsel den Empfänger dort aus- und einschalten. Das steht im Handbuch.
   - Ob Voicemeeter als Empfänger das Format pro Paket liest, ist ungeprüft. Das VBAN-Protokoll
     trägt es in jedem Paket.

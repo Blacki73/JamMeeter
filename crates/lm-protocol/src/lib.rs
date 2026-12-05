@@ -280,7 +280,7 @@ impl Channel {
     }
 
     /// From an SPA name (`audio.channel` of a port); `None` for AUX and
-    /// positions LinuxMeeter has no layout for.
+    /// positions JAMMeeter has no layout for.
     pub fn from_spa(name: &str) -> Option<Channel> {
         Some(match name {
             "MONO" => Channel::Mono,
@@ -667,14 +667,14 @@ pub struct AppState {
     pub buses: Vec<BusState>,
     pub devices: Vec<DeviceInfo>,
     pub profile_name: String,
-    /// True while linuxmeeter's System strip is the system default output.
+    /// True while jammeeter's System strip is the system default output.
     pub take_default_output: bool,
     /// Whether [`EngineCommand::AddStrip`] / [`EngineCommand::RemoveStrip`] are
     /// supported. Always true since the single-node engine is the only one;
     /// kept so the GUI contract does not change.
     #[serde(default)]
     pub can_edit_strips: bool,
-    /// LinuxMeeter did not shut down cleanly while user plugins ran: they
+    /// JAMMeeter did not shut down cleanly while user plugins ran: they
     /// were all switched off (and are loaded only when switched on again).
     /// Shown until [`EngineCommand::DismissPluginsSafeMode`].
     #[serde(default)]

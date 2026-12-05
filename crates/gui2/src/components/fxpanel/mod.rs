@@ -96,7 +96,7 @@ pub fn safe_mode_banner<'a, M: Clone + 'a>(ok: M) -> Element<'a, M> {
     container(
         row![
             text(
-                "LinuxMeeter wurde unerwartet beendet – eigene Plugins (FX) sind ausgeschaltet. \
+                "JAMMeeter wurde unerwartet beendet – eigene Plugins (FX) sind ausgeschaltet. \
                  Sie lassen sich im FX-Fenster einzeln wieder einschalten."
             )
             .size(11)

@@ -1,4 +1,4 @@
-# linuxmeeter — see CLAUDE.md for what these do and why.
+# jammeeter — see CLAUDE.md for what these do and why.
 # Every target is phony; cargo does the tracking.
 #
 # The app is the native Rust GUI (crates/gui2). Environment variables reach it
@@ -19,7 +19,7 @@ ARGS  ?=
 PREFIX  ?= $(HOME)/.local
 DESTDIR ?=
 
-# Built binary (installed as `linuxmeeter`).
+# Built binary (installed as `jammeeter`).
 BIN ?= target/release/gui2
 # Package formats `make release` builds (see packaging/build-packages.sh).
 PACKAGES ?= all
@@ -88,25 +88,29 @@ deb: build ## Release build + Debian/Ubuntu package in dist/
 appimage: build ## Release build + AppImage in dist/
 	BIN=$(BIN) ./packaging/build-packages.sh appimage
 
-install-app: build ## Install binary (as linuxmeeter) + desktop entry + icons into PREFIX (default ~/.local)
+install-app: build ## Install binary (as jammeeter) + desktop entry + icons into PREFIX (default ~/.local)
 	./packaging/stage.sh "$(DESTDIR)" "$(PREFIX)" $(BIN)
+	@# Former name (until 2026-12-05): drop an old install so the menu shows one entry.
+	rm -f $(DESTDIR)$(PREFIX)/bin/linuxmeeter $(DESTDIR)$(PREFIX)/share/applications/linuxmeeter.desktop \
+		$(DESTDIR)$(PREFIX)/share/icons/hicolor/*/apps/linuxmeeter.png
+	rm -rf $(DESTDIR)$(PREFIX)/share/doc/linuxmeeter
 	@command -v update-desktop-database >/dev/null 2>&1 \
 		&& update-desktop-database -q "$(DESTDIR)$(PREFIX)/share/applications" || true
 	@command -v gtk-update-icon-cache >/dev/null 2>&1 \
 		&& gtk-update-icon-cache -qtf "$(DESTDIR)$(PREFIX)/share/icons/hicolor" || true
-	@echo "  installed -> $(DESTDIR)$(PREFIX)/bin/linuxmeeter"
+	@echo "  installed -> $(DESTDIR)$(PREFIX)/bin/jammeeter"
 	@case ":$$PATH:" in \
 		*":$(PREFIX)/bin:"*) ;; \
 		*) printf '  \033[1;33mnote\033[0m %s is not on your PATH — add it to your shell rc\n' '$(PREFIX)/bin' ;; \
 	esac
 
 uninstall-app: ## Remove what install-app placed under PREFIX
-	rm -f $(DESTDIR)$(PREFIX)/bin/linuxmeeter
-	rm -rf $(DESTDIR)$(PREFIX)/share/doc/linuxmeeter
-	rm -f $(DESTDIR)$(PREFIX)/share/applications/linuxmeeter.desktop
-	rm -f $(DESTDIR)$(PREFIX)/share/icons/hicolor/512x512/apps/linuxmeeter.png
-	rm -f $(DESTDIR)$(PREFIX)/share/icons/hicolor/128x128/apps/linuxmeeter.png
-	rm -f $(DESTDIR)$(PREFIX)/share/icons/hicolor/32x32/apps/linuxmeeter.png
+	rm -f $(DESTDIR)$(PREFIX)/bin/jammeeter
+	rm -rf $(DESTDIR)$(PREFIX)/share/doc/jammeeter
+	rm -f $(DESTDIR)$(PREFIX)/share/applications/jammeeter.desktop
+	rm -f $(DESTDIR)$(PREFIX)/share/icons/hicolor/512x512/apps/jammeeter.png
+	rm -f $(DESTDIR)$(PREFIX)/share/icons/hicolor/128x128/apps/jammeeter.png
+	rm -f $(DESTDIR)$(PREFIX)/share/icons/hicolor/32x32/apps/jammeeter.png
 	@command -v update-desktop-database >/dev/null 2>&1 \
 		&& update-desktop-database -q "$(DESTDIR)$(PREFIX)/share/applications" || true
 	@echo "  removed from $(DESTDIR)$(PREFIX)"

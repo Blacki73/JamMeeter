@@ -199,7 +199,7 @@ impl AudioSettings {
             ]
             .align_y(Alignment::Center),
             checkbox(self.apply_on_startup).font(crate::theme::font_or_default())
-                .label("Apply these overrides when LinuxMeeter starts")
+                .label("Apply these overrides when JAMMeeter starts")
                 .text_size(12)
                 .on_toggle(Message::SetApplyOnStartup),
             row![

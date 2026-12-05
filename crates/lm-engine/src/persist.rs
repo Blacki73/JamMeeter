@@ -1,4 +1,4 @@
-//! Profile persistence: TOML under `$XDG_CONFIG_HOME/linuxmeeter/`.
+//! Profile persistence: TOML under `$XDG_CONFIG_HOME/jammeeter/`.
 //!
 //! `config.toml` holds app-level settings (currently the last profile name);
 //! `profiles/<name>.toml` holds everything needed to rebuild the mixer.
@@ -48,11 +48,37 @@ impl Default for Config {
     }
 }
 
-pub fn config_dir() -> PathBuf {
+/// Name of the config folder under `$XDG_CONFIG_HOME` (`~/.config/jammeeter`).
+pub const APP_DIR: &str = "jammeeter";
+/// The folder's name before the rename to JAMMeeter (2026-12-05); taken over
+/// once by [`migrate_old_config_dir`].
+pub const OLD_APP_DIR: &str = "linuxmeeter";
+
+/// `$XDG_CONFIG_HOME`, else `~/.config`.
+pub fn config_home() -> PathBuf {
     std::env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").expect("HOME not set")).join(".config"))
-        .join("linuxmeeter")
+}
+
+pub fn config_dir() -> PathBuf {
+    config_home().join(APP_DIR)
+}
+
+/// Rename `~/.config/linuxmeeter` to `~/.config/jammeeter` (profiles, themes,
+/// window and audio settings, the plugin marker) if only the old folder
+/// exists. Call before anything reads the config. `Ok(true)` = moved.
+pub fn migrate_old_config_dir() -> std::io::Result<bool> {
+    migrate_config_in(&config_home())
+}
+
+fn migrate_config_in(home: &std::path::Path) -> std::io::Result<bool> {
+    let (old, new) = (home.join(OLD_APP_DIR), home.join(APP_DIR));
+    if new.exists() || !old.is_dir() {
+        return Ok(false);
+    }
+    std::fs::rename(&old, &new)?;
+    Ok(true)
 }
 
 /// Exists while user plugins are loaded (docs/PlanEigenePlugins.md, step 5).
@@ -600,7 +626,32 @@ releaseMs = 50.0
     fn config_dir_lives_under_xdg_config_home() {
         // Uses whatever the environment says; assert the shape, not the value.
         let dir = config_dir();
-        assert!(dir.ends_with("linuxmeeter"), "got {}", dir.display());
+        assert!(dir.ends_with("jammeeter"), "got {}", dir.display());
+    }
+
+    /// The old folder moves once; an existing new folder is never touched.
+    #[test]
+    fn old_config_dir_is_taken_over_once() {
+        let home = std::env::temp_dir().join(format!("lm-migrate-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        std::fs::create_dir_all(home.join(OLD_APP_DIR).join("profiles")).unwrap();
+        std::fs::write(home.join(OLD_APP_DIR).join("config.toml"), "x").unwrap();
+
+        assert!(migrate_config_in(&home).unwrap());
+        assert!(!home.join(OLD_APP_DIR).exists());
+        assert_eq!(std::fs::read_to_string(home.join(APP_DIR).join("config.toml")).unwrap(), "x");
+        assert!(home.join(APP_DIR).join("profiles").is_dir());
+
+        // Both exist: nothing happens.
+        std::fs::create_dir_all(home.join(OLD_APP_DIR)).unwrap();
+        assert!(!migrate_config_in(&home).unwrap());
+        assert!(home.join(OLD_APP_DIR).exists());
+
+        // Neither exists: nothing happens.
+        let empty = home.join("empty");
+        std::fs::create_dir_all(&empty).unwrap();
+        assert!(!migrate_config_in(&empty).unwrap());
+        std::fs::remove_dir_all(&home).unwrap();
     }
 
     /// Remembered application assignments survive a save/load round trip;

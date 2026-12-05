@@ -5,7 +5,7 @@
 # standing in for a sound card. It listens on its own socket inside a temp
 # runtime dir, so nothing here can see — or disturb — the user's real audio
 # session. XDG_CONFIG_HOME is redirected too, so tests never touch
-# ~/.config/linuxmeeter.
+# ~/.config/jammeeter.
 #
 #   scripts/with-test-daemon.sh cargo test -p lm-engine --test audio -- --ignored
 set -euo pipefail
@@ -15,7 +15,7 @@ if ! command -v pipewire >/dev/null 2>&1; then
     exit 127
 fi
 
-DIR=$(mktemp -d "${TMPDIR:-/tmp}/linuxmeeter-test.XXXXXX")
+DIR=$(mktemp -d "${TMPDIR:-/tmp}/jammeeter-test.XXXXXX")
 DAEMON_PID=""
 
 cleanup() {
@@ -34,7 +34,7 @@ chmod 700 "$DIR/run"
 # are predictable) plus one null sink named alsa_output.* — the engine only
 # treats alsa_/bluez_ nodes as real devices — and a 5.1 null sink for the
 # surround tests.
-cat > "$DIR/config/pipewire/pipewire.conf.d/10-linuxmeeter-test.conf" <<'EOF'
+cat > "$DIR/config/pipewire/pipewire.conf.d/10-jammeeter-test.conf" <<'EOF'
 context.properties = {
     default.clock.rate        = 48000
     default.clock.quantum     = 1024
@@ -46,7 +46,7 @@ context.objects = [
       args = {
         factory.name     = support.null-audio-sink
         node.name        = "alsa_output.lm-test-sink"
-        node.description = "linuxmeeter test sink"
+        node.description = "jammeeter test sink"
         media.class      = Audio/Sink
         audio.position   = [ FL FR ]
         # PipeWire >= 1.4: auto-port-config needs a fully fixed format,
@@ -72,7 +72,7 @@ context.objects = [
       args = {
         factory.name     = support.null-audio-sink
         node.name        = "test_output.surround51"
-        node.description = "linuxmeeter test 5.1 sink"
+        node.description = "jammeeter test 5.1 sink"
         media.class      = Audio/Sink
         audio.position   = [ FL FR FC LFE RL RR ]
         audio.format     = F32P
@@ -95,7 +95,7 @@ EOF
 # same reason.
 for conf in client.conf.d client-rt.conf.d; do
     mkdir -p "$DIR/config/pipewire/$conf"
-    cat > "$DIR/config/pipewire/$conf/10-linuxmeeter-test.conf" <<'EOF'
+    cat > "$DIR/config/pipewire/$conf/10-jammeeter-test.conf" <<'EOF'
 stream.properties = {
     adapter.auto-port-config = { mode = dsp, monitor = false, control = false, position = preserve }
 }

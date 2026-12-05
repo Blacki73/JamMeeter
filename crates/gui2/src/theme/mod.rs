@@ -178,7 +178,7 @@ pub fn mixer_theme() -> Theme {
         warning: t.base_warning,
         danger: t.base_danger,
     };
-    Theme::custom("LinuxMeeter", palette)
+    Theme::custom("JAMMeeter", palette)
 }
 
 #[cfg(test)]

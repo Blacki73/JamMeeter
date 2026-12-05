@@ -7,7 +7,7 @@ Stand: 2026-12-03. Detailplan zu Phase 4 aus `docs/PlanEngineEinzelnode.md` (dor
 > Limiter sind eigener Rust-Code (`crates/lm-dsp`); die Engine lädt keine LV2-Plugins mehr und
 > hängt nicht mehr von `lm-host` ab. Damit ist überholt, was unten über `Host::lsp()`, die
 > eingebaute LSP-Kette, `Dsp`/`DspMailbox` und `StripTaps` steht: Diese Teile sind entfernt
-> (Muster für die Insert-Mailbox: Git-Stand 275018e, `mixer/dsp.rs`). Die eigenen Plugins sitzen
+> (Muster für die Insert-Mailbox: Git-Stand 30554eb, `mixer/dsp.rs`). Die eigenen Plugins sitzen
 > **nach dem EQ, vor dem Fader**, erst LV2, CLAP später. Der Host lädt dafür direkt mit
 > `full_scan()` im Hintergrund; die Grundfunktion wartet auf nichts. Paketabhängigkeiten
 > (lilv, Vorschlag `lsp-plugins-lv2`) kommen mit dieser Phase zurück.
@@ -49,7 +49,7 @@ Kennzeichnung: **[ungeprüft]** = Annahme, die im genannten Schritt bestätigt w
   Stereo-Verbreiterung.
 - Das Hinzufügen, Entfernen, Umsortieren und An/Aus eines Plugins wirkt sofort, ohne Neustart.
   Andere Kanäle hören dabei **keinen** Aussetzer.
-- Die Plugins werden über eine einheitliche Parameteransicht in LinuxMeeter bedient (Regler,
+- Die Plugins werden über eine einheitliche Parameteransicht in JAMMeeter bedient (Regler,
   Schalter, Auswahllisten). Native Plugin-Oberflächen kommen erst später (Phase 6 des
   Engine-Plans).
 - Die Kette pro Kanal wird im Profil gespeichert. Ein deinstalliertes Plugin bleibt als grauer,
@@ -291,9 +291,9 @@ Deshalb gibt es drei Maßnahmen:
 
 - **Abgesicherter Start:**
   - Beim Einhängen einer eigenen Kette schreibt die Engine eine Markierungsdatei
-    (`~/.config/linuxmeeter/plugins-running`). Beim sauberen Beenden löscht sie sie wieder.
+    (`~/.config/jammeeter/plugins-running`). Beim sauberen Beenden löscht sie sie wieder.
   - Liegt die Datei beim Start noch da, werden alle eigenen Plugins **ausgeschaltet** geladen.
-  - gui2 zeigt dann den Hinweis „LinuxMeeter wurde unerwartet beendet – eigene Plugins sind
+  - gui2 zeigt dann den Hinweis „JAMMeeter wurde unerwartet beendet – eigene Plugins sind
     ausgeschaltet“. Die Plugins lassen sich einzeln wieder einschalten.
 - **Laufzeit je Plugin:**
   - Der RT-Callback misst pro Plugin die Zeit, mit `clock_gettime` (vDSO, RT-tauglich), und

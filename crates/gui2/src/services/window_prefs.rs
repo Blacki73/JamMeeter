@@ -1,6 +1,6 @@
 //! Fenster-Einstellungen von gui2 (nicht Teil des Profils, gelten für die App):
 //! ob sich die Breite automatisch an alle Kanäle anpasst, und die selbst
-//! gezogene Breite für den Fall, dass nicht. `~/.config/linuxmeeter/window.json`.
+//! gezogene Breite für den Fall, dass nicht. `~/.config/jammeeter/window.json`.
 
 use std::path::PathBuf;
 
@@ -38,10 +38,7 @@ impl WindowPrefs {
 }
 
 fn path() -> PathBuf {
-    let config = std::env::var("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".config"));
-    config.join("linuxmeeter").join("window.json")
+    lm_engine::persist::config_dir().join("window.json")
 }
 
 pub fn load() -> WindowPrefs {

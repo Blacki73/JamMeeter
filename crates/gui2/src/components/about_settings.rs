@@ -4,7 +4,7 @@
 //! Lizenztexte (`THIRD-PARTY-LICENSES.txt`) erzeugt `scripts/licenses.py`
 //! (`make licenses`); beide sind ins Programm eingebettet, damit die Seite auch
 //! ohne installierte Dokumentation vollständig ist. „Öffnen“ schreibt den Text
-//! nach `~/.cache/linuxmeeter/` und öffnet ihn mit `xdg-open`.
+//! nach `~/.cache/jammeeter/` und öffnet ihn mit `xdg-open`.
 
 use std::path::PathBuf;
 
@@ -14,7 +14,7 @@ use iced::{Alignment, Background, Border, Element, Length, Padding, Theme};
 use crate::theme::{label, t, text};
 
 /// Projektseite (packaging/PKGBUILD).
-pub const PROJECT_URL: &str = "https://github.com/dslapelis/linuxmeeter";
+pub const PROJECT_URL: &str = "https://github.com/Blacki73/JamMeeter";
 
 const CRATES_TSV: &str = include_str!("../../assets/licenses/crates.tsv");
 const THIRD_PARTY: &str = include_str!("../../assets/licenses/THIRD-PARTY-LICENSES.txt");
@@ -24,7 +24,7 @@ const FONT_OFL: &str = include_str!("../../assets/fonts/Antonio-OFL.txt");
 /// Ein Dokument, das „Öffnen“ zeigen kann.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Doc {
-    /// LinuxMeeters eigene Lizenz (GPL-3.0-or-later).
+    /// JAMMeeters eigene Lizenz (GPL-3.0-or-later).
     Gpl,
     /// Alle Lizenztexte der Drittanbieter-Bibliotheken.
     ThirdParty,
@@ -76,7 +76,7 @@ pub fn crates() -> Vec<CrateLicense> {
         .collect()
 }
 
-/// Schreibt `doc` nach `~/.cache/linuxmeeter/` und öffnet die Datei.
+/// Schreibt `doc` nach `~/.cache/jammeeter/` und öffnet die Datei.
 /// Liefert den Pfad (für die Rückmeldung) oder den Fehler.
 pub fn open(doc: Doc) -> Result<PathBuf, String> {
     let dir = std::env::var_os("XDG_CACHE_HOME")
@@ -84,7 +84,7 @@ pub fn open(doc: Doc) -> Result<PathBuf, String> {
         .filter(|p| p.is_absolute())
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))
         .ok_or("kein Cache-Ordner (HOME fehlt)")?
-        .join("linuxmeeter");
+        .join("jammeeter");
     let path = dir.join(doc.file_name());
     std::fs::create_dir_all(&dir)
         .and_then(|_| std::fs::write(&path, doc.content()))
@@ -102,7 +102,7 @@ pub fn about_view() -> Element<'static, AboutMsg> {
     let crate_count = crates().len();
     column![
         label("ABOUT").size(12),
-        text("LinuxMeeter").size(20),
+        text("JAMMeeter").size(20),
         text(format!("Version {version}")).size(12).color(t().panel_text_2),
         text(
             "Virtueller Audio-Mixer für Linux im Stil von VoiceMeeter: Eingangskanäle mit \
@@ -118,7 +118,7 @@ pub fn about_view() -> Element<'static, AboutMsg> {
         info_row("Bibliotheken", format!("{crate_count} Rust-Pakete, lilv für LV2 – siehe Lizenzen")),
         Space::new().height(4),
         text(
-            "LinuxMeeter ist freie Software: Sie dürfen es unter den Bedingungen der GNU GPL \
+            "JAMMeeter ist freie Software: Sie dürfen es unter den Bedingungen der GNU GPL \
              (Version 3 oder später) weitergeben und ändern. Es wird ohne jede Gewährleistung \
              bereitgestellt; Einzelheiten im Lizenztext."
         )
@@ -148,7 +148,7 @@ pub fn licenses_view(note: Option<String>) -> Element<'static, AboutMsg> {
     let mut page = column![
         label("LIZENZEN").size(12),
         section(
-            "LinuxMeeter",
+            "JAMMeeter",
             "GNU General Public License v3.0 oder später (GPL-3.0-or-later).",
             Some(Doc::Gpl),
         ),
@@ -180,7 +180,7 @@ pub fn licenses_view(note: Option<String>) -> Element<'static, AboutMsg> {
         text(
             "Alle Pakete stehen unter freien Lizenzen, die mit der GPL v3 vereinbar sind. \
              Die vollständigen Texte samt Rechteinhabern stehen in THIRD-PARTY-LICENSES.txt \
-             (auch unter /usr/share/doc/linuxmeeter/)."
+             (auch unter /usr/share/doc/jammeeter/)."
         )
         .size(11)
         .color(t().panel_text_2),

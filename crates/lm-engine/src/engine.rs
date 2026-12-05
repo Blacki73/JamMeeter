@@ -740,7 +740,7 @@ impl Engine {
         tracing::info!(
             target: "lm_diag",
             "virtual device ports configured by {}",
-            if self.own_device_ports() { "LinuxMeeter (no session manager)" } else { "the session manager" }
+            if self.own_device_ports() { "JAMMeeter (no session manager)" } else { "the session manager" }
         );
         let mut devices = HashMap::new();
         for s in self.app.strips.clone().iter().filter(|s| s.kind == StripKind::Virtual) {

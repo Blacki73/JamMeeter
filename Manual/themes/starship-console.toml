@@ -1,7 +1,7 @@
 # Theme „Starship Console“ als eigene Datei: vollständige Kopie des eingebauten
 # Themes, Ausgangspunkt für eigene Varianten (Manual/Themes.md). Nach
-# ~/.config/linuxmeeter/themes/ kopieren, dann ⚙ → Themes → RELOAD.
-# LinuxMeeter-Theme. Fehlende Rollen kommen aus `base`
+# ~/.config/jammeeter/themes/ kopieren, dann ⚙ → Themes → RELOAD.
+# JAMMeeter-Theme. Fehlende Rollen kommen aus `base`
 # (dark-amber, dark-blue, graphite-green, light, high-contrast, starship-console);
 # Formen (Rahmen, Knöpfe, Schrift) unter [shape]; ohne ihn gelten die von `base`.
 # Farben: "#RRGGBB" oder "#RRGGBBAA" (AA = Deckkraft).

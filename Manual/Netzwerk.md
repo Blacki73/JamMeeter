@@ -1,10 +1,10 @@
 # Netzwerk-Audio (VBAN)
 
-LinuxMeeter kann Ton über das lokale Netzwerk **senden** und **empfangen**. Dafür nutzt es VBAN,
-das Netzwerkprotokoll von Voicemeeter. Gegenstellen können ein zweiter Rechner mit LinuxMeeter,
+JAMMeeter kann Ton über das lokale Netzwerk **senden** und **empfangen**. Dafür nutzt es VBAN,
+das Netzwerkprotokoll von Voicemeeter. Gegenstellen können ein zweiter Rechner mit JAMMeeter,
 ein Windows-Rechner mit Voicemeeter oder ein anderes VBAN-Programm sein.
 
-Die Funktion ist **ab Werk aus**. Solange sie aus ist, öffnet LinuxMeeter keinen Netzwerk-Port
+Die Funktion ist **ab Werk aus**. Solange sie aus ist, öffnet JAMMeeter keinen Netzwerk-Port
 und lädt nichts.
 
 > **Nur fürs eigene Netz.** VBAN ist unverschlüsselt und kennt keine Anmeldung. Jeder im selben
@@ -37,7 +37,7 @@ Jeder Ausgang (A1, A2 …, B1 …) kann zusätzlich zu seinem Gerät ins Netzwer
    - Eine Broadcast-Adresse wie `192.168.1.255` sendet an alle Rechner im Netz.
 5. **Port**: Vorgabe ist 6980, der übliche VBAN-Port.
 
-Textfelder übernimmt LinuxMeeter erst mit **Enter**. Bis dahin ist das Feld amber umrandet, und
+Textfelder übernimmt JAMMeeter erst mit **Enter**. Bis dahin ist das Feld amber umrandet, und
 daneben steht „Enter applies“. Auswahllisten und Haken wirken sofort.
 
 Weitere Einstellungen:
@@ -102,7 +102,7 @@ Hinweise:
   ist der Stream wieder im selben Kanal.
 - Kommt der Stream nicht mehr an, wird der Kanal grau („Nicht verbunden“) und läuft weiter, sobald
   der Stream zurück ist.
-- LinuxMeeter verbindet einen ankommenden Stream **nie von selbst**. Ein fremder Absender im Netz
+- JAMMeeter verbindet einen ankommenden Stream **nie von selbst**. Ein fremder Absender im Netz
   erscheint nur in der Liste.
 - Leite einen Kanal nicht auf den Bus, der genau diesen Stream sendet. Sonst entsteht eine
   Rückkopplungsschleife.
@@ -122,15 +122,15 @@ Voicemeeter muss dort die Windows-Firewall VBAN durchlassen.
 
 ## Mit Voicemeeter
 
-- **Von Voicemeeter zu LinuxMeeter:**
+- **Von Voicemeeter zu JAMMeeter:**
   - In Voicemeeter unter **VBAN** einen Outgoing Stream anlegen: IP dieses Rechners, Port 6980,
     Stream-Name frei wählen.
-  - In LinuxMeeter erscheint er unter INCOMING STREAMS und in der Geräteauswahl.
-- **Von LinuxMeeter zu Voicemeeter:**
-  - In LinuxMeeter einen Sender mit der IP des Windows-Rechners anlegen.
+  - In JAMMeeter erscheint er unter INCOMING STREAMS und in der Geräteauswahl.
+- **Von JAMMeeter zu Voicemeeter:**
+  - In JAMMeeter einen Sender mit der IP des Windows-Rechners anlegen.
   - In Voicemeeter einen Incoming Stream mit demselben Stream-Namen und der IP dieses Rechners
     anlegen.
-- Fernsteuerung von Voicemeeter über VBAN (VBAN-Text) und MIDI über VBAN unterstützt LinuxMeeter
+- Fernsteuerung von Voicemeeter über VBAN (VBAN-Text) und MIDI über VBAN unterstützt JAMMeeter
   nicht, nur Ton.
 
 Die Zusammenarbeit mit Voicemeeter ist noch nicht an echten Geräten geprüft.
@@ -143,5 +143,5 @@ Die Zusammenarbeit mit Voicemeeter ist noch nicht an echten Geräten geprüft.
 | Hinweis „Another program also receives VBAN“ | Ein anderes Programm (oder eine eigene PipeWire-Konfiguration) empfängt ebenfalls VBAN. Laufen zwei Empfänger auf demselben Port, bekommt nur einer die Pakete. Den anderen abschalten oder hier einen anderen Port wählen. |
 | Stream erscheint nicht | Netzwerk-Audio an? Empfänger „listening“? Firewall offen? Sendet die Gegenstelle an die richtige Adresse und den richtigen Port? |
 | Aussetzer, Knacken | Puffer erhöhen (buffer), besonders im WLAN. |
-| Lautes Rauschen, nachdem der Sender das Format (16/24 bit, float) geändert hat | Der Empfänger von PipeWire, also auch LinuxMeeter, behält das Format, mit dem der Stream zuerst ankam. Am Empfänger den Empfänger einmal aus- und einschalten (Haken „on“). Vor einem Formatwechsel am besten die Lautstärke des Kanals am Empfänger herunterziehen. |
+| Lautes Rauschen, nachdem der Sender das Format (16/24 bit, float) geändert hat | Der Empfänger von PipeWire, also auch JAMMeeter, behält das Format, mit dem der Stream zuerst ankam. Am Empfänger den Empfänger einmal aus- und einschalten (Haken „on“). Vor einem Formatwechsel am besten die Lautstärke des Kanals am Empfänger herunterziehen. |
 | Ton etwas zu hoch/tief in den ersten Sekunden | Der Empfänger gleicht die Uhren beider Rechner an; nach wenigen Sekunden ist das vorbei. |

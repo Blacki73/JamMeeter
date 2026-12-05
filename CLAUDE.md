@@ -24,7 +24,7 @@ make test         # cargo test --workspace (no audio system; lm-host's tests nee
 make test-audio   # integration tests against a private throwaway PipeWire daemon
 make check        # cargo check --workspace --all-targets
 make build        # release binary -> target/release/gui2
-make install-app  # build + install as `linuxmeeter` with desktop entry/icons (PREFIX=~/.local)
+make install-app  # build + install as `jammeeter` with desktop entry/icons (PREFIX=~/.local)
 make release      # build + all packages into dist/: .deb and AppImage (packaging/README.md)
 make graph        # headless engine REPL — `state`, `route 1 a1 0`, `gain 1 -6`, `meters 1`, `q`
 ```
@@ -34,14 +34,14 @@ binary), `uninstall-app`, `clean`. Environment variables pass through from the c
 `make app LM_DIAG=1`. The app icons (`install-app`, .deb, AppImage) are in
 `packaging/icons/`.
 
-`LM_DIAG=1` (gui2) additionally writes `linuxmeeter-diag-<UTC>.log` into the current
+`LM_DIAG=1` (gui2) additionally writes `jammeeter-diag-<UTC>.log` into the current
 directory: engine logs at debug (target `lm_diag`: `default.*` metadata, new streams,
 `lm.engine` driver/quantum and skipped/slow cycles) plus system snapshots (pactl,
 pw-dump excerpt with port latencies, pw-top, wpctl, WirePlumber journal) at 5 s, 20 s,
 then every minute. See `crates/gui2/src/diag.rs`.
 
 Console output of gui2: by default only status lines (log target `lm_engine::STATUS` =
-`linuxmeeter`: engine start/stop, profile loaded, device counts, audio clock, plugin count,
+`jammeeter`: engine start/stop, profile loaded, device counts, audio clock, plugin count,
 network modules) plus warnings/errors of our crates and errors of third-party crates.
 `-v`/`--verbose` shows everything on info (the former default), `--debug` our crates on debug;
 `--help`, `--version`. `RUST_LOG` overrides all of it. A new message that every user should see
@@ -69,7 +69,7 @@ LSP's parametric EQ as a user plugin and fail if `lsp-plugins-lv2` is missing.)
 dir, one stereo null sink (`alsa_output.lm-test-sink`) plus a 5.1 one
 (`test_output.surround51`, with monitor ports; not `alsa_*`, so the engine never picks it by
 itself), no session manager, `XDG_CONFIG_HOME` redirected so profiles never
-touch `~/.config/linuxmeeter`. `crates/lm-engine/tests/audio.rs` then runs the real
+touch `~/.config/jammeeter`. `crates/lm-engine/tests/audio.rs` then runs the real
 engine thread (`engine::spawn`), plays a tone into a strip, sends `EngineCommand`s as the
 GUI does and asserts on the `MeterFrame`s. A 0.5-amplitude sine must arrive at −6.02 dBFS
 peak / −9.03 RMS; `-12 dB` of gain must move the meter by 12 dB; mute must reach the noise
@@ -316,7 +316,10 @@ fader. Pieces:
 
 ### Persistence
 
-TOML under `~/.config/linuxmeeter/`: `config.toml` (last profile) and
+TOML under `~/.config/jammeeter/` (until 2026-12-05 the project was LinuxMeeter: `main` renames an
+existing `~/.config/linuxmeeter` once via `persist::migrate_old_config_dir` and replaces the old
+autostart entry, `app::migrate_autostart`; the LV2 state URI `urn:linuxmeeter:plugin-state` stays
+because saved profiles contain it): `config.toml` (last profile) and
 `profiles/<name>.toml`, written atomically. Saves are debounced on a 5 s engine timer
 plus on shutdown. `sanitize()` clears state that must not survive a restart (solo,
 `online`). The profile's `app_strips` remembers, per application name, the virtual strip
@@ -389,7 +392,7 @@ too; toggling resizes the window by that amount). The start height is fixed
   (`components/theme_settings.rs`, tiles drawn in each theme's own tokens), saved globally as
   `window.json` `theme`, set before the first frame (`theme::apply_startup`; unknown id → Dark
   Amber); `LM_THEME=<id>` overrides it without saving (tests, screenshots). User themes:
-  `~/.config/linuxmeeter/themes/*.toml` (`theme/user.rs`: `name`, `base`, `[colors]` role =
+  `~/.config/jammeeter/themes/*.toml` (`theme/user.rs`: `name`, `base`, `[colors]` role =
   `#RRGGBB[AA]`, partial files fill from `base`; errors per line, only a TOML syntax error makes
   a file unusable), id `user:<file stem>`, read at start, on opening the tab and by RELOAD;
   EXPORT writes the current theme complete (`Tokens::DOCS` as comments, plus `[shape]` from

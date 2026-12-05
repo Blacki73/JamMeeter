@@ -19,25 +19,25 @@ use crate::components::strip_rack;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Verbosity {
     /// Standard: Statuszeilen (Ziel `lm_engine::STATUS`), Warnungen und
-    /// Fehler von LinuxMeeter, von Fremdbibliotheken nur Fehler.
+    /// Fehler von JAMMeeter, von Fremdbibliotheken nur Fehler.
     Status,
     /// `-v`/`--verbose`: alles auf info (das frühere Standardverhalten).
     Verbose,
-    /// `--debug`: LinuxMeeter auf debug.
+    /// `--debug`: JAMMeeter auf debug.
     Debug,
 }
 
-const FILTER_STATUS: &str = "error,lm_engine=warn,lm_host=warn,lm_dsp=warn,lm_protocol=warn,gui2=warn,linuxmeeter=info";
+const FILTER_STATUS: &str = "error,lm_engine=warn,lm_host=warn,lm_dsp=warn,lm_protocol=warn,gui2=warn,jammeeter=info";
 // livi meldet jedes geladene LV2-Plugin auf info (~170 Zeilen).
 const FILTER_VERBOSE: &str = "info,livi=warn";
 const FILTER_DEBUG: &str = "info,lm_engine=debug,lm_host=debug,lm_dsp=debug,gui2=debug,lm_diag=debug,livi=warn";
 
-const HELP: &str = "LinuxMeeter – virtueller Audio-Mixer für PipeWire
+const HELP: &str = "JAMMeeter – virtueller Audio-Mixer für PipeWire
 
-Aufruf: linuxmeeter [Optionen]
+Aufruf: jammeeter [Optionen]
 
   -v, --verbose   ausführliche Ausgabe auf der Konsole (alle Infos)
-      --debug     zusätzlich Debug-Ausgaben von LinuxMeeter
+      --debug     zusätzlich Debug-Ausgaben von JAMMeeter
   -h, --help      diese Hilfe
   -V, --version   Version
 
@@ -61,11 +61,11 @@ fn parse_args() -> Verbosity {
                 std::process::exit(0);
             }
             "-V" | "--version" => {
-                println!("linuxmeeter {}", env!("CARGO_PKG_VERSION"));
+                println!("jammeeter {}", env!("CARGO_PKG_VERSION"));
                 std::process::exit(0);
             }
             "--minimized" => {}
-            other => eprintln!("linuxmeeter: unbekannte Option {other:?} (--help zeigt alle)"),
+            other => eprintln!("jammeeter: unbekannte Option {other:?} (--help zeigt alle)"),
         }
     }
     v
@@ -165,7 +165,7 @@ fn handle_signals() {
         let mut sig = 0;
         // SAFETY: `set` lives in this closure.
         if unsafe { libc::sigwait(&set, &mut sig) } == 0 {
-            tracing::info!(target: lm_engine::STATUS, "Signal {sig}: beende LinuxMeeter");
+            tracing::info!(target: lm_engine::STATUS, "Signal {sig}: beende JAMMeeter");
             engine::shutdown();
             std::process::exit(0);
         }
@@ -177,6 +177,23 @@ fn main() -> iced::Result {
     handle_signals();
     init_logging(verbosity);
 
+    // Umbenennung LinuxMeeter → JAMMeeter: alten Einstellungsordner und
+    // Autostart-Eintrag übernehmen, bevor irgendetwas die Einstellungen liest.
+    match lm_engine::persist::migrate_old_config_dir() {
+        Ok(true) => tracing::info!(
+            target: lm_engine::STATUS,
+            "Einstellungen aus ~/.config/{} nach ~/.config/{} übernommen",
+            lm_engine::persist::OLD_APP_DIR,
+            lm_engine::persist::APP_DIR
+        ),
+        Ok(false) => {}
+        Err(e) => tracing::warn!(
+            "Alter Einstellungsordner ~/.config/{} ließ sich nicht übernehmen: {e}",
+            lm_engine::persist::OLD_APP_DIR
+        ),
+    }
+    app::migrate_autostart();
+
     // Gespeicherte PipeWire-Overrides (Audio-Settings-Dialog) vor dem Engine-Start setzen.
     services::audio_settings::apply_saved_on_startup();
 
@@ -185,7 +202,7 @@ fn main() -> iced::Result {
     let _ = app::STARTUP_WINDOW.set(target);
 
     let result = iced::application(App::init, App::update, App::view)
-        .title("LinuxMeeter")
+        .title("JAMMeeter")
         .font(theme::FONT_BYTES)
         .theme(App::theme)
         .subscription(App::subscription)
@@ -199,11 +216,11 @@ fn main() -> iced::Result {
             max_size: None,
             resizable: true,
             decorations: false,
-            // Wayland app_id / X11 WM_CLASS: muss zu packaging/linuxmeeter.desktop
+            // Wayland app_id / X11 WM_CLASS: muss zu packaging/jammeeter.desktop
             // (StartupWMClass, Dateiname) passen, sonst ordnet die Taskleiste
             // das Fenster nicht dem Starter-Icon zu.
             platform_specific: iced::window::settings::PlatformSpecific {
-                application_id: "linuxmeeter".into(),
+                application_id: "jammeeter".into(),
                 ..Default::default()
             },
             ..Default::default()
