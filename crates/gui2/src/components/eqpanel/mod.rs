@@ -82,7 +82,7 @@ pub fn view<'a>(
             .padding(Padding::from([4, 10]))
             .style(crate::theme::style::filled(enbtn_button(eq.enabled)))
             .on_press(EqPanelMsg::ToggleEnabled),
-        button(label("×").size(12).color(t().panel_text_2))
+        button(label("×").size(12).color_maybe(crate::theme::style::label_color(t().panel_text_2)))
             .padding(Padding::from([2, 8]))
             .style(crate::theme::style::filled(enbtn_button(false)))
             .on_press(EqPanelMsg::Close),
@@ -120,9 +120,9 @@ pub fn view<'a>(
         chips = chips.push(
             button(
                 column![
-                    text(kind_label(b.kind)).size(8).color(t().panel_text_3),
+                    text(kind_label(b.kind)).size(8).color_maybe(crate::theme::style::label_color(t().panel_text_3)),
                     text(format!("{} Hz", fmt_freq(b.freq_hz))).size(9),
-                    text(fmt_gain(b.gain_db)).size(9).color(if b.gain_db == 0.0 { t().panel_text_3 } else { t().panel_text_1 }),
+                    text(fmt_gain(b.gain_db)).size(9).color_maybe(crate::theme::style::label_color(if b.gain_db == 0.0 { t().panel_text_3 } else { t().panel_text_1 })),
                 ]
                 .spacing(1)
                 .width(Length::Fill)

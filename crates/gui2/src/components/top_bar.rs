@@ -85,7 +85,7 @@ pub fn view<'a>(
                 .size(12)
                 .height(Length::Fill)
                 .center()
-                .color(t().text_3),
+                .color_maybe(crate::theme::style::label_color(t().text_3)),
         ]
         .spacing(6)
         .height(Length::Fill)
@@ -249,11 +249,11 @@ fn toggle_button(
             .size(10)
             .height(Length::Fill)
             .center()
-            .color(if active {
+            .color_maybe(crate::theme::style::label_color(if active {
                 t().control
             } else {
                 t().text_3
-            }),
+            })),
     )
     .height(24)
     .padding(Padding::from([0, 8]))

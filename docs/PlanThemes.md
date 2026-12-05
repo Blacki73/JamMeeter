@@ -516,6 +516,35 @@ blauviolett.
   Einstellungen stimmig.
 - **Bildvergleich Standard gegen `baed14b`:** alle 11 Ansichten pixelgenau gleich.
 
+#### Ergebnisse 5e (2026-12-05)
+
+- **Theme Starship Console** (`presets::STARSHIP_CONSOLE` + `STARSHIP_SHAPES`, Kennung
+  `starship-console`), als sechstes in `BUILTIN`.
+  - Grund `#000000`, Text pfirsich `#FFCC99`, Akzent orange `#FF9900`, Bedienung hellblau
+    `#99CCFF`.
+  - Rahmen: Eingangskanäle orange, Busse lavendel `#CC99CC`, Dialoge blauviolett `#9999FF`.
+  - Inaktive Knöpfe gedämpftes Lavendel `#7E6E9E` mit schwarzem Text (4,6:1).
+  - Formen: alles gefüllt, Pillen, Ellbogen, Balkenregler, Pillen-Fader, segmentierte Meter,
+    Titelbalken, Antonio in Großbuchstaben, Radien und Ränder 0.
+- **Kontrast:** neue Regel für Themes mit gefüllten Knöpfen oder Ellbogen. `text_on_color` muss
+  auf `control`, `border`, `panel_border`, `button_border`, `accent` und `frame_*` ≥ 4,5:1
+  haben; Starship Console liegt bei 4,6–12,4:1.
+- **Behoben:** Gefüllte Knöpfe mit eigener Textfarbe (Titelleiste, Dialogknöpfe, EQ-Bänder)
+  übersteuerten die automatisch gewählte Schrift; DEFAULT OUT war orange auf Lavendel. Jetzt
+  nutzen sie `.color_maybe(style::label_color(c))`: im Outline-Stil die gewünschte Farbe, bei
+  Filled keine.
+- **Vorschaukacheln** zeigen jetzt auch die Formen: Pillen, gefüllte Knöpfe, Ellbogen-Kopf mit
+  Namen, Titelbalken, segmentiertes Meter und die Schrift des Themes.
+- **Export:** Der Kommentar nennt `starship-console` als Basis. Eigene Themes erben die Formen
+  der Basis (`[shape]` folgt in 5f).
+- **Größenfaktor für die Schrift: bewusst nicht eingebaut.**
+  - In den Screenshots ist Antonio auch bei 8–10 px lesbar (große Versalhöhe).
+  - Ein Faktor hätte die Zeilenhöhen und damit das Layout verändert.
+  - Bei Bedarf käme er später, mit fester Zeilenhöhe.
+- **Screenshots aller 11 Ansichten** in Starship Console plus der Reiter Themes: alles
+  bedienbar, nichts verschoben.
+- **Bildvergleich Standard gegen `baed14b`:** alle 11 Ansichten pixelgenau gleich.
+
 #### Risiken
 
 - **Ellbogen in 120 px:** Der Platz ist knapp. Liegt der Kanalname im Balken, wird er kürzer

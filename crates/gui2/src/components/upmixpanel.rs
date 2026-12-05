@@ -106,7 +106,7 @@ pub fn view<'a>(v: UpmixView<'a>) -> Element<'a, UpmixPanelMsg> {
         crate::theme::style::title("UPMIX", None),
         text(format!("{} {}", v.bus_id, v.bus_label)).size(12).color(t().panel_text_2),
         space().width(Length::Fill),
-        button(label("×").size(12).color(t().panel_text_2))
+        button(label("×").size(12).color_maybe(crate::theme::style::label_color(t().panel_text_2)))
             .padding(Padding::from([2, 8]))
             .style(crate::theme::style::filled(enbtn_button(false)))
             .on_press(UpmixPanelMsg::Close),

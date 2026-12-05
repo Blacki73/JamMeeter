@@ -8,7 +8,9 @@
 
 use iced::Color;
 
-use super::shapes::{Shapes, SHAPES_DEFAULT};
+use super::shapes::{
+    ButtonStyle, CapStyle, FontStyle, FrameStyle, HeaderStyle, KnobStyle, Shapes, SHAPES_DEFAULT,
+};
 use super::tokens::{hex, hexa, Tokens, DARK_AMBER};
 
 /// Ein eingebautes Theme.
@@ -27,6 +29,7 @@ pub const BUILTIN: &[Builtin] = &[
     Builtin { id: "graphite-green", name: "Graphite Green", tokens: &GRAPHITE_GREEN, shapes: &SHAPES_DEFAULT },
     Builtin { id: "light", name: "Light", tokens: &LIGHT, shapes: &SHAPES_DEFAULT },
     Builtin { id: "high-contrast", name: "High Contrast", tokens: &HIGH_CONTRAST, shapes: &SHAPES_DEFAULT },
+    Builtin { id: "starship-console", name: "Starship Console", tokens: &STARSHIP_CONSOLE, shapes: &STARSHIP_SHAPES },
 ];
 
 /// Eingebautes Theme nach Kennung.
@@ -305,6 +308,96 @@ pub const HIGH_CONTRAST: Tokens = Tokens {
     base_danger: hex(0xFF3B3B),
 };
 
+/// Raumschiff-Konsole (im Stil der Bordcomputer aus Science-Fiction-Serien):
+/// schwarzer Grund, flache Farbflächen ohne Ränder, dunkler Text auf Farbe,
+/// pfirsichfarbener auf Schwarz. Eingangskanäle orange, Busse lavendel,
+/// Dialoge blauviolett; inaktive Knöpfe gedämpftes Lavendel (`border`),
+/// aktive hellblau (`control`).
+pub const STARSHIP_CONSOLE: Tokens = Tokens {
+    rack_bg: hex(0x000000),
+    strip_bg: hex(0x050508),
+    surface: hex(0x1C1826),
+    surface_hover: hex(0x2C2538),
+    border: hex(0x7E6E9E),
+    border_soft: hex(0x3A3248),
+    text_1: hex(0xFFCC99),
+    text_2: hex(0xE0A878),
+    text_3: hex(0xA88A70),
+    text_dim: hex(0x94806A),
+    text_disabled: hex(0x4A3F38),
+    field_off_bg: hex(0x241E30),
+    field_off_text: hex(0xB9A6C9),
+    control: hex(0x99CCFF),
+    control_glow: hex(0x1C2A3A),
+    alert: hex(0xFF6666),
+    ok: hex(0x99CC99),
+    knob_body: hex(0x1C1826),
+    knob_track: hex(0x3A3248),
+    knob_accent: hex(0xFF9900),
+    knob_label: hex(0xCC99CC),
+    knob_hover: hex(0x2C2538),
+    fader_slot: hex(0x1C1826),
+    fader_cap: hex(0x3A3248),
+    fader_border: hex(0x7E6E9E),
+    scale_zero: hex(0xFFCC99),
+    scale_tick: hex(0x6B5A80),
+    pad_bg: hex(0x0E0B14),
+    button_bg: hex(0x2C2538),
+    button_text: hex(0xFFCC99),
+    button_border: hex(0xCC99CC),
+    mute: hex(0xCC6666),
+    solo: hex(0xFFCC66),
+    text_on_color: hex(0x000000),
+    panel_deep: hex(0x000000),
+    panel_side: hex(0x08060C),
+    panel_bg: hex(0x050408),
+    panel_surface: hex(0x1C1826),
+    panel_hover: hex(0x2C2538),
+    panel_border: hex(0x9999FF),
+    panel_text_1: hex(0xFFCC99),
+    panel_text_2: hex(0xCC99CC),
+    panel_text_3: hex(0x9A8AA8),
+    accent: hex(0xFF9900),
+    accent_glow: hexa(0xFF9900, 0.18),
+    error: hex(0xFF6666),
+    danger: hex(0xFF5555),
+    warn: hex(0xFFCC66),
+    scrim: hexa(0x000000, 0.75),
+    frame_input: hex(0xFF9900),
+    frame_bus: hex(0xCC99CC),
+    frame_dialog: hex(0x9999FF),
+    meter_low: hex(0x77DD88),
+    meter_mid: hex(0xFFCC66),
+    meter_high: hex(0xFF9933),
+    meter_clip: hex(0xFF4444),
+    ink: hex(0xFFFFFF),
+    graph_ref: hex(0x9999CC),
+    base_bg: hex(0x1C1826),
+    base_text: hex(0xFFCC99),
+    base_success: hex(0x339966),
+    base_warning: hex(0xFFCC66),
+    base_danger: hex(0xCC4444),
+};
+
+/// Formen von Starship Console: Pillen, Ellbogen, Balkenregler, schmale
+/// Schrift in Großbuchstaben, keine Ränder.
+pub const STARSHIP_SHAPES: Shapes = Shapes {
+    radius_small: 0.0,
+    radius_mid: 0.0,
+    radius_large: 0.0,
+    radius_dialog: 0.0,
+    border: 0.0,
+    button: ButtonStyle::Filled,
+    pill: true,
+    knob: KnobStyle::Bar,
+    fader_cap: CapStyle::Pill,
+    meter_segmented: true,
+    header: HeaderStyle::Bar,
+    frame: FrameStyle::Elbow,
+    font: FontStyle::Condensed,
+    uppercase: true,
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -332,12 +425,27 @@ mod tests {
         (&["field_off_text"], &["field_off_bg"], 4.5),
     ];
 
+    /// Themes mit gefüllten Knöpfen, Ellbogen oder Titelbalken: dunkler Text
+    /// steht auf diesen Farben (`style::apply` wählt ihn, wenn er besser ist;
+    /// hier wird verlangt, dass er gut genug ist).
+    const FILLED_RULES: &[(&[&str], &[&str], f32)] = &[(
+        &["text_on_color"],
+        &["control", "border", "panel_border", "button_border", "accent", "frame_input", "frame_bus", "frame_dialog"],
+        4.5,
+    )];
+
     #[test]
     fn every_theme_keeps_its_contrasts() {
         let mut bad = Vec::new();
         for b in BUILTIN {
-            let extra: &[_] = if b.id == "high-contrast" { HIGH_CONTRAST_RULES } else { &[] };
-            for (fgs, bgs, min) in RULES.iter().chain(extra) {
+            let mut extra: Vec<_> = Vec::new();
+            if b.id == "high-contrast" {
+                extra.extend(HIGH_CONTRAST_RULES);
+            }
+            if b.shapes.button == ButtonStyle::Filled || b.shapes.frame == FrameStyle::Elbow {
+                extra.extend(FILLED_RULES);
+            }
+            for (fgs, bgs, min) in RULES.iter().chain(extra.iter()) {
                 for fg in *fgs {
                     for bg in *bgs {
                         let c = contrast(b.tokens.get(fg).unwrap(), b.tokens.get(bg).unwrap());
@@ -365,6 +473,7 @@ mod tests {
     /// Phase 5: Die bisherigen Themes behalten das heutige Aussehen.
     #[test]
     fn classic_themes_keep_the_default_shapes() {
+        assert_eq!(by_id("starship-console").unwrap().shapes.frame, FrameStyle::Elbow);
         for id in ["dark-amber", "dark-blue", "graphite-green", "light", "high-contrast"] {
             assert_eq!(*by_id(id).unwrap().shapes, SHAPES_DEFAULT, "{id}");
         }

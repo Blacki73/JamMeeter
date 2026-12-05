@@ -54,6 +54,13 @@ fn apply(mut style: button::Style, status: button::Status, shapes: &Shapes, t: &
     style
 }
 
+/// Farbe für den Text *in* einem Bedienknopf: im Outline-Stil die
+/// gewünschte, bei `Filled` keine (dann wählt `filled` sie passend zur
+/// Füllung). Mit `Text::color_maybe`.
+pub fn label_color(color: Color) -> Option<Color> {
+    (s().button == ButtonStyle::Outline).then_some(color)
+}
+
 /// Titel eines Dialogs (EQ, DYNAMICS, EFFECTS, UPMIX, SETTINGS).
 /// `HeaderStyle::Line`: der Text wie bisher; `Bar`: der Text dunkel in einem
 /// Balken der Akzentfarbe mit gerundeter linker Kappe.

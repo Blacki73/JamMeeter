@@ -139,7 +139,7 @@ pub fn view<'a>(
         crate::theme::style::title("DYNAMICS", None),
         text(strip_label.to_string()).size(12).color(t().panel_text_2),
         space().width(Length::Fill),
-        button(label("×").size(12).color(t().panel_text_2))
+        button(label("×").size(12).color_maybe(crate::theme::style::label_color(t().panel_text_2)))
             .padding(Padding::from([2, 8]))
             .style(crate::theme::style::filled(enbtn_button(false)))
             .on_press(DynPanelMsg::Close),

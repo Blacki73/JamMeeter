@@ -218,7 +218,7 @@ pub fn view<'a>(v: FxView<'a>) -> Element<'a, FxPanelMsg> {
             .padding(Padding::from([4, 10]))
             .style(crate::theme::style::filled(enbtn(!v.bypass)))
             .on_press(FxPanelMsg::ToggleBypass),
-        button(label("×").size(12).color(t().panel_text_2))
+        button(label("×").size(12).color_maybe(crate::theme::style::label_color(t().panel_text_2)))
             .padding(Padding::from([2, 8]))
             .style(crate::theme::style::filled(enbtn(false)))
             .on_press(FxPanelMsg::Close),

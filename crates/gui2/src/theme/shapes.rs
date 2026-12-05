@@ -45,7 +45,6 @@ pub enum ButtonStyle {
     /// Farbfläche ohne Rand: Die Randfarbe des Outline-Stils wird zur
     /// Füllung, der Text nimmt die kontrastreichere von `text_on_color` und
     /// `text_1`.
-    #[allow(dead_code)] // 5e: Theme Starship Console
     Filled,
 }
 
@@ -55,7 +54,6 @@ pub enum KnobStyle {
     /// Bogen mit Knopf und Zeiger (heute).
     Arc,
     /// Waagerechter Balken, gefüllt bis zum Wert.
-    #[allow(dead_code)] // 5e
     Bar,
 }
 
@@ -65,7 +63,6 @@ pub enum CapStyle {
     /// Rechteck mit Mittellinie (heute).
     Classic,
     /// Pille in der Bedienfarbe.
-    #[allow(dead_code)] // 5e
     Pill,
 }
 
@@ -76,7 +73,6 @@ pub enum FrameStyle {
     Box,
     /// Farbbalken oben, links, unten (`components/elbow.rs`); der Kanalname
     /// steht im oberen Balken.
-    #[allow(dead_code)] // 5e
     Elbow,
 }
 
@@ -86,7 +82,6 @@ pub enum HeaderStyle {
     /// Text (heute).
     Line,
     /// Text in einem Farbbalken mit gerundeter Endkappe.
-    #[allow(dead_code)] // 5e
     Bar,
 }
 
@@ -96,7 +91,6 @@ pub enum FontStyle {
     /// Die Standardschrift von iced (heute).
     System,
     /// Mitgelieferte schmale Schrift (Antonio, `assets/fonts`).
-    #[allow(dead_code)] // 5e: Theme Starship Console
     Condensed,
 }
 

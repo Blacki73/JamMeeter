@@ -225,7 +225,7 @@ pub fn view<'a>(menu: &'a ProfileMenu, profiles: &'a [String], active: &'a str) 
         }
         Mode::ConfirmDelete(name) => row![
             text(format!("Profil „{name}“ löschen?")).size(11).color(t().panel_text_1).width(Length::Fill),
-            button(label("Löschen").size(10).color(t().danger))
+            button(label("Löschen").size(10).color_maybe(crate::theme::style::label_color(t().danger)))
                 .padding(Padding::from([5, 10]))
                 .style(crate::theme::style::filled(small_button))
                 .on_press(ProfileMenuMsg::ConfirmDelete),

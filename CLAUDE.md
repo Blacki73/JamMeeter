@@ -381,7 +381,8 @@ too; toggling resizes the window by that amount). The start height is fixed
   `control` blue) and dialogs (`panel_*`, accent `accent` amber). Never put a color literal into
   a component; a new role needs a value in every theme (`docs/PlanThemes.md`). `DARK_AMBER` is the
   default and the former look; the other built-in themes are in `theme/presets.rs` (`BUILTIN`,
-  ids `dark-amber`, `dark-blue`, `graphite-green`, `light`, `high-contrast`), each held to WCAG
+  ids `dark-amber`, `dark-blue`, `graphite-green`, `light`, `high-contrast`, `starship-console` —
+  the only one with its own `Shapes`, `STARSHIP_SHAPES`), each held to WCAG
   contrast rules by its tests. The choice is the ⚙ dialog's Themes tab
   (`components/theme_settings.rs`, tiles drawn in each theme's own tokens), saved globally as
   `window.json` `theme`, set before the first frame (`theme::apply_startup`; unknown id → Dark
@@ -404,7 +405,9 @@ too; toggling resizes the window by that amount). The start height is fixed
   `theme::style::filled(..)` (`filled_block` for tall tiles) — unchanged for `ButtonStyle::Outline`,
   for `Filled` the outline's border color becomes the fill; `pill` rounds them. Dialog titles use
   `theme::style::title(..)` (`HeaderStyle`); `Shapes::knob` (`Arc`/`Bar`, `knob.rs::draw_bar`),
-  `fader_cap` (`Classic`/`Pill`), `meter_segmented` switch the canvas drawings.
+  `fader_cap` (`Classic`/`Pill`), `meter_segmented` switch the canvas drawings. A text inside a
+  `filled` button sets its color with `.color_maybe(style::label_color(c))`, so `Filled` can
+  pick the readable one.
   `FrameStyle::Elbow` (`components/elbow.rs`): strips get colored bars top/left/bottom inside
   their padding (`elbow::strip`, frame under the content, strip name in the top bar in
   `text_on_color`; colors `frame_input`/`frame_bus`), dialogs a thin frame over the content

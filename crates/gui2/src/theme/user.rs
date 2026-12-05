@@ -180,7 +180,8 @@ pub fn format_color(c: Color) -> String {
 pub fn export(name: &str, base: &str, tokens: &Tokens) -> String {
     let mut out = format!(
         "# LinuxMeeter-Theme. Fehlende Rollen kommen aus `base`\n\
-         # (dark-amber, dark-blue, graphite-green, light, high-contrast).\n\
+         # (dark-amber, dark-blue, graphite-green, light, high-contrast, starship-console);\n\
+         # Formen (Rahmen, Knöpfe, Schrift) kommen immer aus `base`.\n\
          # Farben: \"#RRGGBB\" oder \"#RRGGBBAA\" (AA = Deckkraft).\n\n\
          name = {}\nbase = {}\n\n[colors]\n",
         toml::Value::from(name),

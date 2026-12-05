@@ -13,6 +13,13 @@ einem Neustart erhalten (`~/.config/linuxmeeter/window.json`, Feld `theme`).
 | Graphite Green | `graphite-green` | neutrales Grau, Akzent grün, Bedienung sandfarben |
 | Light | `light` | hell, für helle Umgebungen |
 | High Contrast | `high-contrast` | Schwarz/Weiß mit kräftigen Rändern, für schlechte Sicht |
+| Starship Console | `starship-console` | Raumschiff-Konsole: schwarzer Grund, farbige Rahmenbalken um Kanäle und Dialoge, Pillenknöpfe, Regler als Balken, schmale Schrift in Großbuchstaben |
+
+Starship Console ändert neben den Farben auch die Formen: Der Kanalname steht im oberen
+Rahmenbalken (Eingangskanäle orange, Busse lavendel), Knöpfe sind farbige Pillen mit dunkler
+Schrift (aktiv hellblau), Regler zeigen ihren Wert als waagerechten Balken, Fader-Kappen sind
+Pillen, alle Pegelanzeigen segmentiert. Größen und Anordnung bleiben wie in jedem Theme gleich;
+Bedienung (Ziehen, Mausrad, Doppelklick) ist dieselbe.
 
 Alle eingebauten Themes halten feste Kontrastregeln ein (Werte mindestens 7:1 zum Grund,
 Beschriftungen 4,5:1).
@@ -42,7 +49,9 @@ rack_bg   = "#101418"
 scrim     = "#0A0B0DB3"   # #RRGGBB oder #RRGGBBAA (AA = Deckkraft)
 ```
 
-Eine Datei muss nicht alle Farben enthalten: Was fehlt, kommt aus `base`. So genügen für ein
+Eine Datei muss nicht alle Farben enthalten: Was fehlt, kommt aus `base`. Die Formen (Rahmen,
+Knöpfe, Regler, Schrift) übernimmt ein eigenes Theme immer von `base`; mit
+`base = "starship-console"` entsteht also eine Konsole in eigenen Farben. So genügen für ein
 neues Akzent-Theme zwei Zeilen.
 
 ### Fehler

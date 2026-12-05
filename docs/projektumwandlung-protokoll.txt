@@ -2969,3 +2969,23 @@ Tests:
 - gui2 76 (Filled-Test erweitert: Randstärke 0);
 - Bildvergleich Standard gegen baed14b: pixelgenau gleich;
 - Probelauf mit Ellbogen: Hauptfenster, EQ und Einstellungen geprüft.
+
+---
+
+Datum: 2026-12-05 – Themes Phase 5e: Theme „Starship Console“
+Anlass (Nutzerwunsch): „ja“ (5d committen, weiter mit 5e). Ursprünglich: „Für den anfang erstelle
+ein Theme im LCARS (Star Treck) stiel.“ Name neutral auf Wunsch.
+Lösung:
+- presets::STARSHIP_CONSOLE (Farben) und STARSHIP_SHAPES (alle Formvarianten, Antonio,
+  Großbuchstaben, keine Ränder).
+- Neue Kontrastregel für gefüllte und gerahmte Themes.
+- Vorschaukacheln zeigen die Formen.
+- Behoben: Eigene Textfarben in gefüllten Knöpfen übersteuerten die lesbare Schrift
+  (style::label_color).
+Betroffene Komponenten: crates/gui2/src/theme/{presets,shapes,style,user}.rs,
+components/{theme_settings,top_bar,eqpanel/mod,dynpanel/mod,fxpanel/mod,upmixpanel,
+profile_menu}.rs, Manual/{Themes,Titelleiste}.md, CLAUDE.md, docs/PlanThemes.md.
+Tests:
+- gui2 76 (Kontrasttests mit neuer Regel, Starship Console besteht);
+- Screenshots aller Ansichten in Starship Console plus Reiter Themes;
+- Bildvergleich Standard gegen baed14b: pixelgenau gleich.
