@@ -920,3 +920,42 @@
 - Tests: Xvfb + privater Daemon, vier Programme (pw-play mit application.name, per pw-link
   verbunden) in „System“, eines in „Music“: Leiste neben den Einträgen, Rundungen und „100%“
   frei; „Music“ ohne Leiste mit voller Breite.
+
+## BUG-023 - Pegelanzeige träge bei hohem Fenster; bei Voicemeeter Style ohne Bewegung
+
+- Status: Fix angewendet (2026-12-05), unter X11 (Xvfb, Software-Rendering) gemessen; Bestätigung
+  durch den Nutzer steht aus.
+- Priorität: Hoch
+- Beschreibung (Nutzer): „beim voicemeeter theme bewegt sich die pegelanzeige nicht mehr. alle
+  anderen funktionieren normal“ und „bei allen themes, desdo höher ich das fenster skaliere um so
+  träger wird die pegel anzeige.“
+- Ursache (gemessen): Die Darstellung kam mit dem Zeichnen nicht nach.
+  1. Jede iced-Nachricht zeichnet das ganze Fenster neu. Die Pegel-Frames der Engine (30 Hz) kamen
+     als eigene Nachricht, unabhängig vom 33-ms-Tick: zwei volle Neuzeichnungen pro Takt
+     (gemessen 60 Ansichten/s).
+  2. Jede Canvas (Skalen, Fader, Regler, Rahmen) rechnete ihre Pfade bei jedem Bild neu.
+  3. Starship Console: Der Ellbogen-Rahmen lag als `Stack`-Ebene unter jedem Kanal; jede
+     Stack-Ebene ist in iced eine eigene Zeichenebene. Bei Fensterhöhe 1000 schaffte Starship nur
+     15–20 Bilder/s (Rahmen aus: 30).
+  Je höher das Fenster, desto mehr Fläche und Pegel-Segmente; die Bildrate fiel, die Pegel wirkten
+  träge. Dass die Pegel bei Voicemeeter Style beim Nutzer ganz stehen, ließ sich hier nicht
+  nachstellen (dort liefen sie, Voicemeeter fiel bei Höhe 1000 auf 36–45 Bilder/s); vermutlich
+  dieselbe Ursache auf schwächerer Grafik (unbestätigt).
+- Lösung:
+  - Pegel-Frames gehen nicht mehr als Nachricht: Der Weiterleitungs-Thread (`engine.rs`) sammelt
+    sie (höchstens 16), der Tick holt sie ab (`take_meter_frames`). Ändert sich die Kanal-/Busfolge,
+    werden wartende Frames verworfen. Ergebnis: eine Neuzeichnung pro Takt.
+  - `components::cached::Cached`: Skala, Dialog-Rahmen, Fader und Regler zeichnen nur neu, wenn sich
+    Wert, Hover, Theme (`theme::generation()`) oder Größe ändern.
+  - Kanal-Rahmen (`elbow::strip`) als Hüll-Widget `StripFrame`: zwei Rechtecke mit gerundeten Ecken
+    in derselben Ebene wie der Inhalt statt Stack mit Canvas. Gleiches Aussehen.
+- Messung (Release, Xvfb 12 Kerne, ein Testton; Bilder/s bei Höhe 670 / 1000, CPU-Last bei 1000):
+  - Dark Amber vorher 60 / 50 Ansichten/s (doppelt) bei 564 %, nachher 30 / 30 bei 339 %.
+  - Voicemeeter Style vorher 56 / 36–40 bei 473 %, nachher 30 / 30 bei 413 %.
+  - Starship Console vorher 20 / 14–18 bei 659 %, nachher 30 / 30 bei 411 %.
+- Tests: gui2-Tests grün (97, neu: Theme-Generation). Pixelvergleich aller Themes gegen den Stand
+  davor: Dark Amber, Dark Blue, Graphite Green, Light, High Contrast und Voicemeeter Style je
+  0 abweichende Pixel; Starship: Rahmen unverändert (Abweichungen nur bei Pegel/Tooltip). Pegel
+  bewegen sich nach Theme-Wechsel zur Laufzeit.
+- Betroffene Komponenten: crates/gui2/src/engine.rs, app.rs, components/cached.rs (neu),
+  components/elbow.rs, scale.rs, fader.rs, knob.rs, input_strip.rs, bus_strip.rs, theme/mod.rs.

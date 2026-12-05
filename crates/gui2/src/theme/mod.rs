@@ -38,8 +38,18 @@ pub fn s() -> &'static Shapes {
     *CURRENT_SHAPES.read().unwrap_or_else(|e| e.into_inner())
 }
 
+/// Zählt jeden `set` hoch; zwischengespeicherte Zeichnungen
+/// (`components::cached`) zeichnen danach neu.
+static GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Stand des Themes für Zwischenspeicher: ändert sich bei jedem `set`.
+pub fn generation() -> u64 {
+    GENERATION.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// Setzt Farb- und Formsatz (GUI-Thread).
 pub fn set(tokens: &'static Tokens, shapes: &'static Shapes) {
+    GENERATION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     *CURRENT.write().unwrap_or_else(|e| e.into_inner()) = tokens;
     *CURRENT_SHAPES.write().unwrap_or_else(|e| e.into_inner()) = shapes;
 }

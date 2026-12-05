@@ -3872,3 +3872,19 @@ nur bei Überlauf sichtbar und dann neben den Einträgen. Details in BUGS.md.
 Betroffene Komponenten: crates/gui2/src/components/input_strip.rs, BUGS.md.
 Tests: Xvfb mit vier bzw. einem Programm pro Kanal, siehe BUGS.md; gui2-Tests grün.
 
+---
+
+Datum: 2026-12-05 – BUG-023: Pegelanzeige träge bei hohem Fenster, Voicemeeter Style ohne Bewegung
+Anlass (Nutzerwunsch): „beim voicemeeter theme bewegt sich die pegelanzeige nicht mehr. alle
+anderen funktionieren normal“ und „bei allen themes, desdo höher ich das fenster skaliere um so
+träger wird die pegel anzeige.“
+Lösung: Darstellungslast gesenkt. Pegel-Frames kommen nicht mehr als iced-Nachricht, sondern
+werden im 33-ms-Tick abgeholt (eine statt zwei Neuzeichnungen pro Takt); seltene Canvas-Zeichnungen
+(Skala, Fader, Regler, Dialog-Rahmen) über einen Zwischenspeicher (`components/cached.rs`);
+Ellbogen-Rahmen der Kanäle als Hüll-Widget ohne eigene Zeichenebene. Messwerte und Details in
+BUGS.md. Die Ursache für das völlige Stehen bei Voicemeeter Style beim Nutzer ist unbestätigt
+(hier nicht nachgestellt).
+Betroffene Komponenten: crates/gui2/src/engine.rs, app.rs, components/cached.rs, elbow.rs,
+scale.rs, fader.rs, knob.rs, input_strip.rs, bus_strip.rs, theme/mod.rs, CLAUDE.md, BUGS.md.
+Tests: gui2 97 grün; Messung Bilder/s und CPU pro Theme und Fensterhöhe (Xvfb); Pixelvergleich
+aller Themes (klassische und Voicemeeter Style 0 abweichende Pixel).

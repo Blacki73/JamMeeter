@@ -414,7 +414,9 @@ pub fn view<'a>(
         if !strip.online {
             color = ColorWithOpacity::apply(color, 0.45);
         }
-        crate::components::elbow::strip(content, STRIP_PADDING, color)
+        // Grund wie der Container unten, deckend (offline: gedämpft über `rack_bg`).
+        let bg = if strip.online { t().strip_bg } else { crate::theme::mix(t().rack_bg, t().strip_bg, 0.45) };
+        crate::components::elbow::strip(content, STRIP_PADDING, color, bg)
     } else {
         content.into()
     };

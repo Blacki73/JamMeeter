@@ -197,7 +197,10 @@ channels, plus `strip_extra`/`bus_extra` (`[peak, rms]` per further channel, emp
 `MeterAccum::drain_layout`). No capture streams, no links, no
 session-manager cooperation.
 
-In gui2, frames go into `state::meters::MeterManager` (`ingest_frame`); the 33 ms
+In gui2, frames do not travel as iced messages (every message redraws the whole window; frames
+plus ticks were two full redraws per 33 ms and the meters lagged in tall windows): the bridge
+thread in `engine.rs` queues them (`take_meter_frames`, ≤ 16, dropped when the strip/bus list
+changes) and the tick ingests them into `state::meters::MeterManager` (`ingest_frame`); the 33 ms
 `Message::Tick` advances the ballistics (peak fall, RMS smoothing, 1.5 s peak hold, clip
 latch at −0.3 dBFS; movement judged against `EPSILON_DB` 0.1 dB) and the strips draw
 `MeterSnapshot`s (up to `MAX_CHANNELS` bars; stereo stays 10 px, more channels widen the meter to
@@ -455,7 +458,12 @@ manages the window) and sent with `.check()` (without the round trip it was some
   `FrameStyle::Elbow` (`components/elbow.rs`): strips get colored bars top/left/bottom inside
   their padding (`elbow::strip`, frame under the content, strip name in the top bar in
   `text_on_color`; colors `frame_input`/`frame_bus`), dialogs a thin frame over the content
-  (`elbow::dialog`, `frame_dialog`). Both draw in `stack!` canvas layers and change no size.
+  (`elbow::dialog`, `frame_dialog`). The strip frame is `StripFrame`, a wrapper widget drawing two
+  quads in the content's own layer (a `Stack` layer per strip made rendering miss the meter tick);
+  the dialog frame is a `stack!` canvas layer. Neither changes a size.
+  Canvases that rarely change (scale, dialog frame, fader, knob) draw through
+  `components::cached::Cached` (redraw only when their key, `theme::generation()` or the size
+  changes); meters redraw every tick.
 - The window self-sizes its width to the strip/bus population
   (`strip_rack::window_size`, `App::resize_window`) unless ↔ is off; it is resizable with
   a minimum size (BUG-008).

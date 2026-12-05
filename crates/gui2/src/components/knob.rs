@@ -92,7 +92,6 @@ impl Default for KnobColors {
     }
 }
 
-#[derive(Debug, Clone, Copy)]
 struct KnobState {
     dragging: bool,
     /// Maus über dem Regler: Beschriftung zeigt den Wert statt des Namens.
@@ -107,6 +106,8 @@ struct KnobState {
     /// schnelle Bewegungen zwischen zwei Neuaufbauten verloren.
     drag_t: f32,
     last_click: Option<Instant>,
+    /// Zeichnung, solange sich nichts Sichtbares ändert.
+    cache: super::cached::Cached,
 }
 
 impl Default for KnobState {
@@ -118,6 +119,7 @@ impl Default for KnobState {
             last_y: 0.0,
             drag_t: 0.0,
             last_click: None,
+            cache: Default::default(),
         }
     }
 }
@@ -402,31 +404,22 @@ impl<Message> KnobCanvas<Message> {
     }
 }
 
-impl<Message: Clone> Program<Message> for KnobCanvas<Message> {
-    type State = KnobState;
-
-    fn draw(
-        &self,
-        state: &Self::State,
-        renderer: &Renderer,
-        _theme: &Theme,
-        bounds: Rectangle,
-        _cursor: mouse::Cursor,
-    ) -> Vec<Geometry> {
-        let mut frame = Frame::new(renderer, bounds.size());
+impl<Message> KnobCanvas<Message> {
+    /// Regler und Beschriftung in `frame` (über `KnobState::cache`).
+    fn paint(&self, frame: &mut Frame, state: &KnobState, size: Size) {
         // Regler oben im Canvas, darunter die Beschriftungszeile.
-        let center = Point::new(bounds.width / 2.0, KNOB_SIZE / 2.0);
+        let center = Point::new(size.width / 2.0, KNOB_SIZE / 2.0);
 
         if crate::theme::s().knob == crate::theme::KnobStyle::Ring {
-            self.draw_ring(&mut frame, center);
-            self.draw_label(&mut frame, state, bounds.size());
-            return vec![frame.into_geometry()];
+            self.draw_ring(frame, center);
+            self.draw_label(frame, state, size);
+            return;
         }
 
         if crate::theme::s().knob == crate::theme::KnobStyle::Bar {
-            self.draw_bar(&mut frame, bounds.size());
-            self.draw_label(&mut frame, state, bounds.size());
-            return vec![frame.into_geometry()];
+            self.draw_bar(frame, size);
+            self.draw_label(frame, state, size);
+            return;
         }
 
         let track = arc_path(center, ARC_RADIUS, START_ANGLE, START_ANGLE + SWEEP_ANGLE);
@@ -491,9 +484,31 @@ impl<Message: Clone> Program<Message> for KnobCanvas<Message> {
                 .with_line_cap(iced::widget::canvas::LineCap::Round),
         );
 
-        self.draw_label(&mut frame, state, bounds.size());
+        self.draw_label(frame, state, size);
 
-        vec![frame.into_geometry()]
+    }
+}
+
+impl<Message: Clone> Program<Message> for KnobCanvas<Message> {
+    type State = KnobState;
+
+    fn draw(
+        &self,
+        state: &Self::State,
+        renderer: &Renderer,
+        _theme: &Theme,
+        bounds: Rectangle,
+        _cursor: mouse::Cursor,
+    ) -> Vec<Geometry> {
+        // Alles, was die Zeichnung bestimmt (Farben und Form kommen mit dem Theme).
+        let key = (
+            self.t.to_bits(),
+            self.bypassed,
+            format!("{:?}{:?}", self.colors, self.bipolar),
+            (&self.label, &self.value_text, self.enabled, self.toggle.is_some()),
+            (state.hovered, state.dragging, state.label_hovered),
+        );
+        vec![state.cache.draw(renderer, bounds.size(), key, |frame| self.paint(frame, state, bounds.size()))]
     }
 
     fn update(

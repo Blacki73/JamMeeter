@@ -1128,6 +1128,12 @@ impl App {
                             menu.on_state();
                         }
                         self.profiles = state.profiles;
+                        // Andere Kanal-/Busfolge: wartende Pegel-Frames gehören zur alten.
+                        let old = (self.strips.iter().map(|s| s.id).collect::<Vec<_>>(), self.buses.iter().map(|b| b.id).collect::<Vec<_>>());
+                        let new = (state.strips.iter().map(|s| s.id).collect::<Vec<_>>(), state.buses.iter().map(|b| b.id).collect::<Vec<_>>());
+                        if old != new {
+                            engine::take_meter_frames();
+                        }
                         self.strips = state.strips;
                         self.buses = state.buses;
                         self.devices = state.devices;
@@ -1171,6 +1177,7 @@ impl App {
                         self.resize_window()
                     }
 
+                    // Kommt nicht mehr als Nachricht: `engine::take_meter_frames` im Tick.
                     EngineEvent::Meters(frame) => {
                         self.ingest_engine_frame(&frame);
                         Task::none()
@@ -1263,6 +1270,9 @@ impl App {
                     }
                     self.dyn_history = None;
                     self.analyzer_sent = wanted;
+                }
+                for frame in engine::take_meter_frames() {
+                    self.ingest_engine_frame(&frame);
                 }
                 self.meters.tick(now);
                 self.rebuild_snapshots();

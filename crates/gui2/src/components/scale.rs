@@ -39,18 +39,22 @@ impl Scale {
 }
 
 impl<Message> Program<Message> for Scale {
-    type State = ();
+    type State = super::cached::Cached;
 
     fn draw(
         &self,
-        _state: &Self::State,
+        state: &Self::State,
         renderer: &Renderer,
         _theme: &Theme,
         bounds: Rectangle,
         _cursor: mouse::Cursor,
     ) -> Vec<Geometry> {
-        let mut frame = Frame::new(renderer, bounds.size());
-        let height = bounds.height;
+        vec![state.draw(renderer, bounds.size(), (), |frame| draw_scale(frame, bounds.height))]
+    }
+}
+
+/// Beschriftung und Striche über die Höhe `height`.
+fn draw_scale(frame: &mut Frame, height: f32) {
 
         let text_color = t().knob_label;
         let zero_color = t().scale_zero;
@@ -102,7 +106,4 @@ impl<Message> Program<Message> for Scale {
                 tick_color,
             );
         }
-
-        vec![frame.into_geometry()]
-    }
 }

@@ -53,6 +53,7 @@ struct FaderCanvas {
 struct InteractionState {
     dragging: bool,
     last_click: Option<Instant>,
+    cache: super::cached::Cached,
 }
 
 impl canvas::Program<FaderMessage> for FaderCanvas {
@@ -60,17 +61,15 @@ impl canvas::Program<FaderMessage> for FaderCanvas {
 
     fn draw(
         &self,
-        _state: &Self::State,
+        state: &Self::State,
         renderer: &Renderer,
         _theme: &Theme,
         bounds: Rectangle,
         _cursor: mouse::Cursor,
     ) -> Vec<Geometry> {
-        let mut frame = Frame::new(renderer, bounds.size());
-
-        draw_fader(&mut frame, bounds.size(), self.value);
-
-        vec![frame.into_geometry()]
+        vec![state.cache.draw(renderer, bounds.size(), self.value.to_bits(), |frame| {
+            draw_fader(frame, bounds.size(), self.value)
+        })]
     }
 
     fn update(

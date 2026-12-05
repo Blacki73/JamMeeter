@@ -291,7 +291,7 @@ pub fn view<'a>(
     };
 
     let body: Element<'a, BusStripMessage> = if crate::components::elbow::on() {
-        crate::components::elbow::strip(content, STRIP_PADDING, t().frame_bus)
+        crate::components::elbow::strip(content, STRIP_PADDING, t().frame_bus, t().strip_bg)
     } else {
         content.into()
     };

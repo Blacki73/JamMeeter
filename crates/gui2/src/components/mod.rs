@@ -2,6 +2,7 @@
 pub mod about_settings;
 pub mod audio_settings;
 pub mod bus_strip;
+pub mod cached;
 pub mod color_pad;
 pub mod db_readout;
 pub mod device_select;
