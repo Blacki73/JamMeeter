@@ -4270,3 +4270,18 @@ Manual/de/{Midi.md (neu), Titelleiste.md, README.md}, README.md, README.de.md, C
 docs/PlanMidiLearn.md.
 Tests: keine Codeänderung. Links und Sprachumschaltzeilen geprüft.
 Offen: Test mit dem echten Oxygen Pro 49 beim Nutzer.
+
+---
+
+Datum: 2026-12-05 – Version 0.11.0 (Release mit MIDI-Steuerung)
+Anlass (Nutzerwunsch): „ja, und erstelle ein release“.
+Nutzerentscheidungen:
+- Version 0.11.0.
+- Tag auf dem Branch feature/midi-learn; main bleibt unverändert.
+Lösung:
+- Version 0.11.0 in Cargo.toml (Workspace) und crates/gui2/Cargo.toml; Cargo.lock folgt.
+- Lokaler Tag v0.11.0 auf diesem Commit.
+- Das Release baut GitHub (.github/workflows/release.yml), sobald der Nutzer Branch und Tag pusht.
+Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
+Tests: cargo test --workspace grün.
+Hinweis: Der Test mit dem echten MIDI-Gerät steht noch aus (unbestätigt).
