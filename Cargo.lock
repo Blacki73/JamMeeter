@@ -1172,7 +1172,7 @@ dependencies = [
 
 [[package]]
 name = "gui2"
-version = "0.1.0"
+version = "0.10.0"
 dependencies = [
  "iced",
  "libc",
@@ -1725,14 +1725,14 @@ dependencies = [
 
 [[package]]
 name = "lm-dsp"
-version = "0.1.0"
+version = "0.10.0"
 dependencies = [
  "lm-protocol",
 ]
 
 [[package]]
 name = "lm-engine"
-version = "0.1.0"
+version = "0.10.0"
 dependencies = [
  "libspa",
  "lm-dsp",
@@ -1748,7 +1748,7 @@ dependencies = [
 
 [[package]]
 name = "lm-host"
-version = "0.1.0"
+version = "0.10.0"
 dependencies = [
  "libloading",
  "lilv",
@@ -1762,7 +1762,7 @@ dependencies = [
 
 [[package]]
 name = "lm-protocol"
-version = "0.1.0"
+version = "0.10.0"
 dependencies = [
  "serde",
  "serde_json",

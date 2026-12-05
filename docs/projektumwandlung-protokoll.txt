@@ -3509,3 +3509,22 @@ Betroffene Komponenten: Git-Historie des Zweigs native_rust, docs/*.
 Tests:
 - git log: keine deutsche Nachricht mehr, 69 Commits von Blacki73;
 - Baum vor/nach gleich.
+
+---
+
+Datum: 2026-12-05 – Version 0.10.0
+Anlass (Nutzerwunsch): „Aktualisiere die Version auf Version 0.10.0“.
+Lösung:
+- Cargo.toml: workspace.package.version 0.1.0 → 0.10.0 (gilt für lm-dsp, lm-engine, lm-host,
+  lm-protocol).
+- crates/gui2/Cargo.toml: version 0.1.0 → 0.10.0 (eigene Angabe).
+- Cargo.lock mit cargo update --workspace --offline nachgezogen (nur die fünf eigenen Crates).
+- Folgen:
+  - Paketnamen werden jammeeter_0.10.0_amd64.deb und JAMMeeter-0.10.0-x86_64.AppImage
+    (build-packages.sh liest die Version aus crates/gui2/Cargo.toml);
+  - About-Seite und --version zeigen 0.10.0;
+  - PKGBUILD zählt weiter aus git (pkgver r…).
+Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
+Tests:
+- cargo test -p gui2 89/89, davon prüft crate_list_matches_cargo_lock die Lizenzliste;
+- jammeeter --version → „jammeeter 0.10.0“.
