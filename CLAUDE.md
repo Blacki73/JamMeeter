@@ -423,7 +423,9 @@ manages the window) and sent with `.check()` (without the round trip it was some
   Amber); `LM_THEME=<id>` overrides it without saving (tests, screenshots). User themes:
   `~/.config/jammeeter/themes/*.toml` (`theme/user.rs`: `name`, `base`, `[colors]` role =
   `#RRGGBB[AA]`, partial files fill from `base`; errors per line, only a TOML syntax error makes
-  a file unusable), id `user:<file stem>`, read at start, on opening the tab and by RELOAD;
+  a file unusable), id `user:<file stem>`; the examples in `Manual/themes/` are embedded
+  (`user::BUNDLED`) and copied there once each at start (`install_bundled`, record `themes/.bundled`,
+  never overwrites, a deleted one stays deleted), read at start, on opening the tab and by RELOAD;
   EXPORT writes the current theme complete (`Tokens::DOCS` as comments, plus `[shape]` from
   `SHAPE_FIELDS`). `[shape]` sets single `Shapes` fields over the base's (`set_shape`, errors
   list the allowed values). Manual: `Manual/Themes.md` (German `Manual/de/Themes.md`).

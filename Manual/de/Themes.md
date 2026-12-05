@@ -47,18 +47,17 @@ Theme in der Farbstimmung von Voicemeeter Banana: Schieferblau, Knöpfe mit Rand
 inaktiv grau), mintgrüne Fader-Bahn mit rundem Knopf, Reglerringe, segmentierte grüne Meter, Akzent cyan. Es
 nutzt `[colors]` für alle Rollen und `[shape]` für runde Fader-Knöpfe, Ring-Regler, Dreiecke vor
 A1 … B2, LEDs im Rahmen, breitere Meter und Kanäle und gerundete Ecken. Die Anordnung bleibt die von JAMMeeter: Ein Theme ändert Farben und Formen, nicht das
-Layout. Zum Ausprobieren nach
-`~/.config/jammeeter/themes/` kopieren und im Reiter **RELOAD** drücken:
-
-```sh
-mkdir -p ~/.config/jammeeter/themes
-cp Manual/themes/voicemeeter-style.toml ~/.config/jammeeter/themes/
-```
+Layout.
 
 [`themes/starship-console.toml`](../themes/starship-console.toml) ist das eingebaute Theme
 Starship Console als vollständige eigene Datei („Starship Console (eigen)“), mit allen Farben
-und Formen, jedes Feld kommentiert. Sie ist ein Ausgangspunkt für eigene Konsolen-Varianten
-und wird genauso kopiert.
+und Formen, jedes Feld kommentiert. Sie ist ein Ausgangspunkt für eigene Konsolen-Varianten.
+
+**Beide liegen schon im Theme-Ordner:** JAMMeeter legt sie beim ersten Start nach
+`~/.config/jammeeter/themes/`, sie erscheinen also gleich unter **USER THEMES**. Jedes nur einmal:
+Eine bearbeitete Datei wird nie überschrieben, eine gelöschte kommt nicht wieder (die Liste dazu
+steht in der versteckten Datei `.bundled` im Ordner). Wer sie zurückhaben will, löscht `.bundled`
+und startet JAMMeeter neu; vorhandene Dateien gleichen Namens bleiben dabei unangetastet.
 
 ### Dateiformat
 

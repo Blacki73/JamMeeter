@@ -201,6 +201,14 @@ fn main() -> iced::Result {
     }
     app::migrate_autostart();
 
+    // Mitgelieferte Beispiel-Themes in den Theme-Ordner legen (einmalig je
+    // Theme), bevor das gespeicherte Theme gewählt wird.
+    match theme::user::install_bundled(&theme::user::dir()) {
+        Ok(files) if !files.is_empty() => tracing::info!("Beispiel-Themes abgelegt: {}", files.join(", ")),
+        Ok(_) => {}
+        Err(e) => tracing::warn!("Beispiel-Themes ließen sich nicht ablegen: {e}"),
+    }
+
     // Gespeicherte PipeWire-Overrides (Audio-Settings-Dialog) vor dem Engine-Start setzen.
     services::audio_settings::apply_saved_on_startup();
 

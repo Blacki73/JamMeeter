@@ -54,6 +54,44 @@ pub fn dir() -> PathBuf {
     lm_engine::persist::config_dir().join("themes")
 }
 
+/// Mitgelieferte Beispiel-Themes (Manual/themes/), im Programm eingebettet.
+/// [`install_bundled`] legt sie im Theme-Ordner ab.
+pub const BUNDLED: &[(&str, &str)] = &[
+    ("voicemeeter-style.toml", include_str!("../../../../Manual/themes/voicemeeter-style.toml")),
+    ("starship-console.toml", include_str!("../../../../Manual/themes/starship-console.toml")),
+];
+
+/// Merkliste im Theme-Ordner: welche mitgelieferten Themes schon einmal
+/// abgelegt wurden (eine Datei pro Zeile).
+const BUNDLED_RECORD: &str = ".bundled";
+
+/// Legt die mitgelieferten Themes in `dir` ab: beim ersten Start alle, später
+/// nur neu hinzugekommene. Jedes nur einmal – eine gelöschte Datei kommt nicht
+/// wieder, eine vorhandene gleichen Namens wird nie überschrieben (Merkliste
+/// [`BUNDLED_RECORD`]). Gibt die abgelegten Dateinamen zurück.
+pub fn install_bundled(dir: &Path) -> std::io::Result<Vec<&'static str>> {
+    let record = dir.join(BUNDLED_RECORD);
+    let done = std::fs::read_to_string(&record).unwrap_or_default();
+    let done: Vec<&str> = done.lines().map(str::trim).collect();
+    let new: Vec<&(&str, &str)> = BUNDLED.iter().filter(|(file, _)| !done.contains(file)).collect();
+    if new.is_empty() {
+        return Ok(Vec::new());
+    }
+    std::fs::create_dir_all(dir)?;
+    let mut installed = Vec::new();
+    for (file, content) in &new {
+        let path = dir.join(file);
+        if !path.exists() {
+            std::fs::write(&path, content)?;
+            installed.push(*file);
+        }
+    }
+    let mut list: Vec<&str> = done.into_iter().filter(|l| !l.is_empty()).collect();
+    list.extend(new.iter().map(|(file, _)| *file));
+    std::fs::write(&record, list.join("\n") + "\n")?;
+    Ok(installed)
+}
+
 /// Liest alle `*.toml` aus `dir`, nach Dateiname sortiert. Ein fehlender
 /// Ordner ist keine Fehlermeldung (noch keine eigenen Themes).
 pub fn scan(dir: &Path) -> Vec<UserTheme> {
@@ -578,6 +616,31 @@ mod tests {
         }
         assert_eq!(format_color(Color::from_rgb8(1, 2, 255)), "#0102FF");
         assert_eq!(format_color(Color::from_rgba8(1, 2, 3, 0.5)), "#01020380");
+    }
+
+    #[test]
+    fn bundled_themes_are_installed_once_and_never_overwrite() {
+        let dir = std::env::temp_dir().join(format!("lm-theme-bundled-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let themes = dir.join("themes");
+        // Erster Start: Ordner fehlt, beide werden abgelegt und sind lesbar.
+        assert_eq!(install_bundled(&themes).unwrap(), ["voicemeeter-style.toml", "starship-console.toml"]);
+        let found = scan(&themes);
+        assert_eq!(found.iter().map(|u| u.id.as_str()).collect::<Vec<_>>(), ["user:starship-console", "user:voicemeeter-style"]);
+        assert!(found.iter().all(|u| u.tokens.is_some() && u.errors.is_empty()), "bundled themes parse cleanly");
+        // Zweiter Start: nichts zu tun.
+        assert!(install_bundled(&themes).unwrap().is_empty());
+        // Gelöscht bleibt gelöscht, bearbeitet bleibt bearbeitet.
+        std::fs::remove_file(themes.join("starship-console.toml")).unwrap();
+        std::fs::write(themes.join("voicemeeter-style.toml"), "name = \"Mine\"").unwrap();
+        assert!(install_bundled(&themes).unwrap().is_empty());
+        assert!(!themes.join("starship-console.toml").exists());
+        assert_eq!(std::fs::read_to_string(themes.join("voicemeeter-style.toml")).unwrap(), "name = \"Mine\"");
+        // Ältere Installation ohne Merkliste, eigene Datei gleichen Namens: bleibt.
+        std::fs::remove_file(themes.join(BUNDLED_RECORD)).unwrap();
+        assert_eq!(install_bundled(&themes).unwrap(), ["starship-console.toml"]);
+        assert_eq!(std::fs::read_to_string(themes.join("voicemeeter-style.toml")).unwrap(), "name = \"Mine\"");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

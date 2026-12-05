@@ -3775,3 +3775,26 @@ benennt es danach per mv auf den Zielnamen um. Eine laufende Datei lässt sich e
 Betroffene Komponenten: packaging/build-packages.sh.
 Tests: make release PACKAGES=appimage erfolgreich; Programm im entpackten AppImage ist
 bitgleich mit target/release/gui2 (sha256).
+
+---
+
+Datum: 2026-12-05 – Mitgelieferte Themes landen im Theme-Ordner
+Anlass (Nutzerwunsch): „Beim ersten start wird das config verzeichnis angelegt. dort sollten dann
+auch die mitgelieferten benutzer themes landen.“
+Lösung:
+- Die Beispiel-Themes aus Manual/themes/ (voicemeeter-style.toml, starship-console.toml) sind im
+  Programm eingebettet (theme::user::BUNDLED). main ruft nach der Ordner-Migration und vor der
+  Theme-Wahl `install_bundled(~/.config/jammeeter/themes)` auf.
+- Jedes Theme nur einmal: Merkliste `themes/.bundled`. Eine vorhandene Datei gleichen Namens wird
+  nie überschrieben, eine gelöschte kommt nicht wieder. Ein in einer späteren Version neu
+  mitgeliefertes Theme kommt beim nächsten Start dazu.
+- Bestehende Installationen (Ordner schon da, noch keine Merkliste) bekommen die beiden Themes
+  beim nächsten Start ebenfalls, sofern keine gleichnamige Datei vorhanden ist.
+- Handbuch (Englisch/Deutsch): Kopierbefehl entfernt, Abschnitt zum Ablegen; CLAUDE.md ergänzt.
+Betroffene Komponenten: crates/gui2/src/theme/user.rs, crates/gui2/src/main.rs, Manual/Themes.md,
+Manual/de/Themes.md, CLAUDE.md.
+Tests: theme::user bundled_themes_are_installed_once_and_never_overwrite (erster Start, zweiter
+Start, gelöscht, bearbeitet, alte Installation ohne Merkliste, beide Themes fehlerfrei lesbar);
+gui2: 96 bestanden. Xvfb + privater Daemon mit leerem XDG_CONFIG_HOME: themes/ mit beiden
+Dateien und .bundled angelegt, Reiter Themes zeigt „Starship Console (eigen)“ und „Voicemeeter
+Style“ unter USER THEMES.
