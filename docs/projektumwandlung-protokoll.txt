@@ -3862,3 +3862,13 @@ Tests: gui2 96 bestanden (Kopie = eingebaut, Export-Rundweg mit "track"). Xvfb: 
 Eingängen und Bussen gefüllt bis 0 dB; Ziehen auf −18,1 dB (Rundung auf der −18-Marke),
 Doppelklick zurück auf 0 dB. Andere Themes erneut pixelgleich (je 0 abweichende Pixel).
 
+---
+
+Datum: 2026-12-05 – BUG-022: Scrollleiste der Programmliste verdeckt Rundungen und %-Anzeige
+Anlass (Nutzerwunsch): „in der anwendungsliste in den kanälen verdeckt eine erscheinende scrollbar
+die rechten rundungen des anwendungsnamens und der % anzeige.“
+Lösung: Scrollleiste der Programmliste eingebettet (`Scrollbar::spacing(2)`) statt schwebend;
+nur bei Überlauf sichtbar und dann neben den Einträgen. Details in BUGS.md.
+Betroffene Komponenten: crates/gui2/src/components/input_strip.rs, BUGS.md.
+Tests: Xvfb mit vier bzw. einem Programm pro Kanal, siehe BUGS.md; gui2-Tests grün.
+

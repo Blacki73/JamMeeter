@@ -587,9 +587,11 @@ fn apps_panel<'a>(strip: &'a Strip, is_hardware: bool) -> Element<'a, InputStrip
             }
             entry.into()
         });
+        // Leiste eingebettet (eigene 3 px + 2 px Abstand), nicht über den
+        // Einträgen: sonst verdeckt sie deren rechte Rundungen und die %-Zahl.
         iced::widget::scrollable(column(chips).spacing(5).width(Length::Fill))
             .direction(iced::widget::scrollable::Direction::Vertical(
-                iced::widget::scrollable::Scrollbar::new().width(3).scroller_width(3),
+                iced::widget::scrollable::Scrollbar::new().width(3).scroller_width(3).spacing(2),
             ))
             .height(Length::Fill)
             .into()

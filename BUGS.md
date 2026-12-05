@@ -904,3 +904,19 @@
 - Tests: strip_rack window_is_wider_than_the_rack_so_pixel_rounding_never_scrolls (Faktoren
   1,0–3,0). Xvfb mit 1,0 / 1,1 / 1,25 / 1,333, Dark Amber und Voicemeeter Style: vorher
   Scrollleiste bei 1,333, nachher bei keinem Faktor.
+
+## BUG-022 - Programmliste: Scrollleiste verdeckt rechte Rundungen und %-Anzeige
+
+- Status: Fix angewendet (2026-12-05), unter X11 (Xvfb) verifiziert; Bestätigung durch den Nutzer
+  steht aus.
+- Priorität: Niedrig
+- Beschreibung (Nutzer): „in der anwendungsliste in den kanälen verdeckt eine erscheinende
+  scrollbar die rechten rundungen des anwendungsnamens und der % anzeige.“
+- Ursache: Die senkrechte Scrollleiste der Programmliste (`input_strip::apps_panel`) lag als
+  schwebende Leiste über dem Inhalt (iced-Standard), am rechten Rand der Einträge.
+- Lösung: Leiste eingebettet (`Scrollbar::spacing(2)`): Sie bekommt ihre 3 px plus 2 px Abstand
+  neben den Einträgen. Ohne Überlauf erscheint sie nicht, die Einträge behalten die volle Breite.
+- Betroffene Komponenten: crates/gui2/src/components/input_strip.rs.
+- Tests: Xvfb + privater Daemon, vier Programme (pw-play mit application.name, per pw-link
+  verbunden) in „System“, eines in „Music“: Leiste neben den Einträgen, Rundungen und „100%“
+  frei; „Music“ ohne Leiste mit voller Breite.
