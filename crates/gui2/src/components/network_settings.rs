@@ -148,13 +148,18 @@ impl FormatChoice {
     const ALL: [FormatChoice; 3] = [FormatChoice(VbanFormat::S16), FormatChoice(VbanFormat::S24), FormatChoice(VbanFormat::F32)];
 }
 
+/// Anzeigename eines Formats (Auswahlliste, Titelleiste).
+pub fn format_label(f: VbanFormat) -> &'static str {
+    match f {
+        VbanFormat::S16 => "16 bit",
+        VbanFormat::S24 => "24 bit",
+        VbanFormat::F32 => "32 float",
+    }
+}
+
 impl fmt::Display for FormatChoice {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self.0 {
-            VbanFormat::S16 => "16 bit",
-            VbanFormat::S24 => "24 bit",
-            VbanFormat::F32 => "32 float",
-        })
+        f.write_str(format_label(self.0))
     }
 }
 

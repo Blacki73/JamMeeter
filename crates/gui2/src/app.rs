@@ -1094,7 +1094,7 @@ impl App {
     }
 
     pub fn view(&self) -> Element<'_, Message> {
-        let top_bar = top_bar::view(&self.top_bar).map(Message::TopBar);
+        let top_bar = top_bar::view(&self.top_bar, self.vban_badge()).map(Message::TopBar);
 
         let rack = strip_rack::view(
             &self.view_strips,
@@ -1381,6 +1381,11 @@ impl App {
                 self.top_bar.autostart = !self.top_bar.autostart;
                 set_autostart(self.top_bar.autostart);
                 Task::none()
+            }
+
+            TopBarMessage::OpenNetwork => {
+                self.settings_tab = SettingsTab::Network;
+                self.update_top_bar(TopBarMessage::OpenSettings)
             }
 
             TopBarMessage::OpenSettings => {
@@ -2545,6 +2550,45 @@ impl App {
             drafts: &self.network_drafts,
         })
         .map(Message::Network)
+    }
+
+    /// VBAN-Symbol der Titelleiste: nur bei eingeschaltetem Netzwerk-Audio,
+    /// mit kurzer Liste der Sender, Empfänger und eintreffenden Streams.
+    fn vban_badge(&self) -> Option<top_bar::VbanBadge> {
+        use top_bar::VbanLine;
+        if !self.network_enabled {
+            return None;
+        }
+        let st = &self.network_status;
+        let mut lines = vec![VbanLine::Head("Netzwerk-Audio (VBAN)".into()), VbanLine::Head("Senden".into())];
+        if self.network.sends.is_empty() {
+            lines.push(VbanLine::Note("keine Sender".into()));
+        }
+        for s in &self.network.sends {
+            let bus = self.buses.iter().find(|b| b.id == s.bus).map_or_else(|| s.bus.name(), |b| format!("{} {}", s.bus.name(), b.label));
+            let to = if s.host.is_empty() { "keine Adresse".to_string() } else { format!("{}:{}", s.host, s.port) };
+            let on = st.active_sends.contains(&s.id);
+            let state = if !s.enabled { " (aus)" } else if !on { " (läuft nicht)" } else { "" };
+            lines.push(VbanLine::Item { text: format!("{bus} → {to} · {} · {}{state}", s.stream_name, network_settings::format_label(s.format)), on });
+        }
+        lines.push(VbanLine::Head("Empfangen".into()));
+        if self.network.receivers.is_empty() {
+            lines.push(VbanLine::Note("keine Empfänger".into()));
+        }
+        for r in &self.network.receivers {
+            let on = st.active_receivers.contains(&r.id);
+            let state = if !r.enabled { " (aus)" } else if !on { " (läuft nicht)" } else { "" };
+            let guard = if r.format_guard { " · Formatwechsel abfangen" } else { "" };
+            lines.push(VbanLine::Item { text: format!("Port {} · {} ms{guard}{state}", r.port, r.latency_ms), on });
+        }
+        for d in self.devices.iter().filter(|d| d.node_name.starts_with("vban:")) {
+            let used: Vec<&str> = self.strips.iter().filter(|s| s.hw_key.as_deref() == Some(d.node_name.as_str())).map(|s| s.label.as_str()).collect();
+            let name = d.description.strip_prefix("VBAN: ").unwrap_or(&d.description);
+            let to = if used.is_empty() { "unbenutzt".to_string() } else { format!("→ {}", used.join(", ")) };
+            lines.push(VbanLine::Item { text: format!("  {name} ({} Kanäle) {to}", d.channels), on: !used.is_empty() });
+        }
+        lines.push(VbanLine::Note("Klick: Einstellungen".into()));
+        Some(top_bar::VbanBadge { active: !st.active_sends.is_empty() || !st.active_receivers.is_empty(), lines })
     }
 
     /// NET-Knopf eines Busses: nur, wenn er Netzwerk-Sender hat.

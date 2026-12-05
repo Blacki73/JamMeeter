@@ -1,6 +1,7 @@
 # Titelleiste
 
-Von links nach rechts: Name, **Profil**, **DEFAULT OUT**, **AUTOSTART**, **↕** (Kompaktansicht),
+Von links nach rechts: Name, **Profil**, **DEFAULT OUT**, **AUTOSTART**, rechts **⇄ VBAN** (nur bei eingeschaltetem
+Netzwerk-Audio), **↕** (Kompaktansicht),
 **↔** (Fensterbreite), **⚙** (Einstellungen, siehe [unten](#einstellungen-)) und die Fensterknöpfe.
 
 ## Profile
@@ -59,6 +60,19 @@ Gespeichert sind die Profile unter `~/.config/jammeeter/profiles/<Name>.toml`.
   Eintrag hat derzeit keine Wirkung).
 - Wurde JAMMeeter an einen anderen Ort installiert oder verschoben, AUTOSTART einmal aus- und
   wieder einschalten, damit der Eintrag den neuen Pfad bekommt.
+
+## Netzwerk-Audio (⇄ VBAN)
+
+Das Symbol erscheint nur, wenn Netzwerk-Audio eingeschaltet ist (⚙ → Network (VBAN)).
+
+- **Farbe:** in der Akzentfarbe aktiver Schalter (wie DEFAULT OUT an), sobald mindestens ein
+  Sender oder Empfänger läuft; grau, wenn keiner läuft.
+- **Maus darüber:** kurze Liste aller Sender (Bus → Adresse:Port, Streamname, Format), aller
+  Empfänger (Port, Puffer, ob Formatwechsel abgefangen werden) und der ankommenden Streams mit
+  dem Kanal, der sie benutzt. „(aus)“ = abgeschaltet, „(läuft nicht)“ = an, aber nicht aktiv
+  (z. B. ohne Adresse).
+- **Klick:** öffnet die Einstellungen auf der Seite Network (VBAN). Mehr dazu in
+  [Netzwerk](Netzwerk.md).
 
 ## Kompaktansicht (↕)
 

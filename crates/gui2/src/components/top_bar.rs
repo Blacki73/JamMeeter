@@ -1,6 +1,6 @@
 
 use crate::theme::t;
-use iced::widget::{button, container, mouse_area, row, space, stack};
+use iced::widget::{button, column, container, mouse_area, row, space, stack};
 use iced::{Background, Border, Element, Length, Padding, Theme};
 
 use crate::components::window_controls::{
@@ -33,6 +33,25 @@ impl Default for TopBarState {
     }
 }
 
+/// VBAN-Anzeige in der Titelleiste (nur bei eingeschaltetem Netzwerk-Audio).
+#[derive(Debug, Clone, Default)]
+pub struct VbanBadge {
+    /// Mindestens ein Sender oder Empfänger läuft (Symbol in Akzentfarbe).
+    pub active: bool,
+    /// Zeilen des Tooltips.
+    pub lines: Vec<VbanLine>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum VbanLine {
+    /// Überschrift („SENDEN“, „EMPFANGEN“).
+    Head(String),
+    /// Ein Sender, Empfänger oder Stream; `on` = läuft.
+    Item { text: String, on: bool },
+    /// Hinweis (leer, Klick-Hinweis).
+    Note(String),
+}
+
 /// Aktionen, die von der TopBar an die Anwendung weitergereicht werden.
 #[derive(Debug, Clone)]
 pub enum TopBarMessage {
@@ -40,6 +59,8 @@ pub enum TopBarMessage {
     ToggleDefaultOutput,
     ToggleAutostart,
     OpenSettings,
+    /// VBAN-Symbol: Einstellungen auf der Netzwerkseite öffnen.
+    OpenNetwork,
     /// Fensterbreite automatisch an alle Kanäle anpassen an/aus.
     ToggleAutoWidth,
     /// Kompaktansicht an/aus.
@@ -56,6 +77,7 @@ pub enum TopBarMessage {
 /// Alle Aktionen werden über `TopBarMessage` an den Aufrufer gemeldet.
 pub fn view<'a>(
     state: &'a TopBarState,
+    vban: Option<VbanBadge>,
 ) -> Element<'a, TopBarMessage> {
     // Wortmarke links
     let wordmark = row![
@@ -192,21 +214,26 @@ pub fn view<'a>(
         iced::widget::tooltip::Position::Bottom,
     );
 
+    // Netzwerk-Audio (nur wenn eingeschaltet): rechtsbündig, mit Abstand vor ↕.
+    let vban = vban.map(vban_view);
+
     // Eigenständige Fenstersteuerung
     let window_controls = window_controls::view()
         .map(TopBarMessage::Window);
 
     // Gesamtes Layout
-    let content = row![
-        wordmark,
-        space().width(Length::Fill),
-        center_controls,
-        space().width(Length::Fill),
-        compact,
-        auto_width,
-        settings,
-        window_controls,
-    ]
+    let mut items: Vec<Element<'a, TopBarMessage>> = vec![
+        wordmark.into(),
+        space().width(Length::Fill).into(),
+        center_controls.into(),
+        space().width(Length::Fill).into(),
+    ];
+    if let Some(vban) = vban {
+        // Etwas mehr Abstand zu ↕ als zwischen den Symbolen rechts.
+        items.push(row![vban, space().width(VBAN_GAP)].into());
+    }
+    items.extend([compact.into(), auto_width.into(), settings.into(), window_controls]);
+    let content = iced::widget::Row::with_children(items)
     .spacing(12)
     .padding(Padding {
         top: 0.0,
@@ -236,6 +263,67 @@ pub fn view<'a>(
             }
         })
         .into()
+}
+
+/// Zusätzlicher Abstand zwischen VBAN-Symbol und ↕ (zum normalen Abstand).
+const VBAN_GAP: f32 = 10.0;
+
+/// VBAN-Symbol mit Tooltip (Sender, Empfänger, Streams); Klick öffnet die
+/// Netzwerkseite der Einstellungen.
+fn vban_view(badge: VbanBadge) -> Element<'static, TopBarMessage> {
+    // Gleicher Stil wie die aktiven Schalter (DEFAULT OUT, AUTOSTART).
+    let active = badge.active;
+    let color = crate::theme::style::label_color(if active { t().control } else { t().text_3 });
+    let symbol = button(
+        row![
+            label("⇄").size(13).color_maybe(color),
+            text("VBAN").size(10).color_maybe(color),
+        ]
+        .spacing(3)
+        .height(Length::Fill)
+        .align_y(iced::Alignment::Center),
+    )
+    .height(24)
+    .padding(Padding::from([0, 8]))
+    .style(crate::theme::style::filled(move |_theme: &Theme, status| {
+        let hovered = matches!(status, button::Status::Hovered);
+        button::Style {
+            background: Some(Background::Color(if active {
+                t().control_glow
+            } else if hovered {
+                t().surface_hover
+            } else {
+                t().surface
+            })),
+            text_color: if active { t().control } else { t().text_3 },
+            border: Border {
+                color: if active { t().control } else { t().border },
+                width: crate::theme::s().border,
+                radius: crate::theme::s().radius_small.into(),
+            },
+            ..button::Style::default()
+        }
+    }))
+    .on_press(TopBarMessage::OpenNetwork);
+
+    let mut list = column![].spacing(2);
+    for line in badge.lines {
+        list = list.push(match line {
+            VbanLine::Head(s) => text(if crate::theme::s().uppercase { s.to_uppercase() } else { s }).size(9).color(t().text_3),
+            VbanLine::Item { text: s, on } => text(s).size(10).color(if on { t().text_1 } else { t().text_3 }),
+            VbanLine::Note(s) => text(s).size(10).color(t().text_3),
+        });
+    }
+    iced::widget::tooltip(
+        symbol,
+        container(list).padding(6).style(|_t: &Theme| container::Style {
+            background: Some(Background::Color(t().surface)),
+            border: Border { color: t().border, width: crate::theme::s().border, radius: crate::theme::s().radius_mid.into() },
+            ..container::Style::default()
+        }),
+        iced::widget::tooltip::Position::Bottom,
+    )
+    .into()
 }
 
 /// Einheitlicher Stil für die beiden Toggle-Buttons.

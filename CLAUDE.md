@@ -372,6 +372,9 @@ rerun after every Cargo.lock change, tests check the list against Cargo.lock and
 `components/network_settings.rs` (text
 fields are drafts until Enter, `Drafts`; notes stay in the widget tree so focus does not jump), a
 NET button between UPMIX and M on buses with senders (click toggles them, right click opens ⚙),
+a "⇄ VBAN" badge in the title bar left of ↕ while the main switch is on (`App::vban_badge` →
+`top_bar::VbanBadge`; styled like an active toggle (`control`) while something runs, tooltip lists senders/receivers/incoming streams,
+click = `TopBarMessage::OpenNetwork`),
 picking a `vban:` device sets the strip to Auto. Manual: `Manual/Netzwerk.md`.
 PipeWire's vban-recv fixes a session's (stream name + address) format at its first packet and
 never drops the session (`cleanup.sec` does not help): after a sender's format change it plays

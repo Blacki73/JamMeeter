@@ -3577,3 +3577,27 @@ Tests:
   schlägt fehl. Das ist der gemeldete Fehler.
 - Xvfb: Haken auf der Netzwerkseite sichtbar.
 - Nicht getestet: zwei Rechner im echten LAN, Voicemeeter als Sender.
+
+---
+
+Datum: 2026-12-05 – VBAN-Symbol in der Titelleiste
+Anlass (Nutzerwunsch): „Bei aktiviertem vban zeige in der titelleiste das vban zeichen an. mit klick
+funktion zu den vban einstellungen. bei mouseover zeige eine kurze list von ampfängern und
+receivern an. das sybol soll rechtsbündig aber mit etwas abstand links neben dem kompakt symbol
+erscheinen.“
+Lösung:
+- top_bar.rs: VbanBadge/VbanLine, Knopf „⇄ VBAN“ (läuft ein Sender oder Empfänger: Stil der aktiven
+  Schalter wie DEFAULT OUT, Akzent control; sonst grau)
+  rechtsbündig vor ↕ mit 10 px zusätzlichem Abstand (VBAN_GAP); Tooltip mit Überschriften,
+  Einträgen (hell = läuft) und Hinweisen; Klick = TopBarMessage::OpenNetwork.
+- app.rs: vban_badge() baut die Liste nur bei eingeschaltetem Netzwerk-Audio (Sender: Bus →
+  Adresse, Stream, Format, Zustand; Empfänger: Port, Puffer, Formatwechsel abfangen, Zustand;
+  ankommende Streams mit Kanälen und benutzendem Kanal); OpenNetwork setzt den Tab Network und
+  öffnet die Einstellungen.
+- network_settings.rs: format_label() für Auswahlliste und Tooltip gemeinsam.
+- Handbuch Titelleiste.md und README.md, CLAUDE.md.
+Betroffene Komponenten: crates/gui2/src/components/{top_bar.rs,network_settings.rs},
+crates/gui2/src/app.rs, Manual/Titelleiste.md, Manual/README.md, CLAUDE.md.
+Tests: cargo test -p gui2 (89 ok). Xvfb mit eingeschaltetem Netzwerk-Audio: Symbol rechts vor ↕,
+Tooltip mit zwei Sendern, einem Empfänger, einem Stream; Klick öffnet ⚙ auf Network (VBAN).
+Bei ausgeschaltetem Netzwerk-Audio fehlt das Symbol (Code-Pfad, kein eigener Screenshot).
