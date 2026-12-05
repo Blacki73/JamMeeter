@@ -4285,3 +4285,22 @@ Lösung:
 Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
 Tests: cargo test --workspace grün.
 Hinweis: Der Test mit dem echten MIDI-Gerät steht noch aus (unbestätigt).
+
+---
+
+Datum: 2026-12-05 – MIDI-Steuerung standardmäßig aus
+Anlass (Nutzerwunsch): „eine anpassung noch. Standardmäßig ist die MIDI-Steuerung ausgeschaltet.“
+Lösung:
+- persist::Config.midi_enabled ist ohne Eintrag false; das gilt auch für eine config.toml von vor
+  MIDI. Ohne Einschalten gibt es keinen Knoten lm.midi und keinen Knopf MIDI in der Titelleiste.
+- Ein eingeschaltetes MIDI bleibt über config.toml an.
+- Handbuch EN/DE, CLAUDE.md und Plan (E1 geändert) angepasst.
+- Der lokale Tag v0.11.0 wandert auf den neuen Commit.
+Betroffene Komponenten: crates/lm-engine/src/persist.rs, crates/lm-engine/tests/audio.rs,
+Manual/Midi.md, Manual/de/Midi.md, CLAUDE.md, docs/PlanMidiLearn.md.
+Tests:
+- cargo test --workspace grün (Config-Test: aus ab Werk, an bleibt an).
+- Audiotests:
+  - Grundtest ohne lm.midi.
+  - Beide MIDI-Tests schalten MIDI erst ein: vorher kein lm.midi und keine Geräte; nach dem
+    Neustart ist es noch an.

@@ -11,7 +11,9 @@ that sends control changes (CC) or notes works; nothing is preset for particular
 - The controller is plugged in and appears in PipeWire. WirePlumber does this by itself: all
   USB MIDI devices hang off one node called **Midi-Bridge**. `pw-link -o | grep Midi-Bridge`
   shows them, e.g. `Midi-Bridge:Oxygen Pro 49: USB MIDI (capture)`.
-- MIDI is switched on (⚙ → **MIDI**, on by default). The switch applies to **all profiles**.
+- MIDI is switched on. It is **off by default**: switch it on under ⚙ → **MIDI** (switch at the
+  top right); only then does the **MIDI** button appear in the title bar. The switch applies to
+  **all profiles**.
 - JAMMeeter connects every MIDI port of every device by itself, also when a device is plugged in
   later. Ignored: "Midi Through" (an echo of other programs, not a device) and JAMMeeter's own ports.
 
@@ -83,8 +85,8 @@ or passes the current value; until then nothing changes. Switched off, the value
 
 ## The MIDI page (⚙)
 
-- **Switch at the top right:** MIDI on or off. Off, JAMMeeter listens to no device; the links are
-  kept.
+- **Switch at the top right:** MIDI on or off (off by default). Off, JAMMeeter listens to no
+  device; the links are kept.
 - **DEVICES:** the connected device ports. A device with several ports appears several times, e.g.
   the Oxygen Pro 49 as "USB MIDI", "MIDI DIN", "Mackie/HUI" and "Editor".
 - **Soft takeover:** see above; per profile.

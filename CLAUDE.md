@@ -324,7 +324,7 @@ Branch `feature/midi-learn`, phases 0–4 done except the test on real hardware.
 `Manual/Midi.md` (German `Manual/de/Midi.md`).
 
 - **Bindings:** they belong to the profile (`MidiConfig`: `bindings`, `soft_takeover`, default on).
-  The main switch is global (`config.toml` `midi_enabled`, default on).
+  The main switch is global (`config.toml` `midi_enabled`, default off).
   - Types live in `lm_protocol::midi`: `MidiBinding` = device + `MidiSource` (cc/note, channel,
     number) → `MidiTarget` (`MidiControl` + strip and/or bus) + `MidiMode`
     (absolute/toggle/momentary).

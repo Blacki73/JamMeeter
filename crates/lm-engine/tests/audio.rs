@@ -441,8 +441,8 @@ fn mixer_graph_is_one_node_plus_devices_and_vanishes_on_exit() {
     let m = MixerRig::new();
     assert_eq!(
         engine_nodes(&m.rig),
-        vec!["lm.bus.b1", "lm.bus.b2", "lm.engine", "lm.midi", "lm.strip.1", "lm.strip.2", "lm.strip.3"],
-        "expected the engine node, the MIDI input, three strip sinks, two virtual mics"
+        vec!["lm.bus.b1", "lm.bus.b2", "lm.engine", "lm.strip.1", "lm.strip.2", "lm.strip.3"],
+        "expected the engine node, three strip sinks, two virtual mics (no MIDI input: off by default)"
     );
     assert_eq!(m.rig.node_media_class("lm.strip.1").as_deref(), Some("Audio/Sink"));
     assert_eq!(m.rig.node_media_class("lm.bus.b1").as_deref(), Some("Audio/Source/Virtual"));
@@ -1889,7 +1889,12 @@ fn mixer_midi_learns_a_fader_and_a_pad() {
     let mut keys = MidiSourceNode::new(&m.rig.core, "test-midi-keys", DEVICE).expect("MIDI source");
     m.pump(600);
     let state = m.state.clone().expect("state");
-    assert!(state.midi_enabled, "MIDI is on by default");
+    assert!(!state.midi_enabled, "MIDI is off by default");
+    assert!(!engine_nodes(&m.rig).contains(&"lm.midi".to_string()), "no lm.midi while off");
+    assert!(state.midi_devices.is_empty(), "no devices listed while off");
+    m.send(EngineCommand::SetMidiEnabled { on: true });
+    m.pump(600);
+    let state = m.state.clone().expect("state");
     assert_eq!(state.midi_devices, [DEVICE], "the test controller is listed");
     assert_eq!(m.rig.link_count("test-midi-keys", "lm.midi"), 1, "controller → lm.midi");
 
@@ -1964,6 +1969,7 @@ fn mixer_midi_bindings_survive_a_restart_and_replugging() {
     const DEVICE: &str = "Test Pads: MIDI 1";
     let mut m = MixerRig::new();
     let mut pads = MidiSourceNode::new(&m.rig.core, "test-midi-pads", DEVICE).expect("MIDI source");
+    m.send(EngineCommand::SetMidiEnabled { on: true });
     m.pump(600);
     m.send(EngineCommand::MidiLearn { target: Some(MidiTarget::route(SYSTEM, BusId::B1)) });
     m.pump(100);
@@ -1991,5 +1997,6 @@ fn mixer_midi_bindings_survive_a_restart_and_replugging() {
     assert_eq!(state.midi.bindings.len(), 1, "binding saved with the profile");
     assert_eq!(state.midi.bindings[0].target, MidiTarget::route(SYSTEM, BusId::B1));
     assert_eq!(state.midi.bindings[0].target.control, MidiControl::Route);
+    assert!(state.midi_enabled, "switched on stays on (config.toml)");
     m.stop();
 }

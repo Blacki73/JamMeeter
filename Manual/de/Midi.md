@@ -13,7 +13,9 @@ für bestimmte Modelle ist nichts voreingestellt.
   Alle USB-MIDI-Geräte hängen an einem Knoten namens **Midi-Bridge**.
   `pw-link -o | grep Midi-Bridge` zeigt sie, z. B.
   `Midi-Bridge:Oxygen Pro 49: USB MIDI (capture)`.
-- MIDI ist eingeschaltet (⚙ → **MIDI**, ab Werk an). Der Schalter gilt für **alle Profile**.
+- MIDI ist eingeschaltet. Ab Werk ist es **aus**: unter ⚙ → **MIDI** einschalten (Schalter oben
+  rechts); erst dann erscheint der Knopf **MIDI** in der Titelleiste. Der Schalter gilt für
+  **alle Profile**.
 - JAMMeeter verbindet jeden MIDI-Port jedes Geräts selbst, auch wenn ein Gerät später eingesteckt
   wird. Ausgenommen sind „Midi Through“ (ein Echo anderer Programme, kein Gerät) und die eigenen
   Ports von JAMMeeter.
@@ -88,8 +90,8 @@ Wert erreicht oder überquert; bis dahin ändert sich nichts. Ausgeschaltet spri
 
 ## Die Seite MIDI (⚙)
 
-- **Schalter oben rechts:** MIDI an oder aus. Aus hört JAMMeeter auf kein Gerät; die
-  Verknüpfungen bleiben erhalten.
+- **Schalter oben rechts:** MIDI an oder aus (ab Werk aus). Aus hört JAMMeeter auf kein Gerät;
+  die Verknüpfungen bleiben erhalten.
 - **GERÄTE:** die verbundenen Geräteports. Ein Gerät mit mehreren Ports steht mehrmals da, z. B.
   das Oxygen Pro 49 als „USB MIDI“, „MIDI DIN“, „Mackie/HUI“ und „Editor“.
 - **Soft Takeover:** siehe oben; pro Profil.

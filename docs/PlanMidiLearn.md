@@ -268,6 +268,8 @@ Welche Regler und Knöpfe ein Kanal genau hat, wird beim Umsetzen aus `input_str
 
 - **E1 – Hauptschalter:** MIDI ist global ein- und ausschaltbar (`config.toml` `midi_enabled`),
   standardmäßig **an**. Gilt auch für eine `config.toml` von vor MIDI.
+  **Geändert 2026-12-05 (Nutzer):** standardmäßig **aus**, auch für eine `config.toml` von vor
+  MIDI. Erst nach dem Einschalten unter ⚙ → MIDI gibt es `lm.midi` und den Knopf MIDI.
 - **E2 – Gerätebindung:** Eine Verknüpfung gilt für das Gerät, auf dem gelernt wurde. In der
   Tabelle lässt sie sich auf „jedes Gerät“ umstellen (`device = None`).
 - **E3 – Soft Takeover:** standardmäßig an, abschaltbar pro Profil (`soft_takeover`).

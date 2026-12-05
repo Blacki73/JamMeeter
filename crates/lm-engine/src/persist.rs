@@ -45,19 +45,15 @@ pub struct Config {
     /// is loaded and no port opened until the user switches it on.
     #[serde(default)]
     pub network_enabled: bool,
-    /// MIDI control on, for every profile. On by default: it opens no port
-    /// to the outside, and without bindings nothing happens.
-    #[serde(default = "default_true")]
+    /// MIDI control on, for every profile. Off by default: no `lm.midi`
+    /// node and no links to controllers until the user switches it on.
+    #[serde(default)]
     pub midi_enabled: bool,
-}
-
-fn default_true() -> bool {
-    true
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Self { last_profile: "Default".into(), network_enabled: false, midi_enabled: true }
+        Self { last_profile: "Default".into(), network_enabled: false, midi_enabled: false }
     }
 }
 
@@ -615,13 +611,13 @@ releaseMs = 50.0
         // A config.toml from before network audio: switched off.
         let old: Config = toml::from_str("last_profile = \"Studio\"\n").unwrap();
         assert_eq!((old.last_profile.as_str(), old.network_enabled), ("Studio", false));
-        let back: Config = toml::from_str(&toml::to_string(&Config { last_profile: "X".into(), network_enabled: true, midi_enabled: false }).unwrap()).unwrap();
+        let back: Config = toml::from_str(&toml::to_string(&Config { last_profile: "X".into(), network_enabled: true, midi_enabled: true }).unwrap()).unwrap();
         assert!(back.network_enabled);
-        // MIDI is on by default, also for a config.toml from before MIDI;
-        // switched off it stays off.
-        assert!(Config::default().midi_enabled);
-        assert!(old.midi_enabled);
-        assert!(!back.midi_enabled);
+        // MIDI is off by default, also for a config.toml from before MIDI;
+        // switched on it stays on.
+        assert!(!Config::default().midi_enabled);
+        assert!(!old.midi_enabled);
+        assert!(back.midi_enabled);
     }
 
     /// MIDI bindings survive the TOML file (flat keys, see lm_protocol::midi)
