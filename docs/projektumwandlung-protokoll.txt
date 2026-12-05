@@ -4083,3 +4083,27 @@ actions/checkout@v6 und actions/cache@v5 (Nutzer: „ja“ zum Mitziehen). Alle 
 `using: node24` (action.yml der jeweiligen Version gelesen).
 Betroffene Komponenten: .github/workflows/release.yml, .github/workflows/rust.yml.
 Tests: keine lokal möglich; der nächste Lauf auf GitHub zeigt es.
+
+---
+
+Datum: 2026-12-05 – Plan für MIDI-Steuerung mit Lernmodus (Branch feature/midi-learn)
+Anlass (Nutzerwunsch): „Könnte man so etwas wie einen midi lern modus einbauen? Also ich aktiviere
+einen lern modus. klicke einen regler, slider oder button an und bewege dann den regler an meinem
+midi gerät um die beiden zu verknüpfen?“ – dann: „ich habe nur ein midi keyboard zum testen ein
+Oxigen Pro 49 aber es soll ja für alle möglichen geräte funktionieren. Die Verknüpfungen würde ich
+pro profil sehen. ja erstelle zunächst einen passenden branch und schreibe dann einen plan in die
+docs“
+Lösung:
+- Branch `feature/midi-learn` von main (4c2492a) angelegt.
+- Plan in docs/PlanMidiLearn.md. Er beschreibt:
+  - Weg über PipeWire-MIDI mit eigenem Knoten `lm.midi`. Der ALSA-Sequencer ist der Rückfall.
+    Begründung: Im Container gibt es kein /dev/snd, und PipeWire-MIDI ist im privaten Testdaemon
+    testbar.
+  - Datenmodell `MidiBinding` pro Profil; Ablauf in der Engine (Lernen, Anwenden, Soft
+    Takeover); Lern-Wrapper in der GUI und MIDI-Reiter; Tests; Phasen 0–5.
+  - Offene Entscheidungen E1–E4.
+- Noch kein Code.
+Betroffene Komponenten: docs/PlanMidiLearn.md (neu).
+Tests: keine (nur Plan). Geprüft wurde: Im Container fehlt /dev/snd. Laut
+spa/control/control.h (PipeWire 1.4.2) ist SPA_CONTROL_Midi veraltet und SPA_CONTROL_UMP
+vorgesehen. Bisher gibt es keinen MIDI-Code im Projekt.
