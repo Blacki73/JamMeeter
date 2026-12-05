@@ -52,7 +52,16 @@ fn route_button<'a>(
     active: bool,
     message: RoutingToggleMessage,
 ) -> Element<'a, RoutingToggleMessage> {
-    button(text(bus).size(10).width(Length::Fill).height(Length::Fill).center())
+    // `route_arrow`: ▶ vor dem Namen (eigenes Textstück, Systemschrift).
+    let caption: Element<'a, RoutingToggleMessage> = if crate::theme::s().route_arrow {
+        iced::widget::row![text("▶").size(7), text(bus).size(10)]
+            .spacing(2)
+            .align_y(iced::Alignment::Center)
+            .into()
+    } else {
+        text(bus).size(10).into()
+    };
+    button(iced::widget::container(caption).width(Length::Fill).height(Length::Fill).center(Length::Fill))
         .width(Length::Fill)
         .height(22)
         .padding(0)

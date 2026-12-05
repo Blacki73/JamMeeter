@@ -35,6 +35,8 @@ pub struct Shapes {
     /// Feste Beschriftungen in Großbuchstaben (`theme::label`); Namen,
     /// Pfade und Meldungen bleiben, wie sie sind.
     pub uppercase: bool,
+    /// Kleines Dreieck (▶) vor den Routing-Knöpfen A1 … B2.
+    pub route_arrow: bool,
 }
 
 /// Stil der Bedienknöpfe.
@@ -55,6 +57,9 @@ pub enum KnobStyle {
     Arc,
     /// Waagerechter Balken, gefüllt bis zum Wert.
     Bar,
+    /// Voller Ring mit Punkt als Zeiger; der Ring nimmt die Akzentfarbe an,
+    /// sobald der Regler aus der Ruhestellung bewegt ist.
+    Ring,
 }
 
 /// Form der Fader-Kappe.
@@ -64,7 +69,8 @@ pub enum CapStyle {
     Classic,
     /// Pille in der Bedienfarbe.
     Pill,
-    /// Breite Bahn, runder Knopf mit dem dB-Wert darin.
+    /// Breite Bahn (unter dem Knopf gefüllt, darüber nur umrandet), runder
+    /// Knopf mit Ring und dem dB-Wert darin.
     Round,
 }
 
@@ -112,4 +118,5 @@ pub const SHAPES_DEFAULT: Shapes = Shapes {
     frame: FrameStyle::Box,
     font: FontStyle::System,
     uppercase: false,
+    route_arrow: false,
 };

@@ -406,8 +406,8 @@ too; toggling resizes the window by that amount). The start height is fixed
   Control variants (`theme/style.rs`): control buttons wrap their style in
   `theme::style::filled(..)` (`filled_block` for tall tiles) — unchanged for `ButtonStyle::Outline`,
   for `Filled` the outline's border color becomes the fill; `pill` rounds them. Dialog titles use
-  `theme::style::title(..)` (`HeaderStyle`); `Shapes::knob` (`Arc`/`Bar`, `knob.rs::draw_bar`),
-  `fader_cap` (`Classic`/`Pill`/`Round`: wide track, round knob with the dB value), `meter_segmented` switch the canvas drawings. A text inside a
+  `theme::style::title(..)` (`HeaderStyle`); `Shapes::knob` (`Arc`/`Bar`/`Ring`, `knob.rs::draw_bar`/`draw_ring`),
+  `fader_cap` (`Classic`/`Pill`/`Round`: wide track, round knob with the dB value), `meter_segmented` switch the canvas drawings; `route_arrow` puts ▶ before A1 … B2. A text inside a
   `filled` button sets its color with `.color_maybe(style::label_color(c))`, so `Filled` can
   pick the readable one.
   `FrameStyle::Elbow` (`components/elbow.rs`): strips get colored bars top/left/bottom inside

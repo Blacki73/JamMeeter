@@ -82,3 +82,5 @@ radius_mid      = 3
 radius_large    = 2
 meter_segmented = true    # Meter in Segmenten wie im Original
 fader_cap       = "round"  # breite Bahn, runder Knopf mit dB-Wert
+knob            = "ring"   # Regler als Ring mit Punkt
+route_arrow     = true     # ▶ vor A1 … B2

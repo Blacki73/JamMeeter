@@ -3117,3 +3117,27 @@ Manual/Kanalbedienung.md, Manual/Netzwerk.md, CLAUDE.md.
 Tests:
 - gui2 83 (neu: Namen und Schriftgröße auf dem Formatknopf); lm-protocol, lm-engine;
 - Xvfb: „Stereo“ passt in den Knopf.
+
+---
+
+Datum: 2026-12-05 – Formvarianten Ring-Regler und Routing-Dreieck, runder Fader verfeinert
+Anlass (Nutzerwunsch): „kannst du weitere alternative darstellungs varianten erstellen z.B. für
+knöpfe und regler um beim voicemeeter theme näher ans erscheinungsbild des originals zu kommen?“
+Lösung (Vorbild: Produktbild von vb-audio.com):
+- `knob = "ring"` (KnobStyle::Ring, knob.rs draw_ring):
+  - voller Ring, ein Punkt innen zeigt die Stellung;
+  - der Ring ist farbig, sobald der Regler verstellt und nicht ausgeschaltet ist, sonst grau.
+- `route_arrow = true` (neues Formfeld, 15 statt 14): ▶ vor A1 … B2
+  (routing_toggle_group.rs).
+- `fader_cap = "round"` verfeinert:
+  - Bahn unter dem Knopf gefüllt, darüber nur umrandet;
+  - Knopf mit Ring in Bahnfarbe;
+  - dB-Wert auf dunklem Schild.
+- Voicemeeter Style nutzt Ring und Dreieck. Starship-Datei neu exportiert (route_arrow).
+Betroffene Komponenten: theme/shapes.rs, theme/presets.rs, theme/user.rs, components/knob.rs,
+components/fader.rs, components/routing_toggle_group.rs, Manual/themes/*.toml,
+Manual/Themes.md, CLAUDE.md.
+Tests:
+- gui2 83;
+- Standard-Aussehen pixelgleich zum vorigen Commit (11 Ansichten, AE 0);
+- Xvfb: Voicemeeter Style neben dem Original.

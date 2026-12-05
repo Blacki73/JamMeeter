@@ -178,13 +178,14 @@ pub const SHAPE_FIELDS: &[(&str, &str)] = &[
     ("border", "Randstärke (px, 0–4)"),
     ("button", "\"outline\" (Rand) oder \"filled\" (Farbfläche, Randfarbe wird Füllung)"),
     ("pill", "Knöpfe voll gerundet (true/false)"),
-    ("knob", "Regler: \"arc\" (Bogen) oder \"bar\" (Balken)"),
+    ("knob", "Regler: \"arc\" (Bogen), \"bar\" (Balken) oder \"ring\" (voller Ring mit Punkt)"),
     ("fader_cap", "Fader: \"classic\", \"pill\" oder \"round\" (breite Bahn, runder Knopf mit dB-Wert)"),
     ("meter_segmented", "Pegelanzeigen in Segmenten (true/false)"),
     ("header", "Dialogtitel: \"line\" (Text) oder \"bar\" (Farbbalken)"),
     ("frame", "Rahmen: \"box\" (Kasten) oder \"elbow\" (Farbbalken, Name im Balken)"),
     ("font", "Schrift: \"system\" oder \"condensed\" (schmal, mitgeliefert)"),
     ("uppercase", "feste Beschriftungen in Großbuchstaben (true/false)"),
+    ("route_arrow", "Dreieck ▶ vor den Routing-Knöpfen A1 … B2 (true/false)"),
 ];
 
 /// Setzt ein Feld von `[shape]`; Fehlermeldung ohne Zeilennummer.
@@ -221,6 +222,7 @@ fn set_shape(sh: &mut Shapes, field: &str, value: &toml::Value) -> Result<(), St
         "frame" => sh.frame = choice(field, value, FRAMES)?,
         "font" => sh.font = choice(field, value, FONTS)?,
         "uppercase" => sh.uppercase = flag(field, value)?,
+        "route_arrow" => sh.route_arrow = flag(field, value)?,
         _ => {
             let best = SHAPE_FIELDS.iter().map(|(n, _)| (edit_distance(field, n), *n)).min();
             let hint = match best {
@@ -234,7 +236,7 @@ fn set_shape(sh: &mut Shapes, field: &str, value: &toml::Value) -> Result<(), St
 }
 
 const BUTTONS: &[(&str, ButtonStyle)] = &[("outline", ButtonStyle::Outline), ("filled", ButtonStyle::Filled)];
-const KNOBS: &[(&str, KnobStyle)] = &[("arc", KnobStyle::Arc), ("bar", KnobStyle::Bar)];
+const KNOBS: &[(&str, KnobStyle)] = &[("arc", KnobStyle::Arc), ("bar", KnobStyle::Bar), ("ring", KnobStyle::Ring)];
 const CAPS: &[(&str, CapStyle)] = &[("classic", CapStyle::Classic), ("pill", CapStyle::Pill), ("round", CapStyle::Round)];
 const HEADERS: &[(&str, HeaderStyle)] = &[("line", HeaderStyle::Line), ("bar", HeaderStyle::Bar)];
 const FRAMES: &[(&str, FrameStyle)] = &[("box", FrameStyle::Box), ("elbow", FrameStyle::Elbow)];
@@ -261,6 +263,7 @@ fn shape_value(sh: &Shapes, field: &str) -> String {
         "frame" => name(FRAMES, sh.frame),
         "font" => name(FONTS, sh.font),
         "uppercase" => sh.uppercase.to_string(),
+        "route_arrow" => sh.route_arrow.to_string(),
         _ => String::new(),
     }
 }
@@ -498,6 +501,8 @@ mod tests {
         assert_eq!(p.shapes.button, crate::theme::ButtonStyle::Outline);
         assert!(p.shapes.meter_segmented);
         assert_eq!(p.shapes.fader_cap, crate::theme::CapStyle::Round);
+        assert_eq!(p.shapes.knob, crate::theme::KnobStyle::Ring);
+        assert!(p.shapes.route_arrow);
         assert_eq!(p.tokens.unwrap().control, Color::from_rgb8(0x72, 0xC7, 0x9B));
     }
 

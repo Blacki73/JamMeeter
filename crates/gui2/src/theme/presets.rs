@@ -396,6 +396,7 @@ pub const STARSHIP_SHAPES: Shapes = Shapes {
     frame: FrameStyle::Elbow,
     font: FontStyle::Condensed,
     uppercase: true,
+    route_arrow: false,
 };
 
 #[cfg(test)]

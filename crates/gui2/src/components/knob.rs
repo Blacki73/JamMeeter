@@ -372,6 +372,36 @@ impl<Message> KnobCanvas<Message> {
     }
 }
 
+impl<Message> KnobCanvas<Message> {
+    /// `KnobStyle::Ring`: voller Ring, ein Punkt innen am Ring zeigt die
+    /// Stellung (gleiche Winkel wie `Arc`). Der Ring ist in Akzentfarbe, sobald
+    /// der Regler aus der Ruhestellung bewegt ist (bipolar: aus der Mitte) und
+    /// nicht ausgeschaltet; sonst in der Spurfarbe.
+    fn draw_ring(&self, frame: &mut Frame, center: Point) {
+        let t = self.t.clamp(0.0, 1.0);
+        let moved = match self.bipolar {
+            Some(_) => (t - 0.5).abs() > 0.004,
+            None => t > 0.004,
+        };
+        // Ausgeschaltet wirkt wie Ruhestellung (grauer Ring), wie im Vorbild.
+        let ring_color = if !moved || self.bypassed {
+            self.colors.track
+        } else {
+            match self.bipolar {
+                Some((negative, positive)) => if t < 0.5 { negative } else { positive },
+                None => self.colors.accent,
+            }
+        };
+        let ring = Path::circle(center, ARC_RADIUS);
+        frame.fill(&ring, self.colors.body);
+        frame.stroke(&ring, Stroke::default().with_color(ring_color).with_width(2.0));
+
+        let angle = START_ANGLE + SWEEP_ANGLE * t;
+        let dot = Path::circle(polar(center, ARC_RADIUS - 4.5, angle), 2.2);
+        frame.fill(&dot, self.colors.pointer);
+    }
+}
+
 impl<Message: Clone> Program<Message> for KnobCanvas<Message> {
     type State = KnobState;
 
@@ -386,6 +416,12 @@ impl<Message: Clone> Program<Message> for KnobCanvas<Message> {
         let mut frame = Frame::new(renderer, bounds.size());
         // Regler oben im Canvas, darunter die Beschriftungszeile.
         let center = Point::new(bounds.width / 2.0, KNOB_SIZE / 2.0);
+
+        if crate::theme::s().knob == crate::theme::KnobStyle::Ring {
+            self.draw_ring(&mut frame, center);
+            self.draw_label(&mut frame, state, bounds.size());
+            return vec![frame.into_geometry()];
+        }
 
         if crate::theme::s().knob == crate::theme::KnobStyle::Bar {
             self.draw_bar(&mut frame, bounds.size());
