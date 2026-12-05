@@ -42,9 +42,9 @@ Die Dateien werden außerdem beim Start und beim Öffnen des Reiters gelesen.
 
 [`themes/voicemeeter-style.toml`](themes/voicemeeter-style.toml) ist ein vollständiges eigenes
 Theme in der Farbstimmung von Voicemeeter Banana: Schieferblau, Knöpfe mit Rand (aktiv mintgrün,
-inaktiv grau), mintgrüne Fader-Bahn und Reglerringe, segmentierte grüne Meter, Akzent cyan. Es
-nutzt `[colors]` für alle Rollen und `[shape]` für segmentierte Meter und leicht gerundete
-Ecken. Die Anordnung bleibt die von LinuxMeeter: Ein Theme ändert Farben und Formen, nicht das
+inaktiv grau), mintgrüne Fader-Bahn mit rundem Knopf, Reglerringe, segmentierte grüne Meter, Akzent cyan. Es
+nutzt `[colors]` für alle Rollen und `[shape]` für runde Fader-Knöpfe, segmentierte Meter und
+leicht gerundete Ecken. Die Anordnung bleibt die von LinuxMeeter: Ein Theme ändert Farben und Formen, nicht das
 Layout. Zum Ausprobieren nach
 `~/.config/linuxmeeter/themes/` kopieren und im Reiter **RELOAD** drücken:
 
@@ -97,7 +97,7 @@ border = 0
 | `button` | "outline" (Rand) oder "filled" (Farbfläche, Randfarbe wird Füllung) |
 | `pill` | Knöpfe voll gerundet (true/false) |
 | `knob` | Regler: "arc" (Bogen) oder "bar" (Balken) |
-| `fader_cap` | Fader-Kappe: "classic" oder "pill" |
+| `fader_cap` | Fader: "classic", "pill" oder "round" (breite Bahn, runder Knopf mit dB-Wert) |
 | `meter_segmented` | Pegelanzeigen in Segmenten (true/false) |
 | `header` | Dialogtitel: "line" (Text) oder "bar" (Farbbalken) |
 | `frame` | Rahmen: "box" (Kasten) oder "elbow" (Farbbalken, Name im Balken) |

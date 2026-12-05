@@ -3049,3 +3049,20 @@ Tests:
 - gui2 80;
 - Kontrastregeln erfüllt;
 - Xvfb: Bildvergleich mit dem Original.
+
+---
+
+Datum: 2026-12-05 – Fader-Form „round“, Voicemeeter Style damit
+Anlass (Nutzerwunsch): „ja“ (committen und runde Fader-Variante bauen).
+Lösung:
+- Neue Form CapStyle::Round (`fader_cap = "round"` in [shape]):
+  - breite Bahn in fader_slot;
+  - runder Knopf in fader_cap/fader_border, darin der dB-Wert („0dB“, sonst eine Stelle);
+  - Wertzuordnung und Bedienung wie bei den anderen Formen, Breiten unverändert.
+- Manual/themes/voicemeeter-style.toml nutzt sie.
+Betroffene Komponenten: theme/shapes.rs, theme/user.rs, components/fader.rs,
+Manual/themes/voicemeeter-style.toml, Manual/Themes.md, CLAUDE.md.
+Tests:
+- gui2 80 (Beispieltest prüft round);
+- Xvfb: Vergleich mit dem Original-Produktbild;
+- eingebaute Themes unberührt (die neue Zeichnung greift nur bei Round).

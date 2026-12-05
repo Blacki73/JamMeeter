@@ -225,8 +225,45 @@ fn position_to_gain(position: Point, size: Size) -> f32 {
     pos_to_db(normalized.clamp(0.0, 1.0))
 }
 
+/// `CapStyle::Round`: breite Bahn, runder Knopf mit dem dB-Wert darin. Die
+/// Wertzuordnung (Mitte des Knopfs = `db_to_pos`) ist die der anderen Formen.
+fn draw_round(frame: &mut Frame, size: Size, value: f32) {
+    let t = t();
+    let track_w = (size.width * 0.55).min(14.0).round();
+    let track = Path::rounded_rectangle(
+        Point::new((size.width - track_w) / 2.0, 0.0),
+        Size::new(track_w, size.height),
+        iced::border::Radius::from(track_w / 2.0),
+    );
+    frame.fill(&track, t.fader_slot);
+
+    let d = (size.width - 2.0).min(30.0);
+    let r = d / 2.0;
+    let cy = ((1.0 - db_to_pos(value)) * size.height).clamp(r, (size.height - r).max(r));
+    let center = Point::new(size.width / 2.0, cy);
+    let knob = Path::circle(center, r - 0.5);
+    frame.fill(&knob, t.fader_cap);
+    frame.stroke(&knob, Stroke::default().with_color(t.fader_border).with_width(1.0));
+
+    let label = if value.abs() < 0.05 { "0dB".to_string() } else { format!("{value:.1}") };
+    frame.fill_text(canvas::Text {
+        content: label,
+        position: center,
+        color: t.text_1,
+        size: (d * 0.32).max(7.0).into(),
+        font: crate::theme::font_or_default(),
+        align_x: iced::Alignment::Center.into(),
+        align_y: iced::alignment::Vertical::Center,
+        ..canvas::Text::default()
+    });
+}
+
 fn draw_fader(frame: &mut Frame, size: Size, value: f32) {
     let t = t();
+    if crate::theme::s().fader_cap == crate::theme::CapStyle::Round {
+        draw_round(frame, size, value);
+        return;
+    }
     let bg_0 = t.fader_slot;
     let bg_3 = t.fader_cap;
     let bg_4 = t.surface_hover;

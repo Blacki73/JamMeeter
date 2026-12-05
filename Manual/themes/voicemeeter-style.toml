@@ -1,6 +1,6 @@
 # LinuxMeeter-Theme in der Farbstimmung von Voicemeeter Banana. Farben aus den
 # Produktbildern auf vb-audio.com gemessen: Schieferblau, Knöpfe mit Rand
-# (aktiv mintgrün, inaktiv grau), mintgrüne Fader-Bahn und Reglerringe,
+# (aktiv mintgrün, inaktiv grau), mintgrüne Fader-Bahn mit rundem Knopf und Reglerringe,
 # segmentierte grüne Meter, cyan als Akzent, Pad dunkles Navy.
 # Beispiel für ein eigenes Theme (Manual/Themes.md): nach
 # ~/.config/linuxmeeter/themes/ kopieren, dann ⚙ → Themes → RELOAD.
@@ -81,3 +81,4 @@ radius_small    = 3
 radius_mid      = 3
 radius_large    = 2
 meter_segmented = true    # Meter in Segmenten wie im Original
+fader_cap       = "round"  # breite Bahn, runder Knopf mit dB-Wert

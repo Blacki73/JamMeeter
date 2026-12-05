@@ -179,7 +179,7 @@ pub const SHAPE_FIELDS: &[(&str, &str)] = &[
     ("button", "\"outline\" (Rand) oder \"filled\" (Farbfläche, Randfarbe wird Füllung)"),
     ("pill", "Knöpfe voll gerundet (true/false)"),
     ("knob", "Regler: \"arc\" (Bogen) oder \"bar\" (Balken)"),
-    ("fader_cap", "Fader-Kappe: \"classic\" oder \"pill\""),
+    ("fader_cap", "Fader: \"classic\", \"pill\" oder \"round\" (breite Bahn, runder Knopf mit dB-Wert)"),
     ("meter_segmented", "Pegelanzeigen in Segmenten (true/false)"),
     ("header", "Dialogtitel: \"line\" (Text) oder \"bar\" (Farbbalken)"),
     ("frame", "Rahmen: \"box\" (Kasten) oder \"elbow\" (Farbbalken, Name im Balken)"),
@@ -235,7 +235,7 @@ fn set_shape(sh: &mut Shapes, field: &str, value: &toml::Value) -> Result<(), St
 
 const BUTTONS: &[(&str, ButtonStyle)] = &[("outline", ButtonStyle::Outline), ("filled", ButtonStyle::Filled)];
 const KNOBS: &[(&str, KnobStyle)] = &[("arc", KnobStyle::Arc), ("bar", KnobStyle::Bar)];
-const CAPS: &[(&str, CapStyle)] = &[("classic", CapStyle::Classic), ("pill", CapStyle::Pill)];
+const CAPS: &[(&str, CapStyle)] = &[("classic", CapStyle::Classic), ("pill", CapStyle::Pill), ("round", CapStyle::Round)];
 const HEADERS: &[(&str, HeaderStyle)] = &[("line", HeaderStyle::Line), ("bar", HeaderStyle::Bar)];
 const FRAMES: &[(&str, FrameStyle)] = &[("box", FrameStyle::Box), ("elbow", FrameStyle::Elbow)];
 const FONTS: &[(&str, FontStyle)] = &[("system", FontStyle::System), ("condensed", FontStyle::Condensed)];
@@ -497,6 +497,7 @@ mod tests {
         assert_eq!(p.name.as_deref(), Some("Voicemeeter Style"));
         assert_eq!(p.shapes.button, crate::theme::ButtonStyle::Outline);
         assert!(p.shapes.meter_segmented);
+        assert_eq!(p.shapes.fader_cap, crate::theme::CapStyle::Round);
         assert_eq!(p.tokens.unwrap().control, Color::from_rgb8(0x72, 0xC7, 0x9B));
     }
 

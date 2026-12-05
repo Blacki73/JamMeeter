@@ -64,6 +64,8 @@ pub enum CapStyle {
     Classic,
     /// Pille in der Bedienfarbe.
     Pill,
+    /// Breite Bahn, runder Knopf mit dem dB-Wert darin.
+    Round,
 }
 
 /// Rahmen von Kanälen, Bussen und Dialogen.
