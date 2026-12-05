@@ -263,7 +263,7 @@ fn catalog_rejects_side_chain_variants() {
     require!(sc);
     let p = plugin(sc).expect("sc gate in catalog");
     assert!(!p.compatible);
-    assert!(p.reason.as_deref().unwrap_or("").contains("Sidechain"), "{:?}", p.reason);
+    assert!(p.reason.as_deref().unwrap_or("").contains("side-chain"), "{:?}", p.reason);
 }
 
 #[test]

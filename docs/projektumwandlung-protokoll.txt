@@ -3916,3 +3916,54 @@ CLAUDE.md.
 Tests: Unit-Test `width_dragged` (Rundung zählt nicht); Xvfb/openbox mit Release-Build: Theme-Wechsel
 mit breiteren Kanälen (1029→1059, ↔ bleibt an), Maximieren per □ und zurück (↔ bleibt an), Breite
 auf 1050 bzw. 800 gezogen (↔ aus, window.json auto_width false, width 800). gui2 99 grün.
+
+---
+
+Datum: 2026-12-05 – Mehrsprachigkeit (Englisch/Deutsch), Sprache folgt dem System
+Anlass (Nutzerwunsch): „Mehrsprachigkeit. Die Anwendung soll mehrsprachig werden. Dabei soll sie der
+systemsprache folgen und als fallback Englisch als Standard sprache verwenden. Die Aktuelle Sprache
+der Anwendung ist Deutsch. Die sprach soll in den Optionen auf dem Tab Oberfläche manuell
+umgestellt werden können.“
+Lösung: Neues Crate `crates/lm-i18n` ohne Fremdabhängigkeit (nur `toml` aus dem Workspace).
+- Die Quelltexte sind englisch. `tr!("Text")` liefert die Übersetzung als `&'static str`,
+  `tr!("… {name} …", name = x)` liefert einen `String` mit benannten Platzhaltern.
+- `locales/de.toml` enthält die Paare Englisch → Deutsch; fehlt ein Eintrag, gilt Englisch.
+  Die deutschen Texte sind wörtlich die bisherigen.
+- Die Sprache ist ein prozessweites Atomic wie das Theme. Deshalb übersetzen auch Engine (Profil-,
+  Netzwerk- und Plugin-Meldungen, Gerätename „VBAN: … von …“) und lm-host (Gründe für nicht
+  passende Plugins, Fehler des Plugin-Fensters) über `tr!`.
+- Systemsprache: LANGUAGE (nicht bei C/POSIX), dann LC_ALL, LC_MESSAGES, LANG. „de…“ ergibt Deutsch,
+  alles andere Englisch.
+- Einstellung `window.json` `language`: "system" (Standard), "en" oder "de". gui2 setzt die
+  Sprache in `main` vor dem Engine-Start.
+- Auswahl auf ⚙ → Oberfläche „Sprache“: „Systemsprache (…)“, „English“, „Deutsch“. Der Wechsel
+  wirkt sofort (Menü des Infobereich-Symbols wird neu angemeldet, Canvas-Caches werden neu
+  gezeichnet).
+- `lm_i18n::decimal` setzt im Deutschen das Dezimalkomma (FX-Latenz und -Last).
+- Texte, die schon heute in beiden Sprachen gleich sind (EQ, DYN, RESET, Audio, Themes …), bleiben
+  einfache Literale.
+- Nicht übersetzt: Logmeldungen, diag.rs, `--help`, die Kommentare im Theme-Export (offen).
+Das englische Handbuch zitiert jetzt die englischen Beschriftungen statt der deutschen mit
+Übersetzung. Das deutsche Handbuch hat einen Abschnitt zur Sprache. README EN/DE erwähnen die
+Sprachen. CLAUDE.md hat eine neue Konvention.
+Betroffene Komponenten: crates/lm-i18n (neu), Cargo.toml/Cargo.lock der Crates gui2, lm-engine und
+lm-host. gui2: app.rs, main.rs, services/{window_prefs,tray,audio_settings}.rs,
+theme/{mod,user}.rs, components/ (settings_dialog, ui_settings, strip_header, device_select,
+top_bar, input_strip, bus_strip, strip_rack, profile_menu, network_settings, upmixpanel, fxpanel,
+dynpanel, eqpanel, about_settings). lm-engine: engine.rs, net.rs, net_guard.rs, persist.rs,
+tests/audio.rs. lm-host: catalog.rs, ui.rs, tests.rs. Doku: Manual/*.md, Manual/de/README.md,
+Manual/de/Titelleiste.md, README.md, README.de.md, CLAUDE.md.
+Tests:
+- Neuer Test `every_text_in_the_code_is_translated`: Er durchsucht gui2, lm-engine und lm-host nach
+  `tr!`-Literalen. Jeder Text braucht einen deutschen Eintrag mit gleichen Platzhaltern, der sich vom
+  englischen unterscheidet; unbenutzte Einträge fallen auf.
+- Dazu Tests für die Locale-Variablen, Fallback und Platzhalter, Dezimalkomma und window.json
+  `language`.
+- Unit-Tests laufen auf Englisch; ihre erwarteten Meldungen sind angepasst.
+- cargo test --workspace grün.
+- Pixelvergleich der deutschen Oberfläche (Release-Build, Xvfb, Dark Amber) gegen den Stand
+  696a393: Hauptfenster, alle sechs Einstellungsseiten, EQ, DYN, FX, Upmix, Profilmenü und zwei
+  Tooltips haben 0 abweichende Pixel. Ausnahme ist nur die Seite Oberfläche mit der neuen
+  Sprachauswahl.
+- Englische Screenshots ohne Überläufe durchgesehen; Live-Umschaltung Deutsch → English geprüft
+  (window.json `language` "en").

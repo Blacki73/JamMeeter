@@ -110,7 +110,7 @@ An incoming stream is a device like a microphone:
 
 1. Click **+** next to **Hardware** (new hardware channel).
 2. In the channel's device selection, choose the stream, e.g.
-   **VBAN: Wohnzimmer von 192.168.1.20** ("von" = from).
+   **VBAN: Wohnzimmer from 192.168.1.20**.
 3. Route the channel to A1 … B2 like any other and process it with gate, EQ and so on.
 
 Notes:
@@ -158,8 +158,8 @@ Working together with Voicemeeter has not yet been tested with real devices.
 
 | Problem | Cause / fix |
 |---|---|
-| Red message "Port … lässt sich nicht öffnen" (port cannot be opened; with Catch format changes) | Another program is already receiving on this port. Quit it or choose another port. |
-| Red message "… konnte nicht geladen werden" (could not be loaded) | PipeWire without the VBAN modules. On Debian/Ubuntu they are in the package `libpipewire-0.3-modules` (comes with `pipewire`); very old PipeWire versions do not have them yet. |
+| Red message "Network audio: port … cannot be opened" (with Catch format changes) | Another program is already receiving on this port. Quit it or choose another port. |
+| Red message "… could not be loaded" | PipeWire without the VBAN modules. On Debian/Ubuntu they are in the package `libpipewire-0.3-modules` (comes with `pipewire`); very old PipeWire versions do not have them yet. |
 | Note "Another program also receives VBAN" | Another program (or your own PipeWire configuration) is receiving VBAN as well. If two receivers run on the same port, only one gets the packets. Switch the other one off or choose another port here. |
 | Stream does not appear | Network audio on? Receiver "listening"? Firewall open? Is the other end sending to the right address and port? |
 | Dropouts, clicks | Increase the buffer (buffer), especially on Wi-Fi. |

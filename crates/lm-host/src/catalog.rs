@@ -12,6 +12,7 @@
 use lm_protocol::{ParamChoice, ParamInfo, ParamKind, PluginInfo};
 
 use crate::Host;
+use lm_i18n::tr;
 
 const LV2: &str = "http://lv2plug.in/ns/lv2core#";
 const PPROPS: &str = "http://lv2plug.in/ns/ext/port-props#";
@@ -48,16 +49,16 @@ fn unit_symbol(uri: &str) -> Option<&'static str> {
 /// `None` = it can. Pure, so it is testable without plugins.
 pub fn incompatibility(audio_in: usize, audio_out: usize, cv_in: usize, instrument: bool) -> Option<String> {
     if instrument {
-        return Some("Instrument, kein Effekt".into());
+        return Some(tr!("instrument, not an effect").into());
     }
     if cv_in > 0 {
-        return Some("hat CV-Eingänge".into());
+        return Some(tr!("has CV inputs").into());
     }
     match (audio_in, audio_out) {
         // Mono runs as two instances, one per channel (dual mono).
         (2, 2) | (1, 1) => None,
-        (i, _) if i > 2 => Some(format!("{i} Audio-Eingänge (Sidechain)")),
-        (i, o) => Some(format!("{i} Audio-Eingänge, {o} Ausgänge (Stereo 2 → 2 nötig)")),
+        (i, _) if i > 2 => Some(tr!("{inputs} audio inputs (side-chain)", inputs = i)),
+        (i, o) => Some(tr!("{inputs} audio inputs, {outputs} outputs (stereo 2 → 2 needed)", inputs = i, outputs = o)),
     }
 }
 
@@ -168,11 +169,11 @@ mod tests {
     #[test]
     fn only_stereo_effects_without_side_chain_fit() {
         assert_eq!(incompatibility(2, 2, 0, false), None);
-        assert!(incompatibility(4, 2, 0, false).unwrap().contains("Sidechain"));
+        assert!(incompatibility(4, 2, 0, false).unwrap().contains("side-chain"));
         assert_eq!(incompatibility(1, 1, 0, false), None, "mono: dual mono");
         assert!(incompatibility(1, 2, 0, false).is_some(), "mono → stereo: not yet");
         assert!(incompatibility(2, 2, 1, false).unwrap().contains("CV"));
-        assert!(incompatibility(0, 2, 0, true).unwrap().contains("Instrument"));
+        assert!(incompatibility(0, 2, 0, true).unwrap().contains("instrument"));
         assert!(incompatibility(2, 1, 0, false).is_some());
     }
 

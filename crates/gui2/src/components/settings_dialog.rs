@@ -6,6 +6,7 @@ use crate::theme::t;
 use iced::widget::{button, column, container, row, scrollable, Space};
 use iced::{Alignment, Border, Element, Length, Padding, Theme};
 use crate::theme::{label, text};
+use lm_i18n::tr;
 
 /// Breite des ganzen Dialogs und der Tab-Leiste (px).
 pub const WIDTH: f32 = 780.0;
@@ -32,11 +33,11 @@ impl SettingsTab {
     pub fn label(self) -> &'static str {
         match self {
             SettingsTab::Audio => "Audio",
-            SettingsTab::Ui => "Oberfläche",
+            SettingsTab::Ui => tr!("User interface"),
             SettingsTab::Network => "Network (VBAN)",
             SettingsTab::Themes => "Themes",
             SettingsTab::About => "About",
-            SettingsTab::Licenses => "Lizenzen",
+            SettingsTab::Licenses => tr!("Licenses"),
         }
     }
 }

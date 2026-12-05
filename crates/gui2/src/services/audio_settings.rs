@@ -15,6 +15,7 @@ use std::process::Command;
 use serde::{Deserialize, Serialize};
 
 use crate::components::audio_settings::{AudioEnv, AudioServicesStatus};
+use lm_i18n::tr;
 
 /// Wert 0 bei force-rate/force-quantum heißt in PipeWire: kein Override.
 pub const FOLLOW: u32 = 0;
@@ -34,12 +35,9 @@ pub fn read_env() -> Result<AudioEnv, String> {
     let output = Command::new("pw-metadata")
         .args(["-n", "settings"])
         .output()
-        .map_err(|e| format!("pw-metadata konnte nicht gestartet werden: {e}"))?;
+        .map_err(|e| tr!("pw-metadata could not be started: {error}", error = e))?;
     if !output.status.success() {
-        return Err(format!(
-            "pw-metadata fehlgeschlagen: {}",
-            String::from_utf8_lossy(&output.stderr).trim()
-        ));
+        return Err(tr!("pw-metadata failed: {error}", error = String::from_utf8_lossy(&output.stderr).trim()));
     }
     let mut env = parse_metadata(&String::from_utf8_lossy(&output.stdout));
     let saved = load_saved();
@@ -58,14 +56,11 @@ fn set_key(key: &str, value: u32) -> Result<(), String> {
     let output = Command::new("pw-metadata")
         .args(["-n", "settings", "0", key, &value.to_string()])
         .output()
-        .map_err(|e| format!("pw-metadata konnte nicht gestartet werden: {e}"))?;
+        .map_err(|e| tr!("pw-metadata could not be started: {error}", error = e))?;
     if output.status.success() {
         Ok(())
     } else {
-        Err(format!(
-            "{key} setzen fehlgeschlagen: {}",
-            String::from_utf8_lossy(&output.stderr).trim()
-        ))
+        Err(tr!("Setting {key} failed: {error}", key = key, error = String::from_utf8_lossy(&output.stderr).trim()))
     }
 }
 
@@ -87,12 +82,12 @@ fn unit_state(unit: &str) -> String {
         Ok(out) => {
             let state = String::from_utf8_lossy(&out.stdout).trim().to_string();
             if state.is_empty() {
-                "unbekannt".to_string()
+                tr!("unknown").to_string()
             } else {
                 state
             }
         }
-        Err(_) => "unbekannt (systemctl nicht verfügbar)".to_string(),
+        Err(_) => tr!("unknown (systemctl not available)").to_string(),
     }
 }
 

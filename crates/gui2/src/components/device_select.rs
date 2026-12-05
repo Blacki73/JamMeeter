@@ -7,6 +7,7 @@ use iced::widget::{button, container, pick_list, stack, tooltip};
 use super::wide_menu::{self, wide_menu};
 use iced::{Background, Border, Element, Length, Padding, Theme};
 use crate::theme::text;
+use lm_i18n::tr;
 
 /// Platz rechts für den Pfeil des Dropdowns.
 const HANDLE_SPACE: f32 = 18.0;
@@ -118,7 +119,7 @@ pub fn view<'a, Message: Clone + 'a>(
     }
     tooltip(
         field,
-        container(crate::theme::label("Nicht verbunden – wird wieder verwendet, sobald das Gerät da ist").size(10).color(t().text_1))
+        container(crate::theme::label(tr!("Not connected – used again as soon as the device is back")).size(10).color(t().text_1))
             .padding(6)
             .style(|_t: &Theme| container::Style {
                 background: Some(Background::Color(t().surface)),

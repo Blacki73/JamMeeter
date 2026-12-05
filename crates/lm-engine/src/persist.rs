@@ -11,6 +11,7 @@ use std::path::PathBuf;
 
 use lm_protocol::{BusState, NetworkConfig, StripId, StripKind, StripState};
 use serde::{Deserialize, Serialize};
+use lm_i18n::tr;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Profile {
@@ -126,17 +127,17 @@ pub const PROFILE_NAME_MAX: usize = 40;
 
 /// A usable profile name: trimmed, 1–40 characters, usable as a file name
 /// (no path separators, no leading dot, no control characters). The error
-/// is for the user (German, like the GUI).
+/// is for the user (in the GUI's language).
 pub fn clean_profile_name(name: &str) -> Result<String, &'static str> {
     let name = name.trim();
     if name.is_empty() {
-        return Err("Der Name ist leer.");
+        return Err(tr!("The name is empty."));
     }
     if name.chars().count() > PROFILE_NAME_MAX {
-        return Err("Der Name ist zu lang (höchstens 40 Zeichen).");
+        return Err(tr!("The name is too long (at most 40 characters)."));
     }
     if name.starts_with('.') || name.chars().any(|c| c == '/' || c == '\\' || c.is_control()) {
-        return Err("Der Name darf nicht mit einem Punkt beginnen und keine / oder \\ enthalten.");
+        return Err(tr!("The name must not start with a dot or contain / or \\."));
     }
     Ok(name.to_string())
 }

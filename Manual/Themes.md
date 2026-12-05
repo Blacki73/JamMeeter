@@ -145,8 +145,7 @@ Notes on how shapes and colors work together:
 
 Errors are shown in the file's tile, with the line number, and in the console:
 
-- **Unknown color role** (typo): the line is skipped, with a suggestion (the messages are German:
-  "meinten Sie "accent"?" = did you mean "accent"?).
+- **Unknown color role** (typo): the line is skipped, with a suggestion ("did you mean "accent"?").
 - **Invalid color** (not `#RRGGBB`/`#RRGGBBAA`): the role keeps the color from `base`.
 - **Unknown `base`:** Dark Amber applies.
 - **Invalid shape field** (typo, wrong value, number out of range): the message names the allowed

@@ -122,7 +122,7 @@ schließt sie.
 | Seite | Inhalt |
 |---|---|
 | **Audio** | Takt und Puffer von PipeWire, siehe unten |
-| **Oberfläche** | Symbol im Infobereich, Fensterliste, Schließen, siehe unten |
+| **Oberfläche** | Sprache, Symbol im Infobereich, Fensterliste, Schließen, siehe unten |
 | **Network (VBAN)** | Netzwerk-Audio, siehe [Netzwerk](Netzwerk.md) |
 | **Themes** | Farbschema und Formen, siehe unten und [Themes](Themes.md) |
 | **About** | Version, Projektseite, Herkunft, Lizenz |
@@ -132,6 +132,7 @@ schließt sie.
 
 | Einstellung | Bedeutung |
 |---|---|
+| Sprache | **Systemsprache** (Standard; die Liste zeigt, welche das ist), **English** oder **Deutsch**. Die Systemsprache kommt aus `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` oder `LANG`; gibt es dafür keine Übersetzung, erscheint JAMMeeter auf Englisch. Wirkt sofort, auch im Menü des Symbols; gespeichert in `window.json`. Bereits angezeigte Meldungen behalten ihre Sprache. |
 | Symbol im Infobereich (Tray) anzeigen | JAMMeeter-Symbol im Infobereich der Kontrollleiste. **Klick** zeigt oder versteckt das Fenster, **Rechtsklick** öffnet ein Menü mit „Fenster anzeigen/verstecken“ und **Beenden**. |
 | Symbol | Aussehen des Symbols: **Farbig** (das Programmsymbol), **Einfarbig hell (für dunkle Leisten)** oder **Einfarbig dunkel (für helle Leisten)**. Die einfarbigen Varianten zeigen die Formen des Programmsymbols ohne Hintergrund, wie die übrigen Symbole im Infobereich. Wirkt sofort. |
 | In der Fensterliste (Taskleiste) verstecken | Das offene Fenster erscheint nicht in der Taskleiste und nicht bei Alt+Tab; erreichbar über das Symbol. Nur mit Symbol wählbar. |

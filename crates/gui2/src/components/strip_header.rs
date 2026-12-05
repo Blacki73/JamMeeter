@@ -10,6 +10,7 @@ use lm_protocol::ChannelLayout;
 use crate::components::device_select::{self, DeviceOption};
 use crate::state::mixer::Format;
 use crate::theme::text;
+use lm_i18n::tr;
 
 #[derive(Debug, Clone)]
 pub enum StripHeaderMessage {
@@ -74,19 +75,21 @@ pub fn format_mismatch(format: &Format) -> bool {
 /// Tooltip des Formatknopfs.
 pub fn format_hint(format: &Format) -> String {
     let mut tip = if format.auto {
-        format!("Kanalformat: {} (Auto, wie das Gerät)", format.layout.label())
+        tr!("Channel format: {format} (Auto, as the device)", format = format.layout.label())
     } else {
-        format!("Kanalformat: {}", format.layout.label())
+        tr!("Channel format: {format}", format = format.layout.label())
     };
     if format_mismatch(format) {
         if let Some(device) = format.device {
-            tip.push_str(&format!(
-                "\nDas Gerät hat {}: Kanäle ohne Gegenstück\nbleiben unverbunden. Auto passt sich an.",
-                device.label()
+            tip.push('\n');
+            tip.push_str(&tr!(
+                "The device has {device}: channels without a counterpart\nstay unconnected. Auto adapts.",
+                device = device.label()
             ));
         }
     }
-    tip.push_str("\nKlick: Format wählen");
+    tip.push('\n');
+    tip.push_str(tr!("Click: choose format"));
     tip
 }
 
@@ -169,7 +172,7 @@ pub fn view<'a>(
     name_row = name_row.push(name);
 
     if let Some(armed) = remove {
-        let (label, color) = if armed { ("entfernen?", t().alert) } else { ("×", t().text_dim) };
+        let (label, color) = if armed { (tr!("remove?"), t().alert) } else { ("×", t().text_dim) };
         let color = bar_text(color);
         name_row = name_row.push(
             button(text(label).size(if armed { 9 } else { 12 }).color(color))

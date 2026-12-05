@@ -32,6 +32,7 @@ use x11rb::protocol::Event;
 use x11rb::wrapper::ConnectionExt as _;
 
 use crate::{Host, UiLink};
+use lm_i18n::tr;
 
 const UI: &str = "http://lv2plug.in/ns/extensions/ui#";
 const URID_MAP: &str = "http://lv2plug.in/ns/ext/urid#map";
@@ -320,7 +321,7 @@ fn run(
     evt_tx: &mpsc::Sender<FromUi>,
 ) -> Result<(), String> {
     // --- our top-level window
-    let (conn, screen_num) = x11rb::connect(None).map_err(|e| format!("keine X11-Verbindung: {e}"))?;
+    let (conn, screen_num) = x11rb::connect(None).map_err(|e| tr!("no X11 connection: {error}", error = e))?;
     let screen = &conn.setup().roots[screen_num];
     let win = conn.generate_id().map_err(|e| e.to_string())?;
     conn.create_window(
@@ -348,7 +349,7 @@ fn run(
     conn.flush().map_err(|e| e.to_string())?;
 
     // --- the UI library
-    let lib = unsafe { libloading::Library::new(&info.binary) }.map_err(|e| format!("UI-Bibliothek: {e}"))?;
+    let lib = unsafe { libloading::Library::new(&info.binary) }.map_err(|e| tr!("UI library: {error}", error = e))?;
     let lib = Box::leak(Box::new(lib));
     let entry: libloading::Symbol<unsafe extern "C" fn(u32) -> *const Descriptor> =
         unsafe { lib.get(b"lv2ui_descriptor\0") }.map_err(|e| format!("lv2ui_descriptor: {e}"))?;
@@ -356,7 +357,7 @@ fn run(
         .map(|i| unsafe { entry(i) })
         .take_while(|d| !d.is_null())
         .find(|d| unsafe { CStr::from_ptr((**d).uri) }.to_str() == Ok(info.ui_uri.as_str()))
-        .ok_or_else(|| format!("{} nicht in der UI-Bibliothek", info.ui_uri))?;
+        .ok_or_else(|| tr!("{uri} not in the UI library", uri = info.ui_uri))?;
     let desc = unsafe { &*desc };
     let instantiate = desc.instantiate.ok_or("UI ohne instantiate")?;
 
@@ -416,7 +417,7 @@ fn run(
     if handle.is_null() {
         let _ = conn.destroy_window(win);
         let _ = conn.flush();
-        return Err("die Plugin-Oberfläche ließ sich nicht starten".into());
+        return Err(tr!("the plugin window could not be started").into());
     }
     let idle = desc.extension_data.and_then(|ext| {
         let uri = CString::new(format!("{UI}idleInterface")).unwrap();

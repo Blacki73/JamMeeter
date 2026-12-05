@@ -32,6 +32,7 @@ use crate::mixer::node::{
     bus_port_prefix, parse_latency_pod, strip_port_prefix, virtual_device, DeviceClass, LatencyInfo, MixerNode, ENGINE_NODE,
 };
 use crate::registry::{parse, GraphModel, PortDirection};
+use lm_i18n::tr;
 
 pub struct EngineHandle {
     pub cmd_tx: pipewire::channel::Sender<EngineCommand>,
@@ -312,7 +313,7 @@ impl Engine {
         if foreign && ours && !self.net_foreign_warned {
             self.net_foreign_warned = true;
             let _ = self.evt_tx.send(EngineEvent::NetworkError {
-                message: "Ein anderes Programm empfängt ebenfalls VBAN. Laufen zwei Empfänger auf demselben Port, bekommt nur einer die Pakete – den anderen Empfänger abschalten oder einen anderen Port wählen.".into(),
+                message: tr!("Another program also receives VBAN. If two receivers run on the same port, only one gets the packets – switch the other receiver off or choose another port.").into(),
             });
         }
     }
@@ -541,7 +542,7 @@ impl Engine {
                 // A received VBAN stream by its stable key (see NodeInfo::vban_key).
                 node_name: n.key().to_string(),
                 description: match &n.vban_key {
-                    Some(_) => format!("VBAN: {}", n.description.replace(" from ", " von ")),
+                    Some(_) => format!("VBAN: {}", n.description.replace(" from ", tr!(" from "))),
                     None => n.description.clone(),
                 },
                 media_class: n.media_class.clone(),
@@ -848,7 +849,7 @@ impl Engine {
             return;
         }
         let Some(p) = crate::persist::load_profile(name) else {
-            return self.profile_error(format!("Profil „{name}“ konnte nicht gelesen werden."));
+            return self.profile_error(tr!("Profile “{name}” could not be read.", name = name));
         };
         self.save_now();
         self.switch_to(name.to_string(), p);
@@ -858,7 +859,7 @@ impl Engine {
     fn free_profile_name(&self, name: &str) -> Result<String, String> {
         let name = crate::persist::clean_profile_name(name).map_err(str::to_string)?;
         if crate::persist::profile_exists(&name) || name == self.app.profile_name {
-            return Err(format!("Ein Profil „{name}“ gibt es schon."));
+            return Err(tr!("A profile “{name}” already exists.", name = name));
         }
         Ok(name)
     }
@@ -869,11 +870,11 @@ impl Engine {
             Err(e) => return self.profile_error(e),
         };
         let Some(p) = self.factory_profile() else {
-            return self.profile_error("Kein Audioausgang gefunden; die Grundkonfiguration braucht einen.".into());
+            return self.profile_error(tr!("No audio output found; the default configuration needs one.").into());
         };
         self.save_now();
         if let Err(e) = crate::persist::save_profile(&name, &p) {
-            return self.profile_error(format!("Profil „{name}“ konnte nicht gespeichert werden: {e}"));
+            return self.profile_error(tr!("Profile “{name}” could not be saved: {error}", name = name, error = e));
         }
         self.switch_to(name, p);
     }
@@ -887,10 +888,10 @@ impl Engine {
             self.save_now(); // the copy is the profile as it is now
         }
         let Some(p) = crate::persist::load_profile(from) else {
-            return self.profile_error(format!("Profil „{from}“ konnte nicht gelesen werden."));
+            return self.profile_error(tr!("Profile “{name}” could not be read.", name = from));
         };
         if let Err(e) = crate::persist::save_profile(&to, &p) {
-            return self.profile_error(format!("Profil „{to}“ konnte nicht gespeichert werden: {e}"));
+            return self.profile_error(tr!("Profile “{name}” could not be saved: {error}", name = to, error = e));
         }
         if from != self.app.profile_name {
             self.save_now();
@@ -908,7 +909,7 @@ impl Engine {
             self.save_now();
         }
         if let Err(e) = crate::persist::rename_profile(from, &to) {
-            return self.profile_error(format!("Profil „{from}“ konnte nicht umbenannt werden: {e}"));
+            return self.profile_error(tr!("Profile “{name}” could not be renamed: {error}", name = from, error = e));
         }
         tracing::info!("rename profile {from:?} -> {to:?}");
         if active {
@@ -922,18 +923,18 @@ impl Engine {
     fn cmd_delete_profile(&mut self, name: &str) {
         let profiles = crate::persist::list_profiles();
         if !profiles.iter().any(|p| p == name) {
-            return self.profile_error(format!("Profil „{name}“ gibt es nicht."));
+            return self.profile_error(tr!("Profile “{name}” does not exist.", name = name));
         }
         let Some(other) = profiles.iter().find(|p| *p != name).cloned() else {
-            return self.profile_error("Das letzte Profil kann nicht gelöscht werden.".into());
+            return self.profile_error(tr!("The last profile cannot be deleted.").into());
         };
         // The active one: switch away first (without saving it again).
         let switch = (name == self.app.profile_name).then(|| crate::persist::load_profile(&other));
         if let Some(None) = switch {
-            return self.profile_error(format!("Profil „{other}“ konnte nicht gelesen werden."));
+            return self.profile_error(tr!("Profile “{name}” could not be read.", name = other));
         }
         if let Err(e) = crate::persist::delete_profile(name) {
-            return self.profile_error(format!("Profil „{name}“ konnte nicht gelöscht werden: {e}"));
+            return self.profile_error(tr!("Profile “{name}” could not be deleted: {error}", name = name, error = e));
         }
         tracing::info!("delete profile {name:?}");
         match switch {
@@ -2198,7 +2199,7 @@ impl Engine {
         let Some(s) = self.app.strips.iter().find(|s| s.id == strip) else { return };
         let Some(p) = s.plugins.iter().find(|p| p.slot_id == slot) else { return };
         let Some(ui) = host.ui_info(&p.uri) else {
-            return self.plugin_error(strip, Some(slot), format!("{} hat keine eigene Oberfläche.", p.name));
+            return self.plugin_error(strip, Some(slot), tr!("{name} has no window of its own.", name = p.name));
         };
         let info = self.catalog.iter().find(|i| i.uri == p.uri);
         let values: Vec<(String, f32)> = info
@@ -2242,7 +2243,7 @@ impl Engine {
         for (strip, slot, reason) in closed {
             self.uis.remove(&(strip, slot));
             if let Some(r) = reason {
-                self.plugin_error(strip, Some(slot), format!("Plugin-Oberfläche: {r}"));
+                self.plugin_error(strip, Some(slot), tr!("Plugin window: {reason}", reason = r));
             }
             let _ = self.evt_tx.send(EngineEvent::PluginUi { strip, slot, open: false });
         }
@@ -2251,14 +2252,14 @@ impl Engine {
     /// `AddPlugin`: only compatible plugins from the catalog.
     fn add_plugin(&mut self, strip: StripId, uri: &str, index: Option<usize>) {
         if self.host.is_none() {
-            return self.plugin_error(strip, None, "Die Plugin-Liste wird noch geladen.".into());
+            return self.plugin_error(strip, None, tr!("The plugin list is still loading.").into());
         }
         let Some(info) = self.catalog.iter().find(|i| i.uri == uri) else {
-            return self.plugin_error(strip, None, format!("Plugin nicht installiert: {uri}"));
+            return self.plugin_error(strip, None, tr!("Plugin not installed: {uri}", uri = uri));
         };
         if !info.compatible {
             let why = info.reason.clone().unwrap_or_default();
-            return self.plugin_error(strip, None, format!("{} passt nicht in einen Kanal: {why}", info.name));
+            return self.plugin_error(strip, None, tr!("{name} does not fit into a channel: {reason}", name = info.name, reason = why));
         }
         let name = info.name.clone();
         let Some(s) = self.app.strips.iter_mut().find(|s| s.id == strip) else { return };
@@ -2335,7 +2336,7 @@ impl Engine {
                         live.push(LiveSlot { slot_id: slot.slot_id, params, state, flags, load: LoadWatch::default() });
                         false
                     } else {
-                        errors.push((slot.slot_id, format!("{} liefert ungültige Werte und bleibt aus.", slot.name)));
+                        errors.push((slot.slot_id, tr!("{name} delivers invalid values and stays off.", name = slot.name)));
                         true
                     }
                 }
@@ -2472,17 +2473,17 @@ impl Engine {
             let Some(s) = self.app.strips.iter_mut().find(|s| s.id == *strip) else { continue };
             let Some(p) = crate::plugins::find_mut(&mut s.plugins, *slot) else { continue };
             p.enabled = false;
-            let msg = format!("{} hat ungültige Werte geliefert und wurde ausgeschaltet.", p.name);
+            let msg = tr!("{name} delivered invalid values and was switched off.", name = p.name);
             self.plugin_error(*strip, Some(*slot), msg);
         }
         for (strip, slot, peak) in &overloaded {
             let Some(s) = self.app.strips.iter_mut().find(|s| s.id == *strip) else { continue };
             let Some(p) = crate::plugins::find_mut(&mut s.plugins, *slot) else { continue };
             p.enabled = false;
-            let msg = format!(
-                "{} braucht zu viel Rechenzeit (bis {:.0} % der Audiodauer) und wurde ausgeschaltet.",
-                p.name,
-                peak * 100.0
+            let msg = tr!(
+                "{name} needs too much processing time (up to {load} % of the audio duration) and was switched off.",
+                name = p.name,
+                load = format!("{:.0}", peak * 100.0)
             );
             self.plugin_error(*strip, Some(*slot), msg);
         }

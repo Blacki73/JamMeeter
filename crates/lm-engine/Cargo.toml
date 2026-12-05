@@ -6,6 +6,7 @@ license.workspace = true
 
 [dependencies]
 lm-protocol = { path = "../lm-protocol" }
+lm-i18n = { path = "../lm-i18n" }
 pipewire = "0.10"
 serde.workspace = true
 serde_json.workspace = true

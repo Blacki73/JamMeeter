@@ -4,9 +4,9 @@
 
 User guide for the mixer. Each chapter covers one part of the interface.
 
-Parts of the program's interface are still in German. This manual quotes every label exactly as
-it appears on screen; German labels are followed by a translation in parentheses, e.g.
-**KOPIEREN** (copy).
+JAMMeeter shows its interface in English or German: it follows the system language, and English
+applies when there is no translation for it. The language can also be chosen by hand (⚙ → **User
+interface** → **Language**, see [Title bar](TitleBar.md)). This manual quotes the English labels.
 
 Until December 2026, JAMMeeter was called LinuxMeeter. On first start it moves the previous
 settings (profiles, themes, window settings) from `~/.config/linuxmeeter` to
@@ -28,7 +28,7 @@ plugins, network) plus warnings and errors. `jammeeter --verbose` shows everythi
 
 | Chapter | Contents |
 |---|---|
-| [Title bar](TitleBar.md) | Profiles (switch, new, copy, rename, delete), DEFAULT OUT, AUTOSTART, VBAN badge, compact view, window width and height, settings (Audio, Oberfläche with the tray icon, Themes, About, Lizenzen) |
+| [Title bar](TitleBar.md) | Profiles (switch, new, copy, rename, delete), DEFAULT OUT, AUTOSTART, VBAN badge, compact view, window width and height, settings (Audio, User interface with language and tray icon, Themes, About, Licenses) |
 | [Channels](Channels.md) | Input channels and outputs: adding/removing channels and buses, assigning applications and single tabs to channels, fader, A1… B1…, M/S, EQ, DYN, GATE/COMP, color pad, EQ and DYN windows, LIM, channel format and surround, upmix |
 | [Network](Network.md) | Network audio (VBAN): sending buses to other computers, receiving streams and using them as channels, NET button, firewall, Voicemeeter |
 | [Themes](Themes.md) | Choosing color schemes, creating your own themes as files: colors, shapes (faders, knobs, level meters, channel width), examples, errors, all color roles |

@@ -22,6 +22,7 @@ use super::shapes::{
     ButtonStyle, CapStyle, FontStyle, FrameStyle, HeaderStyle, KnobStyle, MeterStyle, Shapes, TabStyle, SHAPES_DEFAULT,
 };
 use super::tokens::Tokens;
+use lm_i18n::tr;
 
 /// Kennungen eigener Themes beginnen hiermit (`user:<Dateiname ohne .toml>`).
 pub const ID_PREFIX: &str = "user:";
@@ -128,18 +129,18 @@ pub fn parse(text: &str) -> Parsed {
     let table: toml::Table = match text.parse() {
         Ok(t) => t,
         Err(e) => {
-            let at = e.span().map(|s| format!("Zeile {}: ", line_of(text, s.start))).unwrap_or_default();
+            let at = e.span().map(|s| tr!("Line {line}: ", line = line_of(text, s.start))).unwrap_or_default();
             return Parsed { name: None, tokens: None, shapes: SHAPES_DEFAULT, errors: vec![format!("{at}{}", e.message())] };
         }
     };
     let mut errors = Vec::new();
     let key_line = |section: Option<&str>, key: &str| find_key_line(text, section, key);
-    let at = |line: Option<usize>| line.map(|l| format!("Zeile {l}: ")).unwrap_or_default();
+    let at = |line: Option<usize>| line.map(|l| tr!("Line {line}: ", line = l)).unwrap_or_default();
 
     let name = match table.get("name") {
         Some(toml::Value::String(s)) if !s.trim().is_empty() => Some(s.trim().to_string()),
         Some(_) => {
-            errors.push(format!("{}name muss ein Text sein", at(key_line(None, "name"))));
+            errors.push(format!("{}{}", at(key_line(None, "name")), tr!("name must be a text")));
             None
         }
         None => None,
@@ -157,17 +158,17 @@ pub fn parse(text: &str) -> Parsed {
             None => {
                 let known: Vec<_> = BUILTIN.iter().map(|b| b.id).collect();
                 errors.push(format!(
-                    "{}base \"{id}\" unbekannt (bekannt: {}); nehme dark-amber",
+                    "{}{}",
                     at(key_line(None, "base")),
-                    known.join(", ")
+                    tr!("base \"{id}\" unknown (known: {known}); using dark-amber", id = id, known = known.join(", "))
                 ));
             }
         },
-        Some(_) => errors.push(format!("{}base muss ein Text sein", at(key_line(None, "base")))),
+        Some(_) => errors.push(format!("{}{}", at(key_line(None, "base")), tr!("base must be a text"))),
     }
 
     for (key, _) in table.iter().filter(|(k, _)| !matches!(k.as_str(), "name" | "base" | "colors" | "shape")) {
-        errors.push(format!("{}unbekannter Eintrag \"{key}\" (erlaubt: name, base, [colors], [shape])", at(key_line(None, key))));
+        errors.push(format!("{}{}", at(key_line(None, key)), tr!("unknown entry \"{key}\" (allowed: name, base, [colors], [shape])", key = key)));
     }
 
     match table.get("shape") {
@@ -179,7 +180,7 @@ pub fn parse(text: &str) -> Parsed {
                 }
             }
         }
-        Some(_) => errors.push(format!("{}shape muss eine Tabelle sein ([shape])", at(key_line(None, "shape")))),
+        Some(_) => errors.push(format!("{}{}", at(key_line(None, "shape")), tr!("shape must be a table ([shape])"))),
     }
 
     match table.get("colors") {
@@ -188,16 +189,16 @@ pub fn parse(text: &str) -> Parsed {
             for (role, value) in colors {
                 let line = at(key_line(Some("colors"), role));
                 let Some(slot) = tokens.get_mut(role) else {
-                    errors.push(format!("{line}unbekannte Rolle \"{role}\"{}", suggest(role)));
+                    errors.push(format!("{line}{}{}", tr!("unknown role \"{role}\"", role = role), suggest(role)));
                     continue;
                 };
                 match value.as_str().map(parse_color) {
                     Some(Some(c)) => *slot = c,
-                    _ => errors.push(format!("{line}{role}: Farbe als \"#RRGGBB\" oder \"#RRGGBBAA\" erwartet")),
+                    _ => errors.push(format!("{line}{role}: {}", tr!("color expected as \"#RRGGBB\" or \"#RRGGBBAA\""))),
                 }
             }
         }
-        Some(_) => errors.push(format!("{}colors muss eine Tabelle sein ([colors])", at(key_line(None, "colors")))),
+        Some(_) => errors.push(format!("{}{}", at(key_line(None, "colors")), tr!("colors must be a table ([colors])"))),
     }
 
     Parsed { name, tokens: Some(tokens), shapes, errors }
@@ -235,26 +236,26 @@ fn set_shape(sh: &mut Shapes, field: &str, value: &toml::Value) -> Result<(), St
         let n = match v {
             toml::Value::Integer(i) => *i as f32,
             toml::Value::Float(f) => *f as f32,
-            _ => return Err(format!("{field}: Zahl erwartet (0–{max})")),
+            _ => return Err(format!("{field}: {}", tr!("number expected ({min}–{max})", min = 0, max = max))),
         };
-        if (0.0..=max).contains(&n) { Ok(n) } else { Err(format!("{field}: {n} liegt nicht in 0–{max}")) }
+        if (0.0..=max).contains(&n) { Ok(n) } else { Err(format!("{field}: {}", tr!("{value} is not within {min}–{max}", value = n, min = 0, max = max))) }
     }
     fn range(field: &str, v: &toml::Value, min: f32, max: f32) -> Result<f32, String> {
         let n = match v {
             toml::Value::Integer(i) => *i as f32,
             toml::Value::Float(f) => *f as f32,
-            _ => return Err(format!("{field}: Zahl erwartet ({min}–{max})")),
+            _ => return Err(format!("{field}: {}", tr!("number expected ({min}–{max})", min = min, max = max))),
         };
-        if (min..=max).contains(&n) { Ok(n) } else { Err(format!("{field}: {n} liegt nicht in {min}–{max}")) }
+        if (min..=max).contains(&n) { Ok(n) } else { Err(format!("{field}: {}", tr!("{value} is not within {min}–{max}", value = n, min = min, max = max))) }
     }
     fn flag(field: &str, v: &toml::Value) -> Result<bool, String> {
-        v.as_bool().ok_or_else(|| format!("{field}: true oder false erwartet"))
+        v.as_bool().ok_or_else(|| format!("{field}: {}", tr!("true or false expected")))
     }
     fn choice<T: Copy>(field: &str, v: &toml::Value, options: &[(&str, T)]) -> Result<T, String> {
         let names: Vec<_> = options.iter().map(|(n, _)| format!("\"{n}\"")).collect();
         v.as_str()
             .and_then(|s| options.iter().find(|(n, _)| n.eq_ignore_ascii_case(s.trim())).map(|(_, t)| *t))
-            .ok_or_else(|| format!("{field}: erlaubt sind {}", names.join(", ")))
+            .ok_or_else(|| format!("{field}: {}", tr!("allowed are {values}", values = names.join(", "))))
     }
     match field {
         "radius_small" => sh.radius_small = number(field, value, 40.0)?,
@@ -283,10 +284,10 @@ fn set_shape(sh: &mut Shapes, field: &str, value: &toml::Value) -> Result<(), St
         _ => {
             let best = SHAPE_FIELDS.iter().map(|(n, _)| (edit_distance(field, n), *n)).min();
             let hint = match best {
-                Some((d, n)) if d <= 2 => format!(" – meinten Sie \"{n}\"?"),
+                Some((d, n)) if d <= 2 => format!(" – {}", tr!("did you mean \"{name}\"?", name = n)),
                 _ => String::new(),
             };
-            return Err(format!("unbekanntes Formfeld \"{field}\"{hint}"));
+            return Err(format!("{}{hint}", tr!("unknown shape field \"{field}\"", field = field)));
         }
     }
     Ok(())
@@ -435,7 +436,7 @@ fn find_key_line(text: &str, section: Option<&str>, key: &str) -> Option<usize> 
 fn suggest(role: &str) -> String {
     let best = Tokens::NAMES.iter().map(|n| (edit_distance(role, n), *n)).min();
     match best {
-        Some((d, n)) if d <= 2 => format!(" – meinten Sie \"{n}\"?"),
+        Some((d, n)) if d <= 2 => format!(" – {}", tr!("did you mean \"{name}\"?", name = n)),
         _ => String::new(),
     }
 }
@@ -484,8 +485,8 @@ mod tests {
     fn typo_names_the_role_and_line_and_keeps_the_rest() {
         let p = parse("base = \"dark-blue\"\n\n[colors]\naccent = \"#112233\"\nacent = \"#445566\"\n");
         assert_eq!(p.errors.len(), 1, "{:?}", p.errors);
-        assert!(p.errors[0].starts_with("Zeile 5: unbekannte Rolle \"acent\""), "{}", p.errors[0]);
-        assert!(p.errors[0].contains("meinten Sie \"accent\""), "{}", p.errors[0]);
+        assert!(p.errors[0].starts_with("Line 5: unknown role \"acent\""), "{}", p.errors[0]);
+        assert!(p.errors[0].contains("did you mean \"accent\""), "{}", p.errors[0]);
         let t = p.tokens.unwrap();
         assert_eq!(t.accent, Color::from_rgb8(0x11, 0x22, 0x33));
         assert_eq!(t.rack_bg, DARK_BLUE.rack_bg);
@@ -495,11 +496,11 @@ mod tests {
     fn bad_colors_bad_base_and_stray_keys() {
         let p = parse("base = \"purple\"\ncolour = 1\n[colors]\naccent = \"red\"\nok = \"#12345\"\nink = 7\nerror = \"#ABCDEFAA\"\n");
         let e = p.errors.join("\n");
-        assert!(e.contains("Zeile 1: base \"purple\" unbekannt"), "{e}");
-        assert!(e.contains("Zeile 2: unbekannter Eintrag \"colour\""), "{e}");
-        assert!(e.contains("Zeile 4: accent: Farbe"), "{e}");
-        assert!(e.contains("Zeile 5: ok: Farbe"), "{e}");
-        assert!(e.contains("Zeile 6: ink: Farbe"), "{e}");
+        assert!(e.contains("Line 1: base \"purple\" unknown"), "{e}");
+        assert!(e.contains("Line 2: unknown entry \"colour\""), "{e}");
+        assert!(e.contains("Line 4: accent: color"), "{e}");
+        assert!(e.contains("Line 5: ok: color"), "{e}");
+        assert!(e.contains("Line 6: ink: color"), "{e}");
         assert_eq!(p.errors.len(), 5, "{e}");
         let t = p.tokens.unwrap();
         assert_eq!(t.accent, DARK_AMBER.accent, "invalid value keeps the base");
@@ -510,7 +511,7 @@ mod tests {
     fn syntax_error_has_a_line_and_no_tokens() {
         let p = parse("name = \"x\"\n[colors]\naccent = \"#FFFFFF\n");
         assert!(p.tokens.is_none());
-        assert!(p.errors[0].starts_with("Zeile 3: "), "{:?}", p.errors);
+        assert!(p.errors[0].starts_with("Line 3: "), "{:?}", p.errors);
     }
 
     #[test]
@@ -547,11 +548,11 @@ mod tests {
     fn shape_errors_name_line_field_and_choices() {
         let p = parse("[shape]\nframe = \"round\"\nborder = 9\npil = true\nuppercase = \"yes\"\nradius_mid = \"3\"\n");
         let e = p.errors.join("\n");
-        assert!(e.contains("Zeile 2: frame: erlaubt sind \"box\", \"elbow\""), "{e}");
-        assert!(e.contains("Zeile 3: border: 9 liegt nicht in 0–4"), "{e}");
-        assert!(e.contains("Zeile 4: unbekanntes Formfeld \"pil\" – meinten Sie \"pill\"?"), "{e}");
-        assert!(e.contains("Zeile 5: uppercase: true oder false"), "{e}");
-        assert!(e.contains("Zeile 6: radius_mid: Zahl erwartet"), "{e}");
+        assert!(e.contains("Line 2: frame: allowed are \"box\", \"elbow\""), "{e}");
+        assert!(e.contains("Line 3: border: 9 is not within 0–4"), "{e}");
+        assert!(e.contains("Line 4: unknown shape field \"pil\" – did you mean \"pill\"?"), "{e}");
+        assert!(e.contains("Line 5: uppercase: true or false"), "{e}");
+        assert!(e.contains("Line 6: radius_mid: number expected"), "{e}");
         assert_eq!(p.errors.len(), 5, "{e}");
         assert_eq!(p.shapes, SHAPES_DEFAULT, "invalid values keep the base");
     }
@@ -608,8 +609,8 @@ mod tests {
         // Grenzen: Wert bleibt der von base, Meldung nennt den Bereich.
         let p = parse("[shape]\nstrip_width = 90\nmeter_width = 40\n");
         let e = p.errors.join("\n");
-        assert!(e.contains("strip_width: 90 liegt nicht in 100–200"), "{e}");
-        assert!(e.contains("meter_width: 40 liegt nicht in 6–30"), "{e}");
+        assert!(e.contains("strip_width: 90 is not within 100–200"), "{e}");
+        assert!(e.contains("meter_width: 40 is not within 6–30"), "{e}");
         assert_eq!((p.shapes.strip_width, p.shapes.meter_width), (120.0, 10.0));
     }
 

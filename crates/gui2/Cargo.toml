@@ -10,6 +10,7 @@ license = "GPL-3.0-or-later"
 [dependencies]
 iced = { version = "0.14", features = ["advanced", "canvas", "tokio"] }
 lm-protocol = { path = "../lm-protocol" }
+lm-i18n = { path = "../lm-i18n" }
 lm-dsp = { path = "../lm-dsp" }
 lm-engine = { path = "../lm-engine" }
 pipewire = "0.10"

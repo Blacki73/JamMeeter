@@ -11,6 +11,7 @@ use iced::{Alignment, Background, Border, Element, Length, Padding, Theme};
 
 use lm_protocol::EngineCommand;
 use crate::theme::{label, text};
+use lm_i18n::tr;
 
 
 /// Namensfeld (bekommt beim Öffnen den Fokus).
@@ -83,9 +84,9 @@ impl ProfileMenu {
                     out.command = Some(EngineCommand::SwitchProfile { name });
                 }
             }
-            ProfileMenuMsg::StartNew => self.ask_name(NameAction::New, "Neues Profil".into(), &mut out),
+            ProfileMenuMsg::StartNew => self.ask_name(NameAction::New, tr!("New profile").into(), &mut out),
             ProfileMenuMsg::StartCopy(from) => {
-                let text = format!("{from} Kopie");
+                let text = tr!("{name} copy", name = from);
                 self.ask_name(NameAction::Copy(from), text, &mut out);
             }
             ProfileMenuMsg::StartRename(from) => {
@@ -182,8 +183,8 @@ pub fn view<'a>(menu: &'a ProfileMenu, profiles: &'a [String], active: &'a str) 
                 .padding(Padding::from([4, 6]))
                 .style(move |t: &Theme, s| row_button(t, s, is_active))
                 .on_press(ProfileMenuMsg::Switch(name.clone())),
-                small("KOPIEREN", Some(ProfileMenuMsg::StartCopy(name.clone()))),
-                small("UMBENENNEN", Some(ProfileMenuMsg::StartRename(name.clone()))),
+                small(tr!("COPY"), Some(ProfileMenuMsg::StartCopy(name.clone()))),
+                small(tr!("RENAME"), Some(ProfileMenuMsg::StartRename(name.clone()))),
                 small("×", can_delete.then(|| ProfileMenuMsg::AskDelete(name.clone()))),
             ]
             .spacing(3)
@@ -192,7 +193,7 @@ pub fn view<'a>(menu: &'a ProfileMenu, profiles: &'a [String], active: &'a str) 
     }
 
     let bottom: Element<'a, ProfileMenuMsg> = match &menu.mode {
-        Mode::List => button(label("+ Neues Profil (Grundkonfiguration)").size(11).center().width(Length::Fill))
+        Mode::List => button(label(tr!("+ New profile (default configuration)")).size(11).center().width(Length::Fill))
             .width(Length::Fill)
             .padding(Padding::from([5, 0]))
             .style(crate::theme::style::filled(small_button))
@@ -200,9 +201,9 @@ pub fn view<'a>(menu: &'a ProfileMenu, profiles: &'a [String], active: &'a str) 
             .into(),
         Mode::Name { action, text: value } => {
             let label = match action {
-                NameAction::New => "Name des neuen Profils (Grundkonfiguration):".to_string(),
-                NameAction::Copy(from) => format!("Kopie von „{from}“ – Name:"),
-                NameAction::Rename(from) => format!("„{from}“ umbenennen in:"),
+                NameAction::New => tr!("Name of the new profile (default configuration):").to_string(),
+                NameAction::Copy(from) => tr!("Copy of “{name}” – name:", name = from),
+                NameAction::Rename(from) => tr!("Rename “{name}” to:", name = from),
             };
             column![
                 text(label).size(10).color(t().panel_text_2),
@@ -215,7 +216,7 @@ pub fn view<'a>(menu: &'a ProfileMenu, profiles: &'a [String], active: &'a str) 
                         .padding(5)
                         .width(Length::Fill),
                     button(crate::theme::label("OK").size(10)).padding(Padding::from([5, 10])).style(crate::theme::style::filled(small_button)).on_press(ProfileMenuMsg::Submit),
-                    button(crate::theme::label("Abbrechen").size(10)).padding(Padding::from([5, 10])).style(crate::theme::style::filled(small_button)).on_press(ProfileMenuMsg::Cancel),
+                    button(crate::theme::label(tr!("Cancel")).size(10)).padding(Padding::from([5, 10])).style(crate::theme::style::filled(small_button)).on_press(ProfileMenuMsg::Cancel),
                 ]
                 .spacing(4)
                 .align_y(Alignment::Center),
@@ -224,12 +225,12 @@ pub fn view<'a>(menu: &'a ProfileMenu, profiles: &'a [String], active: &'a str) 
             .into()
         }
         Mode::ConfirmDelete(name) => row![
-            text(format!("Profil „{name}“ löschen?")).size(11).color(t().panel_text_1).width(Length::Fill),
-            button(label("Löschen").size(10).color_maybe(crate::theme::style::label_color(t().danger)))
+            text(tr!("Delete profile “{name}”?", name = name)).size(11).color(t().panel_text_1).width(Length::Fill),
+            button(label(tr!("Delete")).size(10).color_maybe(crate::theme::style::label_color(t().danger)))
                 .padding(Padding::from([5, 10]))
                 .style(crate::theme::style::filled(small_button))
                 .on_press(ProfileMenuMsg::ConfirmDelete),
-            button(label("Abbrechen").size(10)).padding(Padding::from([5, 10])).style(crate::theme::style::filled(small_button)).on_press(ProfileMenuMsg::Cancel),
+            button(label(tr!("Cancel")).size(10)).padding(Padding::from([5, 10])).style(crate::theme::style::filled(small_button)).on_press(ProfileMenuMsg::Cancel),
         ]
         .spacing(4)
         .align_y(Alignment::Center)
@@ -238,9 +239,9 @@ pub fn view<'a>(menu: &'a ProfileMenu, profiles: &'a [String], active: &'a str) 
 
     let mut body = column![
         row![
-            label("PROFILE").size(9).color(t().panel_text_3),
+            label(tr!("PROFILES")).size(9).color(t().panel_text_3),
             space().width(Length::Fill),
-            label("Profile speichern alle Mixer-Einstellungen").size(9).color(t().panel_text_3),
+            label(tr!("Profiles store all mixer settings")).size(9).color(t().panel_text_3),
         ],
         list,
         bottom,
@@ -310,7 +311,7 @@ mod tests {
     fn new_copy_rename_ask_for_a_name_first() {
         let mut m = ProfileMenu::default();
         assert!(m.update(ProfileMenuMsg::StartCopy("Default".into()), "Default").focus);
-        assert_eq!(m.mode, Mode::Name { action: NameAction::Copy("Default".into()), text: "Default Kopie".into() });
+        assert_eq!(m.mode, Mode::Name { action: NameAction::Copy("Default".into()), text: "Default copy".into() });
         m.update(ProfileMenuMsg::Input("  Abend ".into()), "Default");
         let out = m.update(ProfileMenuMsg::Submit, "Default");
         assert_eq!(out.command, Some(EngineCommand::CopyProfile { from: "Default".into(), to: "Abend".into() }));
@@ -324,7 +325,7 @@ mod tests {
         assert_eq!(m.mode, Mode::List);
 
         m.update(ProfileMenuMsg::StartNew, "Default");
-        assert_eq!(m.update(ProfileMenuMsg::Submit, "Default").command, Some(EngineCommand::NewProfile { name: "Neues Profil".into() }));
+        assert_eq!(m.update(ProfileMenuMsg::Submit, "Default").command, Some(EngineCommand::NewProfile { name: tr!("New profile").into() }));
 
         m.update(ProfileMenuMsg::StartRename("Default".into()), "Default");
         assert!(m.update(ProfileMenuMsg::Submit, "Default").command.is_none(), "same name: nothing to do");

@@ -38,6 +38,7 @@ use crate::services::audio_settings as audio_service;
 use crate::state::mixer::{BusState, Compressor, Device, Eq, Format, Gate, Limiter, Route, Strip};
 use crate::state::meters::{MeterFrame, MeterKey, MeterManager};
 use crate::theme;
+use lm_i18n::tr;
 
 /// X-Achse des Farb-Pads: Low/High-Tilt mit je 10 dB Ausschlag.
 const TILT_DB: f32 = 10.0;
@@ -659,7 +660,7 @@ impl App {
             };
             match xid {
                 Some(xid) => crate::services::x11_taskbar::set_skip_taskbar(xid, want),
-                None => Err("das Fenster läuft unter Wayland (wirkt nach einem Neustart)".into()),
+                None => Err(tr!("the window runs under Wayland (takes effect after a restart)").into()),
             }
         })
         .map(Message::SkipTaskbarApplied)
@@ -683,6 +684,13 @@ impl App {
             ui_settings::UiMsg::Icon(style) => {
                 self.window_prefs.tray_icon = style;
                 tray::set_style(style);
+            }
+            ui_settings::UiMsg::Language(choice) => {
+                self.window_prefs.language = choice.setting().to_string();
+                lm_i18n::set(lm_i18n::resolve(&self.window_prefs.language));
+                crate::theme::invalidate_caches();
+                tray::refresh_texts();
+                self.rebuild_view_data();
             }
         }
         crate::services::window_prefs::save(&self.window_prefs);
@@ -981,19 +989,19 @@ impl App {
                     }
                     theme_settings::ThemeMsg::Reload => {
                         crate::theme::reload_user();
-                        self.theme_note = Some(format!("{} eigene Themes gelesen", crate::theme::user_themes().len()));
+                        self.theme_note = Some(tr!("{count} user themes read", count = crate::theme::user_themes().len()));
                     }
                     theme_settings::ThemeMsg::Export => {
                         let dir = user::dir();
                         let id = crate::theme::current_id();
                         let base = if crate::theme::presets::by_id(&id).is_some() { id.clone() } else { crate::theme::DEFAULT_ID.into() };
-                        let name = format!("{} (eigen)", crate::theme::current_name());
+                        let name = tr!("{name} (own)", name = crate::theme::current_name());
                         let path = user::free_path(&dir, &name);
                         let res = std::fs::create_dir_all(&dir)
                             .and_then(|_| std::fs::write(&path, user::export(&name, &base, crate::theme::t(), crate::theme::s())));
                         self.theme_note = Some(match res {
-                            Ok(()) => format!("Gespeichert: {}", path.display()),
-                            Err(e) => format!("Export fehlgeschlagen: {}: {e}", path.display()),
+                            Ok(()) => tr!("Saved: {path}", path = path.display()),
+                            Err(e) => tr!("Export failed: {path}: {error}", path = path.display(), error = e),
                         });
                         crate::theme::reload_user();
                     }
@@ -1003,7 +1011,7 @@ impl App {
                             .and_then(|_| std::process::Command::new("xdg-open").arg(&dir).spawn().map(drop));
                         self.theme_note = match res {
                             Ok(()) => None,
-                            Err(e) => Some(format!("Ordner {} lässt sich nicht öffnen: {e}", dir.display())),
+                            Err(e) => Some(tr!("Cannot open folder {path}: {error}", path = dir.display(), error = e)),
                         };
                     }
                 }
@@ -1014,8 +1022,8 @@ impl App {
 
             Message::About(about_settings::AboutMsg::Open(doc)) => {
                 self.about_note = Some(match about_settings::open(doc) {
-                    Ok(path) => format!("Geöffnet: {}", path.display()),
-                    Err(e) => format!("Öffnen fehlgeschlagen: {e}"),
+                    Ok(path) => tr!("Opened: {path}", path = path.display()),
+                    Err(e) => tr!("Opening failed: {error}", error = e),
                 });
                 Task::none()
             }
@@ -1548,6 +1556,7 @@ impl App {
                         skip_taskbar: self.window_prefs.skip_taskbar,
                         close_to_tray: self.window_prefs.close_to_tray,
                         icon: self.window_prefs.tray_icon,
+                        language: ui_settings::LangChoice::from_setting(&self.window_prefs.language),
                         status: &self.tray,
                         skip_needs_restart: std::env::var_os("WAYLAND_DISPLAY").is_some(),
                     })
@@ -2875,34 +2884,34 @@ impl App {
             return None;
         }
         let st = &self.network_status;
-        let mut lines = vec![VbanLine::Head("Netzwerk-Audio (VBAN)".into()), VbanLine::Head("Senden".into())];
+        let mut lines = vec![VbanLine::Head(tr!("Network audio (VBAN)").into()), VbanLine::Head(tr!("Send").into())];
         if self.network.sends.is_empty() {
-            lines.push(VbanLine::Note("keine Sender".into()));
+            lines.push(VbanLine::Note(tr!("no senders").into()));
         }
         for s in &self.network.sends {
             let bus = self.buses.iter().find(|b| b.id == s.bus).map_or_else(|| s.bus.name(), |b| format!("{} {}", s.bus.name(), b.label));
-            let to = if s.host.is_empty() { "keine Adresse".to_string() } else { format!("{}:{}", s.host, s.port) };
+            let to = if s.host.is_empty() { tr!("no address").to_string() } else { format!("{}:{}", s.host, s.port) };
             let on = st.active_sends.contains(&s.id);
-            let state = if !s.enabled { " (aus)" } else if !on { " (läuft nicht)" } else { "" };
+            let state = if !s.enabled { format!(" ({})", tr!("off")) } else if !on { format!(" ({})", tr!("not running")) } else { String::new() };
             lines.push(VbanLine::Item { text: format!("{bus} → {to} · {} · {}{state}", s.stream_name, network_settings::format_label(s.format)), on });
         }
-        lines.push(VbanLine::Head("Empfangen".into()));
+        lines.push(VbanLine::Head(tr!("Receive").into()));
         if self.network.receivers.is_empty() {
-            lines.push(VbanLine::Note("keine Empfänger".into()));
+            lines.push(VbanLine::Note(tr!("no receivers").into()));
         }
         for r in &self.network.receivers {
             let on = st.active_receivers.contains(&r.id);
-            let state = if !r.enabled { " (aus)" } else if !on { " (läuft nicht)" } else { "" };
-            let guard = if r.format_guard { " · Formatwechsel abfangen" } else { "" };
+            let state = if !r.enabled { format!(" ({})", tr!("off")) } else if !on { format!(" ({})", tr!("not running")) } else { String::new() };
+            let guard = if r.format_guard { format!(" · {}", tr!("Catch format changes")) } else { String::new() };
             lines.push(VbanLine::Item { text: format!("Port {} · {} ms{guard}{state}", r.port, r.latency_ms), on });
         }
         for d in self.devices.iter().filter(|d| d.node_name.starts_with("vban:")) {
             let used: Vec<&str> = self.strips.iter().filter(|s| s.hw_key.as_deref() == Some(d.node_name.as_str())).map(|s| s.label.as_str()).collect();
             let name = d.description.strip_prefix("VBAN: ").unwrap_or(&d.description);
-            let to = if used.is_empty() { "unbenutzt".to_string() } else { format!("→ {}", used.join(", ")) };
-            lines.push(VbanLine::Item { text: format!("  {name} ({} Kanäle) {to}", d.channels), on: !used.is_empty() });
+            let to = if used.is_empty() { tr!("unused").to_string() } else { format!("→ {}", used.join(", ")) };
+            lines.push(VbanLine::Item { text: format!("  {name} ({}) {to}", tr!("{count} channels", count = d.channels)), on: !used.is_empty() });
         }
-        lines.push(VbanLine::Note("Klick: Einstellungen".into()));
+        lines.push(VbanLine::Note(tr!("Click: settings").into()));
         Some(top_bar::VbanBadge { active: !st.active_sends.is_empty() || !st.active_receivers.is_empty(), lines })
     }
 
@@ -2918,8 +2927,9 @@ impl App {
             targets: sends
                 .iter()
                 .map(|s| {
-                    let to = if s.host.is_empty() { "(keine Adresse)".to_string() } else { format!("{}:{}", s.host, s.port) };
-                    format!("{} → {to}{}", s.stream_name, if s.enabled { "" } else { " (aus)" })
+                    let to = if s.host.is_empty() { format!("({})", tr!("no address")) } else { format!("{}:{}", s.host, s.port) };
+                    let off = if s.enabled { String::new() } else { format!(" ({})", tr!("off")) };
+                    format!("{} → {to}{off}", s.stream_name)
                 })
                 .collect(),
             master_off: !self.network_enabled,

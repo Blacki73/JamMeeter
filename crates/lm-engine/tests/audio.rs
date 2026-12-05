@@ -1675,7 +1675,7 @@ fn mixer_vban_round_trip_over_localhost() {
     assert_eq!(st.network_status.active_receivers, vec![receiver.id]);
     assert!(!st.network_status.foreign_receiver);
     let dev = st.devices.iter().find(|d| d.node_name == KEY).unwrap();
-    assert_eq!(dev.description, "VBAN: LM-A1 von 127.0.0.1");
+    assert_eq!(dev.description, "VBAN: LM-A1 from 127.0.0.1");
     assert_eq!(dev.media_class, "Audio/Source");
     assert!(m.network_errors.is_empty(), "{:?}", m.network_errors);
 
@@ -1691,7 +1691,7 @@ fn mixer_vban_round_trip_over_localhost() {
     m.pump(1000);
     let s = m.state.as_ref().unwrap().strips.iter().find(|s| s.id == probe).unwrap().clone();
     assert!(s.online, "the strip found its VBAN device");
-    assert_eq!(s.hw_label.as_deref(), Some("VBAN: LM-A1 von 127.0.0.1"));
+    assert_eq!(s.hw_label.as_deref(), Some("VBAN: LM-A1 from 127.0.0.1"));
     let l = m.wait_level("tone over VBAN on A2", |m| m.bus_level(BusId::A2, 400)[0], |l| (l + 6.02).abs() < 0.5);
     assert!((l + 6.02).abs() < 0.5, "A2 {l:.2}");
 
@@ -1770,7 +1770,7 @@ fn mixer_vban_format_guard_follows_format_changes() {
     let st = m.state.clone().unwrap();
     assert!(found, "no device {KEY}: devices {:?}, errors {:?}", st.devices, m.network_errors);
     assert_eq!(st.network_status.active_receivers, vec![receiver.id], "the guarded receiver counts as running");
-    assert_eq!(st.devices.iter().find(|d| d.node_name == KEY).unwrap().description, "VBAN: LM-A1 von 127.0.0.1");
+    assert_eq!(st.devices.iter().find(|d| d.node_name == KEY).unwrap().description, "VBAN: LM-A1 from 127.0.0.1");
 
     m.send(EngineCommand::AddStrip { kind: StripKind::Hardware });
     m.pump(800);

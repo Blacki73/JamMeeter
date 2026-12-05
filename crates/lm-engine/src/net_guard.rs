@@ -31,6 +31,7 @@ use std::time::Duration;
 use lm_protocol::VbanReceiver;
 
 use crate::net::{quote, ModuleSpec, RECV_MODULE};
+use lm_i18n::tr;
 
 /// Size of the VBAN header (protocol spec).
 pub const HEADER_SIZE: usize = 28;
@@ -227,7 +228,7 @@ impl Guards {
                 }
                 Err(e) => {
                     tracing::warn!("vban guard: port {} failed: {e}", r.port);
-                    errors.push(format!("Netzwerk-Audio: Port {} lässt sich nicht öffnen ({e}). Empfängt dort schon ein anderes Programm?", r.port));
+                    errors.push(tr!("Network audio: port {port} cannot be opened ({error}). Is another program already receiving there?", port = r.port, error = e));
                     self.failed.insert(r.id, r.port);
                 }
             }

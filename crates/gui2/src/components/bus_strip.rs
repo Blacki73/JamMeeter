@@ -13,6 +13,7 @@ use crate::components::mute_solo_buttons;
 use crate::components::scale;
 use crate::components::strip_header;
 use crate::theme::{label, text};
+use lm_i18n::tr;
 
 /// Abstand in der Zeile Meter, Skala, Fader.
 const METER_FADER_SPACING: f32 = 5.0;
@@ -231,9 +232,9 @@ pub fn view<'a>(
     .on_right_press(BusStripMessage::OpenUpmix { bus_id: bus.id.clone() })
     .interaction(iced::mouse::Interaction::Pointer);
     let upmix_tip = if bus.format.layout.channels() > 2 {
-        "Klick: Upmix an/aus (Stereo auf alle Lautsprecher)\nRechtsklick: Upmix-Einstellungen"
+        tr!("Click: upmix on/off (stereo to all speakers)\nRight click: upmix settings")
     } else {
-        "Klick: Upmix an/aus (Stereo auf alle Lautsprecher)\nRechtsklick: Upmix-Einstellungen\nWirkt erst mit einem Surround-Format (Knopf oben)."
+        tr!("Click: upmix on/off (stereo to all speakers)\nRight click: upmix settings\nOnly takes effect with a surround format (button at the top).")
     };
     // NET zwischen UPMIX und M, nur wenn der Bus ins Netzwerk sendet.
     let net = bus.net.as_ref().map(|n| {
@@ -248,15 +249,18 @@ pub fn view<'a>(
         )
         .on_right_press(BusStripMessage::OpenNet)
         .interaction(iced::mouse::Interaction::Pointer);
-        let mut tip = format!("Netzwerk (VBAN): {}", if n.active { "sendet" } else if n.enabled { "sendet nicht" } else { "aus" });
+        let state = if n.active { tr!("sending") } else if n.enabled { tr!("not sending") } else { tr!("off") };
+        let mut tip = tr!("Network (VBAN): {state}", state = state);
         for t in &n.targets {
             tip.push('\n');
             tip.push_str(t);
         }
         if n.master_off {
-            tip.push_str("\nNetzwerk-Audio ist in den Einstellungen (⚙) ausgeschaltet.");
+            tip.push('\n');
+            tip.push_str(tr!("Network audio is switched off in the settings (⚙)."));
         }
-        tip.push_str("\nKlick: Sender an/aus\nRechtsklick: Einstellungen");
+        tip.push('\n');
+        tip.push_str(tr!("Click: sender on/off\nRight click: settings"));
         (button, tip)
     });
     let mut buttons = row![hint(upmix.into(), upmix_tip)].spacing(4);
@@ -441,7 +445,7 @@ fn latency_row<'a>(bus: &'a BusState, edit: Option<&'a str>) -> Element<'a, BusS
     let row = row![
         hint(
             text(reported).size(9).color(t().text_2).into(),
-            "Latenz, die das Gerät meldet.\nSYNC gleicht sie automatisch aus.",
+            tr!("Latency the device reports.\nSYNC compensates it automatically."),
         ),
         space().width(Length::Fill),
         hint(
@@ -449,7 +453,7 @@ fn latency_row<'a>(bus: &'a BusState, edit: Option<&'a str>) -> Element<'a, BusS
                 .spacing(3)
                 .align_y(iced::Alignment::Center)
                 .into(),
-            "Zusätzliche Verzögerung dieses Ausgangs\nfür Kanäle mit SYNC, wirkt sofort.\nKommt dieses Gerät zu früh: Wert erhöhen.",
+            tr!("Additional delay of this output\nfor channels with SYNC, takes effect at once.\nIf this device is early: increase the value."),
         ),
     ]
     .spacing(3)

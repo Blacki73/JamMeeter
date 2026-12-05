@@ -22,10 +22,10 @@ Clicking the profile name opens the list:
 | Action | How |
 |---|---|
 | Switch | Click a name. The mixer is rebuilt from that profile. |
-| New profile | **+ Neues Profil (Grundkonfiguration)** (new profile, default configuration), enter a name, Enter or OK. The new profile looks like the very first start (Mic, System, Music, Chat; A1/A2 on the detected outputs) and becomes active at once. |
-| Copy | **KOPIEREN** (copy) next to a profile, enter a name. The copy becomes active. The active profile is copied as it is currently set. |
-| Rename | **UMBENENNEN** (rename), enter the new name. |
-| Delete | **×**, then confirm with **Löschen** (delete). If the active profile is deleted, JAMMeeter switches to the first other one. The last profile cannot be deleted. |
+| New profile | **+ New profile (default configuration)**, enter a name, Enter or OK. The new profile looks like the very first start (Mic, System, Music, Chat; A1/A2 on the detected outputs) and becomes active at once. |
+| Copy | **COPY** next to a profile, enter a name. The copy becomes active. The active profile is copied as it is currently set. |
+| Rename | **RENAME**, enter the new name. |
+| Delete | **×**, then confirm with **Delete**. If the active profile is deleted, JAMMeeter switches to the first other one. The last profile cannot be deleted. |
 
 - Esc or a click beside the list closes it.
 - Names: 1–40 characters, no `/` or `\`, not starting with a dot, no duplicates. Otherwise a red
@@ -57,7 +57,7 @@ Profiles are stored in `~/.config/jammeeter/profiles/<name>.toml`.
   `~/.config/autostart/jammeeter.desktop` with the path of the currently running program.
 - **Off:** The file is deleted.
 - On automatic start (option `--minimized` in the entry), the window stays in the system tray if
-  the tray icon is switched on (see [Oberfläche](#oberfläche-user-interface)); otherwise it opens
+  the tray icon is switched on (see [User interface](#user-interface)); otherwise it opens
   minimized.
 - If JAMMeeter was installed elsewhere or moved, switch AUTOSTART off and on once so the entry
   gets the new path.
@@ -70,7 +70,7 @@ The badge appears only while network audio is switched on (⚙ → Network (VBAN
   one sender or receiver is running; gray when none is running.
 - **Mouse over it:** a short list of all senders (bus → address:port, stream name, format), all
   receivers (port, buffer, whether format changes are caught) and the incoming streams with the
-  channel using them. "(aus)" (off) = switched off, "(läuft nicht)" (not running) = on but not
+  channel using them. "(off)" = switched off, "(not running)" = on but not
   active (e.g. no address).
 - **Click:** opens the settings on the Network (VBAN) page. More in [Network](Network.md).
 
@@ -118,22 +118,21 @@ or **X** closes them.
 | Page | Contents |
 |---|---|
 | **Audio** | PipeWire's clock and buffer, see below |
-| **Oberfläche** (user interface) | Tray icon, window list, closing, see below |
+| **User interface** | Language, tray icon, window list, closing, see below |
 | **Network (VBAN)** | Network audio, see [Network](Network.md) |
 | **Themes** | Color scheme and shapes, see below and [Themes](Themes.md) |
 | **About** | Version, project page, origin, license |
-| **Lizenzen** (licenses) | Licenses of all included parts |
+| **Licenses** | Licenses of all included parts |
 
-### Oberfläche (user interface)
-
-The labels on this page are German:
+### User interface
 
 | Setting | Meaning |
 |---|---|
-| Symbol im Infobereich (Tray) anzeigen (show tray icon) | JAMMeeter icon in the panel's system tray. **Click** shows or hides the window, **right click** opens a menu with "Fenster anzeigen/verstecken" (show/hide window) and **Beenden** (quit). |
-| Symbol (icon) | Look of the icon: **Farbig** (colored, the program icon), **Einfarbig hell (für dunkle Leisten)** (monochrome light, for dark panels) or **Einfarbig dunkel (für helle Leisten)** (monochrome dark, for light panels). The monochrome variants show the shapes of the program icon without a background, like the other icons in the tray. Takes effect at once. |
-| In der Fensterliste (Taskleiste) verstecken (hide from the window list/taskbar) | The open window does not appear in the taskbar or in Alt+Tab; you reach it through the tray icon. Only available with the tray icon. |
-| Schließen versteckt das Fenster im Infobereich, statt zu beenden (closing hides the window in the tray instead of quitting) | X, Alt+F4 and "Close" from the taskbar only hide the window; sound and routing keep running. Quit through the tray icon's menu. Only available with the tray icon. |
+| Language | **System language** (default; the list shows which one that is), **English** or **Deutsch**. The system language comes from `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` or `LANG`; without a translation for it, JAMMeeter is shown in English. Takes effect at once, also in the tray menu; stored in `window.json`. Messages that are already shown keep their language. |
+| Show tray icon | JAMMeeter icon in the panel's system tray. **Click** shows or hides the window, **right click** opens a menu with "Show window"/"Hide window" and **Quit**. |
+| Icon | Look of the icon: **Colored** (the program icon), **Monochrome light (for dark panels)** or **Monochrome dark (for light panels)**. The monochrome variants show the shapes of the program icon without a background, like the other icons in the tray. Takes effect at once. |
+| Hide from the window list (taskbar) | The open window does not appear in the taskbar or in Alt+Tab; you reach it through the tray icon. Only available with the tray icon. |
+| Closing hides the window in the tray instead of quitting | X, Alt+F4 and "Close" from the taskbar only hide the window; sound and routing keep running. Quit through the tray icon's menu. Only available with the tray icon. |
 
 - Below the checkboxes it says whether the icon is registered.
 - **KDE Plasma and Cinnamon** show the icon out of the box.
@@ -156,7 +155,7 @@ At the top it shows what PipeWire is currently running with:
   but more load and dropouts become more likely.
 - How many real audio devices were detected.
 - **AUDIO SERVICES:** whether the PipeWire and WirePlumber services are running (via
-  `systemctl --user`; without systemd it says "unbekannt" (unknown)).
+  `systemctl --user`; without systemd it says "unknown").
 - **REFRESH** reads everything again.
 
 Under **PIPEWIRE SESSION OVERRIDES** you can set the sample rate and buffer size for the **whole
@@ -194,20 +193,20 @@ channels. If the width changes, the window adapts (unless ↔ is off).
 The theme applies to the app, not per profile, and is kept after a restart
 (`~/.config/jammeeter/window.json`, field `theme`).
 
-## About and Lizenzen (licenses)
+## About and Licenses
 
 **⚙ → About** shows the version, the project page (<https://github.com/Blacki73/JamMeeter>) and
 the license of JAMMeeter (GNU GPL v3 or later), its origin in LinuxMeeter and the note on
-AI-assisted development. **GPL ÖFFNEN** (open GPL) opens the license text.
+AI-assisted development. **OPEN GPL** opens the license text.
 
-**⚙ → Lizenzen** lists everything from others that JAMMeeter contains or uses:
+**⚙ → Licenses** lists everything from others that JAMMeeter contains or uses:
 
 - the bundled Antonio font (SIL Open Font License 1.1),
 - the LV2 host lilv with serd, sord, sratom and zix (ISC; included in the AppImage),
 - PipeWire, WirePlumber and the graphics libraries (from the system, not bundled),
 - all embedded Rust packages with version and license.
 
-**ÖFFNEN** (open) and **ALLE LIZENZTEXTE ÖFFNEN** (open all license texts) put the text into
+**OPEN** and **OPEN ALL LICENSE TEXTS** put the text into
 `~/.cache/jammeeter/` and open it in the default program for text files. After installation the
 same texts are in `/usr/share/doc/jammeeter/` (`copyright`, `THIRD-PARTY-LICENSES.txt`,
 `fonts/Antonio-OFL.txt`).

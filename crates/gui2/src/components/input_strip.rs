@@ -15,6 +15,7 @@ use crate::components::routing_toggle_group;
 use crate::components::scale;
 use crate::components::strip_header;
 use crate::theme::{label, text};
+use lm_i18n::tr;
 
 const STRIP_PADDING: f32 = 8.0;
 const SECTION_GAP: f32 = 10.0;
@@ -260,7 +261,7 @@ pub fn view<'a>(
         strip_id: strip.id.clone(),
     })
     .interaction(iced::mouse::Interaction::Pointer);
-    let eq_button = hint(eq_button.into(), "Klick: EQ an/aus\nRechtsklick: EQ-Einstellungen");
+    let eq_button = hint(eq_button.into(), tr!("Click: EQ on/off\nRight click: EQ settings"));
 
     // Linksklick schaltet Gate + Kompressor, Rechtsklick öffnet das DYN-Fenster.
     let dynamics_button = mouse_area(panel_button(
@@ -276,7 +277,7 @@ pub fn view<'a>(
     .interaction(iced::mouse::Interaction::Pointer);
     let dynamics_button = hint(
         dynamics_button.into(),
-        "Klick: Gate + Kompressor an/aus\nRechtsklick: Dynamik-Einstellungen",
+        tr!("Click: gate + compressor on/off\nRight click: dynamics settings"),
     );
 
     // Linksklick überbrückt die eigenen Plugins, Rechtsklick öffnet das FX-Fenster.
@@ -293,7 +294,7 @@ pub fn view<'a>(
     .interaction(iced::mouse::Interaction::Pointer);
     let fx_button = hint(
         fx_button.into(),
-        "Klick: eigene Plugins an/aus (Bypass)\nRechtsklick: Plugins einfügen und einstellen",
+        tr!("Click: your own plugins on/off (bypass)\nRight click: insert and adjust plugins"),
     );
 
     // EQ, DYN und FX nebeneinander oberhalb der Regler GATE und COMP.
@@ -543,7 +544,7 @@ fn apps_panel<'a>(strip: &'a Strip, is_hardware: bool) -> Element<'a, InputStrip
         return iced::widget::space().height(Length::Fixed(APPS_HEIGHT)).into();
     }
     let content: Element<'a, InputStripMessage> = if strip.apps.is_empty() {
-        container(label("keine Wiedergabe").size(9).color(t().text_3))
+        container(label(tr!("no playback")).size(9).color(t().text_3))
             .width(Length::Fill)
             .center_x(Length::Fill)
             .padding(Padding::from([4, 0]))
@@ -577,7 +578,7 @@ fn apps_panel<'a>(strip: &'a Strip, is_hardware: bool) -> Element<'a, InputStrip
                 });
             }
             let chip: Element<'a, InputStripMessage> = if group {
-                hint(chip.into(), "Ziehen: ganze Anwendung verschieben · Rechtsklick: einzelne Streams")
+                hint(chip.into(), tr!("Drag: move the whole application · Right click: single streams"))
             } else {
                 chip.into()
             };

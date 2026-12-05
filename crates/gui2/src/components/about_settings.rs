@@ -12,6 +12,7 @@ use iced::widget::{button, column, container, row, Space};
 use iced::{Alignment, Background, Border, Element, Length, Padding, Theme};
 
 use crate::theme::{label, t, text};
+use lm_i18n::tr;
 
 /// Projektseite (packaging/PKGBUILD).
 pub const PROJECT_URL: &str = "https://github.com/Blacki73/JamMeeter";
@@ -19,22 +20,18 @@ pub const PROJECT_URL: &str = "https://github.com/Blacki73/JamMeeter";
 pub const ORIGINAL_URL: &str = "https://github.com/dslapelis/linuxmeeter";
 
 /// Hinweis auf Herkunft und Änderungen (GPL-3.0 Abschnitt 5a).
-/// Hinweis auf die KI-gestützte Entwicklung (README, Kasten „Vibecoded“).
-macro_rules! ai_note {
-    () => {
-        "Mit KI entwickelt: JAMMeeter entsteht größtenteils im Dialog mit einer KI (Claude Code \
-         von Anthropic), schon LinuxMeeter wurde KI-gestützt geschrieben. Der Code wird durch \
-         automatische Tests und Ausprobieren geprüft, aber nicht Zeile für Zeile von Fachleuten \
-         durchgesehen. Beim ersten Ausprobieren Kopfhörer und Lautsprecher leise stellen."
-    };
+fn origin_note() -> &'static str {
+    tr!("JAMMeeter is based on LinuxMeeter by Daniel Slapelis \
+         (https://github.com/dslapelis/linuxmeeter), also GPL-3.0; modified and developed further \
+         since 2026. Parts of the engine and the protocol still come from there.")
 }
 
-macro_rules! origin_note {
-    () => {
-        "JAMMeeter basiert auf LinuxMeeter von Daniel Slapelis \
-         (https://github.com/dslapelis/linuxmeeter), ebenfalls GPL-3.0; seit 2026 verändert und \
-         weiterentwickelt. Teile der Engine und des Protokolls stammen noch von dort."
-    };
+/// Hinweis auf die KI-gestützte Entwicklung (README, Kasten „Vibecoded“).
+fn ai_note() -> &'static str {
+    tr!("Developed with AI: JAMMeeter is largely created in dialogue with an AI (Claude Code by \
+         Anthropic); LinuxMeeter was already written with AI assistance. The code is checked by \
+         automated tests and by trying it out, but not reviewed line by line by experts. Turn \
+         headphones and speakers down when trying it for the first time.")
 }
 
 const CRATES_TSV: &str = include_str!("../../assets/licenses/crates.tsv");
@@ -104,7 +101,7 @@ pub fn open(doc: Doc) -> Result<PathBuf, String> {
         .map(PathBuf::from)
         .filter(|p| p.is_absolute())
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))
-        .ok_or("kein Cache-Ordner (HOME fehlt)")?
+        .ok_or(tr!("no cache folder (HOME is missing)"))?
         .join("jammeeter");
     let path = dir.join(doc.file_name());
     std::fs::create_dir_all(&dir)
@@ -113,7 +110,7 @@ pub fn open(doc: Doc) -> Result<PathBuf, String> {
     std::process::Command::new("xdg-open")
         .arg(&path)
         .spawn()
-        .map_err(|e| format!("xdg-open: {e} (Datei liegt unter {})", path.display()))?;
+        .map_err(|e| format!("xdg-open: {e} ({})", tr!("the file is at {path}", path = path.display())))?;
     Ok(path)
 }
 
@@ -125,31 +122,29 @@ pub fn about_view() -> Element<'static, AboutMsg> {
         label("ABOUT").size(12),
         text("JAMMeeter").size(20),
         text(format!("Version {version}")).size(12).color(t().panel_text_2),
-        text(
-            "Virtueller Audio-Mixer für Linux im Stil von VoiceMeeter: Eingangskanäle mit \
-             Gate, Compressor und EQ, Routing auf Hardware- und virtuelle Ausgänge, eigene \
-             LV2-Effekte pro Kanal und Netzwerk-Audio (VBAN). Läuft als ein PipeWire-Knoten."
-        )
+        text(tr!("Virtual audio mixer for Linux in the style of VoiceMeeter: input channels with gate, \
+         compressor and EQ, routing to hardware and virtual outputs, your own LV2 effects per \
+         channel and network audio (VBAN). Runs as one PipeWire node."))
         .size(12),
         Space::new().height(4),
-        info_row("Projekt", PROJECT_URL.to_string()),
-        info_row("Basiert auf", format!("LinuxMeeter von Daniel Slapelis – {ORIGINAL_URL}")),
-        info_row("Lizenz", "GNU General Public License v3.0 oder später".to_string()),
-        info_row("Audio", "PipeWire ≥ 1.0 mit WirePlumber".to_string()),
-        info_row("Oberfläche", "iced (Rust)".to_string()),
-        info_row("Bibliotheken", format!("{crate_count} Rust-Pakete, lilv für LV2 – siehe Lizenzen")),
+        info_row(tr!("Project"), PROJECT_URL.to_string()),
+        info_row(tr!("Based on"), tr!("LinuxMeeter by Daniel Slapelis – {url}", url = ORIGINAL_URL)),
+        info_row(tr!("License"), tr!("GNU General Public License v3.0 or later").to_string()),
+        info_row("Audio", tr!("PipeWire ≥ 1.0 with WirePlumber").to_string()),
+        info_row(tr!("User interface"), "iced (Rust)".to_string()),
+        info_row(tr!("Libraries"), tr!("{count} Rust packages, lilv for LV2 – see Licenses", count = crate_count)),
         Space::new().height(4),
-        text(concat!(
-            "JAMMeeter ist freie Software: Sie dürfen es unter den Bedingungen der GNU GPL \
-             (Version 3 oder später) weitergeben und ändern. Es wird ohne jede Gewährleistung \
-             bereitgestellt; Einzelheiten im Lizenztext.\n\n",
-            origin_note!(),
-            "\n\n",
-            ai_note!()
+        text(format!(
+            "{}\n\n{}\n\n{}",
+            tr!("JAMMeeter is free software: you may redistribute and modify it under the terms of the GNU \
+         GPL (version 3 or later). It is provided without any warranty; details in the license \
+         text."),
+            origin_note(),
+            ai_note()
         ))
         .size(11)
         .color(t().panel_text_2),
-        row![action("GPL ÖFFNEN", Doc::Gpl)].spacing(6),
+        row![action(tr!("OPEN GPL"), Doc::Gpl)].spacing(6),
     ]
     .spacing(8)
     .into()
@@ -171,42 +166,40 @@ pub fn licenses_view(note: Option<String>) -> Element<'static, AboutMsg> {
     }
 
     let mut page = column![
-        label("LIZENZEN").size(12),
+        label(tr!("LICENSES")).size(12),
         section(
             "JAMMeeter",
-            concat!("GNU General Public License v3.0 oder später (GPL-3.0-or-later). ", origin_note!()),
+            format!("{} {}", tr!("GNU General Public License v3.0 or later (GPL-3.0-or-later)."), origin_note()),
             Some(Doc::Gpl),
         ),
         section(
-            "Schrift Antonio",
-            "Mitgeliefert für die schmale Schrift einiger Themes. SIL Open Font License 1.1, \
-             Copyright 2013 The Antonio Project Authors.",
+            tr!("Font Antonio"),
+            tr!("Included for the condensed font of some themes. SIL Open Font License 1.1, Copyright 2013 \
+         The Antonio Project Authors."),
             Some(Doc::Font),
         ),
         section(
             "lilv, serd, sord, sratom, zix",
-            "LV2-Host für eigene Plugins (ISC-Lizenz, Copyright David Robillard u. a.). Im AppImage \
-             mitgeliefert, sonst vom System.",
+            tr!("LV2 host for your own plugins (ISC license, Copyright David Robillard et al.). Included in \
+         the AppImage, otherwise from the system."),
             Some(Doc::ThirdParty),
         ),
         section(
-            "PipeWire, WirePlumber, Grafik- und Fensterbibliotheken",
-            "Vom System, nie mitgeliefert (PipeWire: MIT).",
+            tr!("PipeWire, WirePlumber, graphics and window libraries"),
+            tr!("From the system, never included (PipeWire: MIT)."),
             None,
         ),
         row![
-            label("RUST-PAKETE").size(12),
-            text(format!("{} eingebaut", crates.len())).size(11).color(t().panel_text_2),
+            label(tr!("RUST PACKAGES")).size(12),
+            text(tr!("{count} built in", count = crates.len())).size(11).color(t().panel_text_2),
             Space::new().width(Length::Fill),
-            action("ALLE LIZENZTEXTE ÖFFNEN", Doc::ThirdParty),
+            action(tr!("OPEN ALL LICENSE TEXTS"), Doc::ThirdParty),
         ]
         .spacing(8)
         .align_y(Alignment::Center),
-        text(
-            "Alle Pakete stehen unter freien Lizenzen, die mit der GPL v3 vereinbar sind. \
-             Die vollständigen Texte samt Rechteinhabern stehen in THIRD-PARTY-LICENSES.txt \
-             (auch unter /usr/share/doc/jammeeter/)."
-        )
+        text(tr!("All packages are under free licenses compatible with the GPL v3. The complete texts \
+         including the copyright holders are in THIRD-PARTY-LICENSES.txt (also under \
+         /usr/share/doc/jammeeter/)."))
         .size(11)
         .color(t().panel_text_2),
     ]
@@ -240,12 +233,12 @@ fn info_row(key: &'static str, value: String) -> Element<'static, AboutMsg> {
     .into()
 }
 
-fn section(title: &'static str, body: &'static str, doc: Option<Doc>) -> Element<'static, AboutMsg> {
+fn section(title: &'static str, body: impl Into<String>, doc: Option<Doc>) -> Element<'static, AboutMsg> {
     let mut head = row![text(title).size(12), Space::new().width(Length::Fill)].align_y(Alignment::Center);
     if let Some(doc) = doc {
-        head = head.push(action("ÖFFNEN", doc));
+        head = head.push(action(tr!("OPEN"), doc));
     }
-    column![head, text(body).size(11).color(t().panel_text_2)].spacing(3).into()
+    column![head, text(body.into()).size(11).color(t().panel_text_2)].spacing(3).into()
 }
 
 fn action(caption: &'static str, doc: Doc) -> Element<'static, AboutMsg> {

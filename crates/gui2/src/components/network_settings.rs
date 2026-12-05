@@ -16,6 +16,7 @@ use iced::widget::{button, checkbox, column, pick_list, row, text_input, toggler
 use iced::{Alignment, Border, Element, Length, Padding, Theme};
 use lm_protocol::{BusId, EngineCommand, NetworkConfig, NetworkStatus, VbanFormat, VbanReceiver, VbanSend};
 use crate::theme::{label, text};
+use lm_i18n::tr;
 
 /// Puffer (ms), die zur Wahl stehen (Phase 0: so spät kommt der Ton an).
 pub const LATENCIES: [u32; 10] = [10, 20, 30, 50, 80, 100, 150, 200, 300, 500];
@@ -124,7 +125,7 @@ pub fn update(drafts: &mut Drafts, enabled: bool, net: &NetworkConfig, msg: NetM
 fn parse_port(text: &str) -> Result<u16, String> {
     match text.trim().parse::<u16>() {
         Ok(p) if p > 0 => Ok(p),
-        _ => Err(format!("„{}“ ist kein Port (1–65535).", text.trim())),
+        _ => Err(tr!("“{text}” is not a port (1–65535).", text = text.trim())),
     }
 }
 

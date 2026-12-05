@@ -20,7 +20,7 @@ goes into the mixer –, on the right under "Buses" the **outputs**.
     list. Out of the box it goes to **B1**.
   - **Virtual** ("Virtual 5" …): gets its own output device "LM Virtual 5" that applications can
     select. Out of the box it goes to **A1**.
-- **Remove:** Click **×** at the top right of the channel – **entfernen?** (remove?) appears – and
+- **Remove:** Click **×** at the top right of the channel – **remove?** appears – and
   click again to confirm. The channel disappears along with its settings; for a virtual channel
   also its output device (applications that played into it move to another device). Another
   **×** or **+** cancels the question.
@@ -43,7 +43,7 @@ goes into the mixer –, on the right under "Buses" the **outputs**.
 - Every additional bus adds one button to the button column next to each fader. From the fifth bus
   on, the window therefore gets 26 pixels taller per bus so the faders do not get shorter (also in
   compact view); with fewer buses it gets lower accordingly.
-- **Remove:** **×** at the top right of the bus, **entfernen?** (remove?) appears, click again.
+- **Remove:** **×** at the top right of the bus, **remove?** appears, click again.
   The bus disappears along with its settings, all channels lose this output; for a B bus its
   virtual microphone disappears too (applications recording from it get another microphone). The
   **last bus** cannot be removed (no ×).
@@ -72,7 +72,7 @@ goes into the mixer –, on the right under "Buses" the **outputs**.
 Below the color pad of every virtual channel it shows which applications are currently playing
 into that channel, e.g. "Firefox" or "Spotify". An application with several streams appears once,
 with the count in parentheses ("▸ Firefox (2)"). If nothing is playing, it says
-"keine Wiedergabe" (no playback).
+"no playback".
 
 Below each application name is a horizontal volume slider with a percentage. It controls the
 volume of that application itself, independent of the channel's fader. The scale matches the
@@ -262,7 +262,7 @@ but they are always operated the same way:
   Which applications arrive here is set in the application or in the system's audio settings by
   choosing "LM System", "LM Music" … as the output device.
 - **Device switched off or unplugged** (e.g. a Bluetooth speaker): the field keeps showing the last
-  known name ("JBL Grip"), but in **gray**. A tooltip says "Nicht verbunden" (not connected). The
+  known name ("JBL Grip"), but in **gray**. A tooltip says "Not connected". The
   assignment stays: when the device is back, JAMMeeter plays on it again. The same applies to the
   output devices of A1 and A2. The name is stored in the profile; for that, the device must have
   been connected once while JAMMeeter was running.
@@ -456,10 +456,10 @@ As soon as a knob is changed or a stage is switched on/off and the setting no lo
 preset, the dropdown shows **Manual**.
 
 **Live analysis:** behind each curve, the level of the last 5 seconds or so scrolls from right to
-left – gray ("ein", in) the level *before* this stage, green ("aus", out) *after* it. Where gray
-sticks out above green, this stage is attenuating right now. The **green dot** ("jetzt", now) shows
+left – gray ("in") the level *before* this stage, green ("out") *after* it. Where gray
+sticks out above green, this stage is attenuating right now. The **green dot** ("now") shows
 where on the curve the signal is working at the moment; below it on the right are the two values
-("−12.0 → −15.3 dB"), in silence "kein Signal" (no signal). The analysis runs only while the window
+("−12.0 → −15.3 dB"), in silence "no signal". The analysis runs only while the window
 is open.
 
 **Compressor (COMP)** – five knobs in a row:
@@ -523,25 +523,25 @@ such plugins itself. A large selection comes, for example, with the package `lsp
     right, with the same settings; the sides are not mixed. The own window of a mono plugin shows
     graphs and levels of the left channel.
   - Right after the program starts, reading in the plugins takes a few seconds. Until then it says
-    "Plugin-Liste wird geladen" (loading plugin list).
+    "Loading the plugin list …".
 - **On the right the controls** of the selected plugin: sliders for numeric values, **ON/OFF** for
   switches, lists for operating modes.
   - The search field filters the controls; large plugins have over a hundred.
   - **Double-click a control's name** to set this control to its default value.
   - **RESET** resets all controls of the plugin.
-  - **OBERFLÄCHE** (interface; only for plugins with their own interface, e.g. all LSP plugins)
+  - **PLUGIN WINDOW** (only for plugins with their own interface, e.g. all LSP plugins)
     opens the plugin's own interface in a separate window; a second click closes it again. What you
     turn there is taken over by JAMMeeter at once, and conversely the window shows changes from the
     control list and RESET. The plugin's graphs, spectrum and level meters run live; with LSP EQs
     the spectrum analysis is off by default (switch it on in the plugin window under "FFT" or in the
     control list under "FFT analysis"). After every version change, LSP shows a welcome dialog once;
     close it with "Close".
-- **AKTIV/BYPASS** (active/bypass, top right) bypasses the whole chain, like a left click on
+- **ACTIVE/BYPASS** (top right) bypasses the whole chain, like a left click on
   **FX**.
 - **×** or **Esc** closes the window.
 
 The chain and the control values are stored in the profile. If a plugin is missing at the next
-start (e.g. uninstalled), it stays in the chain grayed out with "(fehlt)" (missing) and lets the
+start (e.g. uninstalled), it stays in the chain grayed out with "(missing)" and lets the
 sound through unchanged. If a plugin delivers invalid values, JAMMeeter switches it off and shows a
 note at the top of the window.
 
@@ -558,7 +558,7 @@ note at the top of the window.
 - Quitting normally (closing the window, logging out, Ctrl+C in the terminal) does not count as a
   crash.
 
-A plugin's latency is shown next to its name ("Latenz 5,0 ms", latency), that of the whole chain at
+A plugin's latency is shown next to its name ("Latency 5.0 ms"), that of the whole chain at
 the top of the window. SYNC compensates for it between channels (see
 "[Syncing outputs](#syncing-outputs-sync)").
 
@@ -610,18 +610,18 @@ Open: right click on **UPMIX** in the output. Close: × or Esc.
 - **FORMAT**: channel format of the output, like the button in its header (Auto shows the detected
   format next to it). If the output is stereo, the window points out that upmix only works with a
   surround format.
-- **METHODE** (method):
+- **METHOD**:
 
   | Method | Center | Subwoofer (LFE) | Surround |
   |---|---|---|---|
-  | **Aus** (off) | – | – | – |
-  | **Kopie** (copy) | – | – | copy of left/right |
-  | **Einfach** (simple) | (L+R)/2 | lows of L+R | copy of left/right |
+  | **Off** | – | – | – |
+  | **Copy** | – | – | copy of left/right |
+  | **Simple** | (L+R)/2 | lows of L+R | copy of left/right |
   | **PSD** | what L and R have in common, up to C-BAND | lows of L+R | difference L−R, damped above 7 kHz, delayed by DELAY |
 
   **PSD** (passive surround decoding) puts voices and everything that is the same on left and right
   into the center, and room, reverb and effects to the rear – the most natural for films and
-  concert recordings. **Einfach** and **Kopie** sound fuller but less spacious. The methods
+  concert recordings. **Simple** and **Copy** sound fuller but less spacious. The methods
   correspond to PipeWire's `simple` and `psd`. Switching does not click.
 - **Knobs** (double-click = default; knobs the chosen method does not use are gray):
 
@@ -638,12 +638,12 @@ Open: right click on **UPMIX** in the output. Close: × or Esc.
 - **Speaker picture**: every speaker of the format with its current level – the brighter, the
   louder (colors as in the level meter). So you see at once whether, e.g., center and rear speakers
   get anything.
-- **LFE beim Heruntermischen einmischen (−10 dB)** (mix in LFE when downmixing): if a source has a
+- **Mix in the LFE when downmixing (−10 dB)**: if a source has a
   subwoofer channel and the output has none (a 5.1 game on headphones), it is normally dropped, as
   the standard prescribes. With the checkbox it comes in more quietly on front left/right.
 - Upmix can sound louder than stereo; the limiter (LIM) catches peaks.
-- A click on **UPMIX** in the output switches between "Aus" (off) and the method used last
-  (initially **Einfach**). JAMMeeter remembers the method used last only until you quit; the chosen
+- A click on **UPMIX** in the output switches between "Off" and the method used last
+  (initially **Simple**). JAMMeeter remembers the method used last only until you quit; the chosen
   state itself is stored in the profile.
 
 ## Keyboard shortcuts

@@ -26,6 +26,9 @@ pub struct WindowPrefs {
     pub close_to_tray: bool,
     /// Aussehen des Symbols: farbig, einfarbig hell oder dunkel.
     pub tray_icon: crate::services::tray::IconStyle,
+    /// Sprache der Oberfläche: "system" (Systemsprache, sonst Englisch) oder
+    /// ein Sprachcode ("en", "de"; `lm_i18n::resolve`).
+    pub language: String,
 }
 
 impl Default for WindowPrefs {
@@ -39,9 +42,13 @@ impl Default for WindowPrefs {
             skip_taskbar: false,
             close_to_tray: false,
             tray_icon: Default::default(),
+            language: LANGUAGE_SYSTEM.to_string(),
         }
     }
 }
+
+/// Wert von `language`, wenn die Systemsprache gelten soll.
+pub const LANGUAGE_SYSTEM: &str = "system";
 
 impl WindowPrefs {
     /// Fensterliste verstecken: nur mit Symbol im Infobereich.
@@ -88,6 +95,16 @@ mod tests {
     use super::*;
 
     const CONTENT: iced::Size = iced::Size::new(1050.0, 670.0);
+
+    #[test]
+    fn language_defaults_to_the_system_and_round_trips() {
+        let p: WindowPrefs = serde_json::from_str(r#"{"auto_width":true}"#).unwrap();
+        assert_eq!(p.language, LANGUAGE_SYSTEM, "older window.json: follow the system");
+        let p = WindowPrefs { language: "de".into(), ..WindowPrefs::default() };
+        let back: WindowPrefs = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
+        assert_eq!(back.language, "de");
+        assert_eq!(lm_i18n::resolve(&back.language), lm_i18n::Lang::De);
+    }
 
     #[test]
     fn tray_options_need_the_tray_and_old_files_load() {

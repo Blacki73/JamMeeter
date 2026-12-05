@@ -8,6 +8,7 @@ use crate::components::window_controls::{
     WindowControlMessage,
 };
 use crate::theme::{label, text};
+use lm_i18n::tr;
 
 /// Zustand, den die TopBar zum Rendern benötigt.
 #[derive(Debug, Clone)]
@@ -165,9 +166,9 @@ pub fn view<'a>(
         .on_press(TopBarMessage::ToggleCompact),
         container(
             text(if state.compact {
-                "Kompaktansicht: nur Fader und Pegel (an)"
+                tr!("Compact view: faders and meters only (on)")
             } else {
-                "Kompaktansicht: nur Fader und Pegel (aus)"
+                tr!("Compact view: faders and meters only (off)")
             })
             .size(10)
             .color(t().text_1),
@@ -198,9 +199,9 @@ pub fn view<'a>(
         .on_press(TopBarMessage::ToggleAutoWidth),
         container(
             text(if state.auto_width {
-                "Breite passt sich automatisch an alle Kanäle an (an)"
+                tr!("Width adapts automatically to all channels (on)")
             } else {
-                "Breite bleibt, wie sie gezogen wurde (automatisch: aus)"
+                tr!("Width stays as dragged (automatic: off)")
             })
             .size(10)
             .color(t().text_1),

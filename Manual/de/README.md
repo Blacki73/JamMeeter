@@ -4,6 +4,11 @@
 
 Bedienungsanleitung für den Mixer. Die Kapitel beschreiben jeweils einen Teil der Oberfläche.
 
+JAMMeeter zeigt seine Oberfläche auf Englisch oder Deutsch: Es folgt der Systemsprache, ohne
+Übersetzung dafür gilt Englisch. Die Sprache lässt sich auch von Hand wählen (⚙ → **Oberfläche** →
+**Sprache**, siehe [Titelleiste](Titelleiste.md)). Dieses Handbuch zitiert die deutschen
+Beschriftungen.
+
 JAMMeeter hieß bis Dezember 2026 LinuxMeeter. Beim ersten Start übernimmt es die bisherigen
 Einstellungen (Profile, Themes, Fenster) aus `~/.config/linuxmeeter` nach `~/.config/jammeeter`
 und ersetzt einen eingeschalteten Autostart-Eintrag. Das Programm heißt jetzt `jammeeter`.
@@ -24,7 +29,7 @@ Optionen.
 
 | Kapitel | Inhalt |
 |---|---|
-| [Titelleiste](Titelleiste.md) | Profile (umschalten, neu, kopieren, umbenennen, löschen), DEFAULT OUT, AUTOSTART, VBAN-Symbol, Kompaktansicht, Fensterbreite und -höhe, Einstellungen (Audio, Oberfläche mit Symbol im Infobereich, Themes, About, Lizenzen) |
+| [Titelleiste](Titelleiste.md) | Profile (umschalten, neu, kopieren, umbenennen, löschen), DEFAULT OUT, AUTOSTART, VBAN-Symbol, Kompaktansicht, Fensterbreite und -höhe, Einstellungen (Audio, Oberfläche mit Sprache und Symbol im Infobereich, Themes, About, Lizenzen) |
 | [Kanalbedienung](Kanalbedienung.md) | Eingangskanäle und Ausgänge: Kanäle und Busse hinzufügen/entfernen, Programme und einzelne Tabs Kanälen zuweisen, Fader, A1… B1…, M/S, EQ, DYN, GATE/COMP, Color-Pad, EQ- und DYN-Fenster, LIM, Kanalformat und Surround, Upmix |
 | [Netzwerk](Netzwerk.md) | Netzwerk-Audio (VBAN): Busse an andere Rechner senden, Streams empfangen und als Kanal nutzen, NET-Knopf, Firewall, Voicemeeter |
 | [Themes](Themes.md) | Farbschemata wählen, eigene Themes als Datei anlegen: Farben, Formen (Fader, Regler, Pegelanzeige, Kanalbreite), Beispiele, Fehler, alle Farbrollen |

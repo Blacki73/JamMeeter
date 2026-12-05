@@ -11,6 +11,7 @@ use crate::components::meter;
 use crate::state::mixer::{BusState, Device, Strip};
 use lm_protocol::{BusKind, MAX_BUSES};
 use crate::theme::text;
+use lm_i18n::tr;
 
 /// Rack-Höhe beim Start; mit [`WINDOW_EXTRA_HEIGHT`] ein 670 px hohes Fenster
 /// (Nutzerwunsch 2026-12-04, vorher 904). Mehr Höhe gibt nur dem Fader Platz.
@@ -402,8 +403,8 @@ fn bus_group_header(enabled: bool) -> Element<'static, RackMessage> {
     container(
         row![
             group_label("Buses"),
-            add("+A", BusKind::A, "Hardware-Ausgang hinzufügen (A)"),
-            add("+B", BusKind::B, "Virtuelles Mikrofon hinzufügen (B)"),
+            add("+A", BusKind::A, tr!("Add hardware output (A)")),
+            add("+B", BusKind::B, tr!("Add virtual microphone (B)")),
         ]
         .spacing(4)
         .align_y(iced::Alignment::Center),

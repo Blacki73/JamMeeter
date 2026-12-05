@@ -12,6 +12,7 @@ use iced::{Alignment, Background, Border, Element, Length, Padding, Theme};
 
 use lm_protocol::{ParamInfo, ParamKind, PluginInfo, PluginSlot};
 use crate::theme::{label, text};
+use lm_i18n::tr;
 
 
 /// Suchfeld der Plugin-Auswahl (bekommt beim Öffnen den Fokus).
@@ -66,7 +67,7 @@ pub struct FxView<'a> {
 
 /// Latenz als Text: „20,1 ms“.
 pub fn latency_label(ms: f32) -> String {
-    format!("{ms:.1} ms").replace('.', ",")
+    lm_i18n::decimal(format!("{ms:.1} ms"))
 }
 
 /// Ab dieser Last wird die Anzeige rot (die Engine schaltet ein Plugin aus,
@@ -80,7 +81,7 @@ pub fn load_label(load: f32) -> String {
     if load > 1.0 {
         ">100 %".into()
     } else if pct < 9.95 {
-        format!("{pct:.1} %").replace('.', ",")
+        lm_i18n::decimal(format!("{pct:.1} %"))
     } else {
         format!("{pct:.0} %")
     }
@@ -88,17 +89,17 @@ pub fn load_label(load: f32) -> String {
 
 /// Zusatz im Titel eines Mono-Plugins.
 pub fn mono_note(has_window: bool) -> &'static str {
-    if has_window { "Mono, je Kanal einmal (Fenster: links)" } else { "Mono, je Kanal einmal" }
+    if has_window { tr!("Mono, once per channel (window: left)") } else { tr!("Mono, once per channel") }
 }
 
 /// Hinweis im Hauptfenster nach einem unsauberen Ende mit geladenen Plugins.
 pub fn safe_mode_banner<'a, M: Clone + 'a>(ok: M) -> Element<'a, M> {
     container(
         row![
-            text(
-                "JAMMeeter wurde unerwartet beendet – eigene Plugins (FX) sind ausgeschaltet. \
-                 Sie lassen sich im FX-Fenster einzeln wieder einschalten."
-            )
+            text(tr!(
+                "JAMMeeter ended unexpectedly – your own plugins (FX) are switched off. \
+                 They can be switched on again one by one in the FX window."
+            ))
             .size(11)
             .color(t().danger)
             .width(Length::Fill),
@@ -208,13 +209,13 @@ pub fn view<'a>(v: FxView<'a>) -> Element<'a, FxPanelMsg> {
         text(v.strip_label.to_string()).size(12).color(t().panel_text_2),
         space().width(Length::Fill),
         text(if v.chain_latency_ms > 0.05 {
-            format!("Latenz {} (SYNC gleicht aus)", latency_label(v.chain_latency_ms))
+            tr!("Latency {latency} (SYNC compensates)", latency = latency_label(v.chain_latency_ms))
         } else {
             String::new()
         })
         .size(10)
         .color(t().panel_text_3),
-        button(text(if v.bypass { "BYPASS" } else { "AKTIV" }).size(10))
+        button(text(if v.bypass { "BYPASS" } else { tr!("ACTIVE") }).size(10))
             .padding(Padding::from([4, 10]))
             .style(crate::theme::style::filled(enbtn(!v.bypass)))
             .on_press(FxPanelMsg::ToggleBypass),
@@ -250,9 +251,9 @@ pub fn view<'a>(v: FxView<'a>) -> Element<'a, FxPanelMsg> {
                 v.latency.iter().find(|(s, _)| *s == slot.slot_id).map(|(_, l)| *l).filter(|l| *l > 0.05),
             ),
             None => placeholder(if v.slots.is_empty() {
-                "Noch keine Plugins. Mit „+ Plugin“ eines einfügen."
+                tr!("No plugins yet. Insert one with “+ Plugin”.")
             } else {
-                "Ein Plugin links anklicken, um seine Parameter zu sehen."
+                tr!("Click a plugin on the left to see its parameters.")
             }),
         }
     };
@@ -287,7 +288,7 @@ fn chain<'a>(v: &FxView<'a>) -> Element<'a, FxPanelMsg> {
         } else {
             t().panel_text_1
         };
-        let label = if slot.missing { format!("{} (fehlt)", slot.name) } else { slot.name.clone() };
+        let label = if slot.missing { tr!("{name} (missing)", name = slot.name) } else { slot.name.clone() };
         let small = |s: &'static str, msg: Option<FxPanelMsg>| {
             let b = button(text(s).size(10).center()).width(Length::Fixed(20.0)).padding(Padding::from([2, 0])).style(crate::theme::style::filled(enbtn(false)));
             match msg {
@@ -328,14 +329,14 @@ fn chain<'a>(v: &FxView<'a>) -> Element<'a, FxPanelMsg> {
             .align_y(Alignment::Center),
         );
     }
-    let add_label = if v.browsing { "Auswahl schließen" } else { "+ Plugin" };
+    let add_label = if v.browsing { tr!("Close selection") } else { "+ Plugin" };
     let add = button(text(add_label).size(11).center().width(Length::Fill))
         .width(Length::Fill)
         .padding(Padding::from([5, 0]))
         .style(crate::theme::style::filled(enbtn(v.browsing)))
         .on_press(FxPanelMsg::Browse);
     column![
-        label("KETTE (nach dem EQ, vor dem Fader)").size(9).color(t().panel_text_3),
+        label(tr!("CHAIN (after the EQ, before the fader)")).size(9).color(t().panel_text_3),
         scrollable(list).height(Length::Fill),
         add,
     ]
@@ -344,16 +345,16 @@ fn chain<'a>(v: &FxView<'a>) -> Element<'a, FxPanelMsg> {
 }
 
 fn browser<'a>(catalog: &'a [PluginInfo], search: &'a str) -> Element<'a, FxPanelMsg> {
-    let search_box = text_input("Plugin suchen (Name, Art, Hersteller) …", search).font(crate::theme::font_or_default())
+    let search_box = text_input(tr!("Search plugin (name, type, maker) …"), search).font(crate::theme::font_or_default())
         .id(SEARCH_ID)
         .on_input(FxPanelMsg::Search)
         .size(11)
         .padding(6);
     if catalog.is_empty() {
-        return column![search_box, placeholder("Plugin-Liste wird geladen …")].spacing(8).into();
+        return column![search_box, placeholder(tr!("Loading the plugin list …"))].spacing(8).into();
     }
     let found = matching(catalog, search);
-    let count = text(format!("{} Plugins", found.len())).size(9).color(t().panel_text_3);
+    let count = text(tr!("{count} plugins", count = found.len())).size(9).color(t().panel_text_3);
     let mut list = column![].spacing(2);
     for p in found {
         let mut sub = match &p.author {
@@ -396,13 +397,13 @@ fn params_view<'a>(
         title = title.push(text(mono_note(info.is_some_and(|i| i.ui))).size(9).color(t().panel_text_3));
     }
     if let Some(ms) = latency_ms {
-        title = title.push(text(format!("Latenz {}", latency_label(ms))).size(9).color(t().panel_text_3));
+        title = title.push(text(tr!("Latency {latency}", latency = latency_label(ms))).size(9).color(t().panel_text_3));
     }
     title = title.push(space().width(Length::Fill));
     // Eigene Oberfläche des Plugins (eigenes Fenster), wenn es eine hat.
     if info.is_some_and(|i| i.ui) && !slot.missing {
         title = title.push(
-            button(label("OBERFLÄCHE").size(10))
+            button(label(tr!("PLUGIN WINDOW")).size(10))
                 .padding(Padding::from([3, 10]))
                 .style(crate::theme::style::filled(enbtn(ui_open)))
                 .on_press(FxPanelMsg::ToggleUi(id)),
@@ -412,7 +413,7 @@ fn params_view<'a>(
         button(label("RESET").size(10)).padding(Padding::from([3, 10])).style(crate::theme::style::filled(enbtn(false))).on_press(FxPanelMsg::ResetPlugin(id)),
     );
     let Some(info) = info else {
-        return column![title, placeholder("Dieses Plugin ist nicht installiert. Es bleibt in der Kette und leitet den Ton unverändert durch.")]
+        return column![title, placeholder(tr!("This plugin is not installed. It stays in the chain and passes the sound through unchanged."))]
             .spacing(8)
             .into();
     };
@@ -484,8 +485,8 @@ fn params_view<'a>(
             .align_y(Alignment::Center),
         );
     }
-    let search_box = text_input("Parameter suchen …", search).font(crate::theme::font_or_default()).on_input(FxPanelMsg::ParamSearch).size(11).padding(5);
-    let count = text(format!("{shown} von {} Parametern", info.params.len())).size(9).color(t().panel_text_3);
+    let search_box = text_input(tr!("Search parameter …"), search).font(crate::theme::font_or_default()).on_input(FxPanelMsg::ParamSearch).size(11).padding(5);
+    let count = text(tr!("{shown} of {total} parameters", shown = shown, total = info.params.len())).size(9).color(t().panel_text_3);
     column![title, search_box, count, scrollable(list.padding(Padding { right: 12.0, ..Padding::ZERO })).height(Length::Fill)]
         .spacing(6)
         .into()
@@ -597,15 +598,17 @@ mod tests {
     }
 
     #[test]
-    fn latency_reads_in_ms_with_a_comma() {
-        assert_eq!(latency_label(20.0833), "20,1 ms");
-        assert_eq!(latency_label(0.0), "0,0 ms");
+    fn latency_reads_in_ms() {
+        // Tests laufen auf Englisch (Dezimalpunkt); Deutsch setzt ein Komma
+        // (`lm_i18n::decimal`, dort getestet).
+        assert_eq!(latency_label(20.0833), "20.1 ms");
+        assert_eq!(latency_label(0.0), "0.0 ms");
     }
 
     #[test]
     fn load_reads_as_percent() {
-        assert_eq!(load_label(0.0), "0,0 %");
-        assert_eq!(load_label(0.0042), "0,4 %");
+        assert_eq!(load_label(0.0), "0.0 %");
+        assert_eq!(load_label(0.0042), "0.4 %");
         assert_eq!(load_label(0.0996), "10 %");
         assert_eq!(load_label(0.123), "12 %");
         assert_eq!(load_label(1.0), "100 %");

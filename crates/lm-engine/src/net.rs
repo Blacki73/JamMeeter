@@ -23,6 +23,7 @@ use lm_protocol::{
     VbanSend, VBAN_LATENCY_MAX_MS, VBAN_LATENCY_MIN_MS,
 };
 use pipewire::context::ContextRc;
+use lm_i18n::tr;
 
 /// Node name prefix of our senders: `lm.vban.send.<id>`.
 pub const SEND_PREFIX: &str = "lm.vban.send.";
@@ -223,10 +224,11 @@ impl Modules {
                 }
                 Err(e) => {
                     tracing::warn!("network: {} failed: {e}", w.module);
-                    errors.push(format!(
-                        "Netzwerk-Audio: {} konnte nicht geladen werden ({e}). Ist PipeWire mit VBAN-Unterstützung installiert?",
-                        if w.module == SEND_MODULE { "Ein Sender" } else { "Ein Empfänger" }
-                    ));
+                    errors.push(if w.module == SEND_MODULE {
+                        tr!("Network audio: a sender could not be loaded ({error}). Is PipeWire installed with VBAN support?", error = e)
+                    } else {
+                        tr!("Network audio: a receiver could not be loaded ({error}). Is PipeWire installed with VBAN support?", error = e)
+                    });
                     self.failed.insert(w.key.clone(), w.args.clone());
                 }
             }
@@ -263,7 +265,7 @@ pub fn apply(enabled: &mut bool, net: &mut NetworkConfig, buses: &[BusId], cmd: 
         EngineCommand::SetNetworkEnabled { on } => Ok(std::mem::replace(enabled, *on) != *on),
         EngineCommand::AddVbanSend { bus } => {
             if !buses.contains(bus) {
-                return Err(format!("Bus {bus} gibt es nicht."));
+                return Err(tr!("Bus {bus} does not exist.", bus = bus));
             }
             let send = net.new_send(*bus);
             net.sends.push(send);
@@ -271,10 +273,10 @@ pub fn apply(enabled: &mut bool, net: &mut NetworkConfig, buses: &[BusId], cmd: 
         }
         EngineCommand::UpdateVbanSend { send } => {
             let Some(pos) = net.sends.iter().position(|s| s.id == send.id) else {
-                return Err("Diesen Sender gibt es nicht mehr.".into());
+                return Err(tr!("This sender no longer exists.").into());
             };
             if !buses.contains(&send.bus) {
-                return Err(format!("Bus {} gibt es nicht.", send.bus));
+                return Err(tr!("Bus {bus} does not exist.", bus = send.bus));
             }
             let mut send = send.clone();
             send.stream_name = clean_vban_name(&send.stream_name)?;
@@ -285,7 +287,7 @@ pub fn apply(enabled: &mut bool, net: &mut NetworkConfig, buses: &[BusId], cmd: 
                 send.host.clear();
             }
             if send.port == 0 {
-                return Err("Port 0 ist nicht möglich.".into());
+                return Err(tr!("Port 0 is not possible.").into());
             }
             let changed = net.sends[pos] != send;
             net.sends[pos] = send;
@@ -303,13 +305,13 @@ pub fn apply(enabled: &mut bool, net: &mut NetworkConfig, buses: &[BusId], cmd: 
         }
         EngineCommand::UpdateVbanReceiver { receiver } => {
             let Some(pos) = net.receivers.iter().position(|r| r.id == receiver.id) else {
-                return Err("Diesen Empfänger gibt es nicht mehr.".into());
+                return Err(tr!("This receiver no longer exists.").into());
             };
             if receiver.port == 0 {
-                return Err("Port 0 ist nicht möglich.".into());
+                return Err(tr!("Port 0 is not possible.").into());
             }
             if net.receivers.iter().any(|r| r.id != receiver.id && r.port == receiver.port) {
-                return Err(format!("Auf Port {} empfängt schon ein anderer Eintrag.", receiver.port));
+                return Err(tr!("Another entry already receives on port {port}.", port = receiver.port));
             }
             let mut receiver = receiver.clone();
             receiver.latency_ms = receiver.latency_ms.clamp(VBAN_LATENCY_MIN_MS, VBAN_LATENCY_MAX_MS);

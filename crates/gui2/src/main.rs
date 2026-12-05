@@ -212,7 +212,11 @@ fn main() -> iced::Result {
     // Gespeicherte PipeWire-Overrides (Audio-Settings-Dialog) vor dem Engine-Start setzen.
     services::audio_settings::apply_saved_on_startup();
 
-    theme::apply_startup(&services::window_prefs::load().theme);
+    let prefs = services::window_prefs::load();
+    // Sprache vor dem Engine-Start und dem ersten Bild: Systemsprache oder
+    // die gewählte, ohne Übersetzung Englisch.
+    lm_i18n::set(lm_i18n::resolve(&prefs.language));
+    theme::apply_startup(&prefs.theme);
     let (target, min_size) = startup_window_size();
     let _ = app::STARTUP_WINDOW.set(target);
 

@@ -20,6 +20,7 @@ use lm_protocol::{CompParams, GateParams, GATE_RANGE_DEFAULT_DB, GATE_RANGE_MIN_
 use crate::components::knob::{Knob, KnobColors, KnobId, Taper};
 use crate::utils::dyn_presets::DynPreset;
 use crate::theme::{label, text};
+use lm_i18n::tr;
 
 const CW: f32 = 190.0;
 const CH: f32 = 190.0;
@@ -267,12 +268,12 @@ fn stage_row<'a>(
     };
     let readout = match live {
         Some((i, o)) => format!("{i:.1} → {o:.1} dB"),
-        None => "kein Signal".to_string(),
+        None => tr!("no signal").to_string(),
     };
     let legend = row![
-        swatch(alpha(t().graph_ref, 0.22)), label("ein").size(9).color(t().panel_text_3),
-        swatch(alpha(t().meter_low, 0.30)), label("aus").size(9).color(t().panel_text_3),
-        swatch(t().meter_low), label("jetzt").size(9).color(t().panel_text_3),
+        swatch(alpha(t().graph_ref, 0.22)), label(tr!("in")).size(9).color(t().panel_text_3),
+        swatch(alpha(t().meter_low, 0.30)), label(tr!("out")).size(9).color(t().panel_text_3),
+        swatch(t().meter_low), label(tr!("now")).size(9).color(t().panel_text_3),
         space().width(Length::Fill),
         text(readout).size(9).color(t().panel_text_2).wrapping(iced::widget::text::Wrapping::None),
     ]

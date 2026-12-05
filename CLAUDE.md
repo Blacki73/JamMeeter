@@ -97,6 +97,7 @@ Three layers, each with a hard boundary:
   `EngineCommand`, `EngineEvent`, `MeterFrame`). No dependencies beyond serde.
 - **`crates/lm-engine`** — all PipeWire code. GUI-free so it runs headless under
   `examples/`.
+- **`crates/lm-i18n`** — translations (`tr!`, `locales/de.toml`), see "Conventions".
 - **`crates/gui2`** — the iced GUI: `app.rs` (state, `update`, `view`), `components/`
   (strips, panels), `engine.rs` (the only bridge to the engine), `services/` (window
   prefs, autostart, audio settings).
@@ -411,8 +412,24 @@ manages the window) and sent with `.check()` (without the round trip it was some
 - User docs are bilingual: English is primary (`README.md`, `Manual/*.md`: `README`, `TitleBar`,
   `Channels`, `Network`, `Themes`, `Meters`), German is the second language (`README.de.md`,
   `Manual/de/*.md`, the former files). Every file starts with a language switch line. A change to
-  one language goes into both. Labels of the (partly German) GUI are quoted verbatim in the English
-  manual, German ones followed by a translation in parentheses. `Manual/themes/` is shared.
+  one language goes into both. Each manual quotes the GUI labels of its own language verbatim.
+  `Manual/themes/` is shared.
+
+- The GUI is bilingual (`crates/lm-i18n`, no third-party dependency): source strings are English,
+  `tr!("Text")` returns the translation as `&'static str`, `tr!("… {name} …", name = x)` a `String`
+  with named placeholders; `locales/de.toml` maps English → German, a missing entry falls back to
+  English. The language is a process-wide atomic (like the theme), so engine and lm-host messages
+  that reach the user (`ProfileError`, `NetworkError`, `PluginError`, plugin incompatibility,
+  `VBAN: … from …`) use `tr!` too and are translated when they are produced. gui2 sets it in
+  `main` before the engine starts: `window.json` `language` = `system` (default: `LANGUAGE`,
+  `LC_ALL`, `LC_MESSAGES`, `LANG`; `de*` → German, else English) | `en` | `de`, chosen on the ⚙
+  "User interface" page (`ui_settings::LangChoice`; switching is live: tray texts refresh,
+  `theme::invalidate_caches`). `lm_i18n::decimal` gives the decimal comma in German. The test
+  `every_text_in_the_code_is_translated` scans gui2, lm-engine and lm-host for `tr!` literals:
+  each needs a German entry with the same placeholders, and unused entries fail too. Unit tests run
+  in English (the default). Log messages, `diag.rs` and `--help` are not translated; labels that are
+  the same in both languages (EQ, DYN, RESET, Themes …) stay plain literals. A new language is a
+  `Lang` variant plus `locales/<code>.toml`.
 
 - Colors come only from the active theme: `crate::theme::t()` returns the `Tokens` (named roles,
   `theme/tokens.rs`; `alpha(c, a)` for translucent variants, `ink` for grid/tick lines). Two

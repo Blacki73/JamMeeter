@@ -16,6 +16,7 @@ use lm_protocol::{spectrum_freq, EqBand, EqBandKind, EqParams, EQ_PREAMP_MAX_DB,
 use crate::utils::eq::{freq_to_x, response_curve, x_to_freq, EQ_FMAX, EQ_FMIN};
 use crate::utils::eq_presets::EqPreset;
 use crate::theme::{label, text};
+use lm_i18n::tr;
 
 const W: f32 = 736.0;
 const H: f32 = 240.0;
@@ -157,11 +158,11 @@ pub fn view<'a>(
 
     let legend = row![
         label("■").size(9).color(t().panel_text_3),
-        label("vor EQ").size(9).color(t().panel_text_3),
+        label(tr!("before EQ")).size(9).color(t().panel_text_3),
         label("■").size(9).color(alpha(t().meter_low, 0.75)),
-        label("nach EQ").size(9).color(t().panel_text_3),
+        label(tr!("after EQ")).size(9).color(t().panel_text_3),
         space().width(Length::Fill),
-        label("Ziehen: Frequenz/Pegel · Mausrad: Güte · Doppelklick: 0 dB").size(9).color(t().panel_text_3),
+        label(tr!("Drag: frequency/level · Mouse wheel: Q · Double-click: 0 dB")).size(9).color(t().panel_text_3),
     ]
     .spacing(4)
     .align_y(Alignment::Center);

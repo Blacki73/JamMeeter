@@ -47,6 +47,12 @@ pub fn generation() -> u64 {
     GENERATION.load(std::sync::atomic::Ordering::Relaxed)
 }
 
+/// Zeichnet alle zwischengespeicherten Canvases neu, ohne das Theme zu
+/// wechseln (z. B. nach einem Sprachwechsel).
+pub fn invalidate_caches() {
+    GENERATION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// Setzt Farb- und Formsatz (GUI-Thread).
 pub fn set(tokens: &'static Tokens, shapes: &'static Shapes) {
     GENERATION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);

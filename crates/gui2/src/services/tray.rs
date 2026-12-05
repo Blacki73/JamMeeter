@@ -15,6 +15,7 @@ use std::sync::{Mutex, OnceLock};
 
 use ksni::blocking::{Handle, TrayMethods};
 use tokio::sync::broadcast;
+use lm_i18n::tr;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum TrayEvent {
@@ -92,9 +93,9 @@ impl IconStyle {
 impl std::fmt::Display for IconStyle {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
-            IconStyle::Color => "Farbig",
-            IconStyle::MonoLight => "Einfarbig hell (für dunkle Leisten)",
-            IconStyle::MonoDark => "Einfarbig dunkel (für helle Leisten)",
+            IconStyle::Color => tr!("Colored"),
+            IconStyle::MonoLight => tr!("Monochrome light (for dark panels)"),
+            IconStyle::MonoDark => tr!("Monochrome dark (for light panels)"),
         })
     }
 }
@@ -202,7 +203,7 @@ impl ksni::Tray for JamTray {
         icons_for(self.style)
     }
     fn tool_tip(&self) -> ksni::ToolTip {
-        ksni::ToolTip { title: "JAMMeeter".into(), description: "Klick: Fenster zeigen/verstecken".into(), ..Default::default() }
+        ksni::ToolTip { title: "JAMMeeter".into(), description: tr!("Click: show/hide window").into(), ..Default::default() }
     }
     fn activate(&mut self, _x: i32, _y: i32) {
         send(TrayEvent::Toggle);
@@ -210,15 +211,15 @@ impl ksni::Tray for JamTray {
     fn menu(&self) -> Vec<ksni::MenuItem<Self>> {
         use ksni::menu::StandardItem;
         let window = if self.window_open {
-            StandardItem { label: "Fenster verstecken".into(), activate: Box::new(|_: &mut Self| send(TrayEvent::Hide)), ..Default::default() }
+            StandardItem { label: tr!("Hide window").into(), activate: Box::new(|_: &mut Self| send(TrayEvent::Hide)), ..Default::default() }
         } else {
-            StandardItem { label: "Fenster anzeigen".into(), activate: Box::new(|_: &mut Self| send(TrayEvent::Show)), ..Default::default() }
+            StandardItem { label: tr!("Show window").into(), activate: Box::new(|_: &mut Self| send(TrayEvent::Show)), ..Default::default() }
         };
         vec![
             window.into(),
             ksni::MenuItem::Separator,
             StandardItem {
-                label: "Beenden".into(),
+                label: tr!("Quit").into(),
                 icon_name: "application-exit".into(),
                 activate: Box::new(|_: &mut Self| send(TrayEvent::Quit)),
                 ..Default::default()
@@ -228,7 +229,7 @@ impl ksni::Tray for JamTray {
     }
     fn watcher_offline(&self, reason: ksni::OfflineReason) -> bool {
         tracing::warn!("Infobereich nicht mehr erreichbar: {reason:?}");
-        set_status(TrayStatus::Failed("Der Infobereich ist nicht mehr erreichbar.".into()));
+        set_status(TrayStatus::Failed(tr!("The system tray can no longer be reached.").into()));
         true
     }
     fn watcher_online(&self) {
@@ -239,9 +240,8 @@ impl ksni::Tray for JamTray {
 /// Text zu einem Anmeldefehler.
 fn failure_text(e: &ksni::Error) -> String {
     match e {
-        ksni::Error::Dbus(e) => format!("Keine Verbindung zum Sitzungsbus (D-Bus): {e}"),
-        _ => "Kein Infobereich gefunden. Unter GNOME die Erweiterung „AppIndicator and KStatusNotifierItem Support“ einschalten."
-            .into(),
+        ksni::Error::Dbus(e) => tr!("No connection to the session bus (D-Bus): {error}", error = e),
+        _ => tr!("No system tray found. On GNOME, enable the extension “AppIndicator and KStatusNotifierItem Support”.").into(),
     }
 }
 
@@ -284,6 +284,15 @@ pub fn set_style(style: IconStyle) {
     if let Ok(h) = HANDLE.lock() {
         if let Some(h) = h.as_ref() {
             h.update(|t| t.style = style);
+        }
+    }
+}
+
+/// Tooltip und Menü neu anmelden (nach einem Sprachwechsel).
+pub fn refresh_texts() {
+    if let Ok(h) = HANDLE.lock() {
+        if let Some(h) = h.as_ref() {
+            h.update(|_| {});
         }
     }
 }

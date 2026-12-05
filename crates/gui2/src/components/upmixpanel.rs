@@ -17,6 +17,7 @@ use crate::components::meter::MeterSnapshot;
 use crate::components::strip_header::{format_text, FormatOption};
 use crate::state::mixer::Format;
 use crate::theme::{label, text};
+use lm_i18n::tr;
 
 const PANEL_W: f32 = 430.0;
 const KNOB_SPACING: f32 = 12.0;
@@ -52,22 +53,22 @@ pub struct UpmixView<'a> {
 /// Name einer Methode im Fenster.
 pub fn method_label(m: UpmixMethod) -> &'static str {
     match m {
-        UpmixMethod::Off => "Aus",
-        UpmixMethod::Copy => "Kopie",
-        UpmixMethod::Simple => "Einfach",
+        UpmixMethod::Off => tr!("Off"),
+        UpmixMethod::Copy => tr!("Copy"),
+        UpmixMethod::Simple => tr!("Simple"),
         UpmixMethod::Psd => "PSD",
     }
 }
 
 fn method_help(m: UpmixMethod) -> &'static str {
     match m {
-        UpmixMethod::Off => "Stereo bleibt vorn (FL/FR), die übrigen Lautsprecher schweigen.",
-        UpmixMethod::Copy => "Die Surround-Lautsprecher bekommen eine Kopie von links/rechts.",
+        UpmixMethod::Off => tr!("Stereo stays at the front (FL/FR), the other speakers stay silent."),
+        UpmixMethod::Copy => tr!("The surround speakers get a copy of left/right."),
         UpmixMethod::Simple => {
-            "Center aus L+R, LFE aus den Tiefen, Surround als Kopie von links/rechts."
+            tr!("Center from L+R, LFE from the lows, surround as a copy of left/right.")
         }
         UpmixMethod::Psd => {
-            "Gemeinsames (Stimmen) in den Center, Unterschiede (Raum, Hall) verzögert nach hinten."
+            tr!("What both sides share (voices) to the center, differences (room, reverb) delayed to the rear.")
         }
     }
 }
@@ -136,7 +137,7 @@ pub fn view<'a>(v: UpmixView<'a>) -> Element<'a, UpmixPanelMsg> {
 
     let methods = [UpmixMethod::Off, UpmixMethod::Copy, UpmixMethod::Simple, UpmixMethod::Psd]
         .into_iter()
-        .fold(row![label("METHODE").size(10).color(t().panel_text_2)].spacing(6), |r, m| {
+        .fold(row![label(tr!("METHOD")).size(10).color(t().panel_text_2)].spacing(6), |r, m| {
             r.push(
                 button(text(method_label(m)).size(10))
                     .padding(Padding::from([4, 10]))
@@ -200,25 +201,25 @@ pub fn view<'a>(v: UpmixView<'a>) -> Element<'a, UpmixPanelMsg> {
     let mut notes = column![text(method_help(u.method)).size(10).color(t().panel_text_2)].spacing(4);
     if !surround {
         notes = notes.push(
-            text("Der Bus ist ".to_owned() + v.format.layout.label() + ": Upmix wirkt erst mit einem Surround-Format (z. B. 5.1).")
+            text(tr!("The bus is {format}: upmix only takes effect with a surround format (e.g. 5.1).", format = v.format.layout.label()))
                 .size(10)
                 .color(t().accent),
         );
     }
     notes = notes.push(
-        label("Hochgemischt werden Mono- und Stereo-Kanäle; Kanäle mit eigenem Surround-Format nicht.")
+        label(tr!("Mono and stereo channels are upmixed; channels with their own surround format are not."))
             .size(10)
             .color(t().panel_text_3),
     );
 
     let downmix = checkbox(u.downmix_lfe).font(crate::theme::font_or_default())
-        .label("LFE beim Heruntermischen einmischen (−10 dB)")
+        .label(tr!("Mix in the LFE when downmixing (−10 dB)"))
         .on_toggle(UpmixPanelMsg::DownmixLfe)
         .size(14)
         .text_size(10);
     let downmix = column![
         downmix,
-        label("Gilt, wenn eine Quelle einen LFE hat und dieser Bus keinen (z. B. 5.1 auf 2.0).")
+        label(tr!("Applies when a source has an LFE and this bus has none (e.g. 5.1 to 2.0)."))
             .size(10)
             .color(t().panel_text_3),
     ]
