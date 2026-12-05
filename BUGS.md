@@ -859,3 +859,25 @@
   Nutzer (2026-12-04): mit der neuen Version sind die Kanäle richtig verbunden. Die genaue
   Ursache (Port-IDs nicht in Kanalreihenfolge) ist damit wahrscheinlich, aber nicht per pw-link
   belegt.
+
+## BUG-020 - LED-Pegelanzeige: grüne LED ohne Signal, LED-Kette in manchen Themes unsichtbar
+
+- Status: Behoben (2026-12-05), Bestätigung durch den Nutzer steht aus.
+- Priorität: Niedrig
+- Beschreibung (Nutzer): „Mir ist aufgefallen dass manche von den themes bei der pegel anzeige
+  keine led optik mehr haben. Bei den Hardware eingängen wird auch ohne aktives audio unten eine
+  grüne led angezeigt.“
+- Ursache (unter Xvfb in allen sechs Themes nachgestellt):
+  - Bei Stille steht der Pegel auf −60 dB, dem Skalenende. Die untersten Segmente liegen
+    rechnerisch knapp darunter, und `rms >= segment_db` ließ sie leuchten.
+  - Unbeleuchtete Segmente waren 3 % `ink`. Auf schwarzem `panel_deep` (High Contrast,
+    Starship Console) und im hellen Theme ist das praktisch unsichtbar; das Meter wirkt dann
+    wie ein leerer Balken.
+- Lösung:
+  - `segment_lit`: Ein Segment leuchtet nur, wenn der Pegel über −60 dB liegt.
+  - Unbeleuchtete LEDs zeigen ihre Zonenfarbe mit 16 % Deckkraft (`UNLIT_ALPHA`): grün, gelb,
+    rot abgedunkelt, in jedem Theme als Kette sichtbar.
+  - Betrifft nur die segmentierte Anzeige (Hardware-Eingänge, Themes mit
+    `meter_segmented`); die Balkenanzeige bleibt unverändert.
+- Betroffene Komponenten: crates/gui2/src/components/meter.rs.
+- Tests: meter.rs silence_lights_no_segment; Xvfb-Ausschnitte aller sechs Themes ohne Signal.

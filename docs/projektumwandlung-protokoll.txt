@@ -3066,3 +3066,19 @@ Tests:
 - gui2 80 (Beispieltest prüft round);
 - Xvfb: Vergleich mit dem Original-Produktbild;
 - eingebaute Themes unberührt (die neue Zeichnung greift nur bei Round).
+
+---
+
+Datum: 2026-12-05 – BUG-020 LED-Pegelanzeige; Starship Console als Benutzer-Theme
+Anlass (Nutzerwunsch): „Mir ist aufgefallen dass manche von den themes bei der pegel anzeige
+keine led optik mehr haben. Bei den Hardware eingängen wird auch ohne aktives audio unten eine
+grüne led angezeigt. außerdem möchte ich das lcars theme auch gerne im benutzer theme ordner.“
+Lösung:
+- BUG-020 (siehe BUGS.md): Segmente leuchten bei Stille nicht mehr; unbeleuchtete LEDs in
+  abgedunkelter Zonenfarbe (16 %) statt 3 % ink.
+- Starship Console vollständig exportiert nach ~/.config/linuxmeeter/themes/starship-console.toml
+  (Name „Starship Console (eigen)“; nur beim Nutzer, nicht im Repository).
+Betroffene Komponenten: crates/gui2/src/components/meter.rs, BUGS.md.
+Tests:
+- gui2 81 (neu: silence_lights_no_segment);
+- Xvfb: alle sechs Themes mit segmentierten Metern ohne Signal.

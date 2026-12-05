@@ -212,6 +212,20 @@ fn zone_color(db: f32) -> Color {
     }
 }
 
+/// Unbeleuchtete LED: die Zonenfarbe stark abgedunkelt (auf hellem Grund
+/// aufgehellt), damit die Segmente in jedem Theme als LED-Kette sichtbar sind.
+fn unlit_segment(db: f32) -> Color {
+    alpha(zone_color(db), UNLIT_ALPHA)
+}
+
+/// Leuchtet ein Segment bei diesem Pegel? Stille (Skalenende) nie.
+fn segment_lit(level: f32, segment_db: f32) -> bool {
+    level > BAR_MIN_DB && level >= segment_db
+}
+
+/// Deckkraft unbeleuchteter LED-Segmente.
+const UNLIT_ALPHA: f32 = 0.16;
+
 fn clamp_db(db: f32) -> f32 {
     if db.is_finite() {
         db.clamp(BAR_MIN_DB, FADER_MAX_DB)
@@ -287,16 +301,18 @@ fn draw_meter(
                 // Pegel an der Segmentunterkante, gleicher Maßstab wie y_for.
                 let segment_db = pos_to_db(1.0 - (y + 3.0) / height);
 
-                let color = if rms >= segment_db {
+                // Bei Stille (Pegel am Skalenende) bleibt alles dunkel, auch
+                // die untersten Segmente, die rechnerisch unter -60 dB liegen.
+                let color = if segment_lit(rms, segment_db) {
                     zone_color(segment_db)
-                } else if peak >= segment_db {
+                } else if segment_lit(peak, segment_db) {
                     // BUG-005: Bereich zwischen RMS und Peak gedimmt füllen.
                     Color {
                         a: PEAK_FILL_ALPHA,
                         ..zone_color(segment_db)
                     }
                 } else {
-                    alpha(t().ink, 0.03)
+                    unlit_segment(segment_db)
                 };
 
                 let segment = Path::rectangle(
@@ -428,6 +444,17 @@ mod tests {
             assert!(bar >= 0.9, "{n}: {bar}");
             assert!((n - 1) as f32 * step + bar <= w + 1e-3, "{n}: {step} {bar} > {w}");
         }
+    }
+
+    #[test]
+    fn silence_lights_no_segment() {
+        let height = 300.0;
+        // Unterstes Segment (wie in draw_meter): liegt rechnerisch unter -60 dB.
+        let bottom = pos_to_db(1.0 - (height - 4.0 + 3.0) / height);
+        assert!(!segment_lit(clamp_db(f32::NEG_INFINITY), bottom));
+        assert!(!segment_lit(BAR_MIN_DB, bottom));
+        assert!(segment_lit(-59.0, bottom));
+        assert!(segment_lit(-20.0, -30.0) && !segment_lit(-40.0, -30.0));
     }
 
     #[test]
