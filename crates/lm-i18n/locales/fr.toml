@@ -1,0 +1,348 @@
+# Traduction française de JAMMeeter.
+#
+# Clé : le texte anglais exactement comme dans `tr!("…")` du code ;
+# valeur : le texte français. Les espaces réservés entre accolades ({name})
+# doivent apparaître dans les deux. Sans entrée, le texte anglais s’affiche.
+# Le test `every_text_in_the_code_is_translated` vérifie que tout est traduit,
+# les espaces réservés et les entrées orphelines.
+# Ordre et sections comme dans de.toml.
+
+"User interface" = "Interface"
+"Licenses" = "Licences"
+
+# Kanalkopf (strip_header.rs)
+"Channel format: {format} (Auto, as the device)" = "Format des canaux : {format} (Auto, comme l’appareil)"
+"Channel format: {format}" = "Format des canaux : {format}"
+"The device has {device}: channels without a counterpart\nstay unconnected. Auto adapts." = "L’appareil a {device} : les canaux sans équivalent\nrestent non connectés. Auto s’adapte."
+"Click: choose format" = "Clic : choisir le format"
+"remove?" = "supprimer ?"
+
+# Geräteauswahl
+"Not connected – used again as soon as the device is back" = "Non connecté – utilisé à nouveau dès le retour de l’appareil"
+
+# Titelleiste (top_bar.rs)
+"Compact view: faders and meters only (on)" = "Vue compacte : faders et vumètres seulement (activée)"
+"Compact view: faders and meters only (off)" = "Vue compacte : faders et vumètres seulement (désactivée)"
+"Width adapts automatically to all channels (on)" = "La largeur s’adapte automatiquement à tous les canaux (activé)"
+"Width stays as dragged (automatic: off)" = "La largeur reste celle choisie (automatique : désactivé)"
+
+# Oberfläche (ui_settings.rs)
+"Registering the icon …" = "Enregistrement de l’icône …"
+"Tray icon active." = "Icône de la zone de notification active."
+"As long as there is no icon, JAMMeeter never hides the window." = "Tant qu’il n’y a pas d’icône, JAMMeeter ne masque jamais la fenêtre."
+"Icon:" = "Icône :"
+"Hide from the window list (taskbar)" = "Masquer de la liste des fenêtres (barre des tâches)"
+"Takes effect after restarting JAMMeeter: Wayland has no such setting, JAMMeeter then runs through XWayland." = "Prend effet après le redémarrage de JAMMeeter : Wayland ne connaît pas ce réglage, JAMMeeter passe alors par XWayland."
+"Closing hides the window in the tray instead of quitting" = "Fermer masque la fenêtre dans la zone de notification au lieu de quitter"
+"USER INTERFACE" = "INTERFACE"
+"Show tray icon" = "Afficher l’icône dans la zone de notification"
+"Clicking the icon shows or hides the window, right-clicking opens the menu with “Quit”. KDE and Cinnamon show the icon out of the box, GNOME needs the extension “AppIndicator and KStatusNotifierItem Support” (preinstalled on Ubuntu). With the icon, autostart starts in the tray." = "Un clic sur l’icône affiche ou masque la fenêtre, un clic droit ouvre le menu avec « Quitter ». KDE et Cinnamon affichent l’icône d’office, GNOME a besoin de l’extension « AppIndicator and KStatusNotifierItem Support » (préinstallée sur Ubuntu). Avec l’icône, le démarrage automatique se fait dans la zone de notification."
+
+# Infobereich (tray.rs)
+"Colored" = "En couleur"
+"Monochrome light (for dark panels)" = "Monochrome clair (pour panneaux sombres)"
+"Monochrome dark (for light panels)" = "Monochrome foncé (pour panneaux clairs)"
+"Click: show/hide window" = "Clic : afficher/masquer la fenêtre"
+"Hide window" = "Masquer la fenêtre"
+"Show window" = "Afficher la fenêtre"
+"Quit" = "Quitter"
+"The system tray can no longer be reached." = "La zone de notification n’est plus joignable."
+"No connection to the session bus (D-Bus): {error}" = "Pas de connexion au bus de session (D-Bus) : {error}"
+"No system tray found. On GNOME, enable the extension “AppIndicator and KStatusNotifierItem Support”." = "Aucune zone de notification trouvée. Sous GNOME, activez l’extension « AppIndicator and KStatusNotifierItem Support »."
+
+# Eingangskanal (input_strip.rs)
+"Click: EQ on/off\nRight click: EQ settings" = "Clic : EQ activé/désactivé\nClic droit : réglages de l’EQ"
+"Click: gate + compressor on/off\nRight click: dynamics settings" = "Clic : gate + compresseur activés/désactivés\nClic droit : réglages de la dynamique"
+"Click: your own plugins on/off (bypass)\nRight click: insert and adjust plugins" = "Clic : vos plugins activés/désactivés (bypass)\nClic droit : insérer et régler des plugins"
+"no playback" = "aucune lecture"
+"Drag: move the whole application · Right click: single streams" = "Glisser : déplacer toute l’application · Clic droit : flux individuels"
+
+# Bus (bus_strip.rs)
+"Click: upmix on/off (stereo to all speakers)\nRight click: upmix settings" = "Clic : upmix activé/désactivé (stéréo vers toutes les enceintes)\nClic droit : réglages de l’upmix"
+"Click: upmix on/off (stereo to all speakers)\nRight click: upmix settings\nOnly takes effect with a surround format (button at the top)." = "Clic : upmix activé/désactivé (stéréo vers toutes les enceintes)\nClic droit : réglages de l’upmix\nN’agit qu’avec un format surround (bouton en haut)."
+"sending" = "émet"
+"not sending" = "n’émet pas"
+"off" = "désactivé"
+"Network (VBAN): {state}" = "Réseau (VBAN) : {state}"
+"Network audio is switched off in the settings (⚙)." = "L’audio réseau est désactivé dans les paramètres (⚙)."
+"Click: sender on/off\nRight click: settings" = "Clic : émetteur activé/désactivé\nClic droit : paramètres"
+"Latency the device reports.\nSYNC compensates it automatically." = "Latence annoncée par l’appareil.\nSYNC la compense automatiquement."
+"Additional delay of this output\nfor channels with SYNC, takes effect at once.\nIf this device is early: increase the value." = "Retard supplémentaire de cette sortie\npour les canaux avec SYNC, effet immédiat.\nSi cet appareil est en avance : augmenter la valeur."
+
+# Kanalgestell (strip_rack.rs)
+"Add hardware output (A)" = "Ajouter une sortie matérielle (A)"
+"Add virtual microphone (B)" = "Ajouter un microphone virtuel (B)"
+
+# Hauptfenster (app.rs)
+"the window runs under Wayland (takes effect after a restart)" = "la fenêtre tourne sous Wayland (effet après un redémarrage)"
+"{count} user themes read" = "{count} thèmes personnels lus"
+"Saved: {path}" = "Enregistré : {path}"
+"Export failed: {path}: {error}" = "Échec de l’export : {path} : {error}"
+"Cannot open folder {path}: {error}" = "Impossible d’ouvrir le dossier {path} : {error}"
+"Opened: {path}" = "Ouvert : {path}"
+"Opening failed: {error}" = "Échec de l’ouverture : {error}"
+"Network audio (VBAN)" = "Audio réseau (VBAN)"
+"Send" = "Émission"
+"no senders" = "aucun émetteur"
+"no address" = "aucune adresse"
+"not running" = "inactif"
+"Receive" = "Réception"
+"no receivers" = "aucun récepteur"
+"Catch format changes" = "Suivre les changements de format"
+"unused" = "inutilisé"
+"{count} channels" = "{count} canaux"
+"Click: settings" = "Clic : paramètres"
+"{name} (own)" = "{name} (perso)"
+
+# Audio-Dienste (services/audio_settings.rs)
+"pw-metadata could not be started: {error}" = "Impossible de lancer pw-metadata : {error}"
+"pw-metadata failed: {error}" = "Échec de pw-metadata : {error}"
+"Setting {key} failed: {error}" = "Impossible de régler {key} : {error}"
+"unknown" = "inconnu"
+"unknown (systemctl not available)" = "inconnu (systemctl non disponible)"
+
+# Profilmenü (profile_menu.rs)
+"New profile" = "Nouveau profil"
+"{name} copy" = "{name} copie"
+"COPY" = "COPIER"
+"RENAME" = "RENOMMER"
+"+ New profile (default configuration)" = "+ Nouveau profil (configuration de base)"
+"Name of the new profile (default configuration):" = "Nom du nouveau profil (configuration de base) :"
+"Copy of “{name}” – name:" = "Copie de « {name} » – nom :"
+"Rename “{name}” to:" = "Renommer « {name} » en :"
+"Cancel" = "Annuler"
+"Delete profile “{name}”?" = "Supprimer le profil « {name} » ?"
+"Delete" = "Supprimer"
+"Profiles store all mixer settings" = "Les profils enregistrent tous les réglages du mixeur"
+"PROFILES" = "PROFILS"
+
+# Netzwerk (network_settings.rs)
+"“{text}” is not a port (1–65535)." = "« {text} » n’est pas un port (1–65535)."
+
+# Upmix (upmixpanel.rs)
+"Off" = "Désactivé"
+"Copy" = "Copie"
+"Simple" = "Simple"
+"Stereo stays at the front (FL/FR), the other speakers stay silent." = "La stéréo reste à l’avant (FL/FR), les autres enceintes restent muettes."
+"The surround speakers get a copy of left/right." = "Les enceintes surround reçoivent une copie de gauche/droite."
+"Center from L+R, LFE from the lows, surround as a copy of left/right." = "Centre à partir de G+D, LFE à partir des graves, surround en copie de gauche/droite."
+"What both sides share (voices) to the center, differences (room, reverb) delayed to the rear." = "Ce que les deux côtés ont en commun (voix) au centre, les différences (pièce, réverbération) retardées vers l’arrière."
+"METHOD" = "MÉTHODE"
+"The bus is {format}: upmix only takes effect with a surround format (e.g. 5.1)." = "Le bus est en {format} : l’upmix n’agit qu’avec un format surround (p. ex. 5.1)."
+"Mono and stereo channels are upmixed; channels with their own surround format are not." = "Les canaux mono et stéréo sont upmixés ; les canaux ayant leur propre format surround ne le sont pas."
+"Mix in the LFE when downmixing (−10 dB)" = "Mélanger le LFE lors du downmix (−10 dB)"
+"Applies when a source has an LFE and this bus has none (e.g. 5.1 to 2.0)." = "S’applique quand une source a un LFE et que ce bus n’en a pas (p. ex. 5.1 vers 2.0)."
+
+# Effekte (fxpanel)
+"Mono, once per channel (window: left)" = "Mono, une fois par canal (fenêtre : gauche)"
+"Mono, once per channel" = "Mono, une fois par canal"
+"Latency {latency} (SYNC compensates)" = "Latence {latency} (SYNC compense)"
+"ACTIVE" = "ACTIF"
+"No plugins yet. Insert one with “+ Plugin”." = "Aucun plugin pour l’instant. Insérez-en un avec « + Plugin »."
+"Click a plugin on the left to see its parameters." = "Cliquez sur un plugin à gauche pour voir ses paramètres."
+"{name} (missing)" = "{name} (manquant)"
+"Close selection" = "Fermer la sélection"
+"CHAIN (after the EQ, before the fader)" = "CHAÎNE (après l’EQ, avant le fader)"
+"Search plugin (name, type, maker) …" = "Chercher un plugin (nom, type, éditeur) …"
+"Loading the plugin list …" = "Chargement de la liste des plugins …"
+"{count} plugins" = "{count} plugins"
+"Latency {latency}" = "Latence {latency}"
+"PLUGIN WINDOW" = "FENÊTRE DU PLUGIN"
+"This plugin is not installed. It stays in the chain and passes the sound through unchanged." = "Ce plugin n’est pas installé. Il reste dans la chaîne et laisse passer le son sans le modifier."
+"Search parameter …" = "Chercher un paramètre …"
+"{shown} of {total} parameters" = "{shown} paramètres sur {total}"
+"JAMMeeter ended unexpectedly – your own plugins (FX) are switched off. They can be switched on again one by one in the FX window." = "JAMMeeter s’est arrêté de manière inattendue – vos plugins (FX) sont désactivés. Vous pouvez les réactiver un par un dans la fenêtre FX."
+
+# Dynamik (dynpanel)
+"no signal" = "pas de signal"
+"in" = "entrée"
+"out" = "sortie"
+"now" = "actuel"
+
+# EQ (eqpanel)
+"before EQ" = "avant l’EQ"
+"after EQ" = "après l’EQ"
+"Drag: frequency/level · Mouse wheel: Q · Double-click: 0 dB" = "Glisser : fréquence/niveau · Molette : Q · Double-clic : 0 dB"
+
+# Eigene Themes (theme/user.rs)
+"Line {line}: " = "Ligne {line} : "
+"name must be a text" = "name doit être un texte"
+"base \"{id}\" unknown (known: {known}); using dark-amber" = "base \"{id}\" inconnu (connus : {known}) ; dark-amber utilisé"
+"base must be a text" = "base doit être un texte"
+"unknown entry \"{key}\" (allowed: name, base, [colors], [shape])" = "entrée inconnue \"{key}\" (autorisées : name, base, [colors], [shape])"
+"shape must be a table ([shape])" = "shape doit être une table ([shape])"
+"unknown role \"{role}\"" = "rôle inconnu \"{role}\""
+"color expected as \"#RRGGBB\" or \"#RRGGBBAA\"" = "couleur attendue au format \"#RRGGBB\" ou \"#RRGGBBAA\""
+"colors must be a table ([colors])" = "colors doit être une table ([colors])"
+"number expected ({min}–{max})" = "nombre attendu ({min}–{max})"
+"{value} is not within {min}–{max}" = "{value} n’est pas compris entre {min} et {max}"
+"true or false expected" = "true ou false attendu"
+"allowed are {values}" = "valeurs autorisées : {values}"
+"did you mean \"{name}\"?" = "vouliez-vous dire \"{name}\" ?"
+"unknown shape field \"{field}\"" = "champ de forme inconnu \"{field}\""
+
+# Über/Lizenzen (about_settings.rs)
+"JAMMeeter is based on LinuxMeeter by Daniel Slapelis (https://github.com/dslapelis/linuxmeeter), also GPL-3.0; modified and developed further since 2026. Parts of the engine and the protocol still come from there." = "JAMMeeter est basé sur LinuxMeeter de Daniel Slapelis (https://github.com/dslapelis/linuxmeeter), également sous GPL-3.0 ; modifié et développé depuis 2026. Des parties du moteur et du protocole en proviennent encore."
+"Developed with AI: JAMMeeter is largely created in dialogue with an AI (Claude Code by Anthropic); LinuxMeeter was already written with AI assistance. The code is checked by automated tests and by trying it out, but not reviewed line by line by experts. Turn headphones and speakers down when trying it for the first time." = "Développé avec l’IA : JAMMeeter est en grande partie créé en dialogue avec une IA (Claude Code d’Anthropic) ; LinuxMeeter était déjà écrit avec l’aide de l’IA. Le code est vérifié par des tests automatiques et à l’usage, mais pas relu ligne par ligne par des spécialistes. Baissez le volume du casque et des enceintes lors du premier essai."
+"Virtual audio mixer for Linux in the style of VoiceMeeter: input channels with gate, compressor and EQ, routing to hardware and virtual outputs, your own LV2 effects per channel and network audio (VBAN). Runs as one PipeWire node." = "Mixeur audio virtuel pour Linux dans le style de VoiceMeeter : canaux d’entrée avec gate, compresseur et EQ, routage vers des sorties matérielles et virtuelles, vos propres effets LV2 par canal et audio réseau (VBAN). Fonctionne comme un seul nœud PipeWire."
+"Project" = "Projet"
+"Based on" = "Basé sur"
+"LinuxMeeter by Daniel Slapelis – {url}" = "LinuxMeeter de Daniel Slapelis – {url}"
+"License" = "Licence"
+"GNU General Public License v3.0 or later" = "GNU General Public License v3.0 ou ultérieure"
+"PipeWire ≥ 1.0 with WirePlumber" = "PipeWire ≥ 1.0 avec WirePlumber"
+"Libraries" = "Bibliothèques"
+"{count} Rust packages, lilv for LV2 – see Licenses" = "{count} paquets Rust, lilv pour LV2 – voir Licences"
+"JAMMeeter is free software: you may redistribute and modify it under the terms of the GNU GPL (version 3 or later). It is provided without any warranty; details in the license text." = "JAMMeeter est un logiciel libre : vous pouvez le redistribuer et le modifier selon les termes de la GNU GPL (version 3 ou ultérieure). Il est fourni sans aucune garantie ; détails dans le texte de la licence."
+"OPEN GPL" = "OUVRIR LA GPL"
+"LICENSES" = "LICENCES"
+"GNU General Public License v3.0 or later (GPL-3.0-or-later)." = "GNU General Public License v3.0 ou ultérieure (GPL-3.0-or-later)."
+"Font Antonio" = "Police Antonio"
+"Included for the condensed font of some themes. SIL Open Font License 1.1, Copyright 2013 The Antonio Project Authors." = "Incluse pour la police étroite de certains thèmes. SIL Open Font License 1.1, Copyright 2013 The Antonio Project Authors."
+"LV2 host for your own plugins (ISC license, Copyright David Robillard et al.). Included in the AppImage, otherwise from the system." = "Hôte LV2 pour vos propres plugins (licence ISC, Copyright David Robillard et al.). Inclus dans l’AppImage, sinon fourni par le système."
+"PipeWire, WirePlumber, graphics and window libraries" = "PipeWire, WirePlumber, bibliothèques graphiques et de fenêtres"
+"From the system, never included (PipeWire: MIT)." = "Fournis par le système, jamais inclus (PipeWire : MIT)."
+"RUST PACKAGES" = "PAQUETS RUST"
+"{count} built in" = "{count} intégrés"
+"OPEN ALL LICENSE TEXTS" = "OUVRIR TOUS LES TEXTES DE LICENCE"
+"All packages are under free licenses compatible with the GPL v3. The complete texts including the copyright holders are in THIRD-PARTY-LICENSES.txt (also under /usr/share/doc/jammeeter/)." = "Tous les paquets sont sous licences libres compatibles avec la GPL v3. Les textes complets avec les titulaires des droits se trouvent dans THIRD-PARTY-LICENSES.txt (aussi sous /usr/share/doc/jammeeter/)."
+"OPEN" = "OUVRIR"
+"no cache folder (HOME is missing)" = "pas de dossier de cache (HOME manquant)"
+"the file is at {path}" = "le fichier se trouve dans {path}"
+
+# Engine: Netzwerk (net.rs)
+"Network audio: a sender could not be loaded ({error}). Is PipeWire installed with VBAN support?" = "Audio réseau : un émetteur n’a pas pu être chargé ({error}). PipeWire est-il installé avec la prise en charge de VBAN ?"
+"Network audio: a receiver could not be loaded ({error}). Is PipeWire installed with VBAN support?" = "Audio réseau : un récepteur n’a pas pu être chargé ({error}). PipeWire est-il installé avec la prise en charge de VBAN ?"
+"Bus {bus} does not exist." = "Le bus {bus} n’existe pas."
+"This sender no longer exists." = "Cet émetteur n’existe plus."
+"Port 0 is not possible." = "Le port 0 n’est pas possible."
+"This receiver no longer exists." = "Ce récepteur n’existe plus."
+"Another entry already receives on port {port}." = "Une autre entrée reçoit déjà sur le port {port}."
+
+# Engine: Formatwächter (net_guard.rs)
+"Network audio: port {port} cannot be opened ({error}). Is another program already receiving there?" = "Audio réseau : impossible d’ouvrir le port {port} ({error}). Un autre programme y reçoit-il déjà ?"
+
+# Engine: Profilnamen (persist.rs)
+"The name is empty." = "Le nom est vide."
+"The name is too long (at most 40 characters)." = "Le nom est trop long (40 caractères au maximum)."
+"The name must not start with a dot or contain / or \\." = "Le nom ne doit pas commencer par un point ni contenir / ou \\."
+
+# Engine: Profile, Plugins, VBAN (engine.rs)
+"Another program also receives VBAN. If two receivers run on the same port, only one gets the packets – switch the other receiver off or choose another port." = "Un autre programme reçoit aussi du VBAN. Si deux récepteurs utilisent le même port, un seul reçoit les paquets – désactivez l’autre récepteur ou choisissez un autre port."
+" from " = " de "
+"Profile “{name}” could not be read." = "Impossible de lire le profil « {name} »."
+"A profile “{name}” already exists." = "Un profil « {name} » existe déjà."
+"No audio output found; the default configuration needs one." = "Aucune sortie audio trouvée ; la configuration de base en nécessite une."
+"Profile “{name}” could not be saved: {error}" = "Impossible d’enregistrer le profil « {name} » : {error}"
+"Profile “{name}” could not be renamed: {error}" = "Impossible de renommer le profil « {name} » : {error}"
+"Profile “{name}” does not exist." = "Le profil « {name} » n’existe pas."
+"The last profile cannot be deleted." = "Le dernier profil ne peut pas être supprimé."
+"Profile “{name}” could not be deleted: {error}" = "Impossible de supprimer le profil « {name} » : {error}"
+"{name} has no window of its own." = "{name} n’a pas de fenêtre propre."
+"Plugin window: {reason}" = "Fenêtre du plugin : {reason}"
+"The plugin list is still loading." = "La liste des plugins est encore en cours de chargement."
+"Plugin not installed: {uri}" = "Plugin non installé : {uri}"
+"{name} does not fit into a channel: {reason}" = "{name} ne convient pas à un canal : {reason}"
+"{name} delivers invalid values and stays off." = "{name} produit des valeurs invalides et reste désactivé."
+"{name} delivered invalid values and was switched off." = "{name} a produit des valeurs invalides et a été désactivé."
+"{name} needs too much processing time (up to {load} % of the audio duration) and was switched off." = "{name} demande trop de temps de calcul (jusqu’à {load} % de la durée audio) et a été désactivé."
+
+# LV2-Host: Katalog (lm-host catalog.rs)
+"instrument, not an effect" = "instrument, pas un effet"
+"has CV inputs" = "a des entrées CV"
+"{inputs} audio inputs (side-chain)" = "{inputs} entrées audio (side-chain)"
+"{inputs} audio inputs, {outputs} outputs (stereo 2 → 2 needed)" = "{inputs} entrées audio, {outputs} sorties (stéréo 2 → 2 requis)"
+
+# LV2-Host: Plugin-Fenster (lm-host ui.rs)
+"no X11 connection: {error}" = "pas de connexion X11 : {error}"
+"UI library: {error}" = "Bibliothèque d’interface : {error}"
+"{uri} not in the UI library" = "{uri} absent de la bibliothèque d’interface"
+"the plugin window could not be started" = "la fenêtre du plugin n’a pas pu être lancée"
+
+# Oberfläche: Sprachauswahl (ui_settings.rs)
+"System language ({language})" = "Langue du système ({language})"
+"Language:" = "Langue :"
+"Without a translation for the system language, JAMMeeter is shown in English." = "Sans traduction pour la langue du système, JAMMeeter s’affiche en anglais."
+
+# Audio-Seite (components/audio_settings.rs)
+"Follow PipeWire" = "Suivre PipeWire"
+"{count} frames" = "{count} frames"
+"AUDIO SETTINGS" = "PARAMÈTRES AUDIO"
+"REFRESH" = "ACTUALISER"
+"Processing rate: {rate}" = "Fréquence de traitement : {rate}"
+"Buffer size: {size}" = "Taille du tampon : {size}"
+"Buffer duration: {duration}" = "Durée du tampon : {duration}"
+"{count} physical devices detected" = "Périphériques physiques détectés : {count}"
+"AUDIO SERVICES" = "SERVICES AUDIO"
+"checking…" = "vérification …"
+"PIPEWIRE SESSION OVERRIDES" = "RÉGLAGES PIPEWIRE DE LA SESSION"
+"Sample rate" = "Fréquence"
+"Buffer size" = "Taille du tampon"
+"Apply these overrides when JAMMeeter starts" = "Appliquer ces réglages au démarrage de JAMMeeter"
+"FOLLOW PIPEWIRE" = "SUIVRE PIPEWIRE"
+"APPLYING…" = "APPLICATION …"
+"APPLY" = "APPLIQUER"
+
+# Audio-Seite: Rückmeldungen (app.rs)
+"Overrides will be applied at startup." = "Les réglages seront appliqués au démarrage."
+"Overrides will no longer be applied at startup." = "Les réglages ne seront plus appliqués au démarrage."
+"Following PipeWire defaults." = "Valeurs par défaut de PipeWire utilisées."
+"Overrides applied." = "Réglages appliqués."
+
+# Netzwerkseite (network_settings.rs)
+"NETWORK AUDIO (VBAN)" = "AUDIO RÉSEAU (VBAN)"
+"Sends buses to other computers and receives their streams (VBAN, compatible with Voicemeeter). Unencrypted: only for your own network. The firewall must let UDP through on the ports used." = "Envoie des bus vers d’autres ordinateurs et reçoit leurs flux (VBAN, compatible avec Voicemeeter). Non chiffré : uniquement pour votre propre réseau. Le pare-feu doit laisser passer l’UDP sur les ports utilisés."
+"Off: nothing is loaded and no port is open." = "Désactivé : rien n’est chargé et aucun port n’est ouvert."
+"Another program also receives VBAN. Only one receiver per port gets the packets." = "Un autre programme reçoit aussi du VBAN. Un seul récepteur par port reçoit les paquets."
+"SEND" = "ÉMISSION"
+"No bus sends yet." = "Aucun bus n’émet pour l’instant."
+"+ SEND" = "+ ÉMETTEUR"
+"RECEIVE" = "RÉCEPTION"
+"+ RECEIVER" = "+ RÉCEPTEUR"
+"INCOMING STREAMS" = "FLUX ENTRANTS"
+"None at the moment." = "Aucun pour le moment."
+"Appear here while a receiver runs." = "Apparaissent ici tant qu’un récepteur fonctionne."
+"choose it as the device of a hardware strip" = "à choisir comme appareil d’un canal matériel"
+"{count} ch · {used}" = "{count} can. · {used}"
+"needs an address" = "adresse manquante"
+"Stream name" = "Nom du flux"
+"IP address" = "Adresse IP"
+"on" = "activé"
+"Enter applies" = "Entrée pour valider"
+"listening" = "à l’écoute"
+"UDP port" = "Port UDP"
+"buffer" = "tampon"
+"Catch format changes (restarts a stream when its sender switches 16/24 bit/float)" = "Suivre les changements de format (relance un flux quand son émetteur passe en 16/24 bits/float)"
+
+# Themes-Seite (theme_settings.rs)
+"Colors of the whole window. Applies at once and for all profiles." = "Couleurs de toute la fenêtre. Effet immédiat et pour tous les profils."
+"USER THEMES" = "THÈMES PERSONNELS"
+"RELOAD" = "RECHARGER"
+"EXPORT" = "EXPORTER"
+"OPEN FOLDER" = "OUVRIR LE DOSSIER"
+"TOML files in {path}. EXPORT writes the current theme there as a complete template." = "Fichiers TOML dans {path}. EXPORTER y enregistre le thème actuel comme modèle complet."
+"No themes of your own yet." = "Pas encore de thème personnel."
+"not readable" = "illisible"
+"+ {count} more (see console)" = "+ {count} de plus (voir la console)"
+
+# Einstellungsdialog: Titel und Reiter
+"SETTINGS" = "PARAMÈTRES"
+"Network (VBAN)" = "Réseau (VBAN)"
+"About" = "À propos"
+"EFFECTS" = "EFFETS"
+"DYNAMICS" = "DYNAMIQUE"
+"Compressor" = "Compresseur"
+"ABOUT" = "À PROPOS"
+
+# Farbfeld (color_pad.rs)
+"COLOR" = "COULEUR"
+"virtual source" = "source virtuelle"
+"No link to the selected output" = "Aucune liaison avec la sortie choisie"
+"Retry" = "Réessayer"
+"Virtual" = "Virtuel"
+"Buses" = "Bus"
+
+# Gleich auf Deutsch, anders auf Französisch
+"Themes" = "Thèmes"
+"THEMES" = "THÈMES"
+"Hardware" = "Matériel"

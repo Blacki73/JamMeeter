@@ -244,7 +244,7 @@ pub fn view<'a>(
         .filter(|strip| strip.kind == "virtual")
         .collect();
 
-    let hardware_group = input_group("Hardware", "hardware", &hardware, devices, bus_ids, snapshots, pads, edit);
+    let hardware_group = input_group(tr!("Hardware"), "hardware", &hardware, devices, bus_ids, snapshots, pads, edit);
 
     let virtual_group = input_group(tr!("Virtual"), "virtual", &virtual_strips, devices, bus_ids, snapshots, pads, edit);
 

@@ -4,7 +4,7 @@
 
 Bedienungsanleitung für den Mixer. Die Kapitel beschreiben jeweils einen Teil der Oberfläche.
 
-JAMMeeter zeigt seine Oberfläche auf Englisch oder Deutsch: Es folgt der Systemsprache, ohne
+JAMMeeter zeigt seine Oberfläche auf Englisch, Deutsch oder Französisch: Es folgt der Systemsprache, ohne
 Übersetzung dafür gilt Englisch. Die Sprache lässt sich auch von Hand wählen (⚙ → **Oberfläche** →
 **Sprache**, siehe [Titelleiste](Titelleiste.md)). Dieses Handbuch zitiert die deutschen
 Beschriftungen.

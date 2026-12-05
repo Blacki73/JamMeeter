@@ -35,7 +35,7 @@ impl SettingsTab {
             SettingsTab::Audio => "Audio",
             SettingsTab::Ui => tr!("User interface"),
             SettingsTab::Network => tr!("Network (VBAN)"),
-            SettingsTab::Themes => "Themes",
+            SettingsTab::Themes => tr!("Themes"),
             SettingsTab::About => tr!("About"),
             SettingsTab::Licenses => tr!("Licenses"),
         }

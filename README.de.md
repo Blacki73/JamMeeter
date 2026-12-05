@@ -57,7 +57,7 @@ die Discord, OBS, ein Browser oder jedes Aufnahmeprogramm auswählen kann.
   Streams als Eingangskanal empfangen.
 - **Standardausgang übernehmen:** Mit einem Klick (DEFAULT OUT) wird der System-Kanal zum
   Standardausgang, und der gesamte Desktop-Ton läuft durch den Mixer.
-- **Englisch und Deutsch:** Die Oberfläche folgt der Systemsprache (ohne Übersetzung Englisch) und
+- **Englisch, Deutsch und Französisch:** Die Oberfläche folgt der Systemsprache (ohne Übersetzung Englisch) und
   lässt sich unter ⚙ → Oberfläche von Hand umstellen.
 - **Symbol im Infobereich:** wahlweise ein Symbol im Infobereich (KDE, Cinnamon, GNOME mit der
   AppIndicator-Erweiterung); Schließen kann das Fenster dorthin verstecken, der Ton läuft weiter.

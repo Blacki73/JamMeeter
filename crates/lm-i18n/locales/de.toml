@@ -341,3 +341,8 @@
 "Retry" = "Erneut versuchen"
 "Virtual" = "Virtuell"
 "Buses" = "Busse"
+
+# Gleich auf Deutsch, anders auf Französisch
+"Themes" = "Themes"
+"THEMES" = "THEMES"
+"Hardware" = "Hardware"

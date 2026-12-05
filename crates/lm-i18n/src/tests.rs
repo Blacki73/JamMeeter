@@ -15,6 +15,15 @@ fn locale_variables_pick_the_language_like_gettext() {
     );
     assert_eq!(
         from_locale_vars(None, None, None, s("fr_FR.UTF-8")),
+        Lang::Fr
+    );
+    assert_eq!(
+        from_locale_vars(None, None, None, s("fr_CA.UTF-8")),
+        Lang::Fr,
+        "every French locale"
+    );
+    assert_eq!(
+        from_locale_vars(None, None, None, s("es_ES.UTF-8")),
         Lang::En,
         "unsupported → English"
     );
@@ -30,7 +39,7 @@ fn locale_variables_pick_the_language_like_gettext() {
         "LC_MESSAGES before LANG"
     );
     assert_eq!(
-        from_locale_vars(s("fr:de:en"), None, None, s("en_US.UTF-8")),
+        from_locale_vars(s("es:de:en"), None, None, s("en_US.UTF-8")),
         Lang::De,
         "first supported of LANGUAGE"
     );
@@ -45,6 +54,7 @@ fn locale_variables_pick_the_language_like_gettext() {
 fn settings_resolve_to_a_language() {
     assert_eq!(resolve("en"), Lang::En);
     assert_eq!(resolve("de"), Lang::De);
+    assert_eq!(resolve("fr"), Lang::Fr);
     assert_eq!(resolve("system"), system());
     for l in Lang::ALL {
         assert_eq!(Lang::from_code(l.code()), Some(l));
@@ -67,6 +77,12 @@ fn translation_falls_back_to_english_and_fills_placeholders() {
         assert_eq!(tr(en), *de);
     }
     assert_eq!(decimal("20.1 ms".into()), "20,1 ms", "German decimal comma");
+    set(Lang::Fr);
+    assert_eq!(tr("no such text"), "no such text", "missing entry → English");
+    if let Some((en, fr)) = table(Lang::Fr).and_then(|t| t.iter().next()) {
+        assert_eq!(tr(en), *fr);
+    }
+    assert_eq!(decimal("20.1 ms".into()), "20,1 ms", "French decimal comma");
     set(Lang::En);
     assert_eq!(decimal("20.1 ms".into()), "20.1 ms");
 }
@@ -159,27 +175,50 @@ fn placeholders(s: &str) -> BTreeSet<String> {
     out
 }
 
+/// Jede Übersetzungsdatei mit ihrem Namen (eine pro Sprache außer Englisch).
+fn locale_files() -> Vec<(&'static str, HashMap<&'static str, &'static str>)> {
+    vec![
+        ("de.toml", parse(include_str!("../locales/de.toml"))),
+        ("fr.toml", parse(include_str!("../locales/fr.toml"))),
+    ]
+}
+
+#[test]
+fn every_language_has_a_file() {
+    let files = locale_files();
+    assert_eq!(files.len() + 1, Lang::ALL.len(), "one locales/<code>.toml per language besides English");
+    for l in Lang::ALL.into_iter().filter(|l| *l != Lang::En) {
+        assert!(files.iter().any(|(f, _)| *f == format!("{}.toml", l.code())), "{l:?}");
+        assert!(table(l).is_some(), "{l:?} has no table");
+    }
+}
+
 #[test]
 fn every_text_in_the_code_is_translated() {
-    let de = parse(include_str!("../locales/de.toml"));
+    let files = locale_files();
     let used = texts_in_code();
     let mut problems = Vec::new();
     for (en, file) in &used {
-        match de.get(en.as_str()) {
-            None => problems.push(format!("missing German for {en:?} ({file})")),
-            Some(d) if placeholders(d) != placeholders(en) => {
-                problems.push(format!("placeholders differ: {en:?} → {d:?}"))
+        for (name, table) in &files {
+            match table.get(en.as_str()) {
+                None => problems.push(format!("{name}: missing {en:?} ({file})")),
+                Some(t) if placeholders(t) != placeholders(en) => {
+                    problems.push(format!("{name}: placeholders differ: {en:?} → {t:?}"))
+                }
+                _ => {}
             }
-            Some(d) if d == en => problems.push(format!(
-                "identical in both languages, drop tr!: {en:?} ({file})"
-            )),
-            _ => {}
+        }
+        // Ein tr! lohnt sich nur, wenn mindestens eine Sprache abweicht.
+        if files.iter().all(|(_, t)| t.get(en.as_str()) == Some(&en.as_str())) {
+            problems.push(format!("identical in every language, drop tr!: {en:?} ({file})"));
         }
     }
     let used: BTreeSet<&str> = used.iter().map(|(e, _)| e.as_str()).collect();
-    for en in de.keys() {
-        if !used.contains(en) {
-            problems.push(format!("unused entry in de.toml: {en:?}"));
+    for (name, table) in &files {
+        for en in table.keys() {
+            if !used.contains(en) {
+                problems.push(format!("unused entry in {name}: {en:?}"));
+            }
         }
     }
     assert!(problems.is_empty(), "{}", problems.join("\n"));

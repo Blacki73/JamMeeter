@@ -128,7 +128,7 @@ or **X** closes them.
 
 | Setting | Meaning |
 |---|---|
-| Language | **System language** (default; the list shows which one that is), **English** or **Deutsch**. The system language comes from `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` or `LANG`; without a translation for it, JAMMeeter is shown in English. Takes effect at once, also in the tray menu; stored in `window.json`. Messages that are already shown keep their language. |
+| Language | **System language** (default; the list shows which one that is), **English**, **Deutsch** or **Français**. The system language comes from `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` or `LANG`; without a translation for it, JAMMeeter is shown in English. Takes effect at once, also in the tray menu; stored in `window.json`. Messages that are already shown keep their language. |
 | Show tray icon | JAMMeeter icon in the panel's system tray. **Click** shows or hides the window, **right click** opens a menu with "Show window"/"Hide window" and **Quit**. |
 | Icon | Look of the icon: **Colored** (the program icon), **Monochrome light (for dark panels)** or **Monochrome dark (for light panels)**. The monochrome variants show the shapes of the program icon without a background, like the other icons in the tray. Takes effect at once. |
 | Hide from the window list (taskbar) | The open window does not appear in the taskbar or in Alt+Tab; you reach it through the tray icon. Only available with the tray icon. |

@@ -31,7 +31,7 @@ pub enum ThemeMsg {
 /// der letzten Aktion.
 pub fn view(current: &str, users: Vec<UserTheme>, note: Option<String>) -> Element<'static, ThemeMsg> {
     let header = column![
-        label("THEMES").size(12),
+        label(tr!("THEMES")).size(12),
         label(tr!("Colors of the whole window. Applies at once and for all profiles."))
             .size(11)
             .color(t().panel_text_2),

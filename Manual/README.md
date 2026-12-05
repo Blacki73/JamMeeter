@@ -4,7 +4,7 @@
 
 User guide for the mixer. Each chapter covers one part of the interface.
 
-JAMMeeter shows its interface in English or German: it follows the system language, and English
+JAMMeeter shows its interface in English, German or French: it follows the system language, and English
 applies when there is no translation for it. The language can also be chosen by hand (⚙ → **User
 interface** → **Language**, see [Title bar](TitleBar.md)). This manual quotes the English labels.
 

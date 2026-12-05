@@ -59,8 +59,8 @@ Discord, OBS, a browser or any recording program can select.
   receive streams as input channels.
 - **Take over the default output:** one click (DEFAULT OUT) makes the System channel the default
   output, so all desktop sound runs through the mixer.
-- **English and German:** the interface follows the system language (English when there is no
-  translation for it) and can be switched by hand under ⚙ → User interface.
+- **English, German and French:** the interface follows the system language (English when there
+  is no translation for it) and can be switched by hand under ⚙ → User interface.
 - **Tray icon:** optionally an icon in the system tray (KDE, Cinnamon, GNOME with the AppIndicator
   extension); closing the window can hide it there while the audio keeps running.
 - **Profiles:** everything is stored as TOML under `~/.config/jammeeter/` and restored at start.

@@ -3996,3 +3996,30 @@ dynpanel), crates/gui2/src/app.rs, crates/lm-i18n/locales/de.toml, Manual/de/*.m
 Tests: cargo test --workspace grün (Übersetzungstest deckt die neuen Texte ab). Deutsche
 Screenshots (Release-Build, Xvfb) von Audio, Netzwerk, Themes, Hauptfenster, DYN und FX
 durchgesehen: Alles passt, nichts läuft über.
+
+---
+
+Datum: 2026-12-05 – Französische Übersetzung
+Anlass (Nutzerwunsch): „erstelle eine französische übersetzung“
+Lösung:
+- `lm_i18n::Lang::Fr` als dritte Sprache (Kennung "fr", Name „Français“). Systemsprache „fr…“
+  (z. B. fr_FR, fr_CA) ergibt Französisch. Dezimalkomma wie im Deutschen.
+- `locales/fr.toml` hat alle 275 Texte, mit denselben Schlüsseln und Abschnitten wie de.toml.
+  Französische Typografie: Leerzeichen vor : ; ? und « », Apostroph ’.
+- Neu über `tr!` laufen „Themes“, „THEMES“ und „Hardware“. Auf Deutsch bleiben sie gleich, auf
+  Französisch heißen sie „Thèmes“ und „Matériel“.
+- Die Sprachauswahl auf der Seite Oberfläche zeigt jetzt auch „Français“.
+- Der Übersetzungstest prüft jede Sprachdatei: jeder Text vorhanden, gleiche Platzhalter, keine
+  verwaisten Einträge. Ein `tr!` muss in mindestens einer Sprache vom Englischen abweichen. Dazu ein
+  Test, dass jede Sprache eine Datei hat, und Locale-Tests für fr.
+- Die Handbücher gibt es weiter nur auf Englisch und Deutsch; sie nennen Französisch in der
+  Sprachauswahl. README EN/DE und CLAUDE.md sind angepasst.
+- Die Übersetzung stammt von der KI. Eine Durchsicht durch Muttersprachler steht aus
+  (unbestätigt).
+Betroffene Komponenten: crates/lm-i18n (lib.rs, tests.rs, locales/de.toml, locales/fr.toml neu),
+crates/gui2/src/components/{settings_dialog,theme_settings,strip_rack}.rs, README.md, README.de.md,
+Manual/README.md, Manual/de/README.md, Manual/TitleBar.md, Manual/de/Titelleiste.md, CLAUDE.md.
+Tests: cargo test --workspace grün. Französische Screenshots (Release-Build, Xvfb, LANG=fr_FR.UTF-8,
+Einstellung „system“) von Hauptfenster, allen Einstellungsseiten, DYN, FX, Upmix und Profilmenü
+durchgesehen: nichts läuft über. Im Upmix-Fenster schneidet die niedrige Testfenstergröße den
+letzten Hinweis unten ab; das ist auf Englisch genauso.

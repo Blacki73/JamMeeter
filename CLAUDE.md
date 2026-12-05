@@ -415,21 +415,25 @@ manages the window) and sent with `.check()` (without the round trip it was some
   one language goes into both. Each manual quotes the GUI labels of its own language verbatim.
   `Manual/themes/` is shared.
 
-- The GUI is bilingual (`crates/lm-i18n`, no third-party dependency): source strings are English,
+- The GUI is multilingual: English, German, French (`crates/lm-i18n`, no third-party dependency): source strings are English,
   `tr!("Text")` returns the translation as `&'static str`, `tr!("… {name} …", name = x)` a `String`
-  with named placeholders; `locales/de.toml` maps English → German, a missing entry falls back to
-  English. The language is a process-wide atomic (like the theme), so engine and lm-host messages
+  with named placeholders; `locales/de.toml` and `locales/fr.toml` map English → German/French
+  (same keys and section order), a missing entry falls back to English. The language is a process-wide atomic (like the theme), so engine and lm-host messages
   that reach the user (`ProfileError`, `NetworkError`, `PluginError`, plugin incompatibility,
   `VBAN: … from …`) use `tr!` too and are translated when they are produced. gui2 sets it in
   `main` before the engine starts: `window.json` `language` = `system` (default: `LANGUAGE`,
-  `LC_ALL`, `LC_MESSAGES`, `LANG`; `de*` → German, else English) | `en` | `de`, chosen on the ⚙
+  `LC_ALL`, `LC_MESSAGES`, `LANG`; `de*` → German, `fr*` → French, else English) | `en` | `de` | `fr`, chosen on the ⚙
   "User interface" page (`ui_settings::LangChoice`; switching is live: tray texts refresh,
-  `theme::invalidate_caches`). `lm_i18n::decimal` gives the decimal comma in German. The test
+  `theme::invalidate_caches`). `lm_i18n::decimal` gives the decimal comma in German and French. The test
   `every_text_in_the_code_is_translated` scans gui2, lm-engine and lm-host for `tr!` literals:
-  each needs a German entry with the same placeholders, and unused entries fail too. Unit tests run
+  each needs an entry in every locale file with the same placeholders, at least one language must
+  differ from English (else drop `tr!`; "Themes"/"Hardware" are wrapped only for French), and
+  unused entries fail too. Unit tests run
   in English (the default). Log messages, `diag.rs` and `--help` are not translated; labels that are
-  the same in both languages (EQ, DYN, RESET, Themes …) stay plain literals. A new language is a
-  `Lang` variant plus `locales/<code>.toml`.
+  the same in every language (EQ, DYN, RESET, GATE …) stay plain literals. A new language is a
+  `Lang` variant (`ALL`, `code`, `native_name`, `current`, `table`, `decimal`) plus
+  `locales/<code>.toml` and its line in the test's `locale_files`. The manuals exist in English and
+  German only.
 
 - Colors come only from the active theme: `crate::theme::t()` returns the `Tokens` (named roles,
   `theme/tokens.rs`; `alpha(c, a)` for translucent variants, `ink` for grid/tick lines). Two
