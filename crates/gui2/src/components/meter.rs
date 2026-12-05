@@ -99,7 +99,7 @@ pub fn view(
     let width = meter_width(snapshot.channels, max_width);
     let canvas = Canvas::new(MeterCanvas {
         snapshot,
-        segmented,
+        segmented: segmented || crate::theme::s().meter_segmented,
     })
     .width(width)
     .height(Length::Fill);

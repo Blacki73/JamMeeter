@@ -93,7 +93,7 @@ pub fn view<'a>(
     )
     .height(24)
     .padding(Padding::from([0, 8]))
-    .style(chip_style)
+    .style(crate::theme::style::filled(chip_style))
     .on_press(TopBarMessage::ProfilePressed);
 
     // Default-Output-Schalter
@@ -257,7 +257,7 @@ fn toggle_button(
     )
     .height(24)
     .padding(Padding::from([0, 8]))
-    .style(move |_theme: &Theme, status| {
+    .style(crate::theme::style::filled(move |_theme: &Theme, status| {
         let hovered = matches!(status, button::Status::Hovered);
 
         button::Style {
@@ -288,7 +288,7 @@ fn toggle_button(
             },
             ..button::Style::default()
         }
-    })
+    }))
     .on_press(message)
     .into()
 }

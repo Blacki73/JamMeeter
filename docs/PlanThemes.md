@@ -454,6 +454,37 @@ blauviolett.
 - **Bildvergleich gegen `baed14b`:** alle 11 Ansichten pixelgenau gleich.
 - **Tests:** Symbolregel; die eingebaute Schrift heißt „Antonio“.
 
+#### Ergebnisse 5c (2026-12-05)
+
+- **`Shapes`** bekommt neue Felder, alle mit dem heutigen Aussehen als Standard:
+  - `button` (`Outline` / `Filled`), `pill`;
+  - `knob` (`Arc` / `Bar`), `fader_cap` (`Classic` / `Pill`);
+  - `meter_segmented`, `header` (`Line` / `Bar`).
+  Der Plan hatte `meter` als Aufzählung; ein `bool` genügt, Hardware-Kanäle sind ohnehin
+  segmentiert.
+- **Knöpfe** (`theme/style.rs`): Die Hülle `filled(stil)` legt sich um den vorhandenen Stil;
+  die Logik der Komponente (aktiv, Hover, M rot, S gelb) bleibt.
+  - `Filled`: Die Randfarbe des Outline-Stils wird zur Füllung, ohne Rand. Der Text nimmt die
+    kontrastreichere von `text_on_color` und `text_1`; Hover hellt auf, Disabled dimmt.
+  - Ein Theme färbt inaktive Knöpfe also über `border` / `panel_border` / `button_border`.
+  - `filled_block` ohne Pille ist für die dreizeiligen EQ-Bandkacheln, die als Pille zu Ovalen
+    wurden.
+  - Umwickelt sind 38 Stellen: Routing, M/S, SYNC, EQ/DYN/FX, UPMIX/NET, DEFAULT OUT/AUTOSTART,
+    Profilchip, Dialogknöpfe, Einstellungen.
+  - Nicht umwickelt: Symbolknöpfe (×, +, ↕, ⚙, Fensterknöpfe), Reiter, Listenzeilen, Kacheln,
+    Felder.
+- **Regler `Bar`:** waagerechte Pille in der Reglerfläche, gefüllt bis zum Wert, bipolar ab der
+  Mitte. Bedienung und Beschriftung bleiben.
+- **Fader `Pill`:** Kappe als Pille in `control`, Griffmarkierung in `text_on_color`.
+- **Meter:** `meter_segmented` segmentiert auch Busse und virtuelle Kanäle.
+- **Dialogtitel `Bar`:** `style::title` für EQ, DYNAMICS, EFFECTS, UPMIX und SETTINGS, Text
+  dunkel im Akzentbalken mit linker Rundung.
+- **Bewusst noch nicht:** Slider-Griffe (EQ-Preamp, FX-Parameter); sie folgen in 5e, falls das
+  Theme es braucht.
+- **Probelauf** mit allen Varianten an: Hauptfenster und Dialoge stimmig, nichts verschoben.
+- **Bildvergleich Standard gegen `baed14b`:** alle 11 Ansichten pixelgenau gleich.
+- **Tests:** Standard lässt Stile unverändert; Filled (Füllung, Text, Pille, Hover, Block).
+
 #### Risiken
 
 - **Ellbogen in 120 px:** Der Platz ist knapp. Liegt der Kanalname im Balken, wird er kürzer

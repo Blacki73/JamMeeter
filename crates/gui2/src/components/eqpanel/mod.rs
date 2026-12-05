@@ -71,20 +71,20 @@ pub fn view<'a>(
     spectrum: Option<&SpectrumView>,
 ) -> Element<'a, EqPanelMsg> {
     let header = row![
-        label("EQ").size(12),
+        crate::theme::style::title("EQ", None),
         text(strip_label.to_string()).size(12).color(t().panel_text_2),
         space().width(Length::Fill),
         button(label("RESET").size(10))
             .padding(Padding::from([4, 10]))
-            .style(enbtn_button(false))
+            .style(crate::theme::style::filled(enbtn_button(false)))
             .on_press(EqPanelMsg::Reset),
         button(text(if eq.enabled { "ON" } else { "OFF" }).size(10))
             .padding(Padding::from([4, 10]))
-            .style(enbtn_button(eq.enabled))
+            .style(crate::theme::style::filled(enbtn_button(eq.enabled)))
             .on_press(EqPanelMsg::ToggleEnabled),
         button(label("×").size(12).color(t().panel_text_2))
             .padding(Padding::from([2, 8]))
-            .style(enbtn_button(false))
+            .style(crate::theme::style::filled(enbtn_button(false)))
             .on_press(EqPanelMsg::Close),
     ]
     .spacing(6)
@@ -130,7 +130,7 @@ pub fn view<'a>(
             )
             .width(Length::Fill)
             .padding(Padding::from([5, 2]))
-            .style(enbtn_button(selected == i))
+            .style(crate::theme::style::filled_block(enbtn_button(selected == i)))
             .on_press(EqPanelMsg::Select(i)),
         );
     }

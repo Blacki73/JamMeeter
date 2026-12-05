@@ -16,11 +16,65 @@ pub struct Shapes {
     pub radius_dialog: f32,
     /// Randstärke von Knöpfen, Feldern und Kästen.
     pub border: f32,
+    /// Bedienknöpfe (Routing, M/S, EQ/DYN/FX, Dialogknöpfe …).
+    pub button: ButtonStyle,
+    /// Bedienknöpfe voll gerundet (Radius = halbe Höhe).
+    pub pill: bool,
+    /// Drehregler (GATE, COMP, LIM, Dialoge).
+    pub knob: KnobStyle,
+    /// Kappe des Faders.
+    pub fader_cap: CapStyle,
+    /// Pegelanzeige durchgehend oder in Segmenten.
+    pub meter_segmented: bool,
+    /// Titel der Dialoge.
+    pub header: HeaderStyle,
     /// Schrift der Beschriftungen (Zahlen bleiben monospace).
     pub font: FontStyle,
     /// Feste Beschriftungen in Großbuchstaben (`theme::label`); Namen,
     /// Pfade und Meldungen bleiben, wie sie sind.
     pub uppercase: bool,
+}
+
+/// Stil der Bedienknöpfe.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ButtonStyle {
+    /// Rand und getönter Grund (heute).
+    Outline,
+    /// Farbfläche ohne Rand: Die Randfarbe des Outline-Stils wird zur
+    /// Füllung, der Text nimmt die kontrastreichere von `text_on_color` und
+    /// `text_1`.
+    #[allow(dead_code)] // 5e: Theme Starship Console
+    Filled,
+}
+
+/// Form der Drehregler (gleiche Fläche und Bedienung).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum KnobStyle {
+    /// Bogen mit Knopf und Zeiger (heute).
+    Arc,
+    /// Waagerechter Balken, gefüllt bis zum Wert.
+    #[allow(dead_code)] // 5e
+    Bar,
+}
+
+/// Form der Fader-Kappe.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CapStyle {
+    /// Rechteck mit Mittellinie (heute).
+    Classic,
+    /// Pille in der Bedienfarbe.
+    #[allow(dead_code)] // 5e
+    Pill,
+}
+
+/// Titel der Dialoge.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HeaderStyle {
+    /// Text (heute).
+    Line,
+    /// Text in einem Farbbalken mit gerundeter Endkappe.
+    #[allow(dead_code)] // 5e
+    Bar,
 }
 
 /// Schrift eines Themes.
@@ -40,6 +94,12 @@ pub const SHAPES_DEFAULT: Shapes = Shapes {
     radius_large: 4.0,
     radius_dialog: 6.0,
     border: 1.0,
+    button: ButtonStyle::Outline,
+    pill: false,
+    knob: KnobStyle::Arc,
+    fader_cap: CapStyle::Classic,
+    meter_segmented: false,
+    header: HeaderStyle::Line,
     font: FontStyle::System,
     uppercase: false,
 };

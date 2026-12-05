@@ -296,16 +296,7 @@ pub const HIGH_CONTRAST: Tokens = Tokens {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn lum(c: Color) -> f32 {
-        let f = |x: f32| if x <= 0.03928 { x / 12.92 } else { ((x + 0.055) / 1.055).powf(2.4) };
-        0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b)
-    }
-
-    fn contrast(a: Color, b: Color) -> f32 {
-        let (la, lb) = (lum(a), lum(b));
-        (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
-    }
+    use crate::theme::tokens::contrast;
 
     /// (Vordergründe, Hintergründe, Mindestkontrast).
     const RULES: &[(&[&str], &[&str], f32)] = &[

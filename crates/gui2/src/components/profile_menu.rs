@@ -160,7 +160,7 @@ pub fn view<'a>(menu: &'a ProfileMenu, profiles: &'a [String], active: &'a str) 
     for name in profiles {
         let is_active = name == active;
         let small = |label: &'static str, msg: Option<ProfileMenuMsg>| {
-            let b = button(text(label).size(9).center()).padding(Padding::from([3, 6])).style(small_button);
+            let b = button(text(label).size(9).center()).padding(Padding::from([3, 6])).style(crate::theme::style::filled(small_button));
             match msg {
                 Some(m) => b.on_press(m),
                 None => b,
@@ -195,7 +195,7 @@ pub fn view<'a>(menu: &'a ProfileMenu, profiles: &'a [String], active: &'a str) 
         Mode::List => button(label("+ Neues Profil (Grundkonfiguration)").size(11).center().width(Length::Fill))
             .width(Length::Fill)
             .padding(Padding::from([5, 0]))
-            .style(small_button)
+            .style(crate::theme::style::filled(small_button))
             .on_press(ProfileMenuMsg::StartNew)
             .into(),
         Mode::Name { action, text: value } => {
@@ -214,8 +214,8 @@ pub fn view<'a>(menu: &'a ProfileMenu, profiles: &'a [String], active: &'a str) 
                         .size(12)
                         .padding(5)
                         .width(Length::Fill),
-                    button(crate::theme::label("OK").size(10)).padding(Padding::from([5, 10])).style(small_button).on_press(ProfileMenuMsg::Submit),
-                    button(crate::theme::label("Abbrechen").size(10)).padding(Padding::from([5, 10])).style(small_button).on_press(ProfileMenuMsg::Cancel),
+                    button(crate::theme::label("OK").size(10)).padding(Padding::from([5, 10])).style(crate::theme::style::filled(small_button)).on_press(ProfileMenuMsg::Submit),
+                    button(crate::theme::label("Abbrechen").size(10)).padding(Padding::from([5, 10])).style(crate::theme::style::filled(small_button)).on_press(ProfileMenuMsg::Cancel),
                 ]
                 .spacing(4)
                 .align_y(Alignment::Center),
@@ -227,9 +227,9 @@ pub fn view<'a>(menu: &'a ProfileMenu, profiles: &'a [String], active: &'a str) 
             text(format!("Profil „{name}“ löschen?")).size(11).color(t().panel_text_1).width(Length::Fill),
             button(label("Löschen").size(10).color(t().danger))
                 .padding(Padding::from([5, 10]))
-                .style(small_button)
+                .style(crate::theme::style::filled(small_button))
                 .on_press(ProfileMenuMsg::ConfirmDelete),
-            button(label("Abbrechen").size(10)).padding(Padding::from([5, 10])).style(small_button).on_press(ProfileMenuMsg::Cancel),
+            button(label("Abbrechen").size(10)).padding(Padding::from([5, 10])).style(crate::theme::style::filled(small_button)).on_press(ProfileMenuMsg::Cancel),
         ]
         .spacing(4)
         .align_y(Alignment::Center)

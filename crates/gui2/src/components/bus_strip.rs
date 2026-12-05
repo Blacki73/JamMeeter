@@ -218,7 +218,7 @@ pub fn view<'a>(
             .width(Length::Fill)
             .height(22)
             .padding(0)
-            .style(move |_t: &Theme, status| upmix_button_style(upmix_on, status))
+            .style(crate::theme::style::filled(move |_t: &Theme, status| upmix_button_style(upmix_on, status)))
             .on_press(BusStripMessage::ToggleUpmix { bus_id: bus.id.clone() }),
     )
     .on_right_press(BusStripMessage::OpenUpmix { bus_id: bus.id.clone() })
@@ -236,7 +236,7 @@ pub fn view<'a>(
                 .width(Length::Fill)
                 .height(22)
                 .padding(0)
-                .style(move |_t: &Theme, status| upmix_button_style(lit, status))
+                .style(crate::theme::style::filled(move |_t: &Theme, status| upmix_button_style(lit, status)))
                 .on_press(BusStripMessage::ToggleNet { bus_id: bus.id.clone() }),
         )
         .on_right_press(BusStripMessage::OpenNet)

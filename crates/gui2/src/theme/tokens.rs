@@ -243,6 +243,16 @@ pub const DARK_AMBER: Tokens = Tokens {
     base_danger: hex(0xC3423F),
 };
 
+/// Kontrastverhältnis nach WCAG (1…21) zweier Farben (Deckkraft ignoriert).
+pub fn contrast(a: Color, b: Color) -> f32 {
+    fn lum(c: Color) -> f32 {
+        let f = |x: f32| if x <= 0.03928 { x / 12.92 } else { ((x + 0.055) / 1.055).powf(2.4) };
+        0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b)
+    }
+    let (la, lb) = (lum(a), lum(b));
+    (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
+}
+
 /// `c` mit Deckkraft `a`.
 pub fn alpha(c: Color, a: f32) -> Color {
     Color { a, ..c }

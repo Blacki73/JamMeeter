@@ -2925,3 +2925,25 @@ Tests:
 - Bildvergleich Standard gegen baed14b: pixelgenau gleich;
 - Probelauf mit Condensed und Großbuchstaben: alle Ansichten lesbar, nichts läuft über;
 - stage.sh legt die Lizenzdatei ab.
+
+---
+
+Datum: 2026-12-05 – Themes Phase 5c: Varianten der Bedienelemente
+Anlass (Nutzerwunsch): „ja“ (5b committen, weiter mit 5c).
+Lösung:
+- Shapes um button (Outline/Filled), pill, knob (Arc/Bar), fader_cap (Classic/Pill),
+  meter_segmented und header (Line/Bar) erweitert. Der Standard ist jeweils das heutige
+  Aussehen.
+- theme/style.rs:
+  - filled()/filled_block() hüllen die vorhandenen Knopfstile ein (38 Stellen); bei Filled wird
+    die Randfarbe zur Füllung, der Text automatisch kontrastreich gewählt.
+  - title() für die Dialogtitel.
+- knob.rs bekommt draw_bar, fader.rs die Pillenkappe, meter.rs die Segmentierung per Theme.
+Betroffene Komponenten: crates/gui2/src/theme/{shapes,style,tokens,presets,mod}.rs,
+components/{knob,fader,meter,routing_toggle_group,mute_solo_buttons,input_strip,bus_strip,
+top_bar,eqpanel,dynpanel,fxpanel,upmixpanel,settings_dialog,profile_menu,network_settings,
+audio_settings,theme_settings}.rs, CLAUDE.md, docs/PlanThemes.md.
+Tests:
+- gui2 76 (neu: style-Tests);
+- Bildvergleich Standard gegen baed14b: pixelgenau gleich;
+- Probelauf mit allen Varianten: Hauptfenster und Dialoge geprüft.

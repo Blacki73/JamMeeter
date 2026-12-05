@@ -56,7 +56,7 @@ fn route_button<'a>(
         .width(Length::Fill)
         .height(22)
         .padding(0)
-        .style(move |_theme: &Theme, status| {
+        .style(crate::theme::style::filled(move |_theme: &Theme, status| {
             let hovered = matches!(status, iced::widget::button::Status::Hovered);
 
             iced::widget::button::Style {
@@ -81,7 +81,7 @@ fn route_button<'a>(
                 },
                 ..iced::widget::button::Style::default()
             }
-        })
+        }))
         .on_press(message)
         .into()
 }

@@ -56,11 +56,11 @@ pub fn view<'a, M: Clone + 'a>(
     on: impl Fn(DialogMsg) -> M + 'a,
 ) -> Element<'a, M> {
     let title = row![
-        label("SETTINGS").size(12).color(t().panel_text_2),
+        crate::theme::style::title("SETTINGS", Some(t().panel_text_2)),
         Space::new().width(Length::Fill),
         button(label("X").size(11))
             .padding(Padding::from([4, 8]))
-            .style(close_button)
+            .style(crate::theme::style::filled(close_button))
             .on_press(on(DialogMsg::Close)),
     ]
     .align_y(Alignment::Center)

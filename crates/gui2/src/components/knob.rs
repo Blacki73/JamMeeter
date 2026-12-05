@@ -346,6 +346,32 @@ impl<Message> KnobCanvas<Message> {
     }
 }
 
+impl<Message> KnobCanvas<Message> {
+    /// `KnobStyle::Bar`: waagerechte Pille über die Breite, gefüllt vom
+    /// Anfang (bipolar: von der Mitte) bis zum Wert.
+    fn draw_bar(&self, frame: &mut Frame, size: Size) {
+        const H: f32 = 10.0;
+        let x0 = 3.0;
+        let w = (size.width - 2.0 * x0).max(1.0);
+        let y = (KNOB_SIZE - H) / 2.0;
+        let pill = |x: f32, w: f32| Path::rounded_rectangle(Point::new(x, y), Size::new(w.max(0.0), H), (H / 2.0).into());
+        frame.fill(&pill(x0, w), self.colors.track);
+        let t = self.t.clamp(0.0, 1.0);
+        let (from, to, color) = match self.bipolar {
+            Some((negative, positive)) => (t.min(0.5), t.max(0.5), if t < 0.5 { negative } else { positive }),
+            None => (0.0, t, self.colors.accent),
+        };
+        let color = if self.bypassed { self.colors.bypassed } else { color };
+        if to - from > 0.004 {
+            // Mindestbreite H, damit die Pille rund bleibt.
+            let (a, b) = (x0 + w * from, x0 + w * to);
+            let fw = (b - a).max(H);
+            let start = if self.bipolar.is_some() && t < 0.5 { b - fw } else { a };
+            frame.fill(&pill(start.max(x0), fw.min(w)), color);
+        }
+    }
+}
+
 impl<Message: Clone> Program<Message> for KnobCanvas<Message> {
     type State = KnobState;
 
@@ -360,6 +386,12 @@ impl<Message: Clone> Program<Message> for KnobCanvas<Message> {
         let mut frame = Frame::new(renderer, bounds.size());
         // Regler oben im Canvas, darunter die Beschriftungszeile.
         let center = Point::new(bounds.width / 2.0, KNOB_SIZE / 2.0);
+
+        if crate::theme::s().knob == crate::theme::KnobStyle::Bar {
+            self.draw_bar(&mut frame, bounds.size());
+            self.draw_label(&mut frame, state, bounds.size());
+            return vec![frame.into_geometry()];
+        }
 
         let track = arc_path(center, ARC_RADIUS, START_ANGLE, START_ANGLE + SWEEP_ANGLE);
 

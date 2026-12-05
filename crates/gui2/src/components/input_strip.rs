@@ -347,7 +347,7 @@ pub fn view<'a>(
                 .width(Length::Fill)
                 .height(22)
                 .padding(0)
-                .style(move |_t: &Theme, status| sync_button_style(on, can_sync, status))
+                .style(crate::theme::style::filled(move |_t: &Theme, status| sync_button_style(on, can_sync, status)))
                 .on_press_maybe(can_sync.then(|| InputStripMessage::SyncChanged {
                     strip_id: strip.id.clone(),
                     on: !on,
@@ -425,7 +425,7 @@ fn panel_button(
         .width(Length::Fill)
         .height(19)
         .padding(0)
-        .style(move |_theme: &Theme, status| {
+        .style(crate::theme::style::filled(move |_theme: &Theme, status| {
             let hovered = matches!(status, iced::widget::button::Status::Hovered);
 
             iced::widget::button::Style {
@@ -454,7 +454,7 @@ fn panel_button(
                 },
                 ..iced::widget::button::Style::default()
             }
-        })
+        }))
         .on_press(message)
         .into()
 }

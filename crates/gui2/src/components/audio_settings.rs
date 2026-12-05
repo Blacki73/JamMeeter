@@ -123,7 +123,7 @@ impl AudioSettings {
             Space::new().width(Length::Fill),
             button(label("REFRESH").size(10))
                 .padding(Padding::from([4, 10]))
-                .style(panel_button(false))
+                .style(crate::theme::style::filled(panel_button(false)))
                 .on_press(Message::Refresh),
         ]
         .spacing(6)
@@ -206,11 +206,11 @@ impl AudioSettings {
                 Space::new().width(Length::Fill),
                 button(label("FOLLOW PIPEWIRE").size(10))
                     .padding(Padding::from([4, 10]))
-                    .style(panel_button(false))
+                    .style(crate::theme::style::filled(panel_button(false)))
                     .on_press_maybe(can_apply.then_some(Message::FollowPipeWire)),
                 button(text(if self.busy { "APPLYING…" } else { "APPLY" }).size(10))
                     .padding(Padding::from([4, 10]))
-                    .style(panel_button(true))
+                    .style(crate::theme::style::filled(panel_button(true)))
                     .on_press_maybe(can_apply.then_some(Message::Apply)),
             ]
             .spacing(6),

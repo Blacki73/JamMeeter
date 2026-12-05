@@ -7,6 +7,7 @@
 
 pub mod presets;
 pub mod shapes;
+pub mod style;
 pub mod user;
 pub mod tokens;
 
@@ -14,7 +15,7 @@ use std::sync::RwLock;
 
 use iced::Theme;
 
-pub use shapes::{FontStyle, Shapes, SHAPES_DEFAULT};
+pub use shapes::{ButtonStyle, CapStyle, FontStyle, HeaderStyle, KnobStyle, Shapes, SHAPES_DEFAULT};
 pub use tokens::{alpha, Tokens, DARK_AMBER};
 
 static CURRENT: RwLock<&'static Tokens> = RwLock::new(&DARK_AMBER);

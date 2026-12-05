@@ -102,7 +102,7 @@ pub fn safe_mode_banner<'a, M: Clone + 'a>(ok: M) -> Element<'a, M> {
             .size(11)
             .color(t().danger)
             .width(Length::Fill),
-            button(label("OK").size(10)).padding(Padding::from([2, 10])).style(enbtn(false)).on_press(ok),
+            button(label("OK").size(10)).padding(Padding::from([2, 10])).style(crate::theme::style::filled(enbtn(false))).on_press(ok),
         ]
         .spacing(10)
         .align_y(Alignment::Center),
@@ -204,7 +204,7 @@ pub fn matching<'a>(catalog: &'a [PluginInfo], search: &str) -> Vec<&'a PluginIn
 
 pub fn view<'a>(v: FxView<'a>) -> Element<'a, FxPanelMsg> {
     let header = row![
-        label("EFFECTS").size(12),
+        crate::theme::style::title("EFFECTS", None),
         text(v.strip_label.to_string()).size(12).color(t().panel_text_2),
         space().width(Length::Fill),
         text(if v.chain_latency_ms > 0.05 {
@@ -216,11 +216,11 @@ pub fn view<'a>(v: FxView<'a>) -> Element<'a, FxPanelMsg> {
         .color(t().panel_text_3),
         button(text(if v.bypass { "BYPASS" } else { "AKTIV" }).size(10))
             .padding(Padding::from([4, 10]))
-            .style(enbtn(!v.bypass))
+            .style(crate::theme::style::filled(enbtn(!v.bypass)))
             .on_press(FxPanelMsg::ToggleBypass),
         button(label("×").size(12).color(t().panel_text_2))
             .padding(Padding::from([2, 8]))
-            .style(enbtn(false))
+            .style(crate::theme::style::filled(enbtn(false)))
             .on_press(FxPanelMsg::Close),
     ]
     .spacing(8)
@@ -231,7 +231,7 @@ pub fn view<'a>(v: FxView<'a>) -> Element<'a, FxPanelMsg> {
         body = body.push(
             row![
                 text(err.to_string()).size(11).color(t().danger).width(Length::Fill),
-                button(label("OK").size(10)).padding(Padding::from([2, 8])).style(enbtn(false)).on_press(FxPanelMsg::DismissError),
+                button(label("OK").size(10)).padding(Padding::from([2, 8])).style(crate::theme::style::filled(enbtn(false))).on_press(FxPanelMsg::DismissError),
             ]
             .spacing(8)
             .align_y(Alignment::Center),
@@ -290,7 +290,7 @@ fn chain<'a>(v: &FxView<'a>) -> Element<'a, FxPanelMsg> {
         };
         let label = if slot.missing { format!("{} (fehlt)", slot.name) } else { slot.name.clone() };
         let small = |s: &'static str, msg: Option<FxPanelMsg>| {
-            let b = button(text(s).size(10).center()).width(Length::Fixed(20.0)).padding(Padding::from([2, 0])).style(enbtn(false));
+            let b = button(text(s).size(10).center()).width(Length::Fixed(20.0)).padding(Padding::from([2, 0])).style(crate::theme::style::filled(enbtn(false)));
             match msg {
                 Some(m) => b.on_press(m),
                 None => b,
@@ -301,7 +301,7 @@ fn chain<'a>(v: &FxView<'a>) -> Element<'a, FxPanelMsg> {
                 button(text(if slot.enabled { "ON" } else { "OFF" }).size(9).center())
                     .width(Length::Fixed(32.0))
                     .padding(Padding::from([3, 0]))
-                    .style(enbtn(slot.enabled && !slot.missing))
+                    .style(crate::theme::style::filled(enbtn(slot.enabled && !slot.missing)))
                     .on_press(FxPanelMsg::Toggle(id)),
                 button(
                     container(text(label).size(11).color(name_color).wrapping(iced::widget::text::Wrapping::None))
@@ -333,7 +333,7 @@ fn chain<'a>(v: &FxView<'a>) -> Element<'a, FxPanelMsg> {
     let add = button(text(add_label).size(11).center().width(Length::Fill))
         .width(Length::Fill)
         .padding(Padding::from([5, 0]))
-        .style(enbtn(v.browsing))
+        .style(crate::theme::style::filled(enbtn(v.browsing)))
         .on_press(FxPanelMsg::Browse);
     column![
         label("KETTE (nach dem EQ, vor dem Fader)").size(9).color(t().panel_text_3),
@@ -405,12 +405,12 @@ fn params_view<'a>(
         title = title.push(
             button(label("OBERFLÄCHE").size(10))
                 .padding(Padding::from([3, 10]))
-                .style(enbtn(ui_open))
+                .style(crate::theme::style::filled(enbtn(ui_open)))
                 .on_press(FxPanelMsg::ToggleUi(id)),
         );
     }
     let title = title.push(
-        button(label("RESET").size(10)).padding(Padding::from([3, 10])).style(enbtn(false)).on_press(FxPanelMsg::ResetPlugin(id)),
+        button(label("RESET").size(10)).padding(Padding::from([3, 10])).style(crate::theme::style::filled(enbtn(false))).on_press(FxPanelMsg::ResetPlugin(id)),
     );
     let Some(info) = info else {
         return column![title, placeholder("Dieses Plugin ist nicht installiert. Es bleibt in der Kette und leitet den Ton unverändert durch.")]
@@ -430,7 +430,7 @@ fn params_view<'a>(
                 button(text(if on { "ON" } else { "OFF" }).size(10).center())
                     .width(Length::Fixed(48.0))
                     .padding(Padding::from([3, 0]))
-                    .style(enbtn(on))
+                    .style(crate::theme::style::filled(enbtn(on)))
                     .on_press(FxPanelMsg::SetParam(id, symbol, if on { 0.0 } else { 1.0 }))
                     .into()
             }

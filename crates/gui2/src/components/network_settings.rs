@@ -385,7 +385,7 @@ fn section(label: &str) -> Element<'_, NetMsg> {
 }
 
 fn small_button(label: &str, accent: bool) -> button::Button<'_, NetMsg> {
-    button(text(label).size(10)).padding(Padding::from([3, 8])).style(panel_button(accent))
+    button(text(label).size(10)).padding(Padding::from([3, 8])).style(crate::theme::style::filled(panel_button(accent)))
 }
 
 

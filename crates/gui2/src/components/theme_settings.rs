@@ -99,7 +99,7 @@ fn grid(tiles: Vec<Element<'static, ThemeMsg>>) -> Element<'static, ThemeMsg> {
 fn action(label: &'static str, msg: ThemeMsg) -> Element<'static, ThemeMsg> {
     button(text(label).size(10))
         .padding(Padding::from([3, 8]))
-        .style(|_t: &Theme, status| button::Style {
+        .style(crate::theme::style::filled(|_t: &Theme, status| button::Style {
             background: Some(Background::Color(if matches!(status, button::Status::Hovered) {
                 t().panel_hover
             } else {
@@ -108,7 +108,7 @@ fn action(label: &'static str, msg: ThemeMsg) -> Element<'static, ThemeMsg> {
             text_color: t().panel_text_1,
             border: Border { color: t().panel_border, width: 1.0, radius: 2.0.into() },
             ..button::Style::default()
-        })
+        }))
         .on_press(msg)
         .into()
 }

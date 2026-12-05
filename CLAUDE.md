@@ -400,6 +400,11 @@ too; toggling resizes the window by that amount). The start height is fixed
   `checkbox` and canvas texts take `.font(crate::theme::font_or_default())`; numbers stay
   `Font::MONOSPACE`. The condensed font (Antonio, SIL OFL, `crates/gui2/assets/fonts/`) is
   embedded (`theme::FONT_BYTES`); `packaging/stage.sh` installs its license.
+  Control variants (`theme/style.rs`): control buttons wrap their style in
+  `theme::style::filled(..)` (`filled_block` for tall tiles) — unchanged for `ButtonStyle::Outline`,
+  for `Filled` the outline's border color becomes the fill; `pill` rounds them. Dialog titles use
+  `theme::style::title(..)` (`HeaderStyle`); `Shapes::knob` (`Arc`/`Bar`, `knob.rs::draw_bar`),
+  `fader_cap` (`Classic`/`Pill`), `meter_segmented` switch the canvas drawings.
 - The window self-sizes its width to the strip/bus population
   (`strip_rack::window_size`, `App::resize_window`) unless ↔ is off; it is resizable with
   a minimum size (BUG-008).

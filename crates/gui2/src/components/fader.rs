@@ -266,6 +266,22 @@ fn draw_fader(frame: &mut Frame, size: Size, value: f32) {
         - HANDLE_HEIGHT / 2.0)
         .clamp(0.0, (size.height - HANDLE_HEIGHT).max(0.0));
 
+    if crate::theme::s().fader_cap == crate::theme::CapStyle::Pill {
+        // Pille in der Bedienfarbe, Griffmarkierung in der Schrift auf Farbe.
+        let pill = Path::rounded_rectangle(
+            Point::new(1.0, handle_top),
+            Size::new(size.width - 2.0, HANDLE_HEIGHT),
+            (HANDLE_HEIGHT / 2.0).into(),
+        );
+        frame.fill(&pill, t.control);
+        let line_y = handle_top + HANDLE_HEIGHT / 2.0;
+        frame.stroke(
+            &Path::line(Point::new(HANDLE_HEIGHT / 2.0, line_y), Point::new(size.width - HANDLE_HEIGHT / 2.0, line_y)),
+            Stroke::default().with_color(t.text_on_color).with_width(2.0),
+        );
+        return;
+    }
+
     let handle = Path::rectangle(
         Point::new(0.0, handle_top),
         Size::new(size.width, HANDLE_HEIGHT),

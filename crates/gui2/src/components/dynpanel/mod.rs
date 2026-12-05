@@ -136,12 +136,12 @@ pub fn view<'a>(
     history: Option<&VecDeque<DynLevels>>,
 ) -> Element<'a, DynPanelMsg> {
     let header = row![
-        label("DYNAMICS").size(12),
+        crate::theme::style::title("DYNAMICS", None),
         text(strip_label.to_string()).size(12).color(t().panel_text_2),
         space().width(Length::Fill),
         button(label("×").size(12).color(t().panel_text_2))
             .padding(Padding::from([2, 8]))
-            .style(enbtn_button(false))
+            .style(crate::theme::style::filled(enbtn_button(false)))
             .on_press(DynPanelMsg::Close),
     ]
     .spacing(6)
@@ -168,11 +168,11 @@ pub fn view<'a>(
         row![
             button(text(if enabled { "ON" } else { "OFF" }).size(10))
                 .padding(Padding::from([4, 10]))
-                .style(enbtn_button(enabled))
+                .style(crate::theme::style::filled(enbtn_button(enabled)))
                 .on_press(toggle),
             button(label("RESET").size(10))
                 .padding(Padding::from([4, 10]))
-                .style(enbtn_button(false))
+                .style(crate::theme::style::filled(enbtn_button(false)))
                 .on_press(reset),
         ]
         .spacing(6)

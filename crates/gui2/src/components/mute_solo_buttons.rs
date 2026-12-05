@@ -40,7 +40,7 @@ fn build(
         .width(Length::Fill)
         .height(22)
         .padding(0)
-        .style(move |_theme: &iced::Theme, _status| {
+        .style(crate::theme::style::filled(move |_theme: &iced::Theme, _status| {
             if mute {
                 iced::widget::button::Style {
                     background: Some(iced::Background::Color(
@@ -68,7 +68,7 @@ fn build(
                     ..iced::widget::button::Style::default()
                 }
             }
-        })
+        }))
         .on_press(MuteSoloMessage::MuteToggled);
 
     let mut buttons: Vec<Element<'static, MuteSoloMessage>> = vec![mute_button.into()];
@@ -78,7 +78,7 @@ fn build(
             .width(Length::Fill)
             .height(22)
             .padding(0)
-            .style(move |_theme: &iced::Theme, _status| {
+            .style(crate::theme::style::filled(move |_theme: &iced::Theme, _status| {
                 if solo {
                     iced::widget::button::Style {
                         background: Some(iced::Background::Color(
@@ -106,7 +106,7 @@ fn build(
                         ..iced::widget::button::Style::default()
                     }
                 }
-            })
+            }))
             .on_press(MuteSoloMessage::SoloToggled);
 
         buttons.push(solo_button.into());

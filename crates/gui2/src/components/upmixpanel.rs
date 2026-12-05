@@ -103,12 +103,12 @@ fn fmt_ms(v: f32) -> String {
 pub fn view<'a>(v: UpmixView<'a>) -> Element<'a, UpmixPanelMsg> {
     let u = v.upmix;
     let header = row![
-        label("UPMIX").size(12),
+        crate::theme::style::title("UPMIX", None),
         text(format!("{} {}", v.bus_id, v.bus_label)).size(12).color(t().panel_text_2),
         space().width(Length::Fill),
         button(label("×").size(12).color(t().panel_text_2))
             .padding(Padding::from([2, 8]))
-            .style(enbtn_button(false))
+            .style(crate::theme::style::filled(enbtn_button(false)))
             .on_press(UpmixPanelMsg::Close),
     ]
     .spacing(6)
@@ -140,7 +140,7 @@ pub fn view<'a>(v: UpmixView<'a>) -> Element<'a, UpmixPanelMsg> {
             r.push(
                 button(text(method_label(m)).size(10))
                     .padding(Padding::from([4, 10]))
-                    .style(enbtn_button(u.method == m))
+                    .style(crate::theme::style::filled(enbtn_button(u.method == m)))
                     .on_press(UpmixPanelMsg::Method(m)),
             )
         })
@@ -148,7 +148,7 @@ pub fn view<'a>(v: UpmixView<'a>) -> Element<'a, UpmixPanelMsg> {
         .push(
             button(label("RESET").size(10))
                 .padding(Padding::from([4, 10]))
-                .style(enbtn_button(false))
+                .style(crate::theme::style::filled(enbtn_button(false)))
                 .on_press(UpmixPanelMsg::Reset),
         )
         .align_y(Alignment::Center);
