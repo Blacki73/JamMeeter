@@ -4059,3 +4059,15 @@ Tests:
 - Workflow-YAML mit PyYAML gelesen. Tag- und glibc-Prüfung lokal nachgespielt: 2.39 erlaubt, eine
   Grenze von 2.38 lehnt die Prüfung korrekt ab.
 - Ein echter Lauf auf GitHub steht aus; dafür muss gepusht werden.
+
+---
+
+Datum: 2026-12-05 – Version 0.10.1
+Anlass (Nutzerwunsch): „zum testen müsste ich jetzt die version auf 0.10.1 aktualisieren und neu
+pushen. dann sollte ein neues release erstellt werden?“ – „ja“
+Lösung: Die Version steigt von 0.10.0 auf 0.10.1, in Cargo.toml (Workspace) und
+crates/gui2/Cargo.toml; Cargo.lock ist nachgezogen. Grund: Der Tag v0.10.0 existiert auf GitHub
+schon und zeigt auf einen Commit ohne Release-Workflow. Der neue Tag v0.10.1 startet
+.github/workflows/release.yml zum ersten Mal.
+Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
+Tests: cargo test --workspace grün (auch der Abgleich der Lizenzliste mit Cargo.lock).
