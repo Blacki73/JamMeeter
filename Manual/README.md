@@ -6,6 +6,10 @@ JAMMeeter hieß bis Dezember 2026 LinuxMeeter. Beim ersten Start übernimmt es d
 Einstellungen (Profile, Themes, Fenster) aus `~/.config/linuxmeeter` nach `~/.config/jammeeter`
 und ersetzt einen eingeschalteten Autostart-Eintrag. Das Programm heißt jetzt `jammeeter`.
 
+JAMMeeter ist eine veränderte Weiterentwicklung von [LinuxMeeter](https://github.com/dslapelis/linuxmeeter)
+von Daniel Slapelis und steht wie das Original unter der GNU GPL v3 (oder später). Herkunft und
+Lizenzen stehen auch unter ⚙ → About und ⚙ → Lizenzen.
+
 Aus einem Terminal gestartet, zeigt `jammeeter` nur wenige Statuszeilen (Profil, Geräte,
 Audio-Takt, Plugins, Netzwerk) sowie Warnungen und Fehler. `jammeeter --verbose` zeigt alles,
 `jammeeter --debug` noch mehr; das hilft bei Fehlerberichten. `jammeeter --help` listet die

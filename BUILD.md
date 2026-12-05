@@ -145,7 +145,7 @@ podman run --rm -v "$PWD":/workspace:Z jammeeter-dev make release
 Ohne die Variablen gilt:
 
 - **Version:** steht in `crates/gui2/Cargo.toml`.
-- **Maintainer im .deb:** ein neutraler Platzhalter.
+- **Maintainer im .deb:** Blacki73 mit der GitHub-No-Reply-Adresse.
 
 Beim ersten AppImage-Bau werden `appimagetool` und die Runtime nach
 `~/.cache/jammeeter-packaging` geladen und per SHA-256 geprüft. Mehr dazu

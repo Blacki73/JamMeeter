@@ -13,7 +13,7 @@
 #   VERSION     package version               (default: version in crates/gui2/Cargo.toml)
 #   (see packaging/README.md)
 #   DIST        output directory              (default dist)
-#   MAINTAINER  .deb Maintainer field         (default: neutral placeholder)
+#   MAINTAINER  .deb Maintainer field         (default: Blacki73, GitHub no-reply address)
 #   TOOLS_DIR   cache for downloaded tools    (default ~/.cache/jammeeter-packaging)
 set -euo pipefail
 
@@ -25,7 +25,7 @@ cd "$top"
 
 BIN=${BIN:-target/release/gui2}
 DIST=${DIST:-dist}
-MAINTAINER=${MAINTAINER:-JAMMeeter maintainers <jammeeter@localhost>}
+MAINTAINER=${MAINTAINER:-Blacki73 <144556210+Blacki73@users.noreply.github.com>}
 TOOLS_DIR=${TOOLS_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/jammeeter-packaging}
 SUMMARY="VoiceMeeter-style virtual audio mixer for PipeWire"
 

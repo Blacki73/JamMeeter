@@ -15,6 +15,17 @@ use crate::theme::{label, t, text};
 
 /// Projektseite (packaging/PKGBUILD).
 pub const PROJECT_URL: &str = "https://github.com/Blacki73/JamMeeter";
+/// Das Projekt, aus dem JAMMeeter hervorgegangen ist (GPL-3.0).
+pub const ORIGINAL_URL: &str = "https://github.com/dslapelis/linuxmeeter";
+
+/// Hinweis auf Herkunft und Änderungen (GPL-3.0 Abschnitt 5a).
+macro_rules! origin_note {
+    () => {
+        "JAMMeeter basiert auf LinuxMeeter von Daniel Slapelis \
+         (https://github.com/dslapelis/linuxmeeter), ebenfalls GPL-3.0; seit 2026 verändert und \
+         weiterentwickelt. Teile der Engine und des Protokolls stammen noch von dort."
+    };
+}
 
 const CRATES_TSV: &str = include_str!("../../assets/licenses/crates.tsv");
 const THIRD_PARTY: &str = include_str!("../../assets/licenses/THIRD-PARTY-LICENSES.txt");
@@ -112,16 +123,18 @@ pub fn about_view() -> Element<'static, AboutMsg> {
         .size(12),
         Space::new().height(4),
         info_row("Projekt", PROJECT_URL.to_string()),
+        info_row("Basiert auf", format!("LinuxMeeter von Daniel Slapelis – {ORIGINAL_URL}")),
         info_row("Lizenz", "GNU General Public License v3.0 oder später".to_string()),
         info_row("Audio", "PipeWire ≥ 1.0 mit WirePlumber".to_string()),
         info_row("Oberfläche", "iced (Rust)".to_string()),
         info_row("Bibliotheken", format!("{crate_count} Rust-Pakete, lilv für LV2 – siehe Lizenzen")),
         Space::new().height(4),
-        text(
+        text(concat!(
             "JAMMeeter ist freie Software: Sie dürfen es unter den Bedingungen der GNU GPL \
              (Version 3 oder später) weitergeben und ändern. Es wird ohne jede Gewährleistung \
-             bereitgestellt; Einzelheiten im Lizenztext."
-        )
+             bereitgestellt; Einzelheiten im Lizenztext.\n\n",
+            origin_note!()
+        ))
         .size(11)
         .color(t().panel_text_2),
         row![action("GPL ÖFFNEN", Doc::Gpl)].spacing(6),
@@ -149,7 +162,7 @@ pub fn licenses_view(note: Option<String>) -> Element<'static, AboutMsg> {
         label("LIZENZEN").size(12),
         section(
             "JAMMeeter",
-            "GNU General Public License v3.0 oder später (GPL-3.0-or-later).",
+            concat!("GNU General Public License v3.0 oder später (GPL-3.0-or-later). ", origin_note!()),
             Some(Doc::Gpl),
         ),
         section(

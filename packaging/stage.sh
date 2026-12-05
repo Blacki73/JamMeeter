@@ -34,7 +34,20 @@ install -Dm644 "$here/jammeeter.desktop" "$dest/share/applications/jammeeter.des
 install -Dm644 "$icons/icon.png" "$dest/share/icons/hicolor/512x512/apps/jammeeter.png"
 install -Dm644 "$icons/128x128.png" "$dest/share/icons/hicolor/128x128/apps/jammeeter.png"
 install -Dm644 "$icons/32x32.png" "$dest/share/icons/hicolor/32x32/apps/jammeeter.png"
-install -Dm644 "$top/LICENSE" "$dest/share/doc/jammeeter/copyright"
+# copyright = origin notice (GPL-3.0 section 5a: modified version) + license text.
+install -d "$dest/share/doc/jammeeter"
+{
+    printf '%s\n' \
+        "JAMMeeter - https://github.com/Blacki73/JamMeeter" \
+        "" \
+        "JAMMeeter is a modified version of LinuxMeeter by Daniel Slapelis" \
+        "(https://github.com/dslapelis/linuxmeeter), licensed under the GNU GPL v3." \
+        "Modified and developed further since 2026. Licensed under the GNU General" \
+        "Public License, version 3 or (at your option) any later version." \
+        "" "----------------------------------------------------------------------" ""
+    cat "$top/LICENSE"
+} > "$dest/share/doc/jammeeter/copyright"
+chmod 644 "$dest/share/doc/jammeeter/copyright"
 # The binary embeds the Antonio font (crates/gui2/assets/fonts); the SIL OFL
 # requires its license to travel with it.
 install -Dm644 "$top/crates/gui2/assets/fonts/Antonio-OFL.txt" "$dest/share/doc/jammeeter/fonts/Antonio-OFL.txt"

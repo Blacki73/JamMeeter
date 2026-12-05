@@ -1,4 +1,5 @@
-# Maintainer: Daniel Slapelis <dan@stacksloth.com>
+# Maintainer: Blacki73 <144556210+Blacki73@users.noreply.github.com> (https://github.com/Blacki73)
+# Contributor: Daniel Slapelis <dan@stacksloth.com> (original author, LinuxMeeter)
 pkgname=jammeeter-git
 pkgver=r10
 pkgrel=1

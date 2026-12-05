@@ -3361,3 +3361,52 @@ Tests:
 - cargo test --workspace (gui2 89, lm-engine 125 inkl. neuem Umzugstest, lm-host 25);
 - make test-audio 33/33;
 - Xvfb mit altem Ordner: Umzug, Profil geladen, Autostart ersetzt, Titel JAMMeeter.
+
+---
+
+Datum: 2026-12-05 – Herkunftshinweis LinuxMeeter, gui2-Lizenz GPL
+Anlass (Nutzerfrage): „Sind noch original codeteile aus dem Linux Meeter repository vorhanden?“
+Befund (git blame -w, HEAD d72fd62):
+- rund 3.200 von 117.500 Zeilen stammen von Daniel Slapelis, ohne Leer-/Klammerzeilen etwa 1.550;
+- nur in lm-engine (engine.rs, persist.rs, links.rs, meter.rs, registry.rs, params.rs,
+  tests/audio.rs) und lm-protocol, außerdem LICENSE und Teile von Makefile und Testskript;
+- gui2 und lm-dsp ohne Originalzeilen.
+Auf den Vorschlag, die Herkunft zu nennen, antwortete der Nutzer: „ja“.
+Lösung:
+- About-Seite: Zeile „Basiert auf“ und Herkunftshinweis (GPL-3.0 Abschnitt 5a: veränderte Fassung,
+  mit Datum); Lizenzseite: gleicher Hinweis beim Eintrag JAMMeeter (Makro origin_note!).
+- packaging/stage.sh: share/doc/jammeeter/copyright beginnt mit dem Herkunftshinweis, danach LICENSE.
+- PKGBUILD: Maintainer Blacki73 (GitHub-No-Reply-Adresse), Daniel Slapelis als Contributor;
+  .deb-Maintainer ebenso.
+- crates/gui2/Cargo.toml: license MIT → GPL-3.0-or-later (wie LICENSE und Workspace).
+- Manual/README.md und packaging/README.md: Herkunftshinweis.
+Betroffene Komponenten: crates/gui2/src/components/about_settings.rs, crates/gui2/Cargo.toml,
+packaging/{stage.sh,PKGBUILD,README.md}, Manual/README.md.
+Tests:
+- cargo test -p gui2 89/89;
+- stage.sh in ein Testverzeichnis: copyright mit Hinweis;
+- Xvfb: About- und Lizenzseite zeigen den Hinweis.
+
+---
+
+Datum: 2026-12-05 – Autor der Commits: Blacki73 statt RR
+Anlass (Nutzerwunsch): „Maintainer ist nicht RR sondern Blacki73 dies sollte auch in allen bisherigen
+GIT commits geändert werden. Ich würde gerne keine Email Adresse veröffentlichen. Kann ich irgendwie
+einen gihub user nutzen?“
+Lösung:
+- Die GitHub-No-Reply-Adresse des Kontos ersetzt die private Adresse:
+  144556210+Blacki73@users.noreply.github.com. Die Konto-ID 144556210 stammt aus der
+  öffentlichen GitHub-API; das Konto ist von 2023, daher die Form mit ID.
+- git filter-branch --env-filter über 3245d2d..native_rust: Autor und Committer RR → Blacki73 mit
+  der No-Reply-Adresse, in allen 66 eigenen Commits.
+  - Inhalte unverändert (git diff alt/neu leer); die Commits von Daniel Slapelis sind unberührt.
+  - Die Zweige main und nativerust sowie origin/* enthielten keine RR-Commits.
+- Tag simple-theme auf den umgeschriebenen Commit 303a9a4 gesetzt. Die Sicherung
+  refs/original wurde gelöscht; die alten Commits stehen nur noch im lokalen Reflog.
+- Commit-Hashes in docs/ (Plan*.md, dieses Protokoll) auf die neuen Hashes umgestellt.
+- PKGBUILD-Maintainer und .deb-Maintainer: Blacki73 mit No-Reply-Adresse.
+Betroffene Komponenten: Git-Historie des Zweigs native_rust, packaging/PKGBUILD,
+packaging/build-packages.sh, docs/*.
+Tests:
+- git log zeigt für alle eigenen Commits nur Blacki73 mit No-Reply-Adresse;
+- keine Commit-Nachricht und keine Datei enthält die alte Adresse.
