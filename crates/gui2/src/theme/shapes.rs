@@ -49,6 +49,18 @@ pub struct Shapes {
     /// dB-Skala zwischen Meter und Fader. `false`: keine Skala, der Fader
     /// bekommt ihre Breite (`scale::freed_width`); die Kanalbreite bleibt.
     pub fader_scale: bool,
+    /// Reiter der Einstellungen (Audio, Oberfläche …).
+    pub tabs: TabStyle,
+}
+
+/// Reiter der Einstellungen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TabStyle {
+    /// Liste, der gewählte Reiter hell mit Akzentrand (heute).
+    List,
+    /// Farbblöcke über die ganze Breite mit schmalen Fugen, dunkle fette
+    /// Schrift (`text_on_color`); Farben `tab_block`, gewählt `tab_block_active`.
+    Blocks,
 }
 
 /// Stil der Bedienknöpfe.
@@ -84,6 +96,10 @@ pub enum CapStyle {
     /// Breite Bahn (unter dem Knopf gefüllt, darüber nur umrandet), runder
     /// Knopf mit Ring und dem dB-Wert darin.
     Round,
+    /// Breite Bahn, oben und unten rund, von unten bis zum Wert in der
+    /// Bedienfarbe gefüllt; die obere Rundung der Füllung ist der Knopf
+    /// (so breit wie die Bahn).
+    Track,
 }
 
 /// Stil der Pegelanzeigen.
@@ -101,6 +117,9 @@ pub enum MeterStyle {
     Gradient,
     /// Nur eine leuchtende Linie am Pegel (dazu Peak-Hold).
     Line,
+    /// Große Blöcke mit schmalen Fugen, die Kette oben und unten rund
+    /// abgeschlossen (Konsolen-Optik).
+    Blocks,
 }
 
 /// Rahmen von Kanälen, Bussen und Dialogen.
@@ -154,4 +173,5 @@ pub const SHAPES_DEFAULT: Shapes = Shapes {
     route_arrow: false,
     fader_readout: true,
     fader_scale: true,
+    tabs: TabStyle::List,
 };

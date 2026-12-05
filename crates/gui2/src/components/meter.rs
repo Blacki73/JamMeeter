@@ -269,7 +269,8 @@ fn draw_meter(
         frame.fill(&tub, t().panel_deep);
         let rim = Path::rounded_rectangle(Point::new(0.5, 0.5), Size::new(width - 1.0, height - 1.0), 3.0.into());
         frame.stroke(&rim, canvas::Stroke::default().with_color(alpha(t().ink, 0.14)).with_width(1.0));
-    } else {
+    } else if style != MeterStyle::Blocks {
+        // Blockkette: ohne Wanne, die Blöcke stehen auf dem Kanalgrund.
         let background = Path::rectangle(
             Point::ORIGIN,
             Size::new(width, height),
@@ -289,7 +290,14 @@ fn draw_meter(
 
     // Pegelmarkierungen bei -6, -18 und -40 dB; 0 dBFS deutlicher, weil
     // darüber der Überpegel beginnt.
-    for (db, color) in [(0.0, alpha(t().ink, 0.22)), (-6.0, alpha(t().ink, 0.06)), (-18.0, alpha(t().ink, 0.06)), (-40.0, alpha(t().ink, 0.06))] {
+    // Die Blockkette zeigt keine: Sie liefen quer durch die Blöcke, die
+    // Skala daneben genügt.
+    let ticks: &[(f32, Color)] = if style == MeterStyle::Blocks {
+        &[]
+    } else {
+        &[(0.0, alpha(t().ink, 0.22)), (-6.0, alpha(t().ink, 0.06)), (-18.0, alpha(t().ink, 0.06)), (-40.0, alpha(t().ink, 0.06))]
+    };
+    for &(db, color) in ticks {
         let y = y_for(db, height).round();
 
         let tick = Path::rectangle(
@@ -313,6 +321,7 @@ fn draw_meter(
         match style {
             MeterStyle::Led => draw_leds(frame, x, bar, height, bar_top, rms, peak, Leds::PLAIN),
             MeterStyle::LedRound => draw_leds(frame, x, bar, height, bar_top, rms, peak, Leds::ROUND),
+            MeterStyle::Blocks => draw_leds(frame, x, bar, height, bar_top, rms, peak, Leds::BLOCKS),
             MeterStyle::LedFramed => {
                 draw_leds(frame, x, bar, height - inset, bar_top + inset, rms, peak, Leds::FRAMED)
             }
@@ -376,21 +385,25 @@ fn draw_meter(
 /// Abstand der Balken zum Rand im Rahmen-Stil.
 const FRAME_INSET: f32 = 2.0;
 
-/// Maße einer LED-Kette: Segmenthöhe, Raster, Eckenradius.
+/// Maße einer LED-Kette: Segmenthöhe, Raster, Eckenradius; `caps`: unterstes
+/// und oberstes Segment außen voll gerundet (Kette als Pille).
 #[derive(Clone, Copy)]
 struct Leds {
     height: f32,
     pitch: f32,
     radius: f32,
+    caps: bool,
 }
 
 impl Leds {
     /// `MeterStyle::Led`: 3 px Segmente im 4-px-Raster (wie seit jeher).
-    const PLAIN: Leds = Leds { height: 3.0, pitch: 4.0, radius: 0.0 };
+    const PLAIN: Leds = Leds { height: 3.0, pitch: 4.0, radius: 0.0, caps: false };
     /// `MeterStyle::LedRound`: wie PLAIN, Ecken gerundet.
-    const ROUND: Leds = Leds { height: 3.0, pitch: 4.0, radius: 1.5 };
+    const ROUND: Leds = Leds { height: 3.0, pitch: 4.0, radius: 1.5, caps: false };
     /// `MeterStyle::LedFramed`: größere Segmente.
-    const FRAMED: Leds = Leds { height: 4.0, pitch: 5.0, radius: 0.5 };
+    const FRAMED: Leds = Leds { height: 4.0, pitch: 5.0, radius: 0.5, caps: false };
+    /// `MeterStyle::Blocks`: große Blöcke mit 2 px Fuge, Enden rund.
+    const BLOCKS: Leds = Leds { height: 7.0, pitch: 9.0, radius: 0.0, caps: true };
 }
 
 /// LED-Kette eines Kanals von `bottom` aufwärts bis `top`.
@@ -398,7 +411,10 @@ impl Leds {
 fn draw_leds(frame: &mut Frame, x: f32, bar: f32, bottom: f32, top: f32, rms: f32, peak: f32, leds: Leds) {
     // Die Skala bezieht sich immer auf die volle Höhe des Meters.
     let height = frame.size().height;
-    let mut y = bottom - leds.pitch;
+    let first = bottom - leds.pitch;
+    // Oberstes Segment (für die runde Endkappe).
+    let last = first - ((first - top) / leds.pitch).floor() * leds.pitch;
+    let mut y = first;
 
     // Segmente bis zur Skalenoberkante (+12 dB), unter dem Clip-Streifen.
     while y >= top {
@@ -419,7 +435,15 @@ fn draw_leds(frame: &mut Frame, x: f32, bar: f32, bottom: f32, top: f32, rms: f3
             unlit_segment(segment_db)
         };
 
-        let segment = if leds.radius > 0.0 {
+        let cap = bar / 2.0;
+        let segment = if leds.caps && (y == first || y == last) {
+            let radius = if y == first {
+                iced::border::Radius::default().bottom_left(cap).bottom_right(cap)
+            } else {
+                iced::border::Radius::default().top_left(cap).top_right(cap)
+            };
+            Path::rounded_rectangle(Point::new(x, y), Size::new(bar, leds.height), radius)
+        } else if leds.radius > 0.0 {
             Path::rounded_rectangle(Point::new(x, y), Size::new(bar, leds.height), leds.radius.into())
         } else {
             Path::rectangle(Point::new(x, y), Size::new(bar, leds.height))

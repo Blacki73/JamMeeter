@@ -276,11 +276,30 @@ fn draw_round(frame: &mut Frame, size: Size, value: f32) {
     });
 }
 
+/// `CapStyle::Track`: breite Bahn in `fader_slot`, oben und unten rund; von
+/// unten bis zum Wert in `control` gefüllt. Die obere Rundung der Füllung ist
+/// der Knopf, ihr Mittelpunkt steht auf dem Wert (wie bei den anderen Formen).
+fn draw_track(frame: &mut Frame, size: Size, value: f32) {
+    let t = t();
+    // Eingangskanal (24 px): 14 px Bahn, Bus (34 px): 20 px, ohne Skala bis 22.
+    let track_w = (size.width * 0.6).round().clamp(8.0, 22.0);
+    let x = ((size.width - track_w) / 2.0).round();
+    let r = track_w / 2.0;
+    let radius = iced::border::Radius::from(r);
+    let track = Path::rounded_rectangle(Point::new(x, 0.0), Size::new(track_w, size.height), radius);
+    frame.fill(&track, t.fader_slot);
+    let cy = ((1.0 - db_to_pos(value)) * size.height).clamp(r, (size.height - r).max(r));
+    let top = cy - r;
+    let filled = Path::rounded_rectangle(Point::new(x, top), Size::new(track_w, (size.height - top).max(track_w)), radius);
+    frame.fill(&filled, t.control);
+}
+
 fn draw_fader(frame: &mut Frame, size: Size, value: f32) {
     let t = t();
-    if crate::theme::s().fader_cap == crate::theme::CapStyle::Round {
-        draw_round(frame, size, value);
-        return;
+    match crate::theme::s().fader_cap {
+        crate::theme::CapStyle::Round => return draw_round(frame, size, value),
+        crate::theme::CapStyle::Track => return draw_track(frame, size, value),
+        _ => {}
     }
     let bg_0 = t.fader_slot;
     let bg_3 = t.fader_cap;

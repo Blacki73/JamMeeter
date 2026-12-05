@@ -67,7 +67,7 @@ Bereich verwenden dieselben Farben.
 | Gelb | −18 bis −6 dBFS | laut |
 | Rot | über −6 dBFS | sehr laut, nah an der Übersteuerung |
 
-Das sind die Farben der eingebauten Themes; eigene Themes können andere wählen (siehe
+Das sind die Farben der eingebauten Themes (Starship Console: Lavendel, Orange, Rot); eigene Themes können andere wählen (siehe
 [Darstellung je nach Theme](#darstellung-je-nach-theme)).
 
 ## Ablesen an der Skala
@@ -104,12 +104,13 @@ Wie die Anzeige aussieht, legt das Theme fest (Feld `meter_style`, siehe
 
 | Stil | Aussehen |
 |---|---|
-| LED-Kette | kleine Segmente, unbeleuchtete abgedunkelt sichtbar (Standard aller eingebauten Themes) |
+| LED-Kette | kleine Segmente, unbeleuchtete abgedunkelt sichtbar (Standard der eingebauten Themes außer Starship Console) |
 | LEDs im Rahmen | größere LEDs in einer dunklen, gerundeten Wanne (z. B. Voicemeeter Style) |
 | Runde LEDs | LEDs mit gerundeten Ecken |
 | Balken | durchgehender Balken; Hardware-Eingänge zeigen auch dann LEDs |
 | Verlauf | Balken mit weichem Übergang von Grün über Gelb nach Rot |
 | Linie | nur eine leuchtende Linie in Pegelhöhe |
+| Blöcke | große Blöcke mit schmalen Fugen, die Kette oben und unten rund (Starship Console) |
 
 Auch die Breite der Anzeige (`meter_width`) und die Farben der drei Pegelbereiche und der
 Clip-Anzeige (`meter_low`, `meter_mid`, `meter_high`, `meter_clip`) kann ein Theme ändern. Die

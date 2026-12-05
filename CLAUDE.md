@@ -447,8 +447,8 @@ manages the window) and sent with `.check()` (without the round trip it was some
   `theme::style::filled(..)` (`filled_block` for tall tiles) — unchanged for `ButtonStyle::Outline`,
   for `Filled` the outline's border color becomes the fill; `pill` rounds them. Dialog titles use
   `theme::style::title(..)` (`HeaderStyle`); `Shapes::knob` (`Arc`/`Bar`/`Ring`, `knob.rs::draw_bar`/`draw_ring`),
-  `fader_cap` (`Classic`/`Pill`/`Round`: wide track, round knob with the dB value), `meter` (`MeterStyle`: `Bar`/`Led`/`LedFramed`/`LedRound`/`Gradient`/`Line`; TOML `meter_style`,
-  the old `meter_segmented` is still read) switch the canvas drawings; `route_arrow` puts ▶ before A1 … B2; `fader_readout = false` blanks the dB line under the fader (height kept); `fader_scale = false`
+  `fader_cap` (`Classic`/`Pill`/`Round`: wide track, round knob with the dB value/`Track`: wide track filled in `control` up to the value, the fill's top rounding is the knob, `fader.rs::draw_track`), `meter` (`MeterStyle`: `Bar`/`Led`/`LedFramed`/`LedRound`/`Gradient`/`Line`/`Blocks` (`Leds::BLOCKS`, rounded end caps, no trough, no tick lines); TOML `meter_style`,
+  the old `meter_segmented` is still read) switch the canvas drawings; `route_arrow` puts ▶ before A1 … B2; `tabs` (`TabStyle::List`/`Blocks`: settings tabs as flush color blocks in `tab_block`/`tab_block_active`, text `text_on_color`; `settings_dialog::tab_block`); `fader_readout = false` blanks the dB line under the fader (height kept); `fader_scale = false`
   drops the scale and gives its width to the fader (`scale::freed_width`; strip width kept). A text inside a
   `filled` button sets its color with `.color_maybe(style::label_color(c))`, so `Filled` can
   pick the readable one.

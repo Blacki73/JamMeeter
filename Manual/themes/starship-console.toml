@@ -1,6 +1,6 @@
 # Theme „Starship Console“ als eigene Datei: vollständige Kopie des eingebauten
-# Themes, Ausgangspunkt für eigene Varianten (Manual/Themes.md). Nach
-# ~/.config/jammeeter/themes/ kopieren, dann ⚙ → Themes → RELOAD.
+# Themes, Ausgangspunkt für eigene Varianten (Manual/Themes.md). JAMMeeter legt
+# sie beim ersten Start in ~/.config/jammeeter/themes/ ab.
 # JAMMeeter-Theme. Fehlende Rollen kommen aus `base`
 # (dark-amber, dark-blue, graphite-green, light, high-contrast, starship-console);
 # Formen (Rahmen, Knöpfe, Schrift) unter [shape]; ohne ihn gelten die von `base`.
@@ -10,45 +10,45 @@ name = "Starship Console (eigen)"
 base = "starship-console"
 
 [colors]
-rack_bg        = "#000000"  # Grund des Fensters und der Top-Bar.
-strip_bg       = "#050508"  # Grund eines Kanals / Busses.
-surface        = "#1C1826"  # Felder, Knöpfe, Tooltips im Hauptfenster.
-surface_hover  = "#2C2538"  # Hover / gedrückt im Hauptfenster.
+rack_bg        = "#1A1A1A"  # Grund des Fensters und der Top-Bar.
+strip_bg       = "#252525"  # Grund eines Kanals / Busses.
+surface        = "#333333"  # Felder, Knöpfe, Tooltips im Hauptfenster.
+surface_hover  = "#404040"  # Hover / gedrückt im Hauptfenster.
 border         = "#7E6E9E"  # Ränder im Hauptfenster.
-border_soft    = "#3A3248"  # Zarter Rand (Tooltips der Gruppenköpfe).
+border_soft    = "#3A3A3A"  # Zarter Rand (Tooltips der Gruppenköpfe).
 text_1         = "#FFCC99"  # Werte, Namen.
 text_2         = "#E0A878"  # Beschriftungen.
 text_3         = "#A88A70"  # Nebensächliches.
 text_dim       = "#94806A"  # Gedämpft (fehlendes Gerät, Hinweise im Kanalkopf).
 text_disabled  = "#4A3F38"  # Nicht verfügbar.
-field_off_bg   = "#241E30"  # Festes, nicht wählbares Feld (Gerät eines virtuellen Kanals): Grund, Text.
+field_off_bg   = "#333333"  # Festes, nicht wählbares Feld (Gerät eines virtuellen Kanals): Grund, Text.
 field_off_text = "#B9A6C9"
 control        = "#99CCFF"  # Akzent der Bedienung: Routing A1…B2, Regler, Color-Pad, Bus-Kürzel.
-control_glow   = "#1C2A3A"  # Gedämpfter Grund eines aktiven Control-Knopfs.
+control_glow   = "#2A3440"  # Gedämpfter Grund eines aktiven Control-Knopfs.
 alert          = "#FF6666"  # Warnung im Kanal (kein Link, Entfernen bestätigen).
 ok             = "#99CC99"  # Positiv / in Ordnung (Zusatz-Verzögerung > 0).
-knob_body      = "#1C1826"  # Reglerkörper.
-knob_track     = "#3A3248"  # Reglerbahn und -rand.
+knob_body      = "#333333"  # Reglerkörper.
+knob_track     = "#474747"  # Reglerbahn und -rand.
 knob_accent    = "#FF9900"  # Reglerbogen (aktiv).
 knob_label     = "#CC99CC"  # Reglerbeschriftung, Skalenbeschriftung, Bogen bei Bypass.
-knob_hover     = "#2C2538"  # Hover-Grund der Reglerbeschriftung.
-fader_slot     = "#1C1826"  # Fader-Schlitz.
-fader_cap      = "#3A3248"  # Fader-Kappe.
+knob_hover     = "#404040"  # Hover-Grund der Reglerbeschriftung.
+fader_slot     = "#141414"  # Fader-Schlitz.
+fader_cap      = "#474747"  # Fader-Kappe.
 fader_border   = "#7E6E9E"  # Fader-Rand.
 scale_zero     = "#FFCC99"  # Skala: 0-dB-Beschriftung.
 scale_tick     = "#6B5A80"  # Skala: Striche.
-pad_bg         = "#0E0B14"  # Grund des Color-Pads.
-button_bg      = "#2C2538"  # M/S-Knopf aus: Grund, Text, Rand.
+pad_bg         = "#1A1A1A"  # Grund des Color-Pads.
+button_bg      = "#3A3A3A"  # M/S-Knopf aus: Grund, Text, Rand.
 button_text    = "#FFCC99"
 button_border  = "#CC99CC"
 mute           = "#CC6666"  # M an.
 solo           = "#FFCC66"  # S an.
 text_on_color  = "#000000"  # Text auf `mute` / `solo`.
-panel_deep     = "#000000"  # Tiefster Grund (Grafiken, Meter-Rinne).
-panel_side     = "#08060C"  # Seitenleiste (Einstellungen).
-panel_bg       = "#050408"  # Grund der Dialoge.
-panel_surface  = "#1C1826"  # Felder und Knöpfe in Dialogen.
-panel_hover    = "#2C2538"  # Hover in Dialogen.
+panel_deep     = "#141414"  # Tiefster Grund (Grafiken, Meter-Rinne).
+panel_side     = "#252525"  # Seitenleiste (Einstellungen).
+panel_bg       = "#252525"  # Grund der Dialoge.
+panel_surface  = "#333333"  # Felder und Knöpfe in Dialogen.
+panel_hover    = "#404040"  # Hover in Dialogen.
 panel_border   = "#9999FF"  # Ränder in Dialogen.
 panel_text_1   = "#FFCC99"
 panel_text_2   = "#CC99CC"
@@ -62,13 +62,15 @@ scrim          = "#000000BF"  # Abdunklung hinter Dialogen.
 frame_input    = "#FF9900"  # Ellbogen-Rahmen (`FrameStyle::Elbow`) der Eingangskanäle, Busse, Dialoge; Text darauf in `text_on_color`.
 frame_bus      = "#CC99CC"
 frame_dialog   = "#9999FF"
-meter_low      = "#77DD88"
-meter_mid      = "#FFCC66"
-meter_high     = "#FF9933"
-meter_clip     = "#FF4444"
+tab_block      = "#9999CC"  # Reiter der Einstellungen als Farbblöcke (`TabStyle::Blocks`), der gewählte; Text darauf in `text_on_color`.
+tab_block_active = "#CC99CC"
+meter_low      = "#9999FF"
+meter_mid      = "#FF9900"
+meter_high     = "#CC6666"
+meter_clip     = "#FF3333"
 ink            = "#FFFFFF"  # Grundfarbe für Raster, Ticks, Achsen, Peak-Hold (mit Alpha benutzt): weiß in dunklen Themes, schwarz in hellen.
 graph_ref      = "#9999CC"  # Vergleichskurve (Spektrum vor dem EQ, Eingangs-Histogramm).
-base_bg        = "#1C1826"
+base_bg        = "#333333"
 base_text      = "#FFCC99"
 base_success   = "#339966"
 base_warning   = "#FFCC66"
@@ -85,9 +87,9 @@ border        = 0  # Randstärke (px, 0–4)
 button        = "filled"  # "outline" (Rand) oder "filled" (Farbfläche, Randfarbe wird Füllung)
 pill          = true  # Knöpfe voll gerundet (true/false)
 knob          = "bar"  # Regler: "arc" (Bogen), "bar" (Balken) oder "ring" (voller Ring mit Punkt)
-fader_cap     = "pill"  # Fader: "classic", "pill" oder "round" (breite Bahn, runder Knopf mit dB-Wert)
-meter_style   = "led"  # Pegelanzeige: "bar" (Balken), "led" (LED-Kette), "led_framed" (LEDs im Rahmen), "led_round" (runde LEDs), "gradient" (Farbverlauf), "line" (nur Linie)
-meter_width   = 10  # Breite einer Stereo-Pegelanzeige (px, 6–30)
+fader_cap     = "track"  # Fader: "classic", "pill", "round" (breite Bahn, runder Knopf mit dB-Wert) oder "track" (breite Bahn bis zum Wert gefüllt, Knopf = obere Rundung)
+meter_style   = "blocks"  # Pegelanzeige: "bar" (Balken), "led" (LED-Kette), "led_framed" (LEDs im Rahmen), "led_round" (runde LEDs), "gradient" (Farbverlauf), "line" (nur Linie), "blocks" (große Blöcke, Enden rund)
+meter_width   = 14  # Breite einer Stereo-Pegelanzeige (px, 6–30)
 header        = "bar"  # Dialogtitel: "line" (Text) oder "bar" (Farbbalken)
 frame         = "elbow"  # Rahmen: "box" (Kasten) oder "elbow" (Farbbalken, Name im Balken)
 font          = "condensed"  # Schrift: "system" oder "condensed" (schmal, mitgeliefert)
@@ -95,5 +97,6 @@ uppercase     = true  # feste Beschriftungen in Großbuchstaben (true/false)
 route_arrow   = false  # Dreieck ▶ vor den Routing-Knöpfen A1 … B2 (true/false)
 fader_scale   = true  # dB-Skala neben dem Fader (true/false; false: breiterer Fader statt Skala)
 fader_readout = true  # dB-Wert unter dem Fader (true/false; false passt zu fader_cap = "round")
+tabs          = "blocks"  # Reiter der Einstellungen: "list" (Liste) oder "blocks" (Farbblöcke, Farben tab_block/tab_block_active)
 strip_width   = 120  # Breite eines Eingangskanals (px, 100–200)
 bus_width     = 120  # Breite eines Busses (px, 100–200)

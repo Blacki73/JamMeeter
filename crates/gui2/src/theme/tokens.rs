@@ -160,6 +160,10 @@ tokens! {
     frame_input,
     frame_bus,
     frame_dialog,
+    /// Reiter der Einstellungen als Farbblöcke (`TabStyle::Blocks`), der
+    /// gewählte; Text darauf in `text_on_color`.
+    tab_block,
+    tab_block_active,
 
     // ---- Meter und Grafik ---------------------------------------------
     meter_low,
@@ -236,6 +240,8 @@ pub const DARK_AMBER: Tokens = Tokens {
     frame_input: hex(0xFFB020),
     frame_bus: hex(0x71B8FF),
     frame_dialog: hex(0xFFB020),
+    tab_block: hex(0xFFB020),
+    tab_block_active: hex(0x71B8FF),
 
     meter_low: hex(0x2BD96A),
     meter_mid: hex(0xF5B800),

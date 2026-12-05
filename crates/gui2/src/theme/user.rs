@@ -19,7 +19,7 @@ use iced::Color;
 
 use super::presets::{self, BUILTIN};
 use super::shapes::{
-    ButtonStyle, CapStyle, FontStyle, FrameStyle, HeaderStyle, KnobStyle, MeterStyle, Shapes, SHAPES_DEFAULT,
+    ButtonStyle, CapStyle, FontStyle, FrameStyle, HeaderStyle, KnobStyle, MeterStyle, Shapes, TabStyle, SHAPES_DEFAULT,
 };
 use super::tokens::Tokens;
 
@@ -214,8 +214,8 @@ pub const SHAPE_FIELDS: &[(&str, &str)] = &[
     ("button", "\"outline\" (Rand) oder \"filled\" (Farbfläche, Randfarbe wird Füllung)"),
     ("pill", "Knöpfe voll gerundet (true/false)"),
     ("knob", "Regler: \"arc\" (Bogen), \"bar\" (Balken) oder \"ring\" (voller Ring mit Punkt)"),
-    ("fader_cap", "Fader: \"classic\", \"pill\" oder \"round\" (breite Bahn, runder Knopf mit dB-Wert)"),
-    ("meter_style", "Pegelanzeige: \"bar\" (Balken), \"led\" (LED-Kette), \"led_framed\" (LEDs im Rahmen), \"led_round\" (runde LEDs), \"gradient\" (Farbverlauf), \"line\" (nur Linie)"),
+    ("fader_cap", "Fader: \"classic\", \"pill\", \"round\" (breite Bahn, runder Knopf mit dB-Wert) oder \"track\" (breite Bahn bis zum Wert gefüllt, Knopf = obere Rundung)"),
+    ("meter_style", "Pegelanzeige: \"bar\" (Balken), \"led\" (LED-Kette), \"led_framed\" (LEDs im Rahmen), \"led_round\" (runde LEDs), \"gradient\" (Farbverlauf), \"line\" (nur Linie), \"blocks\" (große Blöcke, Enden rund)"),
     ("meter_width", "Breite einer Stereo-Pegelanzeige (px, 6–30)"),
     ("header", "Dialogtitel: \"line\" (Text) oder \"bar\" (Farbbalken)"),
     ("frame", "Rahmen: \"box\" (Kasten) oder \"elbow\" (Farbbalken, Name im Balken)"),
@@ -224,6 +224,7 @@ pub const SHAPE_FIELDS: &[(&str, &str)] = &[
     ("route_arrow", "Dreieck ▶ vor den Routing-Knöpfen A1 … B2 (true/false)"),
     ("fader_scale", "dB-Skala neben dem Fader (true/false; false: breiterer Fader statt Skala)"),
     ("fader_readout", "dB-Wert unter dem Fader (true/false; false passt zu fader_cap = \"round\")"),
+    ("tabs", "Reiter der Einstellungen: \"list\" (Liste) oder \"blocks\" (Farbblöcke, Farben tab_block/tab_block_active)"),
     ("strip_width", "Breite eines Eingangskanals (px, 100–200)"),
     ("bus_width", "Breite eines Busses (px, 100–200)"),
 ];
@@ -278,6 +279,7 @@ fn set_shape(sh: &mut Shapes, field: &str, value: &toml::Value) -> Result<(), St
         "route_arrow" => sh.route_arrow = flag(field, value)?,
         "fader_readout" => sh.fader_readout = flag(field, value)?,
         "fader_scale" => sh.fader_scale = flag(field, value)?,
+        "tabs" => sh.tabs = choice(field, value, TABS)?,
         _ => {
             let best = SHAPE_FIELDS.iter().map(|(n, _)| (edit_distance(field, n), *n)).min();
             let hint = match best {
@@ -292,7 +294,8 @@ fn set_shape(sh: &mut Shapes, field: &str, value: &toml::Value) -> Result<(), St
 
 const BUTTONS: &[(&str, ButtonStyle)] = &[("outline", ButtonStyle::Outline), ("filled", ButtonStyle::Filled)];
 const KNOBS: &[(&str, KnobStyle)] = &[("arc", KnobStyle::Arc), ("bar", KnobStyle::Bar), ("ring", KnobStyle::Ring)];
-const CAPS: &[(&str, CapStyle)] = &[("classic", CapStyle::Classic), ("pill", CapStyle::Pill), ("round", CapStyle::Round)];
+const CAPS: &[(&str, CapStyle)] =
+    &[("classic", CapStyle::Classic), ("pill", CapStyle::Pill), ("round", CapStyle::Round), ("track", CapStyle::Track)];
 const HEADERS: &[(&str, HeaderStyle)] = &[("line", HeaderStyle::Line), ("bar", HeaderStyle::Bar)];
 const FRAMES: &[(&str, FrameStyle)] = &[("box", FrameStyle::Box), ("elbow", FrameStyle::Elbow)];
 const METERS: &[(&str, MeterStyle)] = &[
@@ -302,7 +305,9 @@ const METERS: &[(&str, MeterStyle)] = &[
     ("led_round", MeterStyle::LedRound),
     ("gradient", MeterStyle::Gradient),
     ("line", MeterStyle::Line),
+    ("blocks", MeterStyle::Blocks),
 ];
+const TABS: &[(&str, TabStyle)] = &[("list", TabStyle::List), ("blocks", TabStyle::Blocks)];
 const FONTS: &[(&str, FontStyle)] = &[("system", FontStyle::System), ("condensed", FontStyle::Condensed)];
 
 /// Wert eines Formfelds als TOML-Text (für EXPORT).
@@ -332,6 +337,7 @@ fn shape_value(sh: &Shapes, field: &str) -> String {
         "route_arrow" => sh.route_arrow.to_string(),
         "fader_readout" => sh.fader_readout.to_string(),
         "fader_scale" => sh.fader_scale.to_string(),
+        "tabs" => name(TABS, sh.tabs),
         _ => String::new(),
     }
 }

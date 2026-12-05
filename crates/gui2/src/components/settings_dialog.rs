@@ -74,26 +74,40 @@ pub fn view<'a, M: Clone + 'a>(
     .align_y(Alignment::Center)
     .padding(Padding::from([8, 12]));
 
-    let mut tabs = column![].spacing(2).padding(Padding::from([10, 8])).width(Length::Fixed(SIDEBAR_WIDTH));
+    // Farbblöcke (`TabStyle::Blocks`): bündig über die Breite, 3 px Fuge,
+    // dunkle fette Schrift; sonst die Liste wie bisher.
+    let blocks = crate::theme::s().tabs == crate::theme::TabStyle::Blocks;
+    let mut tabs = if blocks {
+        column![].spacing(3).padding(Padding { top: 10.0, right: 0.0, bottom: 10.0, left: 0.0 })
+    } else {
+        column![].spacing(2).padding(Padding::from([10, 8]))
+    }
+    .width(Length::Fixed(SIDEBAR_WIDTH));
     for page in SettingsTab::ALL {
         let active = page == tab;
-        let mut label = row![text(page.label()).size(12)].spacing(6).align_y(Alignment::Center);
+        let caption = if blocks {
+            text(page.label()).size(14).font(iced::Font { weight: iced::font::Weight::Bold, ..crate::theme::font_or_default() })
+        } else {
+            text(page.label()).size(12)
+        };
+        let mut label = row![caption].spacing(6).align_y(Alignment::Center);
         if page == SettingsTab::Network {
             if badges.network_error {
                 label = label.push(crate::theme::label("●").size(9).color(t().error));
             }
             label = label.push(Space::new().width(Length::Fill));
             if badges.network_on {
-                label = label.push(crate::theme::label("ON").size(9).color(t().accent));
+                // Auf dem Farbblock dunkel wie die Beschriftung.
+                let on_color = if blocks { t().text_on_color } else { t().accent };
+                label = label.push(crate::theme::label("ON").size(9).color(on_color));
             }
         }
-        tabs = tabs.push(
-            button(label)
-                .width(Length::Fill)
-                .padding(Padding::from([7, 10]))
-                .style(tab_button(active))
-                .on_press(on(DialogMsg::Tab(page))),
-        );
+        let tab_button = if blocks {
+            button(label).padding(Padding::from([11, 14])).style(tab_block(active))
+        } else {
+            button(label).padding(Padding::from([7, 10])).style(tab_button(active))
+        };
+        tabs = tabs.push(tab_button.width(Length::Fill).on_press(on(DialogMsg::Tab(page))));
     }
 
     let content = scrollable(container(page).padding(Padding { top: 14.0, right: 18.0, bottom: 16.0, left: 18.0 }))
@@ -160,6 +174,25 @@ fn tab_button(active: bool) -> impl Fn(&Theme, button::Status) -> button::Style 
                 width: crate::theme::s().border,
                 radius: crate::theme::s().radius_mid.into(),
             },
+            ..button::Style::default()
+        }
+    }
+}
+
+/// Reiter als Farbblock: `tab_block`, gewählt `tab_block_active`, unter der
+/// Maus aufgehellt; Text `text_on_color`, ohne Rand und Rundung.
+fn tab_block(active: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
+    move |_t: &Theme, status: button::Status| {
+        let base = if active { t().tab_block_active } else { t().tab_block };
+        let color = if matches!(status, button::Status::Hovered) && !active {
+            crate::theme::mix(base, t().ink, 0.15)
+        } else {
+            base
+        };
+        button::Style {
+            background: Some(iced::Background::Color(color)),
+            text_color: t().text_on_color,
+            border: Border::default(),
             ..button::Style::default()
         }
     }

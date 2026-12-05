@@ -15,12 +15,16 @@ restart (`~/.config/jammeeter/window.json`, field `theme`).
 | Graphite Green | `graphite-green` | neutral gray, green accent, sand-colored controls |
 | Light | `light` | bright, for bright surroundings |
 | High Contrast | `high-contrast` | black/white with strong borders, for poor visibility |
-| Starship Console | `starship-console` | starship console: black background, colored frame bars around channels and dialogs, pill buttons, knobs as bars, condensed font in capitals |
+| Starship Console | `starship-console` | starship console: dark gray background, colored frame bars around channels and dialogs, pill buttons, knobs as bars, level meters as a chain of blocks, settings tabs as color blocks, condensed font in capitals |
 
 Besides the colors, Starship Console also changes the shapes: the channel name is in the top frame
 bar (input channels orange, buses lavender), buttons are colored pills with dark text (active light
-blue), knobs show their value as a horizontal bar, fader caps are pills, all level meters are
-segmented. Sizes and layout stay those of the default theme; operation (drag, mouse wheel,
+blue), knobs show their value as a horizontal bar. The fader is a wide track,
+rounded at top and bottom, filled light blue up to the set value; the top rounding of the fill is
+the knob. The level meters are a
+chain of large blocks with narrow gaps, rounded at the top and bottom, in lavender, orange and
+red. In the settings the tabs on the left are color blocks with dark text (lavender, the selected
+one pink). Sizes and layout stay those of the default theme; operation (drag, mouse wheel,
 double-click) is the same.
 
 All built-in themes meet fixed contrast rules (values at least 7:1 against the background, labels
@@ -103,8 +107,8 @@ border = 0
 | `button` | "outline" (border) or "filled" (colored area, the border color becomes the fill) |
 | `pill` | buttons fully rounded (true/false) |
 | `knob` | knobs: "arc", "bar" or "ring" (full ring with a dot; colored as soon as it is turned) |
-| `fader_cap` | fader: "classic", "pill" or "round" (wide track, round knob with the dB value) |
-| `meter_style` | level meter: "bar" (continuous bar; hardware inputs still show LEDs), "led" (LED chain, default), "led_framed" (larger LEDs in a dark, rounded frame), "led_round" (LEDs with round corners), "gradient" (bar with a smooth color gradient), "line" (only a bright line at the level). The older field `meter_segmented` (true = "led", false = "bar") is still read |
+| `fader_cap` | fader: "classic", "pill", "round" (wide track, round knob with the dB value) or "track" (wide track rounded at top and bottom, filled in `control` from the bottom up to the value; the top rounding of the fill is the knob) |
+| `meter_style` | level meter: "bar" (continuous bar; hardware inputs still show LEDs), "led" (LED chain, default), "led_framed" (larger LEDs in a dark, rounded frame), "led_round" (LEDs with round corners), "gradient" (bar with a smooth color gradient), "line" (only a bright line at the level), "blocks" (large blocks with narrow gaps, the chain rounded at top and bottom, no trough). The older field `meter_segmented` (true = "led", false = "bar") is still read |
 | `meter_width` | width of a stereo level meter (px, 6–30, default 10) |
 | `header` | dialog title: "line" (text) or "bar" (color bar) |
 | `frame` | frame: "box" or "elbow" (color bars, name in the bar) |
@@ -115,6 +119,7 @@ border = 0
 | `fader_readout` | dB value below the fader (true/false). `false` leaves the line empty, matching `fader_cap = "round"`, which shows the value in the knob |
 | `strip_width` | width of an input channel (px, 100–200, default 120); the window adapts |
 | `bus_width` | width of a bus (px, 100–200, default 120) |
+| `tabs` | settings tabs: "list" (list, default) or "blocks" (color blocks across the full width, colors `tab_block` and `tab_block_active`, text `text_on_color`) |
 
 Sizes are only changed by the fields meant for it: `strip_width` and `bus_width` (the window gets
 wider or narrower accordingly when the theme is chosen, unless ↔ is off), `meter_width` and
@@ -133,6 +138,8 @@ Notes on how shapes and colors work together:
 - **`frame = "elbow"`:** the frames use `frame_input`, `frame_bus` and `frame_dialog`. The channel
   name in the bar is drawn in `text_on_color`; the colors should match it (dark text on light bars
   or vice versa).
+- **`tabs = "blocks"`:** the tabs use `tab_block`, the selected one `tab_block_active`; their text
+  is drawn in `text_on_color`.
 
 ### Errors
 
@@ -172,7 +179,7 @@ all roles with their current values.
 - `text_disabled` – not available.
 - `field_off_bg` – fixed, non-selectable field (device of a virtual channel): background, text.
 - `field_off_text`
-- `control` – accent of the controls: routing A1…B2, knobs, color pad, bus short names.
+- `control` – accent of the controls: routing A1…B2, knobs, color pad, bus short names, fill of the fader with `fader_cap = "track"`.
 - `control_glow` – muted background of an active control button.
 - `alert` – warning in the channel (no link, confirm removal).
 - `ok` – positive / fine (additional delay > 0).
@@ -184,7 +191,7 @@ all roles with their current values.
 - `knob_accent` – knob arc (active).
 - `knob_label` – knob label, scale label, arc when bypassed.
 - `knob_hover` – hover background of the knob label.
-- `fader_slot` – fader slot.
+- `fader_slot` – fader slot (with `fader_cap = "track"` the unfilled track).
 - `fader_cap` – fader cap.
 - `fader_border` – fader border.
 - `scale_zero` – scale: 0 dB label.
@@ -214,6 +221,10 @@ all roles with their current values.
 - `danger` – dangerous action, plugin error.
 - `warn` – note.
 - `scrim` – dimming behind dialogs.
+- `frame_input`, `frame_bus`, `frame_dialog` – frame bars (`frame = "elbow"`) of input channels,
+  buses and dialogs; text on them in `text_on_color`.
+- `tab_block`, `tab_block_active` – settings tabs as color blocks (`tabs = "blocks"`), the
+  selected one; text on them in `text_on_color`.
 
 **Meters and graphs**
 

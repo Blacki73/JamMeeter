@@ -183,8 +183,8 @@ wechselt sofort, ohne Neustart:
 - **Graphite Green** – neutrales Grau, grüner Akzent.
 - **Light** – hell, für helle Umgebungen.
 - **High Contrast** – Schwarz/Weiß mit kräftigen Rändern, für schlechte Sicht.
-- **Starship Console** – Raumschiff-Konsole mit farbigen Rahmenbalken, Pillenknöpfen und
-  schmaler Schrift.
+- **Starship Console** – Raumschiff-Konsole auf dunkelgrauem Grund mit farbigen Rahmenbalken,
+  Pillenknöpfen, Pegeln als Blockkette, Reitern als Farbblöcken und schmaler Schrift.
 
 Darunter stehen unter **USER THEMES** die eigenen Themes aus `~/.config/jammeeter/themes/`, mit
 den Knöpfen **EXPORT**, **OPEN FOLDER** und **RELOAD** (siehe [Themes](Themes.md)). Ein Theme

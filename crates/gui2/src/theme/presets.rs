@@ -9,7 +9,7 @@
 use iced::Color;
 
 use super::shapes::{
-    ButtonStyle, CapStyle, FontStyle, FrameStyle, HeaderStyle, KnobStyle, MeterStyle, Shapes, SHAPES_DEFAULT,
+    ButtonStyle, CapStyle, FontStyle, FrameStyle, HeaderStyle, KnobStyle, MeterStyle, Shapes, TabStyle, SHAPES_DEFAULT,
 };
 use super::tokens::{hex, hexa, Tokens, DARK_AMBER};
 
@@ -92,6 +92,8 @@ pub const DARK_BLUE: Tokens = Tokens {
     frame_input: hex(0x4DA3FF),
     frame_bus: hex(0x3DD6C6),
     frame_dialog: hex(0x4DA3FF),
+    tab_block: hex(0x4DA3FF),
+    tab_block_active: hex(0x3DD6C6),
     meter_low: hex(0x2BD96A),
     meter_mid: hex(0xF5B800),
     meter_high: hex(0xFF453A),
@@ -160,6 +162,8 @@ pub const GRAPHITE_GREEN: Tokens = Tokens {
     frame_input: hex(0x4CD07D),
     frame_bus: hex(0xE6C46A),
     frame_dialog: hex(0x4CD07D),
+    tab_block: hex(0x4CD07D),
+    tab_block_active: hex(0xE6C46A),
     meter_low: hex(0x33C7A4),
     meter_mid: hex(0xE8C200),
     meter_high: hex(0xFF5040),
@@ -228,6 +232,8 @@ pub const LIGHT: Tokens = Tokens {
     frame_input: hex(0xA85F00),
     frame_bus: hex(0x1A63C4),
     frame_dialog: hex(0xA85F00),
+    tab_block: hex(0xA85F00),
+    tab_block_active: hex(0x1A63C4),
     meter_low: hex(0x15893F),
     meter_mid: hex(0x9A7400),
     meter_high: hex(0xD23125),
@@ -295,6 +301,8 @@ pub const HIGH_CONTRAST: Tokens = Tokens {
     frame_input: hex(0xFFD600),
     frame_bus: hex(0x00E5FF),
     frame_dialog: hex(0xFFD600),
+    tab_block: hex(0xFFD600),
+    tab_block_active: hex(0x00E5FF),
     meter_low: hex(0x00FF66),
     meter_mid: hex(0xFFD600),
     meter_high: hex(0xFF3B3B),
@@ -309,50 +317,50 @@ pub const HIGH_CONTRAST: Tokens = Tokens {
 };
 
 /// Raumschiff-Konsole (im Stil der Bordcomputer aus Science-Fiction-Serien):
-/// schwarzer Grund, flache Farbflächen ohne Ränder, dunkler Text auf Farbe,
-/// pfirsichfarbener auf Schwarz. Eingangskanäle orange, Busse lavendel,
+/// dunkelgrauer Grund, flache Farbflächen ohne Ränder, dunkler Text auf
+/// Farbe, pfirsichfarbener auf Grau. Pegel Lavendel → Orange → Rot. Eingangskanäle orange, Busse lavendel,
 /// Dialoge blauviolett; inaktive Knöpfe gedämpftes Lavendel (`border`),
 /// aktive hellblau (`control`).
 pub const STARSHIP_CONSOLE: Tokens = Tokens {
-    rack_bg: hex(0x000000),
-    strip_bg: hex(0x050508),
-    surface: hex(0x1C1826),
-    surface_hover: hex(0x2C2538),
+    rack_bg: hex(0x1A1A1A),
+    strip_bg: hex(0x252525),
+    surface: hex(0x333333),
+    surface_hover: hex(0x404040),
     border: hex(0x7E6E9E),
-    border_soft: hex(0x3A3248),
+    border_soft: hex(0x3A3A3A),
     text_1: hex(0xFFCC99),
     text_2: hex(0xE0A878),
     text_3: hex(0xA88A70),
     text_dim: hex(0x94806A),
     text_disabled: hex(0x4A3F38),
-    field_off_bg: hex(0x241E30),
+    field_off_bg: hex(0x333333),
     field_off_text: hex(0xB9A6C9),
     control: hex(0x99CCFF),
-    control_glow: hex(0x1C2A3A),
+    control_glow: hex(0x2A3440),
     alert: hex(0xFF6666),
     ok: hex(0x99CC99),
-    knob_body: hex(0x1C1826),
-    knob_track: hex(0x3A3248),
+    knob_body: hex(0x333333),
+    knob_track: hex(0x474747),
     knob_accent: hex(0xFF9900),
     knob_label: hex(0xCC99CC),
-    knob_hover: hex(0x2C2538),
-    fader_slot: hex(0x1C1826),
-    fader_cap: hex(0x3A3248),
+    knob_hover: hex(0x404040),
+    fader_slot: hex(0x141414),
+    fader_cap: hex(0x474747),
     fader_border: hex(0x7E6E9E),
     scale_zero: hex(0xFFCC99),
     scale_tick: hex(0x6B5A80),
-    pad_bg: hex(0x0E0B14),
-    button_bg: hex(0x2C2538),
+    pad_bg: hex(0x1A1A1A),
+    button_bg: hex(0x3A3A3A),
     button_text: hex(0xFFCC99),
     button_border: hex(0xCC99CC),
     mute: hex(0xCC6666),
     solo: hex(0xFFCC66),
     text_on_color: hex(0x000000),
-    panel_deep: hex(0x000000),
-    panel_side: hex(0x08060C),
-    panel_bg: hex(0x050408),
-    panel_surface: hex(0x1C1826),
-    panel_hover: hex(0x2C2538),
+    panel_deep: hex(0x141414),
+    panel_side: hex(0x252525),
+    panel_bg: hex(0x252525),
+    panel_surface: hex(0x333333),
+    panel_hover: hex(0x404040),
     panel_border: hex(0x9999FF),
     panel_text_1: hex(0xFFCC99),
     panel_text_2: hex(0xCC99CC),
@@ -366,21 +374,25 @@ pub const STARSHIP_CONSOLE: Tokens = Tokens {
     frame_input: hex(0xFF9900),
     frame_bus: hex(0xCC99CC),
     frame_dialog: hex(0x9999FF),
-    meter_low: hex(0x77DD88),
-    meter_mid: hex(0xFFCC66),
-    meter_high: hex(0xFF9933),
-    meter_clip: hex(0xFF4444),
+    tab_block: hex(0x9999CC),
+    tab_block_active: hex(0xCC99CC),
+    meter_low: hex(0x9999FF),
+    meter_mid: hex(0xFF9900),
+    meter_high: hex(0xCC6666),
+    meter_clip: hex(0xFF3333),
     ink: hex(0xFFFFFF),
     graph_ref: hex(0x9999CC),
-    base_bg: hex(0x1C1826),
+    base_bg: hex(0x333333),
     base_text: hex(0xFFCC99),
     base_success: hex(0x339966),
     base_warning: hex(0xFFCC66),
     base_danger: hex(0xCC4444),
 };
 
-/// Formen von Starship Console: Pillen, Ellbogen, Balkenregler, schmale
-/// Schrift in Großbuchstaben, keine Ränder.
+/// Formen von Starship Console: Pillen, Ellbogen, Balkenregler, Fader als
+/// gefüllte Bahn, schmale
+/// Schrift in Großbuchstaben, keine Ränder, Pegel als Blockkette, Reiter der
+/// Einstellungen als Farbblöcke.
 pub const STARSHIP_SHAPES: Shapes = Shapes {
     radius_small: 0.0,
     radius_mid: 0.0,
@@ -390,9 +402,9 @@ pub const STARSHIP_SHAPES: Shapes = Shapes {
     button: ButtonStyle::Filled,
     pill: true,
     knob: KnobStyle::Bar,
-    fader_cap: CapStyle::Pill,
-    meter: MeterStyle::Led,
-    meter_width: 10.0,
+    fader_cap: CapStyle::Track,
+    meter: MeterStyle::Blocks,
+    meter_width: 14.0,
     strip_width: 120.0,
     bus_width: 120.0,
     header: HeaderStyle::Bar,
@@ -402,6 +414,7 @@ pub const STARSHIP_SHAPES: Shapes = Shapes {
     route_arrow: false,
     fader_readout: true,
     fader_scale: true,
+    tabs: TabStyle::Blocks,
 };
 
 #[cfg(test)]
@@ -440,6 +453,9 @@ mod tests {
         4.5,
     )];
 
+    /// Reiter als Farbblöcke: dunkler Text auf beiden Blockfarben.
+    const TAB_BLOCK_RULES: &[(&[&str], &[&str], f32)] = &[(&["text_on_color"], &["tab_block", "tab_block_active"], 4.5)];
+
     #[test]
     fn every_theme_keeps_its_contrasts() {
         let mut bad = Vec::new();
@@ -450,6 +466,9 @@ mod tests {
             }
             if b.shapes.button == ButtonStyle::Filled || b.shapes.frame == FrameStyle::Elbow {
                 extra.extend(FILLED_RULES);
+            }
+            if b.shapes.tabs == TabStyle::Blocks {
+                extra.extend(TAB_BLOCK_RULES);
             }
             for (fgs, bgs, min) in RULES.iter().chain(extra.iter()) {
                 for fg in *fgs {

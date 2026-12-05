@@ -15,12 +15,15 @@ einem Neustart erhalten (`~/.config/jammeeter/window.json`, Feld `theme`).
 | Graphite Green | `graphite-green` | neutrales Grau, Akzent grün, Bedienung sandfarben |
 | Light | `light` | hell, für helle Umgebungen |
 | High Contrast | `high-contrast` | Schwarz/Weiß mit kräftigen Rändern, für schlechte Sicht |
-| Starship Console | `starship-console` | Raumschiff-Konsole: schwarzer Grund, farbige Rahmenbalken um Kanäle und Dialoge, Pillenknöpfe, Regler als Balken, schmale Schrift in Großbuchstaben |
+| Starship Console | `starship-console` | Raumschiff-Konsole: dunkelgrauer Grund, farbige Rahmenbalken um Kanäle und Dialoge, Pillenknöpfe, Regler als Balken, Pegel als Blockkette, Reiter der Einstellungen als Farbblöcke, schmale Schrift in Großbuchstaben |
 
 Starship Console ändert neben den Farben auch die Formen: Der Kanalname steht im oberen
 Rahmenbalken (Eingangskanäle orange, Busse lavendel), Knöpfe sind farbige Pillen mit dunkler
-Schrift (aktiv hellblau), Regler zeigen ihren Wert als waagerechten Balken, Fader-Kappen sind
-Pillen, alle Pegelanzeigen segmentiert. Größen und Anordnung bleiben die des Standard-Themes;
+Schrift (aktiv hellblau), Regler zeigen ihren Wert als waagerechten Balken. Der Fader ist eine
+breite Bahn, oben und unten rund, bis zum eingestellten Wert hellblau gefüllt; die obere Rundung
+der Füllung ist der Knopf. Die Pegel sind eine Kette großer Blöcke mit schmalen Fugen, oben und unten rund
+abgeschlossen, in Lavendel, Orange und Rot. In den Einstellungen sind die Reiter links
+Farbblöcke mit dunkler Schrift (Lavendel, der gewählte rosa). Größen und Anordnung bleiben die des Standard-Themes;
 Bedienung (Ziehen, Mausrad, Doppelklick) ist dieselbe.
 
 Alle eingebauten Themes halten feste Kontrastregeln ein (Werte mindestens 7:1 zum Grund,
@@ -103,8 +106,8 @@ border = 0
 | `button` | "outline" (Rand) oder "filled" (Farbfläche, Randfarbe wird Füllung) |
 | `pill` | Knöpfe voll gerundet (true/false) |
 | `knob` | Regler: "arc" (Bogen), "bar" (Balken) oder "ring" (voller Ring mit Punkt; farbig, sobald verstellt) |
-| `fader_cap` | Fader: "classic", "pill" oder "round" (breite Bahn, runder Knopf mit dB-Wert) |
-| `meter_style` | Pegelanzeige: "bar" (durchgehender Balken; Hardware-Eingänge zeigen trotzdem LEDs), "led" (LED-Kette, Standard), "led_framed" (größere LEDs in dunklem, gerundetem Rahmen), "led_round" (LEDs mit runden Ecken), "gradient" (Balken mit weichem Farbverlauf), "line" (nur eine leuchtende Linie am Pegel). Das ältere Feld `meter_segmented` (true = "led", false = "bar") wird weiter gelesen |
+| `fader_cap` | Fader: "classic", "pill", "round" (breite Bahn, runder Knopf mit dB-Wert) oder "track" (breite Bahn, oben und unten rund, von unten bis zum Wert in `control` gefüllt; die obere Rundung der Füllung ist der Knopf) |
+| `meter_style` | Pegelanzeige: "bar" (durchgehender Balken; Hardware-Eingänge zeigen trotzdem LEDs), "led" (LED-Kette, Standard), "led_framed" (größere LEDs in dunklem, gerundetem Rahmen), "led_round" (LEDs mit runden Ecken), "gradient" (Balken mit weichem Farbverlauf), "line" (nur eine leuchtende Linie am Pegel), "blocks" (große Blöcke mit schmalen Fugen, Kette oben und unten rund, ohne Wanne). Das ältere Feld `meter_segmented` (true = "led", false = "bar") wird weiter gelesen |
 | `meter_width` | Breite einer Stereo-Pegelanzeige (px, 6–30, Standard 10) |
 | `header` | Dialogtitel: "line" (Text) oder "bar" (Farbbalken) |
 | `frame` | Rahmen: "box" (Kasten) oder "elbow" (Farbbalken, Name im Balken) |
@@ -115,6 +118,7 @@ border = 0
 | `fader_readout` | dB-Wert unter dem Fader (true/false). `false` lässt die Zeile leer, passend zu `fader_cap = "round"`, das den Wert im Knopf zeigt |
 | `strip_width` | Breite eines Eingangskanals (px, 100–200, Standard 120); das Fenster passt sich an |
 | `bus_width` | Breite eines Busses (px, 100–200, Standard 120) |
+| `tabs` | Reiter der Einstellungen: "list" (Liste, Standard) oder "blocks" (Farbblöcke über die ganze Breite, Farben `tab_block` und `tab_block_active`, Schrift `text_on_color`) |
 
 Größen ändern nur die dafür vorgesehenen Felder: `strip_width` und `bus_width` (das Fenster wird
 beim Wählen des Themes entsprechend breiter oder schmaler, außer ↔ ist aus), `meter_width` und
@@ -133,6 +137,8 @@ Hinweise zum Zusammenspiel mit den Farben:
 - **`frame = "elbow"`:** Die Rahmen nehmen `frame_input`, `frame_bus` und `frame_dialog`. Der
   Kanalname im Balken steht in `text_on_color`; die Farben sollten also dazu passen (dunkler
   Text auf hellen Balken oder umgekehrt).
+- **`tabs = "blocks"`:** Die Reiter nehmen `tab_block`, der gewählte `tab_block_active`; die
+  Schrift darauf steht in `text_on_color`.
 
 ### Fehler
 
@@ -172,7 +178,7 @@ Datei enthält alle Rollen mit ihren aktuellen Werten.
 - `text_disabled` – Nicht verfügbar.
 - `field_off_bg` – Festes, nicht wählbares Feld (Gerät eines virtuellen Kanals): Grund, Text.
 - `field_off_text`
-- `control` – Akzent der Bedienung: Routing A1…B2, Regler, Color-Pad, Bus-Kürzel.
+- `control` – Akzent der Bedienung: Routing A1…B2, Regler, Color-Pad, Bus-Kürzel, Füllung des Faders bei `fader_cap = "track"`.
 - `control_glow` – Gedämpfter Grund eines aktiven Control-Knopfs.
 - `alert` – Warnung im Kanal (kein Link, Entfernen bestätigen).
 - `ok` – Positiv / in Ordnung (Zusatz-Verzögerung > 0).
@@ -184,7 +190,7 @@ Datei enthält alle Rollen mit ihren aktuellen Werten.
 - `knob_accent` – Reglerbogen (aktiv).
 - `knob_label` – Reglerbeschriftung, Skalenbeschriftung, Bogen bei Bypass.
 - `knob_hover` – Hover-Grund der Reglerbeschriftung.
-- `fader_slot` – Fader-Schlitz.
+- `fader_slot` – Fader-Schlitz (bei `fader_cap = "track"` die ungefüllte Bahn).
 - `fader_cap` – Fader-Kappe.
 - `fader_border` – Fader-Rand.
 - `scale_zero` – Skala: 0-dB-Beschriftung.
@@ -214,6 +220,10 @@ Datei enthält alle Rollen mit ihren aktuellen Werten.
 - `danger` – Gefährliche Aktion, Plugin-Fehler.
 - `warn` – Hinweis.
 - `scrim` – Abdunklung hinter Dialogen.
+- `frame_input`, `frame_bus`, `frame_dialog` – Rahmenbalken (`frame = "elbow"`) der
+  Eingangskanäle, Busse und Dialoge; Text darauf in `text_on_color`.
+- `tab_block`, `tab_block_active` – Reiter der Einstellungen als Farbblöcke (`tabs = "blocks"`),
+  der gewählte; Text darauf in `text_on_color`.
 
 **Meter und Grafik**
 

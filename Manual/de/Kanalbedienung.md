@@ -252,8 +252,9 @@ Die Pegelanzeige ist im Kapitel [Pegelanzeige](Pegelanzeige.md) beschrieben.
 Das Bild zeigt das Standard-Theme. Andere [Themes](Themes.md) zeichnen dieselben Elemente anders,
 bedient werden sie immer gleich:
 
-- **Fader:** schmale Kappe, Pille oder runder Knopf auf breiter Bahn; beim runden Knopf steht
-  der dB-Wert im Knopf statt darunter.
+- **Fader:** schmale Kappe, Pille, runder Knopf auf breiter Bahn oder eine bis zum Wert gefüllte
+  breite Bahn, deren obere Rundung der Knopf ist; beim runden Knopf steht der dB-Wert im Knopf
+  statt darunter.
 - **Skala:** Ohne Skala wird der Fader entsprechend breiter.
 - **Drehregler:** Bogen, waagerechter Balken oder Ring mit Punkt.
 - **Ausgangsknöpfe:** wahlweise mit Dreieck davor (▶ A1).

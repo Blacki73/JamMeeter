@@ -3798,3 +3798,67 @@ Start, gelöscht, bearbeitet, alte Installation ohne Merkliste, beide Themes feh
 gui2: 96 bestanden. Xvfb + privater Daemon mit leerem XDG_CONFIG_HOME: themes/ mit beiden
 Dateien und .bundled angelegt, Reiter Themes zeigt „Starship Console (eigen)“ und „Voicemeeter
 Style“ unter USER THEMES.
+
+---
+
+Datum: 2026-12-05 – Starship Console nach LCARS-Vorlage: Blockpegel, Reiterblöcke, dunkelgrauer Grund
+Anlass (Nutzerwunsch): „Das lcars theme gefällt mir noch nicht. schau mal in diesem theme
+https://community.symcon.de/uploads/default/original/3X/7/2/72eb7d1c5c70b1d9cde74e0a1e22366fa36928c3.jpeg
+das aussehen der hotizontalen balken könnte ich mir als vorlage für die pegel vorstellen allerdings
+dann vertikal. Links wo licht, alarm, heizung... steht das könnte den tabs in den einstellungen
+entsprechen. das dunkle grau im hintergrund passt auch besser. schau dir das noch einmal an und
+erweitere ggf. die theme engine um notwendige darstellungen zu erreichen. achte darauf das andere
+themes ihr aussehen dadurch nicht verändern.“
+Lösung:
+- Vorlage angesehen und Farben gemessen: Inhaltsgrund ≈ #252525, Lavendel ≈ #9999CC/#9999FF,
+  gewählter Reiter rosa ≈ #CC99CC, Rot ≈ #B6615F, Orange #FF9900. Als „horizontale Balken“
+  gedeutet: die Knopfreihe „Off −5 −2 −1 +1 +2 +5 On“ (Blöcke mit schmalen Fugen, Enden rund,
+  Farbwechsel Lavendel → Rot); Deutung unbestätigt.
+- Theme-Engine:
+  - MeterStyle::Blocks (TOML meter_style = "blocks"): 7-px-Blöcke im 9-px-Raster, unterstes und
+    oberstes Segment außen voll gerundet (Leds::BLOCKS, caps), keine Wanne, keine Querlinien;
+    Zonenfarben, unbeleuchtet gedämpft, Peak-Bereich gedimmt, Peak-Hold wie bisher.
+  - Neues Formfeld tabs (TabStyle::List Standard | Blocks): Reiter der Einstellungen als bündige
+    Farbblöcke, 3 px Fuge, fette dunkle Schrift (text_on_color), „ON“ der Netzwerkseite ebenfalls
+    dunkel.
+  - Neue Farbrollen tab_block, tab_block_active in allen Themes (klassische: frame_dialog bzw.
+    control, ohne Wirkung, solange tabs = "list"). Kontrastregel text_on_color ≥ 4,5 auf beiden
+    für Themes mit Reiterblöcken.
+- Starship Console: dunkelgraue Flächen (rack_bg #1A1A1A, strip_bg/panel_bg/panel_side #252525,
+  surface/panel_surface #333333, panel_deep #141414 …), Pegel meter_style blocks, meter_width 14,
+  Farben Lavendel #9999FF / Orange #FF9900 / Rot #CC6666 / Clip #FF3333, Reiter #9999CC, gewählt
+  #CC99CC. Manual/themes/starship-console.toml nachgezogen (Test verlangt Gleichheit).
+- Kommentare in beiden Beispiel-Themes: werden jetzt automatisch abgelegt statt kopiert.
+- Handbuch (Themes, Pegelanzeige, Titelleiste, je Englisch und Deutsch): Stil „blocks“, Feld
+  tabs, Farbrollen; die Liste aller Rollen enthielt frame_* noch nicht – ergänzt. CLAUDE.md.
+Betroffene Komponenten: crates/gui2/src/theme/{shapes,tokens,presets,user,mod}.rs,
+components/meter.rs, components/settings_dialog.rs, Manual/themes/*.toml, Manual/*.md,
+Manual/de/*.md, CLAUDE.md.
+Tests: gui2 96 bestanden (Kontraste inkl. neuer Regel, Export-Rundweg, Kopie = eingebaut,
+klassische Themes = Standardformen). Andere Themes unverändert, pixelgenau geprüft: Screenshots von
+Hauptfenster und Einstellungen aller Themes vor und nach der Änderung unter Xvfb (zwei Läufe ohne
+Änderung vorher deckungsgleich): Dark Amber, Dark Blue, Graphite Green, Light, High Contrast,
+Voicemeeter Style je 0 abweichende Pixel; nur Starship Console und seine Kopie geändert (beide
+gleich). Starship mit Ton (pw-play, per pw-link verbunden): Blockkette leuchtet lavendel, Peak
+gedimmt, Hold-Linie; Einstellungsreiter, Themes-Seite und EQ-Fenster angesehen.
+
+---
+
+Datum: 2026-12-05 – Starship Console: Fader als gefüllte Bahn
+Anlass (Nutzerwunsch): „bei dem regler des lcars themes kann ich mir vorstellen dass er eher wie
+beim voicemeter theme den breiten track nutzt unten und oben rund, gefüllt bis zur aktuellen
+position und der knopf dabei die obere rundung des tracks ist in der gefüllten farbe. aber genau so
+breit wie der track.“
+Lösung:
+- Neue Fader-Form CapStyle::Track (TOML fader_cap = "track", fader.rs::draw_track): Bahn in
+  fader_slot über die volle Höhe, oben und unten rund; Füllung in control von unten bis zum Wert,
+  ebenfalls rund; ihre obere Rundung ist der Knopf, ihr Mittelpunkt steht auf dem Wert (gleiche
+  Zuordnung wie die anderen Formen). Bahnbreite 60 % des Faders, 8–22 px (Eingang 14, Bus 20).
+- Starship Console (eingebaut und Manual/themes/starship-console.toml) nutzt sie statt der Pille.
+- Handbuch (Themes, Kanalbedienung, je Englisch und Deutsch), CLAUDE.md.
+Betroffene Komponenten: crates/gui2/src/components/fader.rs, theme/shapes.rs, theme/user.rs,
+theme/presets.rs, Manual/themes/starship-console.toml, Manual/*.md, Manual/de/*.md, CLAUDE.md.
+Tests: gui2 96 bestanden (Kopie = eingebaut, Export-Rundweg mit "track"). Xvfb: Fader in
+Eingängen und Bussen gefüllt bis 0 dB; Ziehen auf −18,1 dB (Rundung auf der −18-Marke),
+Doppelklick zurück auf 0 dB. Andere Themes erneut pixelgleich (je 0 abweichende Pixel).
+

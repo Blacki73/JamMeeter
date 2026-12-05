@@ -65,7 +65,7 @@ use the same colors.
 | Yellow | −18 to −6 dBFS | loud |
 | Red | above −6 dBFS | very loud, close to clipping |
 
-These are the colors of the built-in themes; your own themes can choose others (see
+These are the colors of the built-in themes (Starship Console: lavender, orange, red); your own themes can choose others (see
 [Look by theme](#look-by-theme)).
 
 ## Reading the scale
@@ -102,12 +102,13 @@ How the meter looks is set by the theme (field `meter_style`, see
 
 | Style | Look |
 |---|---|
-| LED chain | small segments, unlit ones visible dimmed (default of all built-in themes) |
+| LED chain | small segments, unlit ones visible dimmed (default of the built-in themes except Starship Console) |
 | LEDs in a frame | larger LEDs in a dark, rounded trough (e.g. Voicemeeter Style) |
 | Round LEDs | LEDs with rounded corners |
 | Bar | continuous bar; hardware inputs still show LEDs |
 | Gradient | bar with a smooth transition from green through yellow to red |
 | Line | only a bright line at the level |
+| Blocks | large blocks with narrow gaps, the chain rounded at top and bottom (Starship Console) |
 
 A theme can also change the width of the meter (`meter_width`) and the colors of the three level
 ranges and of the clip indicator (`meter_low`, `meter_mid`, `meter_high`, `meter_clip`). The

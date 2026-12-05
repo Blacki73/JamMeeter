@@ -180,8 +180,8 @@ without a restart:
 - **Graphite Green** – neutral gray, green accent.
 - **Light** – bright, for bright surroundings.
 - **High Contrast** – black/white with strong borders, for poor visibility.
-- **Starship Console** – starship console with colored frame bars, pill buttons and a condensed
-  font.
+- **Starship Console** – starship console on a dark gray background with colored frame bars, pill
+  buttons, level meters as a chain of blocks, tabs as color blocks and a condensed font.
 
 Below, under **USER THEMES**, are your own themes from `~/.config/jammeeter/themes/`, with the
 buttons **EXPORT**, **OPEN FOLDER** and **RELOAD** (see [Themes](Themes.md)). Besides colors, a

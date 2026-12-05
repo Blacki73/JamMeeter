@@ -2,8 +2,8 @@
 # Produktbildern auf vb-audio.com gemessen: Schieferblau, Knöpfe mit Rand
 # (aktiv mintgrün, inaktiv grau), mintgrüne Fader-Bahn mit rundem Knopf und Reglerringe,
 # segmentierte grüne Meter, cyan als Akzent, Pad dunkles Navy.
-# Beispiel für ein eigenes Theme (Manual/Themes.md): nach
-# ~/.config/jammeeter/themes/ kopieren, dann ⚙ → Themes → RELOAD.
+# Beispiel für ein eigenes Theme (Manual/Themes.md): JAMMeeter legt es beim
+# ersten Start in ~/.config/jammeeter/themes/ ab.
 # Voicemeeter ist eine Marke von VB-Audio; dieses Theme übernimmt nur die
 # Farbstimmung und steht in keiner Verbindung zu VB-Audio.
 

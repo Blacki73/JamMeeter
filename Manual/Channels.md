@@ -247,8 +247,9 @@ The level meter is described in the chapter [Level meters](Meters.md).
 The picture shows the default theme. Other [themes](Themes.md) draw the same elements differently,
 but they are always operated the same way:
 
-- **Fader:** narrow cap, pill or round knob on a wide track; with the round knob the dB value is
-  shown in the knob instead of below it.
+- **Fader:** narrow cap, pill, round knob on a wide track, or a wide track filled up to the value
+  whose top rounding is the knob; with the round knob the dB value is shown in the knob instead of
+  below it.
 - **Scale:** without a scale the fader gets wider accordingly.
 - **Knobs:** arc, horizontal bar or ring with a dot.
 - **Output buttons:** optionally with a triangle in front (▶ A1).
