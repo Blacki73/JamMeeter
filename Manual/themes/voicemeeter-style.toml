@@ -1,6 +1,7 @@
-# LinuxMeeter-Theme im Stil von Voicemeeter (Banana/Potato), aus dem Gedächtnis
-# angenähert: dunkles Blaugrau, aktive Bus-Knöpfe grün gefüllt, Mute rot,
-# Solo gelb, Akzent orange, cyanfarbene Reglerbögen.
+# LinuxMeeter-Theme in der Farbstimmung von Voicemeeter Banana. Farben aus den
+# Produktbildern auf vb-audio.com gemessen: Schieferblau, Knöpfe mit Rand
+# (aktiv mintgrün, inaktiv grau), mintgrüne Fader-Bahn und Reglerringe,
+# segmentierte grüne Meter, cyan als Akzent, Pad dunkles Navy.
 # Beispiel für ein eigenes Theme (Manual/Themes.md): nach
 # ~/.config/linuxmeeter/themes/ kopieren, dann ⚙ → Themes → RELOAD.
 # Voicemeeter ist eine Marke von VB-Audio; dieses Theme übernimmt nur die
@@ -11,76 +12,72 @@ base = "dark-amber"
 
 [colors]
 # Hauptfenster
-rack_bg        = "#1E242C"
-strip_bg       = "#27303B"
-surface        = "#34404D"
-surface_hover  = "#3E4B5A"
-border         = "#4A5868"   # inaktive Knöpfe (gefüllt)
-border_soft    = "#323C48"
-text_1         = "#E8EEF4"
-text_2         = "#B7C3CF"
-text_3         = "#8C99A7"
-text_dim       = "#7B8895"
-text_disabled  = "#4E5966"
-field_off_bg   = "#3A4552"
-field_off_text = "#A9B4C0"
-control        = "#3FE08A"   # aktive Bus-Knöpfe A1…B2: grün
-control_glow   = "#1E3D2E"
+rack_bg        = "#2B3C4C"   # Grund wie im Original
+strip_bg       = "#2E4050"
+surface        = "#22313D"   # Felder (dunkel wie die Kopfleisten)
+surface_hover  = "#34485A"
+border         = "#4F6372"   # Rand inaktiver Knöpfe
+border_soft    = "#3A4D5E"
+text_1         = "#E6EDF2"
+text_2         = "#B4C3CE"
+text_3         = "#8BA0B0"   # Text inaktiver Knöpfe
+text_dim       = "#7A8FA0"
+text_disabled  = "#4E6070"
+field_off_bg   = "#22313D"
+field_off_text = "#8EA0AE"
+control        = "#72C79B"   # aktive Knöpfe A1…B2: mintgrün
+control_glow   = "#2F4A4F"
 alert          = "#FF5A4E"
-ok             = "#5CD68A"
-
+ok             = "#72C79B"
 # Bedienelemente
-knob_body      = "#2E3844"
-knob_track     = "#46525F"
-knob_accent    = "#4FC3F7"   # Reglerbögen cyan
-knob_label     = "#A9B8C6"
-knob_hover     = "#3A4654"
-fader_slot     = "#141A20"
-fader_cap      = "#5A6673"
-fader_border   = "#8C98A5"
-scale_zero     = "#D8E0E8"
-scale_tick     = "#56626F"
-pad_bg         = "#1B232C"
-button_bg      = "#34404D"
-button_text    = "#C9D3DD"
-button_border  = "#4A5868"
-mute           = "#E03C31"
-solo           = "#F2C230"
-text_on_color  = "#101418"
-
+knob_body      = "#2B3C4C"
+knob_track     = "#4A5F71"
+knob_accent    = "#5FC79B"   # Reglerringe mint
+knob_label     = "#B4C3CE"
+knob_hover     = "#34485A"
+fader_slot     = "#6FC398"   # Fader-Bahn mint
+fader_cap      = "#8C9CA8"   # Fader-Knopf grau
+fader_border   = "#C8D2DA"
+scale_zero     = "#C8D4DE"
+scale_tick     = "#5A6E7E"
+pad_bg         = "#18252E"   # Pad wie Intellipan
+button_bg      = "#2C3E4E"
+button_text    = "#8FA2B2"
+button_border  = "#4F6372"
+mute           = "#D2452F"
+solo           = "#E8C547"
+text_on_color  = "#10181E"
 # Dialoge
-panel_deep     = "#12171D"
-panel_side     = "#1B222A"
-panel_bg       = "#222A33"
-panel_surface  = "#2C3641"
-panel_hover    = "#37434F"
-panel_border   = "#46525F"
-panel_text_1   = "#E8EEF4"
-panel_text_2   = "#A9B4C0"
-panel_text_3   = "#7C8996"
-accent         = "#F5A623"   # Akzent orange
-accent_glow    = "#F5A62329"
+panel_deep     = "#0D1418"   # Meter-Rinne, Grafiken
+panel_side     = "#24343F"
+panel_bg       = "#2B3C4C"
+panel_surface  = "#22313D"
+panel_hover    = "#34485A"
+panel_border   = "#4F6372"
+panel_text_1   = "#E6EDF2"
+panel_text_2   = "#A9B8C4"
+panel_text_3   = "#7E92A2"
+accent         = "#5AC8D8"   # Akzent cyan (wie „mono“ aktiv)
+accent_glow    = "#5AC8D829"
 error          = "#FF5A4E"
 danger         = "#FF6A5C"
-warn           = "#F2C230"
-scrim          = "#0A0E12B3"
-
+warn           = "#E8C547"
+scrim          = "#10181EB3"
 # Meter und Grafik
-meter_low      = "#2ED158"
-meter_mid      = "#F2C230"
-meter_high     = "#FF7A30"
-meter_clip     = "#FF3B30"
-graph_ref      = "#9AA8B6"
-
+meter_low      = "#1EF55B"   # Meter-Grün
+meter_mid      = "#E8D33B"
+meter_high     = "#FF8A2A"
+meter_clip     = "#FF3030"
+graph_ref      = "#9FB0BE"
 # iced-eigene Widgets
-base_bg        = "#2C3641"
+base_bg        = "#22313D"
 base_text      = "#E6E6E6"
-base_success   = "#1E7F4E"
-base_warning   = "#F2C230"
+base_success   = "#2E8B62"
+base_warning   = "#E8C547"
 base_danger    = "#C0392B"
 
 [shape]
-radius_small = 3
-radius_mid   = 3
-radius_large = 3
-button       = "filled"   # Knöpfe als Farbflächen wie im Original
+radius_small    = 3
+radius_mid      = 3
+radius_large    = 2
+meter_segmented = true    # Meter in Segmenten wie im Original

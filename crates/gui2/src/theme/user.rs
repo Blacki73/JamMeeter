@@ -495,8 +495,9 @@ mod tests {
         let p = parse(include_str!("../../../../Manual/themes/voicemeeter-style.toml"));
         assert!(p.errors.is_empty(), "{:?}", p.errors);
         assert_eq!(p.name.as_deref(), Some("Voicemeeter Style"));
-        assert_eq!(p.shapes.button, crate::theme::ButtonStyle::Filled);
-        assert_eq!(p.tokens.unwrap().control, Color::from_rgb8(0x3F, 0xE0, 0x8A));
+        assert_eq!(p.shapes.button, crate::theme::ButtonStyle::Outline);
+        assert!(p.shapes.meter_segmented);
+        assert_eq!(p.tokens.unwrap().control, Color::from_rgb8(0x72, 0xC7, 0x9B));
     }
 
     #[test]

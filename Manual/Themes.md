@@ -41,9 +41,11 @@ Die Dateien werden außerdem beim Start und beim Öffnen des Reiters gelesen.
 ### Beispiel
 
 [`themes/voicemeeter-style.toml`](themes/voicemeeter-style.toml) ist ein vollständiges eigenes
-Theme in der Farbstimmung von Voicemeeter: dunkles Blaugrau, aktive Bus-Knöpfe grün gefüllt,
-Mute rot, Solo gelb, Akzent orange, cyanfarbene Reglerbögen. Es nutzt `[colors]` für alle Rollen
-und `[shape]` für gefüllte Knöpfe und leicht gerundete Ecken. Zum Ausprobieren nach
+Theme in der Farbstimmung von Voicemeeter Banana: Schieferblau, Knöpfe mit Rand (aktiv mintgrün,
+inaktiv grau), mintgrüne Fader-Bahn und Reglerringe, segmentierte grüne Meter, Akzent cyan. Es
+nutzt `[colors]` für alle Rollen und `[shape]` für segmentierte Meter und leicht gerundete
+Ecken. Die Anordnung bleibt die von LinuxMeeter: Ein Theme ändert Farben und Formen, nicht das
+Layout. Zum Ausprobieren nach
 `~/.config/linuxmeeter/themes/` kopieren und im Reiter **RELOAD** drücken:
 
 ```sh

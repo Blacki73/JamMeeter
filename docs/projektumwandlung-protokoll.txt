@@ -3027,3 +3027,25 @@ Tests:
 - gui2 80 (neu: Beispieldatei fehlerfrei);
 - Kontrastregeln der eingebauten Themes erfüllt;
 - Xvfb: geladen ohne Warnung, Hauptfenster geprüft.
+
+---
+
+Datum: 2026-12-05 – Beispiel-Theme „Voicemeeter Style“ überarbeitet
+Anlass (Nutzerwunsch): „Das sieht nicht wirklich aus wie voicemeeter“.
+Lösung:
+- Die Farben stammen jetzt aus den Produktbildern auf vb-audio.com (gemessen statt aus dem
+  Gedächtnis):
+  - Schieferblau #2B3C4C;
+  - Knöpfe mit Rand: aktiv mint #72C79B, inaktiv grau;
+  - Fader-Bahn mint #6FC398, Reglerringe mint;
+  - Meter segmentiert, Grün #1EF55B auf fast Schwarz;
+  - Akzent cyan, Pad dunkles Navy.
+- Der vorige Entwurf (gefüllte Knöpfe, orange) war falsch.
+- Grenzen: Breite Fader-Bahn mit rundem dB-Knopf, breitere Meter und dickere Reglerringe sind
+  Formen, die LinuxMeeter noch nicht hat.
+Betroffene Komponenten: Manual/themes/voicemeeter-style.toml,
+crates/gui2/src/theme/user.rs (Test angepasst).
+Tests:
+- gui2 80;
+- Kontrastregeln erfüllt;
+- Xvfb: Bildvergleich mit dem Original.
