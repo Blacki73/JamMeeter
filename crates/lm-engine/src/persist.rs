@@ -32,6 +32,10 @@ pub struct Profile {
     /// main switch is global: `Config::network_enabled`.
     #[serde(default)]
     pub network: NetworkConfig,
+    /// MIDI bindings (docs/PlanMidiLearn.md). The main switch is global:
+    /// `Config::midi_enabled`.
+    #[serde(default)]
+    pub midi: lm_protocol::MidiConfig,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -41,11 +45,19 @@ pub struct Config {
     /// is loaded and no port opened until the user switches it on.
     #[serde(default)]
     pub network_enabled: bool,
+    /// MIDI control on, for every profile. On by default: it opens no port
+    /// to the outside, and without bindings nothing happens.
+    #[serde(default = "default_true")]
+    pub midi_enabled: bool,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Self { last_profile: "Default".into(), network_enabled: false }
+        Self { last_profile: "Default".into(), network_enabled: false, midi_enabled: true }
     }
 }
 
@@ -237,6 +249,11 @@ fn sanitize(p: &mut Profile) {
         b.device_latency_ms = None;
     }
     p.network.sanitize(&bus_ids);
+    let strip_ids: Vec<StripId> = p.strips.iter().map(|s| s.id).collect();
+    let dropped = p.midi.sanitize(&strip_ids, &bus_ids);
+    if dropped > 0 {
+        tracing::warn!("profile: dropped {dropped} MIDI binding(s) to missing strips or buses");
+    }
 }
 
 fn atomic_write(path: &std::path::Path, contents: &str) -> io::Result<()> {
@@ -320,6 +337,7 @@ mod tests {
             app_strips: BTreeMap::new(),
             stream_rules: Vec::new(),
             network: NetworkConfig::default(),
+            midi: Default::default(),
         }
     }
 
@@ -597,8 +615,54 @@ releaseMs = 50.0
         // A config.toml from before network audio: switched off.
         let old: Config = toml::from_str("last_profile = \"Studio\"\n").unwrap();
         assert_eq!((old.last_profile.as_str(), old.network_enabled), ("Studio", false));
-        let back: Config = toml::from_str(&toml::to_string(&Config { last_profile: "X".into(), network_enabled: true }).unwrap()).unwrap();
+        let back: Config = toml::from_str(&toml::to_string(&Config { last_profile: "X".into(), network_enabled: true, midi_enabled: false }).unwrap()).unwrap();
         assert!(back.network_enabled);
+        // MIDI is on by default, also for a config.toml from before MIDI;
+        // switched off it stays off.
+        assert!(Config::default().midi_enabled);
+        assert!(old.midi_enabled);
+        assert!(!back.midi_enabled);
+    }
+
+    /// MIDI bindings survive the TOML file (flat keys, see lm_protocol::midi)
+    /// and lose what points to a missing strip or bus; an older profile has
+    /// none and soft takeover on.
+    #[test]
+    fn midi_bindings_round_trip_and_follow_strips_and_buses() {
+        use lm_protocol::{MidiBinding, MidiControl, MidiKind, MidiMode, MidiSource, MidiTarget};
+        let src = |number| MidiSource { kind: MidiKind::Cc, channel: 0, number };
+        let mut p = profile(vec![strip(1, StripKind::Virtual)]);
+        p.midi.soft_takeover = false;
+        p.midi.bindings = vec![
+            MidiBinding {
+                device: Some("Oxygen Pro 49: USB MIDI".into()),
+                source: src(7),
+                target: MidiTarget::strip(MidiControl::Gain, 1),
+                mode: MidiMode::Absolute,
+            },
+            MidiBinding {
+                device: None,
+                source: MidiSource { kind: MidiKind::Note, channel: 9, number: 36 },
+                target: MidiTarget::route(1, BusId::A1),
+                mode: MidiMode::Momentary,
+            },
+            MidiBinding { device: None, source: src(9), target: MidiTarget::strip(MidiControl::Mute, 5), mode: MidiMode::Toggle },
+        ];
+        let text = toml::to_string(&p).unwrap();
+        assert!(text.contains("[[midi.bindings]]"), "{text}");
+        assert!(text.contains("control = \"gain\""), "{text}");
+        let mut back: Profile = toml::from_str(&text).unwrap();
+        assert_eq!(back.midi, p.midi);
+        sanitize(&mut back);
+        assert_eq!(back.midi.bindings.len(), 2, "strip 5 does not exist");
+        assert!(!back.midi.soft_takeover);
+
+        let mut old = profile(vec![strip(1, StripKind::Virtual)]);
+        old.midi = Default::default();
+        let text = toml::to_string(&old).unwrap().replace("[midi]\nbindings = []\nsoftTakeover = true\n", "");
+        assert!(!text.contains("midi"), "{text}");
+        let back: Profile = toml::from_str(&text).unwrap();
+        assert!(back.midi.bindings.is_empty() && back.midi.soft_takeover);
     }
 
     /// Senders and receivers survive the file and are sanitized; a profile

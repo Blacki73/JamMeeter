@@ -1,9 +1,10 @@
 # Plan: MIDI-Steuerung mit Lernmodus
 
-Stand: 2026-12-05, Branch `feature/midi-learn`. Noch kein Code; Phase 0 erledigt (Ergebnisse unten). Punkte mit
+Stand: 2026-12-05, Branch `feature/midi-learn`. Phase 0 und 1 erledigt (Ergebnisse unten),
+Entscheidungen E1–E4 getroffen (am Ende). Punkte mit
 **[ungeprüft]** werden in Phase 0 geklärt, offene Entscheidungen stehen am Ende (E1–E4).
 
-## Ergebnisse Phase 0 (laufend)
+## Ergebnisse Phase 0
 
 **Beim Nutzer (2026-12-05), Oxygen Pro 49 eingesteckt**, `pw-link -o`:
 
@@ -95,32 +96,27 @@ Die Sauberkeitsregel gilt auch hier: Nach dem Beenden zeigt `pw-dump` keinen `lm
 
 ## Datenmodell (`lm-protocol`)
 
-```rust
-/// Eine Nachricht, wie sie im Lernmodus erkannt wird.
-pub enum MidiSource {
-    Cc   { channel: u8, cc: u8 },     // 0–15, 0–119
-    Note { channel: u8, note: u8 },
-}
+Umgesetzt in `crates/lm-protocol/src/midi.rs` (Phase 1). Die Skizze von vorher wurde dabei
+TOML-freundlicher:
 
-pub struct MidiBinding {
-    pub device: Option<String>,  // stabiler Gerätename; None = jedes Gerät
-    pub source: MidiSource,
-    pub target: MidiTarget,
-    pub mode: MidiMode,          // Absolute | Toggle | Momentary (| Relative… später)
-}
+- `MidiSource { kind: Cc | Note, channel, number }`.
+- `MidiTarget { control: MidiControl, strip: Option<StripId>, bus: Option<BusId> }`.
+  `MidiControl` hat 15 Werte: `gain`, `mute`, `solo`, `route`, `sync`, `gateThreshold`,
+  `gateOn`, `compThreshold`, `compOn`, `eqOn`, `dynOn`, `fxOn`, `limiterThreshold`, `limiterOn`,
+  `extraDelay`. Dazu gibt es Bereich (`range`), Zuständigkeit (Kanal, Bus oder beides, `scope`)
+  und die Art für neue Verknüpfungen (`default_mode`).
+- `MidiBinding { device, source, #[serde(flatten)] target, mode }`.
+- `MidiConfig { bindings, soft_takeover }`.
 
-pub enum MidiTarget {
-    Gain   { target: Target },              // Kanal- oder Bus-Fader
-    Mute   { target: Target },
-    Solo   { strip: StripId },
-    Route  { strip: StripId, bus: BusId },
-    Sync   { strip: StripId },
-    GateOn { strip: StripId }, CompOn { strip: StripId },   // Knöpfe GATE/COMP …
-    GateAmount { strip: StripId }, CompAmount { strip: StripId }, // … bzw. Regler im Kanal
-    EqOn { strip: StripId }, FxBypass { strip: StripId },
-    LimiterOn { bus: BusId },
-    // später: EQ-Bänder, Plugin-Parameter, Profil
-}
+Im Profil sieht das so aus:
+
+```toml
+[[midi.bindings]]
+device = "Oxygen Pro 49: USB MIDI"
+source = { kind = "cc", channel = 0, number = 7 }
+control = "gain"
+strip = 1
+mode = "absolute"
 ```
 
 Welche Regler und Knöpfe ein Kanal genau hat, wird beim Umsetzen aus `input_strip.rs` und
@@ -147,7 +143,7 @@ Welche Regler und Knöpfe ein Kanal genau hat, wird beim Umsetzen aus `input_str
   - Im Lernmodus wird die Art vorgeschlagen: Note → Toggle, CC an einem Knopf → Toggle, CC an
     einem Fader oder Regler → Absolute.
 
-## Ablauf in der Engine (`lm-engine`, neues Modul `midi.rs`)
+## Ablauf in der Engine (`lm-engine`, Modul `midi/`)
 
 - `lm.midi` (pw_filter, ein MIDI-Eingangsport) wird beim Graphaufbau angelegt, nur wenn MIDI
   eingeschaltet ist (E1).
@@ -268,14 +264,41 @@ Welche Regler und Knöpfe ein Kanal genau hat, wird beim Umsetzen aus `input_str
 5. *(später)* Rückmeldung an Geräte (MIDI-Ausgang, LEDs, Motorfader), 14-Bit-CC, relative
    Drehgeber, Regler der Effektfenster und Plugin-Parameter, Program Change → Profil.
 
-## Offene Entscheidungen
+## Entscheidungen (2026-12-05, Nutzer: „ja“ zu den Vorschlägen)
 
-- **E1 – Hauptschalter:** MIDI global ein/aus wie VBAN (`config.toml`)? Vorschlag:
-  - Schalter global, Standard **an**. MIDI öffnet keine Netzwerkports, und ohne Verknüpfungen
-    passiert nichts.
-  - Der Knoten `lm.midi` existiert dann aber immer. Alternative: Standard aus.
-- **E2 – Gerätebindung:** Verknüpfung standardmäßig an das Gerät binden, auf dem gelernt wurde,
-  oder an „jedes Gerät“? Vorschlag: an das Gerät; in der Tabelle umschaltbar.
-- **E3 – Soft Takeover:** Standard an (Vorschlag) oder aus?
-- **E4 – Umfang der ersten Version:** wie oben. Sollen die GATE/COMP-Regler im Kanal schon dabei
-  sein, oder zuerst nur Fader und Knöpfe?
+- **E1 – Hauptschalter:** MIDI ist global ein- und ausschaltbar (`config.toml` `midi_enabled`),
+  standardmäßig **an**. Gilt auch für eine `config.toml` von vor MIDI.
+- **E2 – Gerätebindung:** Eine Verknüpfung gilt für das Gerät, auf dem gelernt wurde. In der
+  Tabelle lässt sie sich auf „jedes Gerät“ umstellen (`device = None`).
+- **E3 – Soft Takeover:** standardmäßig an, abschaltbar pro Profil (`soft_takeover`).
+- **E4 – Umfang der ersten Version:** Fader (Kanäle und Busse), M, S, Routing, SYNC, die
+  Schalter EQ/DYN/FX und die Regler GATE, COMP, LIM und DELAY samt An/Aus.
+
+## Stand Phase 1 (2026-12-05)
+
+- `lm-protocol/src/midi.rs`:
+  - Typen wie oben.
+  - Wertebereiche der Regler als gemeinsame Konstanten (`GATE_THRESHOLD_RANGE` usw.). gui2
+    nutzt sie für GATE, COMP, LIM und DELAY.
+  - Der Fader-Verlauf (`pos_to_db`/`db_to_pos`, vorher `gui2/src/utils/db.rs`) liegt jetzt
+    hier; gui2 exportiert ihn nur weiter.
+  - 7-Bit-Abbildung (`MidiRange::value_of_midi`):
+    - Fader: 0 → −72 dB (unterstes Ende des Bildschirm-Faders), 127 → +12 dB, 0 dB bei CC 99.
+    - DELAY: 64 → genau 0 ms.
+- Profil `midi` (Standard: keine Verknüpfungen, Soft Takeover an) und `Config.midi_enabled`.
+  `AppState` hat `midi_enabled` und `midi`.
+  - `sanitize` verwirft Verknüpfungen auf fehlende Kanäle oder Busse.
+  - `RemoveStrip`/`RemoveBus` nehmen ihre Verknüpfungen mit.
+- `lm-engine/src/midi/parse.rs`:
+  - MIDI-Bytes mit Running Status. Note-On mit Velocity 0 gilt als Note-Off. SysEx, Clock und
+    andere Nachrichten werden übersprungen.
+  - UMP Typ 2 (MIDI 1.0) und Typ 4 (MIDI 2.0, auf 7 Bit verkleinert).
+- `lm-engine/src/midi/map.rs` (`Mapper`):
+  - Regler mit Soft Takeover. Übernahme in der Nähe (±1,5 Stufen) oder beim Überqueren; eine
+    Änderung von anderer Stelle löst die Übernahme wieder.
+  - Schalter: `Toggle` reagiert auf Note-On bzw. auf CC, der 64 von unten überschreitet.
+    `Momentary` ist an, solange gedrückt. `Absolute` folgt dem CC-Wert.
+- Tests:
+  - 11 in `lm_protocol::midi`: Format, Lernen, Gerät, Aufräumen, Bereiche, Umkehrbarkeit.
+  - 15 in `lm_engine::midi`: Parser, UMP, Mapper.
+  - In `persist`: Profil-Roundtrip in TOML und der Standard von `midi_enabled`.

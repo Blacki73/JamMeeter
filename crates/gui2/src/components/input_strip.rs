@@ -208,8 +208,8 @@ pub fn view<'a>(
     let gate = knob::Knob::new(
         knob::KnobId::Gate,
         "GATE",
-        -70.0,
-        0.0,
+        lm_protocol::midi::GATE_THRESHOLD_RANGE.0,
+        lm_protocol::midi::GATE_THRESHOLD_RANGE.1,
         strip.gate.threshold_db,
         -40.0,
         |value| knob::KnobMessage::ValueChanged {
@@ -230,8 +230,8 @@ pub fn view<'a>(
     let compressor = knob::Knob::new(
         knob::KnobId::Compressor,
         "COMP",
-        -60.0,
-        0.0,
+        lm_protocol::midi::COMP_THRESHOLD_RANGE.0,
+        lm_protocol::midi::COMP_THRESHOLD_RANGE.1,
         strip.comp.threshold_db,
         -18.0,
         |value| knob::KnobMessage::ValueChanged {

@@ -12,6 +12,7 @@ pub const STATUS: &str = "jammeeter";
 pub mod engine;
 pub mod links;
 pub mod meter;
+pub mod midi;
 pub mod mixer;
 pub mod net;
 pub mod net_guard;

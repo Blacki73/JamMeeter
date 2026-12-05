@@ -518,6 +518,7 @@ impl Engine {
             buses: self.app.buses.clone(),
             stream_rules: self.stream_rules.saved(),
             network: self.app.network.clone(),
+            midi: self.app.midi.clone(),
         };
         if let Err(e) = crate::persist::save_profile(&self.app.profile_name, &profile) {
             tracing::warn!("profile save failed: {e}");
@@ -525,6 +526,7 @@ impl Engine {
         let _ = crate::persist::save_config(&crate::persist::Config {
             last_profile: self.app.profile_name.clone(),
             network_enabled: self.app.network_enabled,
+            midi_enabled: self.app.midi_enabled,
         });
         self.dirty = false;
     }
@@ -566,6 +568,7 @@ impl Engine {
         }
         let config = crate::persist::load_config();
         self.app.network_enabled = config.network_enabled;
+        self.app.midi_enabled = config.midi_enabled;
         let profile_name = config.last_profile;
         if let Some(p) = crate::persist::load_profile(&profile_name) {
             self.adopt_profile(profile_name, p);
@@ -593,6 +596,7 @@ impl Engine {
         self.app_pending.clear();
         self.stream_rules.load(&p.stream_rules);
         self.app.network = p.network;
+        self.app.midi = p.midi;
         self.fresh_streams.clear();
         // Applications already playing: back to their strips.
         let streams: Vec<u32> = self.model.nodes.keys().copied().collect();
@@ -696,6 +700,7 @@ impl Engine {
             app_strips: BTreeMap::new(),
             stream_rules: Vec::new(),
             network: Default::default(),
+            midi: Default::default(),
         })
     }
 
@@ -1188,6 +1193,7 @@ impl Engine {
         let b = self.app.buses.remove(pos);
         tracing::info!("remove bus {id} ({:?})", b.label);
         crate::net::bus_removed(&mut self.app.network, id);
+        self.app.midi.remove_bus(id);
         for s in &mut self.app.strips {
             s.routes.remove(&id);
             s.sync_delay_ms.remove(&id);
@@ -1209,6 +1215,7 @@ impl Engine {
         self.app_strips.retain(|_, s| *s != id);
         self.app_pending.retain(|_, mv| mv.strip != id);
         self.stream_rules.strip_removed(id);
+        self.app.midi.remove_strip(id);
         self.uis.retain(|(s, _), _| *s != id);
         self.links.clear_routes_into(&Endpoint::ports(ENGINE_NODE, &strip_port_prefix(id)));
         let mut devices = self.mixer.as_mut().map(|m| std::mem::take(&mut m.devices)).unwrap_or_default();

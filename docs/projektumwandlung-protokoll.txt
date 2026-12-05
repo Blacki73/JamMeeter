@@ -4130,3 +4130,38 @@ Tests:
 - Für die noble-Umgebung musste ich im chroot das postinst-Skript von systemd überspringen, um
   pipewire zu installieren (nur Testumgebung).
 - Die Umwandlung auf 1.6.2 mit der echten Midi-Bridge ist unbestätigt.
+
+---
+
+Datum: 2026-12-05 – MIDI Phase 1: Datenmodell und Zuordnungslogik (Branch feature/midi-learn)
+Anlass (Nutzerwunsch): „ja“ zu den Vorschlägen E1–E4 und zum Weitermachen mit Phase 1 aus
+docs/PlanMidiLearn.md.
+Lösung:
+- Neu `crates/lm-protocol/src/midi.rs`:
+  - Typen MidiSource, MidiControl (15 Ziele), MidiTarget, MidiBinding, MidiMode, MidiConfig.
+  - Gemeinsame Wertebereiche der Regler.
+  - Der Fader-Verlauf zieht aus gui2/src/utils/db.rs hierher; gui2 exportiert ihn nur weiter
+    und nutzt die gemeinsamen Bereiche für GATE, COMP, LIM und DELAY. Die Werte sind
+    unverändert.
+- Profil bekommt `midi` (Standard: keine Verknüpfungen, Soft Takeover an).
+- `config.toml` bekommt `midi_enabled` (Standard an, auch für alte Dateien).
+- AppState bekommt `midi_enabled` und `midi`.
+- In der Engine:
+  - Laden, Speichern und Werksprofil berücksichtigen MIDI.
+  - Kanal oder Bus entfernen nimmt seine Verknüpfungen mit.
+  - sanitize verwirft unpassende Verknüpfungen.
+- Neu `crates/lm-engine/src/midi/`:
+  - parse.rs: MIDI-Bytes mit Running Status, UMP Typ 2 und 4.
+  - map.rs: Mapper mit Soft Takeover, Toggle, Momentary und Absolute.
+  - Noch nicht in der Engine verwendet; das kommt mit Phase 2 (Knoten lm.midi).
+- Plan aktualisiert: Datenmodell wie umgesetzt, Entscheidungen E1–E4, Stand Phase 1.
+Betroffene Komponenten: crates/lm-protocol/src/{lib.rs, midi.rs neu},
+crates/lm-engine/src/{lib.rs, engine.rs, persist.rs, midi/ neu},
+crates/gui2/src/{utils/db.rs, components/input_strip.rs, components/bus_strip.rs},
+docs/PlanMidiLearn.md.
+Tests:
+- cargo test --workspace grün.
+- Neu dazu: 11 Tests in lm_protocol::midi, 15 in lm_engine::midi, 1 in persist (Profil-Roundtrip in
+  TOML mit flachen Schlüsseln), 1 erweitert (config-Standard).
+- Clippy mit der CI-Prüfung (-D clippy::correctness -D clippy::suspicious) sauber. Die Zahl der
+  übrigen Warnungen ist gleich wie vorher (23).

@@ -174,8 +174,8 @@ pub fn view<'a>(
     let limiter = knob::Knob::new(
         knob::KnobId::Limiter,
         "LIM",
-        -12.0,
-        0.0,
+        lm_protocol::midi::LIMITER_THRESHOLD_RANGE.0,
+        lm_protocol::midi::LIMITER_THRESHOLD_RANGE.1,
         bus.limiter.threshold_db,
         -1.0,
         |value| knob::KnobMessage::ValueChanged {
@@ -489,9 +489,10 @@ fn hint_owned<'a>(content: Element<'a, BusStripMessage>, tip: String) -> Element
     .into()
 }
 
-/// Bereich der Zusatz-Verzögerung (ms), wie die Engine ihn begrenzt.
-pub const EXTRA_DELAY_MIN: f32 = -500.0;
-pub const EXTRA_DELAY_MAX: f32 = 1500.0;
+/// Bereich der Zusatz-Verzögerung (ms), wie die Engine ihn begrenzt
+/// (gemeinsam mit MIDI: `lm_protocol::midi::EXTRA_DELAY_RANGE`).
+pub const EXTRA_DELAY_MIN: f32 = lm_protocol::midi::EXTRA_DELAY_RANGE.0;
+pub const EXTRA_DELAY_MAX: f32 = lm_protocol::midi::EXTRA_DELAY_RANGE.1;
 
 
 /// Höhe der Latenzzeile (A-Busse) bzw. der Lücke (B-Busse).

@@ -5,6 +5,9 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+pub mod midi;
+pub use midi::{MidiBinding, MidiConfig, MidiControl, MidiKind, MidiMode, MidiSource, MidiTarget};
+
 /// Kind of output bus: A = hardware output, B = virtual microphone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum BusKind {
@@ -693,6 +696,13 @@ pub struct AppState {
     /// What of `network` actually runs (runtime, from the engine).
     #[serde(default)]
     pub network_status: NetworkStatus,
+    /// MIDI control switched on: the main switch, global for all profiles
+    /// (`config.toml`, default on; docs/PlanMidiLearn.md).
+    #[serde(default)]
+    pub midi_enabled: bool,
+    /// The active profile's MIDI bindings and options.
+    #[serde(default)]
+    pub midi: MidiConfig,
 }
 
 /// Runtime state of network audio.
@@ -1308,8 +1318,13 @@ mod tests {
             network_enabled: true,
             network: NetworkConfig::default(),
             network_status: NetworkStatus::default(),
+            midi_enabled: true,
+            midi: MidiConfig::default(),
         })
         .expect("serialize");
+
+        assert_eq!(json["midiEnabled"], true);
+        assert_eq!(json["midi"]["softTakeover"], true);
 
         assert!(json.get("profileName").is_some());
         assert_eq!(json["networkEnabled"], true);
