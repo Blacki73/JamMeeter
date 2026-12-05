@@ -754,7 +754,7 @@ impl App {
                         let name = format!("{} (eigen)", crate::theme::current_name());
                         let path = user::free_path(&dir, &name);
                         let res = std::fs::create_dir_all(&dir)
-                            .and_then(|_| std::fs::write(&path, user::export(&name, &base, crate::theme::t())));
+                            .and_then(|_| std::fs::write(&path, user::export(&name, &base, crate::theme::t(), crate::theme::s())));
                         self.theme_note = Some(match res {
                             Ok(()) => format!("Gespeichert: {}", path.display()),
                             Err(e) => format!("Export fehlgeschlagen: {}: {e}", path.display()),

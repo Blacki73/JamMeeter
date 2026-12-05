@@ -1,6 +1,6 @@
 # Plan: Themes (Farbschemata, später Gestaltung)
 
-Stand: 2026-12-04. Phase 1 bis 4 erledigt (Ergebnisse unten), Phase 5 geplant.
+Stand: 2026-12-05. Phase 1 bis 5 erledigt (Ergebnisse unten).
 
 ## Ziel
 
@@ -544,6 +544,32 @@ blauviolett.
 - **Screenshots aller 11 Ansichten** in Starship Console plus der Reiter Themes: alles
   bedienbar, nichts verschoben.
 - **Bildvergleich Standard gegen `baed14b`:** alle 11 Ansichten pixelgenau gleich.
+
+#### Ergebnisse 5f (2026-12-05)
+
+- **`[shape]` in eigenen Themes** (`theme/user.rs`):
+  - Alle 14 Felder von `Shapes`, beschrieben in `SHAPE_FIELDS` (Name, Bedeutung). Diese Tabelle
+    dient für EXPORT, Fehlermeldungen und das Handbuch.
+  - Radien 0–40 px, Randstärke 0–4 px. Stile als Text, Groß-/Kleinschreibung egal; Schalter als
+    `true`/`false`.
+  - Ohne `[shape]` gelten die Formen von `base`.
+- **Fehler mit Zeile:**
+  - unbekanntes Feld mit Vorschlag;
+  - falscher Wert mit den erlaubten Werten;
+  - Zahl außerhalb des Bereichs.
+  Der Wert aus `base` bleibt.
+- **EXPORT** schreibt `[shape]` vollständig, jedes Feld mit Bedeutung als Kommentar.
+  `UserTheme.shapes` wird wie die Farben dauerhaft angelegt.
+- **Tests (3 neu):**
+  - Formen aus `base` und `[shape]`;
+  - Fehlermeldungen;
+  - alle Felder im Export.
+  Der EXPORT-Rundlauf prüft jetzt auch die Formen aller sechs eingebauten Themes.
+- **Xvfb:** eigenes Theme „Light Console“ (Basis light, eigene Rahmenfarben, Ellbogen, gefüllte
+  Pillen, Balkenregler, ohne Ränder) wird beim Start geladen und richtig dargestellt.
+  - Beobachtung: Der Name im Rahmenbalken steht immer in `text_on_color`. Bei hellen Themes mit
+    dunklen Balken ist das kontrastarm; das Handbuch weist darauf hin.
+- **Handbuch:** `[shape]` mit Beispiel, Feldtabelle und Hinweisen zu Filled und Elbow.
 
 #### Risiken
 

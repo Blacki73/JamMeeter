@@ -49,9 +49,56 @@ rack_bg   = "#101418"
 scrim     = "#0A0B0DB3"   # #RRGGBB oder #RRGGBBAA (AA = Deckkraft)
 ```
 
-Eine Datei muss nicht alle Farben enthalten: Was fehlt, kommt aus `base`. Die Formen (Rahmen,
-Knöpfe, Regler, Schrift) übernimmt ein eigenes Theme immer von `base`; mit
-`base = "starship-console"` entsteht also eine Konsole in eigenen Farben. So genügen für ein
+Eine Datei muss nicht alle Farben enthalten: Was fehlt, kommt aus `base`. So genügen für ein
+neues Akzent-Theme zwei Zeilen. Auch die Formen (Rahmen, Knöpfe, Regler, Schrift) kommen aus
+`base`; mit `base = "starship-console"` entsteht also eine Konsole in eigenen Farben.
+
+### Formen: Abschnitt `[shape]`
+
+Einzelne Formen lassen sich unabhängig von `base` festlegen, z. B. ein helles Theme mit Rahmenbalken
+und Pillenknöpfen:
+
+```toml
+name = "Light Console"
+base = "light"
+[colors]
+frame_input = "#1A63C4"
+frame_bus   = "#A85F00"
+[shape]
+frame  = "elbow"
+button = "filled"
+pill   = true
+knob   = "bar"
+border = 0
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `radius_small` | Knöpfe, Felder, Routing (px, 0–40) |
+| `radius_mid` | Felder im Kanalkopf, Tooltips, Reiter (px, 0–40) |
+| `radius_large` | Kanal- und Buskasten, Profilmenü (px, 0–40) |
+| `radius_dialog` | Dialoge (px, 0–40) |
+| `border` | Randstärke (px, 0–4) |
+| `button` | "outline" (Rand) oder "filled" (Farbfläche, Randfarbe wird Füllung) |
+| `pill` | Knöpfe voll gerundet (true/false) |
+| `knob` | Regler: "arc" (Bogen) oder "bar" (Balken) |
+| `fader_cap` | Fader-Kappe: "classic" oder "pill" |
+| `meter_segmented` | Pegelanzeigen in Segmenten (true/false) |
+| `header` | Dialogtitel: "line" (Text) oder "bar" (Farbbalken) |
+| `frame` | Rahmen: "box" (Kasten) oder "elbow" (Farbbalken, Name im Balken) |
+| `font` | Schrift: "system" oder "condensed" (schmal, mitgeliefert) |
+| `uppercase` | feste Beschriftungen in Großbuchstaben (true/false) |
+
+Formen ändern nie Größe oder Anordnung der Kanäle und Fenster. Hinweise zum Zusammenspiel mit
+den Farben:
+
+- **`button = "filled"`:** Die Randfarbe eines Knopfs wird zu seiner Füllung, inaktive Knöpfe
+  also in `border` (Hauptfenster), `panel_border` (Dialoge) und `button_border` (M/S), aktive in
+  `control` bzw. `accent`. Die Schrift wählt LinuxMeeter selbst: `text_on_color` oder `text_1`,
+  je nachdem, was besser lesbar ist.
+- **`frame = "elbow"`:** Die Rahmen nehmen `frame_input`, `frame_bus` und `frame_dialog`. Der
+  Kanalname im Balken steht in `text_on_color`; die Farben sollten also dazu passen (dunkler
+  Text auf hellen Balken oder umgekehrt). So genügen für ein
 neues Akzent-Theme zwei Zeilen.
 
 ### Fehler
@@ -62,6 +109,8 @@ Fehler stehen in der Kachel der Datei, mit Zeilennummer, und in der Konsole:
   („meinten Sie "accent"?“).
 - **Falsche Farbe** (nicht `#RRGGBB`/`#RRGGBBAA`): Die Rolle behält die Farbe aus `base`.
 - **Unbekanntes `base`:** Es gilt Dark Amber.
+- **Falsches Formfeld** (Tippfehler, falscher Wert, Zahl außerhalb des Bereichs): Die Meldung
+  nennt die erlaubten Werte; es gilt der Wert aus `base`.
 
 Das Theme bleibt trotz dieser Fehler wählbar. Nur eine Datei mit TOML-Syntaxfehler
 (z. B. fehlendes `]` oder `"`) ist „not readable“ und nicht wählbar. Fehlt das gewählte eigene

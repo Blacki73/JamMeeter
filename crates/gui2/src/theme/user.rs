@@ -18,7 +18,9 @@ use std::path::{Path, PathBuf};
 use iced::Color;
 
 use super::presets::{self, BUILTIN};
-use super::shapes::{Shapes, SHAPES_DEFAULT};
+use super::shapes::{
+    ButtonStyle, CapStyle, FontStyle, FrameStyle, HeaderStyle, KnobStyle, Shapes, SHAPES_DEFAULT,
+};
 use super::tokens::Tokens;
 
 /// Kennungen eigener Themes beginnen hiermit (`user:<Dateiname ohne .toml>`).
@@ -43,7 +45,7 @@ pub struct UserTheme {
 pub struct Parsed {
     pub name: Option<String>,
     pub tokens: Option<Tokens>,
-    pub shapes: &'static Shapes,
+    pub shapes: Shapes,
     pub errors: Vec<String>,
 }
 
@@ -70,7 +72,7 @@ pub fn scan(dir: &Path) -> Vec<UserTheme> {
             let stem = file.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
             let parsed = match std::fs::read_to_string(&file) {
                 Ok(text) => parse(&text),
-                Err(e) => Parsed { name: None, tokens: None, shapes: &SHAPES_DEFAULT, errors: vec![e.to_string()] },
+                Err(e) => Parsed { name: None, tokens: None, shapes: SHAPES_DEFAULT, errors: vec![e.to_string()] },
             };
             UserTheme {
                 id: format!("{ID_PREFIX}{stem}"),
@@ -79,7 +81,7 @@ pub fn scan(dir: &Path) -> Vec<UserTheme> {
                 // Bleibt bis zum Programmende: ein paar KiB pro Neuladen, dafür
                 // braucht `t()` keine Lebensdauer-Verwaltung.
                 tokens: parsed.tokens.map(|t| &*Box::leak(Box::new(t))),
-                shapes: parsed.shapes,
+                shapes: Box::leak(Box::new(parsed.shapes)),
                 errors: parsed.errors,
             }
         })
@@ -92,7 +94,7 @@ pub fn parse(text: &str) -> Parsed {
         Ok(t) => t,
         Err(e) => {
             let at = e.span().map(|s| format!("Zeile {}: ", line_of(text, s.start))).unwrap_or_default();
-            return Parsed { name: None, tokens: None, shapes: &SHAPES_DEFAULT, errors: vec![format!("{at}{}", e.message())] };
+            return Parsed { name: None, tokens: None, shapes: SHAPES_DEFAULT, errors: vec![format!("{at}{}", e.message())] };
         }
     };
     let mut errors = Vec::new();
@@ -109,13 +111,13 @@ pub fn parse(text: &str) -> Parsed {
     };
 
     let mut tokens = presets::BUILTIN[0].tokens.to_owned();
-    let mut shapes = presets::BUILTIN[0].shapes;
+    let mut shapes = *presets::BUILTIN[0].shapes;
     match table.get("base") {
         None => {}
         Some(toml::Value::String(id)) => match presets::by_id(id) {
             Some(b) => {
                 tokens = *b.tokens;
-                shapes = b.shapes;
+                shapes = *b.shapes;
             }
             None => {
                 let known: Vec<_> = BUILTIN.iter().map(|b| b.id).collect();
@@ -129,8 +131,20 @@ pub fn parse(text: &str) -> Parsed {
         Some(_) => errors.push(format!("{}base muss ein Text sein", at(key_line(None, "base")))),
     }
 
-    for (key, _) in table.iter().filter(|(k, _)| !matches!(k.as_str(), "name" | "base" | "colors")) {
-        errors.push(format!("{}unbekannter Eintrag \"{key}\" (erlaubt: name, base, [colors])", at(key_line(None, key))));
+    for (key, _) in table.iter().filter(|(k, _)| !matches!(k.as_str(), "name" | "base" | "colors" | "shape")) {
+        errors.push(format!("{}unbekannter Eintrag \"{key}\" (erlaubt: name, base, [colors], [shape])", at(key_line(None, key))));
+    }
+
+    match table.get("shape") {
+        None => {}
+        Some(toml::Value::Table(fields)) => {
+            for (field, value) in fields {
+                if let Err(e) = set_shape(&mut shapes, field, value) {
+                    errors.push(format!("{}{e}", at(key_line(Some("shape"), field))));
+                }
+            }
+        }
+        Some(_) => errors.push(format!("{}shape muss eine Tabelle sein ([shape])", at(key_line(None, "shape")))),
     }
 
     match table.get("colors") {
@@ -152,6 +166,103 @@ pub fn parse(text: &str) -> Parsed {
     }
 
     Parsed { name, tokens: Some(tokens), shapes, errors }
+}
+
+/// Die Felder von `[shape]`: Name, Beschreibung (für EXPORT und
+/// Fehlermeldungen). Reihenfolge = Reihenfolge im Export.
+pub const SHAPE_FIELDS: &[(&str, &str)] = &[
+    ("radius_small", "Knöpfe, Felder, Routing (px, 0–40)"),
+    ("radius_mid", "Felder im Kanalkopf, Tooltips, Reiter (px, 0–40)"),
+    ("radius_large", "Kanal- und Buskasten, Profilmenü (px, 0–40)"),
+    ("radius_dialog", "Dialoge (px, 0–40)"),
+    ("border", "Randstärke (px, 0–4)"),
+    ("button", "\"outline\" (Rand) oder \"filled\" (Farbfläche, Randfarbe wird Füllung)"),
+    ("pill", "Knöpfe voll gerundet (true/false)"),
+    ("knob", "Regler: \"arc\" (Bogen) oder \"bar\" (Balken)"),
+    ("fader_cap", "Fader-Kappe: \"classic\" oder \"pill\""),
+    ("meter_segmented", "Pegelanzeigen in Segmenten (true/false)"),
+    ("header", "Dialogtitel: \"line\" (Text) oder \"bar\" (Farbbalken)"),
+    ("frame", "Rahmen: \"box\" (Kasten) oder \"elbow\" (Farbbalken, Name im Balken)"),
+    ("font", "Schrift: \"system\" oder \"condensed\" (schmal, mitgeliefert)"),
+    ("uppercase", "feste Beschriftungen in Großbuchstaben (true/false)"),
+];
+
+/// Setzt ein Feld von `[shape]`; Fehlermeldung ohne Zeilennummer.
+fn set_shape(sh: &mut Shapes, field: &str, value: &toml::Value) -> Result<(), String> {
+    fn number(field: &str, v: &toml::Value, max: f32) -> Result<f32, String> {
+        let n = match v {
+            toml::Value::Integer(i) => *i as f32,
+            toml::Value::Float(f) => *f as f32,
+            _ => return Err(format!("{field}: Zahl erwartet (0–{max})")),
+        };
+        if (0.0..=max).contains(&n) { Ok(n) } else { Err(format!("{field}: {n} liegt nicht in 0–{max}")) }
+    }
+    fn flag(field: &str, v: &toml::Value) -> Result<bool, String> {
+        v.as_bool().ok_or_else(|| format!("{field}: true oder false erwartet"))
+    }
+    fn choice<T: Copy>(field: &str, v: &toml::Value, options: &[(&str, T)]) -> Result<T, String> {
+        let names: Vec<_> = options.iter().map(|(n, _)| format!("\"{n}\"")).collect();
+        v.as_str()
+            .and_then(|s| options.iter().find(|(n, _)| n.eq_ignore_ascii_case(s.trim())).map(|(_, t)| *t))
+            .ok_or_else(|| format!("{field}: erlaubt sind {}", names.join(", ")))
+    }
+    match field {
+        "radius_small" => sh.radius_small = number(field, value, 40.0)?,
+        "radius_mid" => sh.radius_mid = number(field, value, 40.0)?,
+        "radius_large" => sh.radius_large = number(field, value, 40.0)?,
+        "radius_dialog" => sh.radius_dialog = number(field, value, 40.0)?,
+        "border" => sh.border = number(field, value, 4.0)?,
+        "button" => sh.button = choice(field, value, BUTTONS)?,
+        "pill" => sh.pill = flag(field, value)?,
+        "knob" => sh.knob = choice(field, value, KNOBS)?,
+        "fader_cap" => sh.fader_cap = choice(field, value, CAPS)?,
+        "meter_segmented" => sh.meter_segmented = flag(field, value)?,
+        "header" => sh.header = choice(field, value, HEADERS)?,
+        "frame" => sh.frame = choice(field, value, FRAMES)?,
+        "font" => sh.font = choice(field, value, FONTS)?,
+        "uppercase" => sh.uppercase = flag(field, value)?,
+        _ => {
+            let best = SHAPE_FIELDS.iter().map(|(n, _)| (edit_distance(field, n), *n)).min();
+            let hint = match best {
+                Some((d, n)) if d <= 2 => format!(" – meinten Sie \"{n}\"?"),
+                _ => String::new(),
+            };
+            return Err(format!("unbekanntes Formfeld \"{field}\"{hint}"));
+        }
+    }
+    Ok(())
+}
+
+const BUTTONS: &[(&str, ButtonStyle)] = &[("outline", ButtonStyle::Outline), ("filled", ButtonStyle::Filled)];
+const KNOBS: &[(&str, KnobStyle)] = &[("arc", KnobStyle::Arc), ("bar", KnobStyle::Bar)];
+const CAPS: &[(&str, CapStyle)] = &[("classic", CapStyle::Classic), ("pill", CapStyle::Pill)];
+const HEADERS: &[(&str, HeaderStyle)] = &[("line", HeaderStyle::Line), ("bar", HeaderStyle::Bar)];
+const FRAMES: &[(&str, FrameStyle)] = &[("box", FrameStyle::Box), ("elbow", FrameStyle::Elbow)];
+const FONTS: &[(&str, FontStyle)] = &[("system", FontStyle::System), ("condensed", FontStyle::Condensed)];
+
+/// Wert eines Formfelds als TOML-Text (für EXPORT).
+fn shape_value(sh: &Shapes, field: &str) -> String {
+    fn name<T: PartialEq + Copy>(options: &[(&str, T)], v: T) -> String {
+        format!("\"{}\"", options.iter().find(|(_, t)| *t == v).map(|(n, _)| *n).unwrap_or(""))
+    }
+    let num = |n: f32| if n.fract() == 0.0 { format!("{n:.0}") } else { format!("{n}") };
+    match field {
+        "radius_small" => num(sh.radius_small),
+        "radius_mid" => num(sh.radius_mid),
+        "radius_large" => num(sh.radius_large),
+        "radius_dialog" => num(sh.radius_dialog),
+        "border" => num(sh.border),
+        "button" => name(BUTTONS, sh.button),
+        "pill" => sh.pill.to_string(),
+        "knob" => name(KNOBS, sh.knob),
+        "fader_cap" => name(CAPS, sh.fader_cap),
+        "meter_segmented" => sh.meter_segmented.to_string(),
+        "header" => name(HEADERS, sh.header),
+        "frame" => name(FRAMES, sh.frame),
+        "font" => name(FONTS, sh.font),
+        "uppercase" => sh.uppercase.to_string(),
+        _ => String::new(),
+    }
 }
 
 /// `#RRGGBB` / `#RRGGBBAA` (Groß-/Kleinschreibung egal).
@@ -177,11 +288,11 @@ pub fn format_color(c: Color) -> String {
 
 /// Vollständige Theme-Datei: jede Rolle mit Beschreibung; Vorlage für
 /// eigene Themes.
-pub fn export(name: &str, base: &str, tokens: &Tokens) -> String {
+pub fn export(name: &str, base: &str, tokens: &Tokens, shapes: &Shapes) -> String {
     let mut out = format!(
         "# LinuxMeeter-Theme. Fehlende Rollen kommen aus `base`\n\
          # (dark-amber, dark-blue, graphite-green, light, high-contrast, starship-console);\n\
-         # Formen (Rahmen, Knöpfe, Schrift) kommen immer aus `base`.\n\
+         # Formen (Rahmen, Knöpfe, Schrift) unter [shape]; ohne ihn gelten die von `base`.\n\
          # Farben: \"#RRGGBB\" oder \"#RRGGBBAA\" (AA = Deckkraft).\n\n\
          name = {}\nbase = {}\n\n[colors]\n",
         toml::Value::from(name),
@@ -196,6 +307,12 @@ pub fn export(name: &str, base: &str, tokens: &Tokens) -> String {
         } else {
             out.push_str(&format!("{role}{pad} = \"{value}\"  # {}\n", doc.trim()));
         }
+    }
+    out.push_str("\n# Formen; ohne diesen Abschnitt gelten die von `base`. Größen und Anordnung\n# ändern sie nie.\n[shape]\n");
+    let width = SHAPE_FIELDS.iter().map(|(n, _)| n.len()).max().unwrap_or(0);
+    for (field, doc) in SHAPE_FIELDS {
+        let value = shape_value(shapes, field);
+        out.push_str(&format!("{field}{} = {value}  # {doc}\n", " ".repeat(width - field.len())));
     }
     out
 }
@@ -266,6 +383,7 @@ mod tests {
     use super::*;
     use crate::theme::presets::{DARK_BLUE, LIGHT};
     use crate::theme::DARK_AMBER;
+    use crate::theme::{FontStyle, FrameStyle};
 
     #[test]
     fn subset_on_top_of_base() {
@@ -321,15 +439,52 @@ mod tests {
     #[test]
     fn export_round_trips_every_builtin() {
         for b in BUILTIN {
-            let text = export(b.name, "dark-amber", b.tokens);
+            let text = export(b.name, "dark-amber", b.tokens, b.shapes);
             let p = parse(&text);
             assert!(p.errors.is_empty(), "{}: {:?}", b.id, p.errors);
             assert_eq!(p.name.as_deref(), Some(b.name));
+            assert_eq!(p.shapes, *b.shapes, "{}: shapes", b.id);
             let t = p.tokens.unwrap();
             for role in Tokens::NAMES {
                 let (x, y) = (t.get(role).unwrap(), b.tokens.get(role).unwrap());
                 assert_eq!(format_color(x), format_color(y), "{}: {role}", b.id);
             }
+        }
+    }
+
+    #[test]
+    fn shapes_come_from_base_and_shape() {
+        use crate::theme::presets::STARSHIP_SHAPES;
+        let p = parse("base = \"starship-console\"\n[colors]\naccent = \"#00FF00\"\n");
+        assert_eq!(p.shapes, STARSHIP_SHAPES, "base brings its shapes");
+        let p = parse("base = \"light\"\n[shape]\nframe = \"Elbow\"\npill = true\nradius_small = 5\nborder = 1.5\nfont = \"condensed\"\n");
+        assert!(p.errors.is_empty(), "{:?}", p.errors);
+        assert_eq!(p.shapes.frame, FrameStyle::Elbow);
+        assert!(p.shapes.pill);
+        assert_eq!((p.shapes.radius_small, p.shapes.border), (5.0, 1.5));
+        assert_eq!(p.shapes.font, FontStyle::Condensed);
+        assert_eq!(p.shapes.knob, SHAPES_DEFAULT.knob, "the rest stays");
+    }
+
+    #[test]
+    fn shape_errors_name_line_field_and_choices() {
+        let p = parse("[shape]\nframe = \"round\"\nborder = 9\npil = true\nuppercase = \"yes\"\nradius_mid = \"3\"\n");
+        let e = p.errors.join("\n");
+        assert!(e.contains("Zeile 2: frame: erlaubt sind \"box\", \"elbow\""), "{e}");
+        assert!(e.contains("Zeile 3: border: 9 liegt nicht in 0–4"), "{e}");
+        assert!(e.contains("Zeile 4: unbekanntes Formfeld \"pil\" – meinten Sie \"pill\"?"), "{e}");
+        assert!(e.contains("Zeile 5: uppercase: true oder false"), "{e}");
+        assert!(e.contains("Zeile 6: radius_mid: Zahl erwartet"), "{e}");
+        assert_eq!(p.errors.len(), 5, "{e}");
+        assert_eq!(p.shapes, SHAPES_DEFAULT, "invalid values keep the base");
+    }
+
+    #[test]
+    fn every_shape_field_is_exported() {
+        let text = export("x", "dark-amber", &DARK_AMBER, &SHAPES_DEFAULT);
+        for (field, _) in SHAPE_FIELDS {
+            assert!(text.contains(&format!("\n{field} ")), "{field}");
+            assert!(!shape_value(&SHAPES_DEFAULT, field).is_empty(), "{field}");
         }
     }
 

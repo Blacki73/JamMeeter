@@ -2989,3 +2989,19 @@ Tests:
 - gui2 76 (Kontrasttests mit neuer Regel, Starship Console besteht);
 - Screenshots aller Ansichten in Starship Console plus Reiter Themes;
 - Bildvergleich Standard gegen baed14b: pixelgenau gleich.
+
+---
+
+Datum: 2026-12-05 – Themes Phase 5f: Formen in eigenen Themes ([shape])
+Anlass (Nutzerwunsch): „ja“ (5e committen, weiter mit 5f).
+Lösung:
+- Eigene Theme-Dateien können im Abschnitt [shape] alle 14 Formfelder setzen: Radien,
+  Randstärke, Knopf-, Regler-, Fader-, Meter-, Titel- und Rahmenstil, Schrift, Großbuchstaben.
+  Ohne [shape] gelten die Formen von base.
+- Fehler mit Zeile, erlaubten Werten und Vorschlag.
+- EXPORT schreibt [shape] vollständig mit Beschreibungen.
+Betroffene Komponenten: crates/gui2/src/theme/user.rs, app.rs, Manual/Themes.md, CLAUDE.md,
+docs/PlanThemes.md.
+Tests:
+- gui2 79 (neu: Formen aus base/[shape], Fehler, Export aller Felder; Rundlauf mit Formen);
+- Xvfb: eigenes Theme mit [shape] auf Basis light geladen und dargestellt.
