@@ -3888,3 +3888,15 @@ Betroffene Komponenten: crates/gui2/src/engine.rs, app.rs, components/cached.rs,
 scale.rs, fader.rs, knob.rs, input_strip.rs, bus_strip.rs, theme/mod.rs, CLAUDE.md, BUGS.md.
 Tests: gui2 97 grün; Messung Bilder/s und CPU pro Theme und Fensterhöhe (Xvfb); Pixelvergleich
 aller Themes (klassische und Voicemeeter Style 0 abweichende Pixel).
+
+---
+
+Datum: 2026-12-05 – BUG-024: Pegel träge seit der Leistungsänderung (BUG-023)
+Anlass (Nutzerwunsch): „ich starte beide appimages, das alte und das neue aus dist. Das neue aus
+dist hat die performance probleme.“ Eingrenzung mit drei Zwischenständen; Ergebnis des Nutzers:
+„JAMMeeter-368833b.AppImage und JAMMeeter-262c49d.AppImage funktionieren gut. der build
+JAMMeeter-e848fea-ohne-cache.AppImage funktioniert schlecht.“
+Lösung: `ingest_frame` setzt `last_tick` nicht mehr auf „jetzt“; sonst war dt im direkt folgenden
+Tick 0 und die Ballistik stand (Spitzen fielen nicht, RMS fror ein). Details in BUGS.md.
+Betroffene Komponenten: crates/gui2/src/state/meters.rs, BUGS.md.
+Tests: neuer Unit-Test (schlägt mit der alten Zeile fehl), gui2 98 grün.

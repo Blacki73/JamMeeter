@@ -959,3 +959,24 @@
   bewegen sich nach Theme-Wechsel zur Laufzeit.
 - Betroffene Komponenten: crates/gui2/src/engine.rs, app.rs, components/cached.rs (neu),
   components/elbow.rs, scale.rs, fader.rs, knob.rs, input_strip.rs, bus_strip.rs, theme/mod.rs.
+
+## BUG-024 - Pegel träge/stehend seit BUG-023 (Spitzen fallen nicht, RMS steht)
+
+- Status: Behoben (2026-12-05), vom Nutzer bestätigt („JAMMeeter-fix-bug024.AppImage funktioniert
+  gut“).
+- Priorität: Hoch
+- Beschreibung (Nutzer): „Die Version welche wir gegen etwa 13 Uhr gebaut haben hatte das
+  performance problem mit dem pegel meter noch nicht.“ Eingegrenzt mit Zwischenständen als
+  AppImage: 368833b und 262c49d gut, e848fea (auch ohne Zeichen-Zwischenspeicher) schlecht.
+- Ursache: `MeterManager::ingest_frame` setzte bei jeder Pegeländerung `last_tick` auf
+  `Instant::now()`. Seit e848fea (BUG-023) holt der 33-ms-Tick die Frames direkt vor
+  `MeterManager::tick` ab; die Taktzeit liegt dann vor dieser Marke, dt war 0. Bei laufendem Signal
+  fielen Spitzen und Peak-Hold nicht mehr, die RMS-Anzeige näherte sich nie dem Zielwert. Vorher
+  kamen die Frames als eigene Nachricht zwischen zwei Takten, daher fiel es nicht auf. Meine
+  Messungen zu BUG-023 zählten nur Bilder pro Sekunde, nicht die Bewegung der Anzeige; die
+  Erklärung „Debug-Build“ war falsch.
+- Lösung: Die Rücksetzung entfällt (der Tick läuft immer, dt ist auf 0,1 s begrenzt).
+- Tests: `state::meters::tests::frames_ingested_right_before_the_tick_still_move_the_meter`
+  (Taktzeit vor dem Einlesen wie in der App; schlägt mit der alten Zeile fehl: Spitze bleibt
+  bei −6 dB). gui2 98 grün.
+- Betroffene Komponenten: crates/gui2/src/state/meters.rs.

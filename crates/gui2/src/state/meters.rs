@@ -130,8 +130,10 @@ impl MeterManager {
         strip_ids: &[u32],
         bus_ids: &[String],
     ) {
-        let mut moved = false;
-
+        // Keine eigene Zeitmarke: Der 33-ms-Tick holt die Frames direkt vor
+        // `tick` ab (BUG-024). Früher wurde hier `last_tick` auf „jetzt“
+        // gesetzt; dann war dt im folgenden Tick ≈ 0, Spitzen fielen nicht und
+        // die RMS-Anzeige stand.
         for (index, values) in frame.strips.iter().enumerate() {
             let Some(&id) = strip_ids.get(index) else {
                 continue;
@@ -141,12 +143,7 @@ impl MeterManager {
             let extra = frame.strip_extra.get(index).map(Vec::as_slice).unwrap_or(&[]);
             let values = MeterValues::from_frame(values, extra);
 
-            if apply_targets(
-                self.states.entry(key).or_default(),
-                values,
-            ) {
-                moved = true;
-            }
+            apply_targets(self.states.entry(key).or_default(), values);
         }
 
         for (index, values) in frame.buses.iter().enumerate() {
@@ -158,16 +155,7 @@ impl MeterManager {
             let extra = frame.bus_extra.get(index).map(Vec::as_slice).unwrap_or(&[]);
             let values = MeterValues::from_frame(values, extra);
 
-            if apply_targets(
-                self.states.entry(key).or_default(),
-                values,
-            ) {
-                moved = true;
-            }
-        }
-
-        if moved {
-            self.last_tick = Some(Instant::now());
+            apply_targets(self.states.entry(key).or_default(), values);
         }
     }
 
@@ -327,3 +315,35 @@ fn advance(
 }
 
 
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    fn frame(peak: f32, rms: f32) -> MeterFrame {
+        MeterFrame { strips: vec![vec![peak, peak, rms, rms]], ..MeterFrame::default() }
+    }
+
+    /// BUG-024: Der Tick holt die Frames direkt vor `tick` ab. Die Ballistik
+    /// muss trotzdem mit der echten Taktzeit laufen: Spitzen fallen, RMS folgt.
+    #[test]
+    fn frames_ingested_right_before_the_tick_still_move_the_meter() {
+        let key = MeterKey::Strip(1);
+        let mut m = MeterManager::new();
+        // Wie im App-Tick: Zeit des Takts zuerst, dann Frames einlesen, dann `tick`.
+        let now = Instant::now();
+        m.ingest_frame(&frame(-6.0, -40.0), &[1], &[]);
+        m.tick(now);
+        assert_eq!(m.snapshot(&key).peak[0], -6.0, "peak rises at once");
+        for _ in 0..10 {
+            std::thread::sleep(Duration::from_millis(33));
+            let now = Instant::now();
+            m.ingest_frame(&frame(-60.0, -20.0), &[1], &[]);
+            m.tick(now);
+        }
+        let s = m.snapshot(&key);
+        assert!(s.peak[0] < -15.0, "peak falls at 40 dB/s: {}", s.peak[0]);
+        assert!(s.rms[0] > -22.0, "rms follows the target: {}", s.rms[0]);
+    }
+}
