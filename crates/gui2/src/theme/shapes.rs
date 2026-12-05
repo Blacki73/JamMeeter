@@ -113,7 +113,8 @@ pub const SHAPES_DEFAULT: Shapes = Shapes {
     pill: false,
     knob: KnobStyle::Arc,
     fader_cap: CapStyle::Classic,
-    meter_segmented: false,
+    // LED-Kette in allen Kanälen und Bussen (vorher nur Hardware-Eingänge).
+    meter_segmented: true,
     header: HeaderStyle::Line,
     frame: FrameStyle::Box,
     font: FontStyle::System,

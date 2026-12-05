@@ -103,7 +103,7 @@ border = 0
 | `pill` | Knöpfe voll gerundet (true/false) |
 | `knob` | Regler: "arc" (Bogen), "bar" (Balken) oder "ring" (voller Ring mit Punkt; farbig, sobald verstellt) |
 | `fader_cap` | Fader: "classic", "pill" oder "round" (breite Bahn, runder Knopf mit dB-Wert) |
-| `meter_segmented` | Pegelanzeigen in Segmenten (true/false) |
+| `meter_segmented` | Pegelanzeigen als LED-Kette (true/false). In allen eingebauten Themes `true`; `false` zeigt bei virtuellen Kanälen und Bussen durchgehende Balken |
 | `header` | Dialogtitel: "line" (Text) oder "bar" (Farbbalken) |
 | `frame` | Rahmen: "box" (Kasten) oder "elbow" (Farbbalken, Name im Balken) |
 | `font` | Schrift: "system" oder "condensed" (schmal, mitgeliefert) |
@@ -119,8 +119,7 @@ den Farben:
   je nachdem, was besser lesbar ist.
 - **`frame = "elbow"`:** Die Rahmen nehmen `frame_input`, `frame_bus` und `frame_dialog`. Der
   Kanalname im Balken steht in `text_on_color`; die Farben sollten also dazu passen (dunkler
-  Text auf hellen Balken oder umgekehrt). So genügen für ein
-neues Akzent-Theme zwei Zeilen.
+  Text auf hellen Balken oder umgekehrt).
 
 ### Fehler
 

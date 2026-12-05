@@ -3141,3 +3141,22 @@ Tests:
 - gui2 83;
 - Standard-Aussehen pixelgleich zum vorigen Commit (11 Ansichten, AE 0);
 - Xvfb: Voicemeeter Style neben dem Original.
+
+---
+
+Datum: 2026-12-05 – LED-Pegelanzeige in allen eingebauten Themes
+Anlass (Nutzerwunsch): „in den themes Dark Amberm Dark Blue, Graphite Green, Light und High
+Contrast stimmt die pegelanzeige bei den virtuellen Kanälen und Bussen noch nicht. dort ist nicht
+der gleich led style wie bei den hardware eingängen oder dem voicemeeter style.“
+Lösung:
+- SHAPES_DEFAULT.meter_segmented = true: Alle Kanäle und Busse zeigen die LED-Kette, wie bisher
+  nur die Hardware-Eingänge. Das gilt auch für die Theme-Kacheln im Reiter Themes.
+- Eigene Themes können mit `meter_segmented = false` zu durchgehenden Balken zurückkehren.
+- Bewusste Änderung des Standard-Aussehens (Dark Amber), auf Wunsch des Nutzers.
+- Nebenbei: einen Satzrest in Manual/Themes.md (Abschnitt Formen) entfernt.
+Betroffene Komponenten: crates/gui2/src/theme/shapes.rs, Manual/Themes.md,
+Manual/Pegelanzeige.md, CLAUDE.md.
+Tests:
+- gui2;
+- Xvfb: Hauptfenster in allen fünf Themes;
+- Pixelvergleich: Abweichungen nur in den Meterflächen.

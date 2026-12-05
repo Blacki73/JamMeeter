@@ -396,7 +396,8 @@ too; toggling resizes the window by that amount). The start height is fixed
   `App::theme()` builds iced's palette from the tokens (`base_*`). Shapes likewise: radii and
   border widths come only from `crate::theme::s()` (`theme/shapes.rs`, `radius_small` 2 /
   `radius_mid` 3 / `radius_large` 4 / `radius_dialog` 6, `border` 1; `SHAPES_DEFAULT` = the
-  classic look, every classic theme uses it). Shapes never change geometry (sizes, paddings).
+  classic look plus LED meters everywhere (`meter_segmented`, since BUG-020's follow-up), every
+  classic theme uses it). Shapes never change geometry (sizes, paddings).
   Text: never `iced::widget::text` — use `crate::theme::text` (theme font; pure symbols such as
   × + ⚙ stay in the system font) and `crate::theme::label` for fixed captions (upper case when
   `Shapes::uppercase`; names, paths, messages stay as they are). `pick_list`/`text_input`/
