@@ -15,16 +15,10 @@
 
 use std::collections::HashMap;
 
+pub use lm_protocol::ControlValue;
 use lm_protocol::{MidiConfig, MidiMode, MidiSource, MidiTarget};
 
 use super::parse::MidiEvent;
-
-/// A control's value: level for faders and knobs (dB, ms), state for buttons.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum ControlValue {
-    Level(f32),
-    Switch(bool),
-}
 
 /// Positions closer than this count as "reached" for soft takeover: one and
 /// a half 7-bit steps.

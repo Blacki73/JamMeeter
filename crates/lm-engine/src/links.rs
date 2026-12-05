@@ -227,7 +227,7 @@ mod tests {
     use super::*;
 
     fn port(id: u32, direction: PortDirection, channel: &str) -> PortInfo {
-        PortInfo { id, node_id: 1, direction, channel: channel.into(), name: channel.into(), index: None }
+        PortInfo { id, node_id: 1, direction, channel: channel.into(), name: channel.into(), index: None, midi: false }
     }
 
     fn out(id: u32, channel: &str) -> PortInfo {
@@ -405,10 +405,10 @@ mod tests {
     #[test]
     fn port_prefix_narrows_a_route_to_one_port_group() {
         let engine_in = [
-            PortInfo { id: 20, node_id: 2, direction: PortDirection::In, channel: "FL".into(), name: "strip.1.FL".into(), index: None },
-            PortInfo { id: 21, node_id: 2, direction: PortDirection::In, channel: "FR".into(), name: "strip.1.FR".into(), index: None },
-            PortInfo { id: 22, node_id: 2, direction: PortDirection::In, channel: "FL".into(), name: "strip.2.FL".into(), index: None },
-            PortInfo { id: 23, node_id: 2, direction: PortDirection::In, channel: "FR".into(), name: "strip.2.FR".into(), index: None },
+            PortInfo { id: 20, node_id: 2, direction: PortDirection::In, channel: "FL".into(), name: "strip.1.FL".into(), index: None, midi: false },
+            PortInfo { id: 21, node_id: 2, direction: PortDirection::In, channel: "FR".into(), name: "strip.1.FR".into(), index: None, midi: false },
+            PortInfo { id: 22, node_id: 2, direction: PortDirection::In, channel: "FL".into(), name: "strip.2.FL".into(), index: None, midi: false },
+            PortInfo { id: 23, node_id: 2, direction: PortDirection::In, channel: "FR".into(), name: "strip.2.FR".into(), index: None, midi: false },
         ];
         let ep = Endpoint::ports("lm.engine", "strip.2.");
         let ins: Vec<&PortInfo> = engine_in.iter().filter(|p| ep.matches(p)).collect();
@@ -418,7 +418,7 @@ mod tests {
         v.sort_unstable();
         assert_eq!(v, vec![(10, 22), (11, 23)]);
         // "strip.1" must not swallow "strip.10.*": the prefix carries the dot.
-        let p10 = PortInfo { id: 30, node_id: 2, direction: PortDirection::In, channel: "FL".into(), name: "strip.10.FL".into(), index: None };
+        let p10 = PortInfo { id: 30, node_id: 2, direction: PortDirection::In, channel: "FL".into(), name: "strip.10.FL".into(), index: None, midi: false };
         assert!(!Endpoint::ports("lm.engine", "strip.1.").matches(&p10));
     }
 

@@ -4165,3 +4165,40 @@ Tests:
   TOML mit flachen Schlüsseln), 1 erweitert (config-Standard).
 - Clippy mit der CI-Prüfung (-D clippy::correctness -D clippy::suspicious) sauber. Die Zahl der
   übrigen Warnungen ist gleich wie vorher (23).
+
+---
+
+Datum: 2026-12-05 – MIDI Phase 2: Knoten lm.midi, Lernen und Anwenden in der Engine (Branch feature/midi-learn)
+Anlass (Nutzerwunsch): „ja“ zu Phase 2 aus docs/PlanMidiLearn.md.
+Lösung:
+- Neu crates/lm-engine/src/midi/node.rs:
+  - MidiInputNode (lm.midi, pw_filter ohne RT_PROCESS, Ports pro Controller-Port).
+  - MidiSourceNode (Test-Controller).
+  - Sequenz-Pods lesen und schreiben in sicherem Rust.
+- Neu midi/sources.rs: Auswahl der Controller-Ports (Midi/Bridge, ohne Midi Through und lm.*),
+  Gerätenamen.
+- registry: PortInfo.midi.
+- Protokoll:
+  - neue Befehle SetMidiEnabled, MidiLearn, SetMidiSoftTakeover, UpdateMidiBinding,
+    RemoveMidiBinding, ClearMidiBindings;
+  - neue Ereignisse MidiLearned, MidiControl, MidiError;
+  - AppState.midi_devices;
+  - ControlValue zieht nach lm_protocol::midi.
+- Engine:
+  - midi_sync, midi_tick, apply_midi (über dieselben EngineCommands wie ein Klick), cmd_midi;
+  - lm.midi wird beim Beenden vor lm.engine entfernt.
+- gui2: apply_midi_control lässt Fader und Knöpfe mitlaufen. Die übrigen MIDI-Ereignisse werden
+  vorerst nur geloggt (Phase 3).
+- Übersetzung der neuen Fehlermeldung (de, fr).
+- CLAUDE.md: Abschnitt „MIDI control“. Plan: Stand Phase 2.
+Betroffene Komponenten: crates/lm-protocol/src/{lib.rs, midi.rs},
+crates/lm-engine/src/{engine.rs, registry.rs, links.rs (Tests), midi/{mod,map,node,sources}.rs},
+crates/lm-engine/tests/audio.rs, crates/gui2/src/app.rs, crates/lm-i18n/locales/{de,fr}.toml,
+CLAUDE.md, docs/PlanMidiLearn.md.
+Tests:
+- cargo test --workspace grün (neu: Sequenz-Pods, Port-Auswahl mit den Portnamen des Nutzers).
+- make test-audio: alle 36 grün, davon 2 neue MIDI-Tests. Im ersten Test steht lm.midi jetzt in
+  der Knotenliste.
+- In der noble-Umgebung (PipeWire 1.0.5): MIDI-Tests und Grundtests grün.
+- Clippy mit CI-Prüfung sauber; in den neuen Dateien keine Warnungen.
+- PipeWire 1.6 mit echter Midi-Bridge: unbestätigt (Test beim Nutzer in Phase 4).

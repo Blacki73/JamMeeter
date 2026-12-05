@@ -52,6 +52,8 @@ pub struct PortInfo {
     /// `port.id`: the port's index within its node and direction (channel
     /// order); global ids need not follow it.
     pub index: Option<u32>,
+    /// A MIDI port (`format.dsp` "8 bit raw midi" or UMP).
+    pub midi: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -137,6 +139,7 @@ pub mod parse {
             channel: props.get("audio.channel").unwrap_or("UNK").to_string(),
             name: props.get("port.name").unwrap_or("").to_string(),
             index: props.get("port.id").and_then(|v| v.parse().ok()),
+            midi: props.get("format.dsp").is_some_and(|f| f.contains("midi") || f.contains("UMP")),
         })
     }
 

@@ -1,7 +1,7 @@
 # Plan: MIDI-Steuerung mit Lernmodus
 
-Stand: 2026-12-05, Branch `feature/midi-learn`. Phase 0 und 1 erledigt (Ergebnisse unten),
-Entscheidungen E1–E4 getroffen (am Ende). Punkte mit
+Stand: 2026-12-05, Branch `feature/midi-learn`. Phase 0, 1 und 2 erledigt (Ergebnisse unten),
+Entscheidungen E1–E4 getroffen (am Ende). Als Nächstes: Phase 3 (Oberfläche). Punkte mit
 **[ungeprüft]** werden in Phase 0 geklärt, offene Entscheidungen stehen am Ende (E1–E4).
 
 ## Ergebnisse Phase 0
@@ -302,3 +302,46 @@ Welche Regler und Knöpfe ein Kanal genau hat, wird beim Umsetzen aus `input_str
   - 11 in `lm_protocol::midi`: Format, Lernen, Gerät, Aufräumen, Bereiche, Umkehrbarkeit.
   - 15 in `lm_engine::midi`: Parser, UMP, Mapper.
   - In `persist`: Profil-Roundtrip in TOML und der Standard von `midi_enabled`.
+
+## Stand Phase 2 (2026-12-05)
+
+- **`midi/node.rs`:**
+  - `MidiInputNode` (`lm.midi`): `pw_filter` ohne `RT_PROCESS`. PipeWire ruft `process` dann
+    auf der Hauptschleife auf, also im Engine-Thread. Damit können Ports zur Laufzeit dazukommen
+    und wegfallen, und die Ereignisse landen in einer einfachen Warteschlange, die der 30-Hz-Tick
+    leert.
+  - Ein Eingangsport `in.<n>.midi` je Controller-Port (`port.alias` = Gerätename).
+  - Die Sequenz-Pods liest und schreibt sicherer Rust-Code (`parse_sequence`/`build_sequence`).
+  - `MidiSourceNode` ist ein Test-Controller mit `media.class` `Midi/Bridge`.
+- **`midi/sources.rs`:** Welche Ports verbunden werden: MIDI-Ausgänge von `Midi/Bridge`-Knoten,
+  ohne „Midi Through“ und ohne `lm.*`. Gerätename wie in Phase 0.
+- **Neues Feld:** `PortInfo.midi` (aus `format.dsp`).
+- **Engine:**
+  - `midi_sync` (in jedem `send_state` und wenn MIDI-Ports kommen oder gehen) legt `lm.midi`
+    nach dem Hauptschalter an oder entfernt es. Es setzt die Routen jedes Mal neu, weil ein
+    Profilwechsel alle Routen löscht.
+  - `midi_tick` lernt oder wendet an.
+  - `apply_midi` führt denselben `EngineCommand` aus wie ein Klick und meldet die Änderung
+    einmal pro Regler und Tick als `EngineEvent::MidiControl`.
+  - Neue Befehle: `SetMidiEnabled`, `MidiLearn`, `SetMidiSoftTakeover`, `UpdateMidiBinding`,
+    `RemoveMidiBinding`, `ClearMidiBindings`.
+  - Neue Ereignisse: `MidiLearned`, `MidiControl`, `MidiError` (übersetzt).
+  - `AppState.midi_devices` listet die verbundenen Geräte.
+  - `lm.midi` wird beim Beenden vor `lm.engine` entfernt.
+- **gui2:** übernimmt `MidiControl` in den eigenen Zustand (`apply_midi_control`), damit Fader und
+  Knöpfe mitlaufen. Lernmodus, Marken und Einstellungsreiter folgen in Phase 3.
+- **Tests:**
+  - `mixer_midi_learns_a_fader_and_a_pad`:
+    - Gerät erkannt und verbunden.
+    - CC 7 gelernt. Fader über Soft Takeover von CC 99 auf 70: der Pegel ändert sich um den
+      dB-Wert des Fader-Verlaufs.
+    - Pad gelernt, ohne beim Lernen umzuschalten. Der nächste Druck schaltet stumm, der
+      übernächste wieder an.
+    - Hauptschalter aus und wieder an.
+    - Danach kein `lm.*`-Knoten mehr.
+  - `mixer_midi_bindings_survive_a_restart_and_replugging`: Gerät ab- und wieder anstecken;
+    nach einem Engine-Neustart ist die Verknüpfung noch da.
+  - Gelaufen auf PipeWire 1.4.2 (alle 36 Audiotests grün) und in der noble-Umgebung auf 1.0.5
+    (MIDI- und Grundtests grün).
+  - **[ungeprüft]:** PipeWire 1.6 mit der echten Midi-Bridge und dem Oxygen Pro 49 (Phase 4
+    beim Nutzer).

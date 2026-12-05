@@ -346,3 +346,6 @@
 "Themes" = "Thèmes"
 "THEMES" = "THÈMES"
 "Hardware" = "Matériel"
+
+# Engine: MIDI (engine.rs)
+"MIDI input could not be started: {error}" = "L’entrée MIDI n’a pas pu démarrer : {error}"

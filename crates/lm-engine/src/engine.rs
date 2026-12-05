@@ -138,6 +138,15 @@ struct Engine {
     load_ticks: u32,
     /// 30 Hz ticks since the plugins' LV2 state was last read.
     state_ticks: u32,
+    /// `lm.midi`, while MIDI is on (`midi_sync`).
+    midi_node: Option<crate::midi::node::MidiInputNode>,
+    /// Controller ports it listens to, input `n` = entry `n`.
+    midi_inputs: Vec<crate::midi::sources::MidiInput>,
+    midi_mapper: crate::midi::Mapper,
+    /// Control waiting for its binding (`MidiLearn`).
+    midi_learning: Option<lm_protocol::MidiTarget>,
+    /// The MIDI error was reported (once per failure, not every sync).
+    midi_error_sent: bool,
 }
 
 /// One instantiated user plugin, engine side.
@@ -253,6 +262,7 @@ impl Engine {
     fn send_state(&mut self) {
         self.dirty = true;
         self.net_sync();
+        self.midi_sync();
         self.publish_state();
     }
 
@@ -597,6 +607,8 @@ impl Engine {
         self.stream_rules.load(&p.stream_rules);
         self.app.network = p.network;
         self.app.midi = p.midi;
+        self.midi_mapper.reset();
+        self.midi_learning = None;
         self.fresh_streams.clear();
         // Applications already playing: back to their strips.
         let streams: Vec<u32> = self.model.nodes.keys().copied().collect();
@@ -2081,6 +2093,12 @@ impl Engine {
                 }
                 self.send_state();
             }
+            EngineCommand::SetMidiEnabled { .. }
+            | EngineCommand::MidiLearn { .. }
+            | EngineCommand::SetMidiSoftTakeover { .. }
+            | EngineCommand::UpdateMidiBinding { .. }
+            | EngineCommand::RemoveMidiBinding { .. }
+            | EngineCommand::ClearMidiBindings { .. } => self.cmd_midi(cmd),
             EngineCommand::SetFxBypass { strip, bypass } => {
                 if let Some(s) = self.app.strips.iter_mut().find(|s| s.id == strip) {
                     s.fx_bypass = bypass;
@@ -2534,6 +2552,247 @@ impl Engine {
     }
 }
 
+// ---- MIDI control (docs/PlanMidiLearn.md) ------------------------------------
+
+impl Engine {
+    /// Creates or removes `lm.midi` per the main switch and routes every
+    /// controller port into it. Routes are set again every time (a profile
+    /// switch clears all routes); the ports change only when the list of
+    /// controller ports does. Returns whether the device list changed.
+    fn midi_sync(&mut self) -> bool {
+        use crate::links::Endpoint;
+        use crate::midi::node::{input_port_prefix, MidiInputNode, MIDI_NODE};
+        let want = if self.app.midi_enabled && self.built {
+            crate::midi::sources::midi_inputs(&self.model)
+        } else {
+            Vec::new()
+        };
+        if !self.app.midi_enabled || !self.built {
+            if self.midi_node.take().is_some() {
+                tracing::info!(target: crate::STATUS, "MIDI aus");
+            }
+            self.midi_learning = None;
+        } else if self.midi_node.is_none() {
+            match MidiInputNode::new(&self.core) {
+                Ok(node) => {
+                    self.midi_node = Some(node);
+                    self.midi_error_sent = false;
+                    self.midi_inputs.clear(); // a new node has no ports yet
+                }
+                Err(e) => {
+                    tracing::warn!("MIDI input: {e}");
+                    if !self.midi_error_sent {
+                        self.midi_error_sent = true;
+                        let message = tr!("MIDI input could not be started: {error}", error = e);
+                        let _ = self.evt_tx.send(EngineEvent::MidiError { message });
+                    }
+                }
+            }
+        }
+        let want = if self.midi_node.is_some() { want } else { Vec::new() };
+        let changed = want != self.midi_inputs;
+        if changed {
+            if let Some(node) = self.midi_node.as_mut() {
+                let devices: Vec<String> = want.iter().map(|i| i.device.clone()).collect();
+                if let Err(e) = node.set_devices(&devices) {
+                    tracing::warn!("MIDI input: {e}");
+                }
+            }
+            if want.is_empty() {
+                tracing::debug!("MIDI: no controller");
+            } else {
+                tracing::info!(
+                    target: crate::STATUS,
+                    "MIDI: {}",
+                    want.iter().map(|i| i.device.as_str()).collect::<Vec<_>>().join(", ")
+                );
+            }
+            self.midi_inputs = want;
+        }
+        self.links.retain_routes(|(_, input)| input.node != MIDI_NODE);
+        for (n, input) in self.midi_inputs.iter().enumerate() {
+            self.links.set_endpoint_route(
+                Endpoint::ports(&input.node, &input.port),
+                Endpoint::ports(MIDI_NODE, &input_port_prefix(n)),
+                true,
+            );
+        }
+        self.reconcile();
+        let devices: Vec<String> = self.midi_inputs.iter().map(|i| i.device.clone()).collect();
+        let devices_changed = devices != self.app.midi_devices;
+        self.app.midi_devices = devices;
+        devices_changed
+    }
+
+    /// Drains `lm.midi`: learns, or applies the bindings. Changes of one
+    /// control within a tick reach the GUI once, with the last value.
+    fn midi_tick(&mut self) {
+        let Some(node) = self.midi_node.as_mut() else { return };
+        let events = node.take_events();
+        if events.is_empty() {
+            return;
+        }
+        let mut changed: Vec<(lm_protocol::MidiTarget, lm_protocol::ControlValue)> = Vec::new();
+        for (device, event) in events {
+            if let Some(target) = self.midi_learning {
+                if !event.learnable() {
+                    continue;
+                }
+                let binding = lm_protocol::MidiBinding {
+                    device: Some(device),
+                    source: event.source(),
+                    target,
+                    mode: target.control.default_mode(),
+                };
+                tracing::info!("MIDI learned: {binding:?}");
+                self.app.midi.learn(binding.clone());
+                self.midi_learning = None;
+                self.midi_mapper.reset();
+                let _ = self.evt_tx.send(EngineEvent::MidiLearned { binding });
+                self.send_state();
+                continue;
+            }
+            let Engine { midi_mapper, app, .. } = self;
+            let changes = midi_mapper.handle(&app.midi, &device, &event, |t| midi_current(app, t));
+            for (target, value) in changes {
+                if self.apply_midi(target, value) {
+                    changed.retain(|(t, _)| *t != target);
+                    changed.push((target, value));
+                }
+            }
+        }
+        for (target, value) in changed {
+            let _ = self.evt_tx.send(EngineEvent::MidiControl { target, value });
+        }
+    }
+
+    /// Applies one MIDI change through the same command a click sends.
+    fn apply_midi(&mut self, t: lm_protocol::MidiTarget, value: lm_protocol::ControlValue) -> bool {
+        use lm_protocol::{ControlValue::*, MidiControl as C};
+        let strip = t.strip.and_then(|id| self.app.strips.iter().find(|s| s.id == id).cloned());
+        let bus = t.bus.and_then(|id| self.app.buses.iter().find(|b| b.id == id).cloned());
+        let cmds: Vec<EngineCommand> = match (t.control, value, strip, bus) {
+            (C::Gain, Level(db), ..) => t.target().map(|target| EngineCommand::SetGain { target, db }).into_iter().collect(),
+            (C::Mute, Switch(mute), ..) => t.target().map(|target| EngineCommand::SetMute { target, mute }).into_iter().collect(),
+            (C::Solo, Switch(solo), Some(s), _) => vec![EngineCommand::SetSolo { strip: s.id, solo }],
+            (C::Route, Switch(on), Some(s), Some(b)) => vec![EngineCommand::SetRoute { strip: s.id, bus: b.id, on }],
+            (C::Sync, Switch(on), Some(s), _) => vec![EngineCommand::SetStripSync { strip: s.id, on }],
+            (C::GateThreshold, Level(db), Some(s), _) => {
+                vec![EngineCommand::SetGateParams { strip: s.id, params: lm_protocol::GateParams { threshold_db: db, ..s.gate } }]
+            }
+            (C::GateOn, Switch(on), Some(s), _) => {
+                vec![EngineCommand::SetGateParams { strip: s.id, params: lm_protocol::GateParams { enabled: on, ..s.gate } }]
+            }
+            (C::CompThreshold, Level(db), Some(s), _) => {
+                vec![EngineCommand::SetCompParams { strip: s.id, params: lm_protocol::CompParams { threshold_db: db, ..s.comp } }]
+            }
+            (C::CompOn, Switch(on), Some(s), _) => {
+                vec![EngineCommand::SetCompParams { strip: s.id, params: lm_protocol::CompParams { enabled: on, ..s.comp } }]
+            }
+            (C::DynOn, Switch(on), Some(s), _) => vec![
+                EngineCommand::SetGateParams { strip: s.id, params: lm_protocol::GateParams { enabled: on, ..s.gate } },
+                EngineCommand::SetCompParams { strip: s.id, params: lm_protocol::CompParams { enabled: on, ..s.comp } },
+            ],
+            (C::EqOn, Switch(on), Some(s), _) => {
+                let mut params = s.eq.clone();
+                params.enabled = on;
+                vec![EngineCommand::SetEqParams { strip: s.id, params }]
+            }
+            (C::FxOn, Switch(on), Some(s), _) => vec![EngineCommand::SetFxBypass { strip: s.id, bypass: !on }],
+            (C::LimiterThreshold, Level(db), _, Some(b)) => {
+                vec![EngineCommand::SetLimiterParams { bus: b.id, params: lm_protocol::LimiterParams { threshold_db: db, ..b.limiter } }]
+            }
+            (C::LimiterOn, Switch(on), _, Some(b)) => {
+                vec![EngineCommand::SetLimiterParams { bus: b.id, params: lm_protocol::LimiterParams { enabled: on, ..b.limiter } }]
+            }
+            (C::ExtraDelay, Level(ms), _, Some(b)) => vec![EngineCommand::SetBusExtraDelay { bus: b.id, ms }],
+            _ => Vec::new(),
+        };
+        if cmds.is_empty() {
+            return false;
+        }
+        for cmd in cmds {
+            self.handle(cmd);
+        }
+        self.dirty = true;
+        true
+    }
+
+    fn cmd_midi(&mut self, cmd: EngineCommand) {
+        match cmd {
+            EngineCommand::SetMidiEnabled { on } => {
+                self.app.midi_enabled = on;
+                self.midi_mapper.reset();
+            }
+            EngineCommand::MidiLearn { target } => {
+                self.midi_learning = target.filter(|t| t.is_valid());
+                return; // nothing visible changes until something is learned
+            }
+            EngineCommand::SetMidiSoftTakeover { on } => {
+                self.app.midi.soft_takeover = on;
+                self.midi_mapper.reset();
+            }
+            EngineCommand::UpdateMidiBinding { index, binding } => {
+                if binding.target.is_valid() && index < self.app.midi.bindings.len() {
+                    self.app.midi.bindings[index] = binding;
+                    self.midi_mapper.reset();
+                }
+            }
+            EngineCommand::RemoveMidiBinding { index } => {
+                if index < self.app.midi.bindings.len() {
+                    self.app.midi.bindings.remove(index);
+                }
+            }
+            EngineCommand::ClearMidiBindings { target } => {
+                match target {
+                    Some(t) => self.app.midi.bindings.retain(|b| b.target != t),
+                    None => self.app.midi.bindings.clear(),
+                }
+                self.midi_mapper.reset();
+            }
+            _ => return,
+        }
+        self.send_state();
+    }
+}
+
+/// A control's present value, for toggles and soft takeover (`None`: the
+/// strip or bus is gone).
+fn midi_current(app: &AppState, t: &lm_protocol::MidiTarget) -> Option<lm_protocol::ControlValue> {
+    use lm_protocol::{ControlValue::*, MidiControl as C};
+    let strip = || t.strip.and_then(|id| app.strips.iter().find(|s| s.id == id));
+    let bus = || t.bus.and_then(|id| app.buses.iter().find(|b| b.id == id));
+    Some(match t.control {
+        C::Gain => match (t.strip, t.bus) {
+            (Some(_), None) => Level(strip()?.gain_db),
+            _ => Level(bus()?.gain_db),
+        },
+        C::Mute => match (t.strip, t.bus) {
+            (Some(_), None) => Switch(strip()?.mute),
+            _ => Switch(bus()?.mute),
+        },
+        C::Solo => Switch(strip()?.solo),
+        C::Route => {
+            let b = bus()?.id;
+            Switch(strip()?.routes.get(&b).copied().unwrap_or(false))
+        }
+        C::Sync => Switch(strip()?.sync),
+        C::GateThreshold => Level(strip()?.gate.threshold_db),
+        C::GateOn => Switch(strip()?.gate.enabled),
+        C::CompThreshold => Level(strip()?.comp.threshold_db),
+        C::CompOn => Switch(strip()?.comp.enabled),
+        C::EqOn => Switch(strip()?.eq.enabled),
+        C::DynOn => {
+            let s = strip()?;
+            Switch(s.gate.enabled || s.comp.enabled)
+        }
+        C::FxOn => Switch(!strip()?.fx_bypass),
+        C::LimiterThreshold => Level(bus()?.limiter.threshold_db),
+        C::LimiterOn => Switch(bus()?.limiter.enabled),
+        C::ExtraDelay => Level(bus()?.extra_delay_ms),
+    })
+}
+
 /// System name ("LM <label>") and layout of every virtual device a profile
 /// has, by node name: virtual strips and B buses without a hardware target.
 /// A device is reused on a profile switch only when both match.
@@ -2658,6 +2917,11 @@ fn run(
         marker_set: false,
         load_ticks: 0,
         state_ticks: 0,
+        midi_node: None,
+        midi_inputs: Vec::new(),
+        midi_mapper: Default::default(),
+        midi_learning: None,
+        midi_error_sent: false,
     }));
     tracing::info!("single-node engine ({ENGINE_NODE})");
     {
@@ -2738,8 +3002,12 @@ fn run(
                                     e.watch_bus_port(&registry, global, bus);
                                 }
                             }
+                            let midi = p.midi;
                             e.model.ports.insert(global.id, p);
                             if e.built {
+                                if midi && e.midi_sync() {
+                                    e.publish_state();
+                                }
                                 e.reconcile();
                             }
                         }
@@ -2807,6 +3075,9 @@ fn run(
                 if e.built && e.refresh_apps() {
                     e.publish_state();
                 }
+                if e.built && e.midi_sync() {
+                    e.publish_state();
+                }
                 if let Some(name) = removed_name {
                     let mut changed = false;
                     for s in &mut e.app.strips {
@@ -2850,6 +3121,7 @@ fn run(
                 e.net_guards.clear();
                 // Tear the graph down while the core is still connected, so
                 // no lm.* node outlives us even briefly.
+                e.midi_node = None;
                 e.mixer = None;
                 // Plugins are freed (also the chains a mailbox still held):
                 // from here on a crash is not theirs.
@@ -2872,6 +3144,7 @@ fn run(
         mainloop.loop_().add_timer(move |_| {
             let mut e = engine.borrow_mut();
             if e.built {
+                e.midi_tick();
                 e.plugin_tick();
                 e.place_fresh_streams();
                 e.apply_app_moves();
@@ -3412,7 +3685,7 @@ mod device_channel_tests {
         for (n, dir, chans) in [(10, PortDirection::In, 6), (10, PortDirection::Out, 6), (20, PortDirection::Out, 1)] {
             for c in 0..chans {
                 pid += 1;
-                model.ports.insert(pid, PortInfo { id: pid, node_id: n, direction: dir, channel: format!("C{c}"), name: format!("p{c}"), index: Some(c) });
+                model.ports.insert(pid, PortInfo { id: pid, node_id: n, direction: dir, channel: format!("C{c}"), name: format!("p{c}"), index: Some(c), midi: false });
             }
         }
         assert_eq!(device_channels(&model, &sink), 6);

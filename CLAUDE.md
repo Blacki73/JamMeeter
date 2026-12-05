@@ -318,6 +318,36 @@ fader. Pieces:
   LSP's window announces itself once (`<plugin>/ui_connect`, lsp:UINotification) and the
   plugin streams only after that.
 
+### MIDI control (`crates/lm-engine/src/midi/`, `docs/PlanMidiLearn.md`)
+
+Branch `feature/midi-learn`, phases 0–2 done (GUI learn mode is phase 3).
+
+- **Bindings:** they belong to the profile (`MidiConfig`: `bindings`, `soft_takeover`, default on).
+  The main switch is global (`config.toml` `midi_enabled`, default on).
+  - Types live in `lm_protocol::midi`: `MidiBinding` = device + `MidiSource` (cc/note, channel,
+    number) → `MidiTarget` (`MidiControl` + strip and/or bus) + `MidiMode`
+    (absolute/toggle/momentary).
+  - The fader taper (`pos_to_db`/`db_to_pos`) and the knob ranges live there too. gui2
+    re-exports the taper, so a MIDI fader moves exactly like the on-screen one.
+- **Input node:** `lm.midi` (`midi/node.rs`, `pw_filter` *without* `RT_PROCESS`).
+  - Its `process` runs on the engine thread, so ports can change at runtime. Events wait in a
+    queue drained by `midi_tick` in the 30 Hz tick.
+  - It has one input port `in.<n>.midi` per controller port: MIDI outputs of `Midi/Bridge` nodes
+    (WirePlumber's ALSA bridge), except "Midi Through" and `lm.*`.
+  - Device name = port name without " (capture)" (`midi/sources.rs`).
+  - `midi_sync` (in every `send_state` and on MIDI port arrival/removal) creates/removes the
+    node and sets the routes again, because a profile switch clears all routes.
+- **Messages:** an "8 bit raw midi" port gets MIDI bytes (PipeWire ≥ 1.4 converts UMP sources;
+  `midi/parse.rs` also decodes UMP types 2/4 for 1.0).
+- **Mapping:** `midi::Mapper` (`map.rs`) handles soft takeover, toggles on press (note on / CC
+  rising past 64), momentary and absolute.
+- **Applying:** `apply_midi` runs the same `EngineCommand` a click sends and reports
+  `EngineEvent::MidiControl`, once per control and tick. Gain and effect knobs send no
+  `State`; gui2's `apply_midi_control` follows the event.
+- **Learning:** `MidiLearn { target }` binds the next CC or note-on (`MidiLearned` + `State`).
+- **Tests:** `make test-audio` uses `midi::node::MidiSourceNode`, a fake controller with media
+  class `Midi/Bridge` (`mixer_midi_*`).
+
 ### Persistence
 
 TOML under `~/.config/jammeeter/` (until 2026-12-05 the project was LinuxMeeter: `main` renames an

@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 pub mod midi;
-pub use midi::{MidiBinding, MidiConfig, MidiControl, MidiKind, MidiMode, MidiSource, MidiTarget};
+pub use midi::{ControlValue, MidiBinding, MidiConfig, MidiControl, MidiKind, MidiMode, MidiSource, MidiTarget};
 
 /// Kind of output bus: A = hardware output, B = virtual microphone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -703,6 +703,10 @@ pub struct AppState {
     /// The active profile's MIDI bindings and options.
     #[serde(default)]
     pub midi: MidiConfig,
+    /// Connected MIDI devices (controller ports `lm.midi` listens to), by
+    /// name as bindings keep it. Runtime, from the engine.
+    #[serde(default)]
+    pub midi_devices: Vec<String>,
 }
 
 /// Runtime state of network audio.
@@ -1142,6 +1146,19 @@ pub enum EngineCommand {
     /// uses is refused with `NetworkError`.
     UpdateVbanReceiver { receiver: VbanReceiver },
     RemoveVbanReceiver { id: u32 },
+    /// MIDI control on or off, for all profiles (docs/PlanMidiLearn.md).
+    /// Off removes `lm.midi`; the bindings stay.
+    SetMidiEnabled { on: bool },
+    /// Learn: the next control change or key press of any MIDI device is
+    /// bound to `target` (`EngineEvent::MidiLearned`). `None` stops waiting.
+    MidiLearn { target: Option<MidiTarget> },
+    /// Soft takeover on or off for the active profile.
+    SetMidiSoftTakeover { on: bool },
+    /// Replace binding `index` of the active profile (mode, device).
+    UpdateMidiBinding { index: usize, binding: MidiBinding },
+    RemoveMidiBinding { index: usize },
+    /// Remove every binding of one control, or all (`None`).
+    ClearMidiBindings { target: Option<MidiTarget> },
     Shutdown,
 }
 
@@ -1173,6 +1190,14 @@ pub enum EngineEvent {
     /// A network command was refused or a VBAN module could not be loaded;
     /// message for the user.
     NetworkError { message: String },
+    /// A MIDI binding was learned (`MidiLearn`) and is in the profile; a
+    /// `State` follows.
+    MidiLearned { binding: MidiBinding },
+    /// MIDI moved a control (already applied in the engine). Gains and
+    /// effect knobs send no `State`, so the GUI follows from this.
+    MidiControl { target: MidiTarget, value: ControlValue },
+    /// The MIDI input could not be created; message for the user.
+    MidiError { message: String },
 }
 
 /// How much of the audio's duration a user plugin took to process it, at
@@ -1320,11 +1345,13 @@ mod tests {
             network_status: NetworkStatus::default(),
             midi_enabled: true,
             midi: MidiConfig::default(),
+            midi_devices: vec!["Oxygen Pro 49: USB MIDI".into()],
         })
         .expect("serialize");
 
         assert_eq!(json["midiEnabled"], true);
         assert_eq!(json["midi"]["softTakeover"], true);
+        assert_eq!(json["midiDevices"][0], "Oxygen Pro 49: USB MIDI");
 
         assert!(json.get("profileName").is_some());
         assert_eq!(json["networkEnabled"], true);

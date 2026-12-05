@@ -1268,6 +1268,23 @@ impl App {
                         }
                         Task::none()
                     }
+                    // MIDI (docs/PlanMidiLearn.md): die Engine hat den Wert schon
+                    // gesetzt; Fader und Knöpfe ziehen nach. Lernmodus und Anzeige
+                    // folgen in Phase 3; der `State` danach bringt die Verknüpfung.
+                    EngineEvent::MidiControl { target, value } => {
+                        if self.apply_midi_control(target, value) {
+                            self.rebuild_view_data();
+                        }
+                        Task::none()
+                    }
+                    EngineEvent::MidiLearned { binding } => {
+                        tracing::info!("MIDI gelernt: {binding:?}");
+                        Task::none()
+                    }
+                    EngineEvent::MidiError { message } => {
+                        tracing::warn!("MIDI: {message}");
+                        Task::none()
+                    }
                 }
             }
 
@@ -2726,6 +2743,48 @@ impl App {
     }
 
     /// Engine-Zustand in die View-Structs der Komponenten überführen.
+    /// Übernimmt einen Wert, den MIDI in der Engine gesetzt hat, in den
+    /// eigenen Zustand (wie ein Klick, nur ohne Befehl an die Engine).
+    fn apply_midi_control(&mut self, t: lm_protocol::MidiTarget, value: lm_protocol::ControlValue) -> bool {
+        use lm_protocol::{ControlValue::*, MidiControl as C};
+        let strip = t.strip.and_then(|id| self.strips.iter_mut().find(|s| s.id == id));
+        if let (Some(s), None) = (strip, t.bus) {
+            match (t.control, value) {
+                (C::Gain, Level(db)) => s.gain_db = db,
+                (C::Mute, Switch(on)) => s.mute = on,
+                (C::Solo, Switch(on)) => s.solo = on,
+                (C::Sync, Switch(on)) => s.sync = on,
+                (C::GateThreshold, Level(db)) => s.gate.threshold_db = db,
+                (C::GateOn, Switch(on)) => s.gate.enabled = on,
+                (C::CompThreshold, Level(db)) => s.comp.threshold_db = db,
+                (C::CompOn, Switch(on)) => s.comp.enabled = on,
+                (C::DynOn, Switch(on)) => {
+                    s.gate.enabled = on;
+                    s.comp.enabled = on;
+                }
+                (C::EqOn, Switch(on)) => s.eq.enabled = on,
+                (C::FxOn, Switch(on)) => s.fx_bypass = !on,
+                _ => return false,
+            }
+            return true;
+        }
+        if let (Some(strip), Some(bus), C::Route, Switch(on)) = (t.strip, t.bus, t.control, value) {
+            let Some(s) = self.strips.iter_mut().find(|s| s.id == strip) else { return false };
+            s.routes.insert(bus, on);
+            return true;
+        }
+        let Some(b) = t.bus.and_then(|id| self.buses.iter_mut().find(|b| b.id == id)) else { return false };
+        match (t.control, value) {
+            (C::Gain, Level(db)) => b.gain_db = db,
+            (C::Mute, Switch(on)) => b.mute = on,
+            (C::LimiterThreshold, Level(db)) => b.limiter.threshold_db = db,
+            (C::LimiterOn, Switch(on)) => b.limiter.enabled = on,
+            (C::ExtraDelay, Level(ms)) => b.extra_delay_ms = ms,
+            _ => return false,
+        }
+        true
+    }
+
     fn rebuild_view_data(&mut self) {
         self.bus_ids = self.buses.iter().map(|b| bus_name(b.id)).collect();
         self.view_strips = self.gui_strips();

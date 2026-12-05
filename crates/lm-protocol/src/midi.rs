@@ -187,6 +187,14 @@ impl MidiControl {
     }
 }
 
+/// A control's value: level for faders and knobs (dB, ms), state for buttons.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ControlValue {
+    Level(f32),
+    Switch(bool),
+}
+
 /// How incoming values act on the control.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

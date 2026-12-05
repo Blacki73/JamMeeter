@@ -312,6 +312,9 @@ struct MixerRig {
     plugin_errors: Vec<String>,
     profile_errors: Vec<String>,
     network_errors: Vec<String>,
+    midi_learned: Vec<lm_protocol::MidiBinding>,
+    midi_controls: Vec<(lm_protocol::MidiTarget, lm_protocol::ControlValue)>,
+    midi_errors: Vec<String>,
 }
 
 impl MixerRig {
@@ -333,7 +336,7 @@ impl MixerRig {
         }
         assert_eq!(engine_nodes(&rig), Vec::<String>::new(), "graph not clean before the test");
         let engine = spawn();
-        let mut m = Self { rig, engine, stopped: false, bus_order: Vec::new(), state: None, spectra: Vec::new(), dynamics: Vec::new(), catalog: None, plugin_errors: Vec::new(), profile_errors: Vec::new(), network_errors: Vec::new() };
+        let mut m = Self { rig, engine, stopped: false, bus_order: Vec::new(), state: None, spectra: Vec::new(), dynamics: Vec::new(), catalog: None, plugin_errors: Vec::new(), profile_errors: Vec::new(), network_errors: Vec::new(), midi_learned: Vec::new(), midi_controls: Vec::new(), midi_errors: Vec::new() };
         m.pump(800);
         assert!(!m.bus_order.is_empty(), "engine never reported its state (graph not built?)");
         m
@@ -358,6 +361,9 @@ impl MixerRig {
                     EngineEvent::PluginError { message, .. } => self.plugin_errors.push(message),
                     EngineEvent::ProfileError { message } => self.profile_errors.push(message),
                     EngineEvent::NetworkError { message } => self.network_errors.push(message),
+                    EngineEvent::MidiLearned { binding } => self.midi_learned.push(binding),
+                    EngineEvent::MidiControl { target, value } => self.midi_controls.push((target, value)),
+                    EngineEvent::MidiError { message } => self.midi_errors.push(message),
                     EngineEvent::PluginParam { .. } | EngineEvent::PluginUi { .. } | EngineEvent::PluginLoad(_) => {}
                 }
             }
@@ -435,8 +441,8 @@ fn mixer_graph_is_one_node_plus_devices_and_vanishes_on_exit() {
     let m = MixerRig::new();
     assert_eq!(
         engine_nodes(&m.rig),
-        vec!["lm.bus.b1", "lm.bus.b2", "lm.engine", "lm.strip.1", "lm.strip.2", "lm.strip.3"],
-        "expected the engine node, three strip sinks, two virtual mics"
+        vec!["lm.bus.b1", "lm.bus.b2", "lm.engine", "lm.midi", "lm.strip.1", "lm.strip.2", "lm.strip.3"],
+        "expected the engine node, the MIDI input, three strip sinks, two virtual mics"
     );
     assert_eq!(m.rig.node_media_class("lm.strip.1").as_deref(), Some("Audio/Sink"));
     assert_eq!(m.rig.node_media_class("lm.bus.b1").as_deref(), Some("Audio/Source/Virtual"));
@@ -1860,5 +1866,130 @@ fn mixer_vban_carries_a_51_bus() {
     // than silence (the exact sum depends on the downmix matrix).
     let l = m.wait_level("5.1 over VBAN on A1", |m| m.bus_level(BusId::A1, 400)[0], |l| l > -20.0);
     assert!(l > -20.0, "A1 {l:.2}");
+    m.stop();
+}
+
+// ---- MIDI control (docs/PlanMidiLearn.md) ---------------------------------------
+
+/// A controller that looks like one behind WirePlumber's ALSA bridge is
+/// connected to `lm.midi`; learning binds its fader to the System strip,
+/// which then moves the level by the fader taper's dB value; a learned pad
+/// toggles mute; the main switch removes and restores the node; nothing of
+/// it outlives the engine.
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn mixer_midi_learns_a_fader_and_a_pad() {
+    use lm_engine::midi::node::MidiSourceNode;
+    use lm_protocol::midi::MidiRange;
+    use lm_protocol::{ControlValue, MidiControl, MidiKind, MidiSource, MidiTarget};
+
+    const DEVICE: &str = "Test Keys: USB MIDI";
+    let mut m = MixerRig::new();
+    m.play_into_system();
+    let mut keys = MidiSourceNode::new(&m.rig.core, "test-midi-keys", DEVICE).expect("MIDI source");
+    m.pump(600);
+    let state = m.state.clone().expect("state");
+    assert!(state.midi_enabled, "MIDI is on by default");
+    assert_eq!(state.midi_devices, [DEVICE], "the test controller is listed");
+    assert_eq!(m.rig.link_count("test-midi-keys", "lm.midi"), 1, "controller → lm.midi");
+
+    // Learn: the next CC binds the System fader.
+    let gain = MidiTarget::strip(MidiControl::Gain, SYSTEM);
+    m.send(EngineCommand::MidiLearn { target: Some(gain) });
+    m.pump(100);
+    keys.send(&[0xb0, 7, 99]);
+    m.pump(300);
+    assert_eq!(m.midi_learned.len(), 1, "learned: {:?}", m.midi_learned);
+    let b = &m.midi_learned[0];
+    assert_eq!(b.device.as_deref(), Some(DEVICE));
+    assert_eq!(b.source, MidiSource { kind: MidiKind::Cc, channel: 0, number: 7 });
+    assert_eq!(m.state.as_ref().unwrap().midi.bindings.len(), 1, "binding is in the profile");
+
+    // The fader stands at 0 dB = CC 99 (soft takeover catches it there), then
+    // moves down to CC 70.
+    let before = m.strip_level(SYSTEM, 500)[0];
+    for v in [99u8, 90, 80, 70] {
+        keys.send(&[0xb0, 7, v]);
+        m.pump(100);
+    }
+    m.pump(300);
+    let expected = MidiRange::Fader.value_of_midi(70);
+    let after = m.strip_level(SYSTEM, 500)[0];
+    assert!(((after - before) - expected).abs() < 0.5, "CC 70 = {expected:.2} dB, level moved {:.2} dB", after - before);
+    let last = m.midi_controls.iter().rev().find(|(t, _)| *t == gain).map(|(_, v)| *v);
+    assert_eq!(last, Some(ControlValue::Level(expected)), "the GUI hears where the fader went");
+
+    // A pad: learned on its press, toggles mute on the next one.
+    let mute = MidiTarget::strip(MidiControl::Mute, SYSTEM);
+    m.send(EngineCommand::MidiLearn { target: Some(mute) });
+    m.pump(100);
+    keys.send(&[0x99, 36, 100]);
+    keys.send(&[0x89, 36, 0]);
+    m.pump(300);
+    assert_eq!(m.midi_learned.len(), 2);
+    let system_mute = |m: &MixerRig| m.state.as_ref().unwrap().strips.iter().find(|s| s.id == SYSTEM).unwrap().mute;
+    assert!(!system_mute(&m), "learning does not toggle");
+    keys.send(&[0x99, 36, 100]);
+    m.pump(300);
+    assert!(system_mute(&m), "the pad mutes System");
+    keys.send(&[0x89, 36, 0]);
+    keys.send(&[0x99, 36, 100]);
+    m.pump(300);
+    assert!(!system_mute(&m), "and unmutes it");
+
+    // Main switch off: lm.midi goes, the bindings stay; on: back and linked.
+    m.send(EngineCommand::SetMidiEnabled { on: false });
+    m.pump(400);
+    assert!(!engine_nodes(&m.rig).contains(&"lm.midi".to_string()), "{:?}", engine_nodes(&m.rig));
+    assert!(m.state.as_ref().unwrap().midi_devices.is_empty());
+    assert_eq!(m.state.as_ref().unwrap().midi.bindings.len(), 2);
+    m.send(EngineCommand::SetMidiEnabled { on: true });
+    m.pump(600);
+    assert_eq!(m.rig.link_count("test-midi-keys", "lm.midi"), 1, "relinked after switching on");
+
+    assert!(m.midi_errors.is_empty(), "{:?}", m.midi_errors);
+    m.stop();
+    drop(keys);
+    assert!(engine_nodes(&m.rig).is_empty(), "lm.* nodes left after exit: {:?}", engine_nodes(&m.rig));
+}
+
+/// Bindings survive a restart with the profile; a controller that is
+/// unplugged and plugged in again is relinked.
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn mixer_midi_bindings_survive_a_restart_and_replugging() {
+    use lm_engine::midi::node::MidiSourceNode;
+    use lm_protocol::{MidiControl, MidiTarget};
+
+    const DEVICE: &str = "Test Pads: MIDI 1";
+    let mut m = MixerRig::new();
+    let mut pads = MidiSourceNode::new(&m.rig.core, "test-midi-pads", DEVICE).expect("MIDI source");
+    m.pump(600);
+    m.send(EngineCommand::MidiLearn { target: Some(MidiTarget::route(SYSTEM, BusId::B1)) });
+    m.pump(100);
+    pads.send(&[0x90, 40, 90]);
+    m.pump(400);
+    assert_eq!(m.midi_learned.len(), 1);
+
+    // Unplug, plug in again.
+    drop(pads);
+    m.pump(400);
+    assert!(m.state.as_ref().unwrap().midi_devices.is_empty(), "unplugged");
+    let pads = MidiSourceNode::new(&m.rig.core, "test-midi-pads", DEVICE).expect("MIDI source");
+    m.pump(600);
+    assert_eq!(m.state.as_ref().unwrap().midi_devices, [DEVICE]);
+    assert_eq!(m.rig.link_count("test-midi-pads", "lm.midi"), 1);
+
+    // Restart: same profile directory, the binding is back.
+    drop(pads);
+    m.stop();
+    m.engine = spawn();
+    m.stopped = false;
+    m.state = None;
+    m.pump(1200);
+    let state = m.state.clone().expect("state after restart");
+    assert_eq!(state.midi.bindings.len(), 1, "binding saved with the profile");
+    assert_eq!(state.midi.bindings[0].target, MidiTarget::route(SYSTEM, BusId::B1));
+    assert_eq!(state.midi.bindings[0].target.control, MidiControl::Route);
     m.stop();
 }
