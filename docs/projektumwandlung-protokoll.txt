@@ -3160,3 +3160,72 @@ Tests:
 - gui2;
 - Xvfb: Hauptfenster in allen fünf Themes;
 - Pixelvergleich: Abweichungen nur in den Meterflächen.
+
+---
+
+Datum: 2026-12-05 – Voicemeeter Style: Knöpfe runder
+Anlass (Nutzerwunsch): „im voicemeeter style müssten die buttons eher die rundung haben die im
+star ship style sind um voicemeeter mehr zu ähneln oder?“
+Lösung:
+- Im Produktbild haben die Knöpfe einen Eckenradius von etwa einem Drittel der Höhe; es sind
+  keine Pillen wie bei Starship Console.
+- radius_small 3 → 6 in Manual/themes/voicemeeter-style.toml.
+Betroffene Komponenten: Manual/themes/voicemeeter-style.toml.
+Tests: Xvfb, Ausschnitt neben dem Original.
+
+---
+
+Datum: 2026-12-05 – Formfeld fader_readout, Voicemeeter Style ohne dB-Zeile
+Anlass (Nutzerwunsch): „in voice meeter ist die db anzeige der regler ja innerhalb der regler
+selbst. können wir die db anzeige unterhalb der regler über das theme ausblenden und nur in allen
+anderen themes anzeigen?“
+Lösung:
+- Neues Formfeld `fader_readout` (Standard true; 16 Felder).
+- Mit false bleibt die dB-Zeile unter dem Fader leer, ihre Höhe bleibt (Formen ändern keine
+  Geometrie).
+- Voicemeeter Style setzt false; der Wert steht dort im runden Fader-Knopf.
+- Starship-Datei neu exportiert.
+Betroffene Komponenten: theme/shapes.rs, theme/presets.rs, theme/user.rs,
+components/db_readout.rs, Manual/themes/*.toml, Manual/Themes.md, CLAUDE.md.
+Tests:
+- gui2 83 (Beispieltest prüft fader_readout);
+- eingebaute Themes pixelgleich zum Stand davor (11 Ansichten, AE 0);
+- Xvfb: Voicemeeter Style ohne dB-Zeile.
+
+---
+
+Datum: 2026-12-05 – Formfeld fader_scale, Voicemeeter Style ohne Skala mit breitem Fader
+Anlass (Nutzerwunsch): „im original voicemeeter gibt es auch keine skala neben den reglern dafür
+sind die regler breiter. auch das sollte sich über das theme anpassen lassen.“
+Lösung:
+- Neues Formfeld `fader_scale` (Standard true; 17 Felder).
+- Mit false entfällt die dB-Skala; der Fader bekommt ihre Breite plus den Zeilenabstand
+  (`scale::freed_width`).
+  - Eingangskanal: 24 → 52 px; Bus: 34 → 62 px.
+  - Die Kanalbreite bleibt. Das ist die einzige Form, die Platz innerhalb eines Kanals neu
+    verteilt.
+- `fader_cap = "round"` wächst mit der Breite: Bahn bis 22 px, Knopf bis 40 px. Neben der
+  Skala bleiben die bisherigen Maße.
+- Voicemeeter Style setzt false. Starship-Datei neu exportiert.
+- `fader::view` entfernt (unbenutzt); `fader::FADER_WIDTH` ist öffentlich.
+Betroffene Komponenten: theme/shapes.rs, theme/presets.rs, theme/user.rs, components/scale.rs,
+components/fader.rs, components/input_strip.rs, components/bus_strip.rs, Manual/themes/*.toml,
+Manual/Themes.md, CLAUDE.md.
+Tests:
+- gui2 83;
+- eingebaute Themes pixelgleich zum Stand davor (11 Ansichten, AE 0);
+- Xvfb: Voicemeeter Style mit breiten Fadern.
+
+---
+
+Datum: 2026-12-05 – Voicemeeter Style: Fader-Knopf durchscheinend
+Anlass (Nutzerwunsch): „im voicemeeter hat der knopf des reglers eher eine graue farbe mit einer
+alpha transparenz und nicht einfach nur grau. können wir das auch im theme umsetzen?“
+Lösung:
+- Kein Code nötig: Theme-Farben können eine Deckkraft haben (#RRGGBBAA).
+- Farbe und Deckkraft aus dem Produktbild zurückgerechnet:
+  - Knopf über dem Grund #2B3C4C → #586875, über der Bahn #6FC398 → #6D8C8D;
+  - alle drei Farbkanäle ergeben 70 % Deckkraft.
+  - fader_cap = "#6B7B86B3".
+Betroffene Komponenten: Manual/themes/voicemeeter-style.toml.
+Tests: gui2 83 (Beispieldatei fehlerfrei); Xvfb: Knopf neben dem Original.

@@ -186,6 +186,8 @@ pub const SHAPE_FIELDS: &[(&str, &str)] = &[
     ("font", "Schrift: \"system\" oder \"condensed\" (schmal, mitgeliefert)"),
     ("uppercase", "feste Beschriftungen in Großbuchstaben (true/false)"),
     ("route_arrow", "Dreieck ▶ vor den Routing-Knöpfen A1 … B2 (true/false)"),
+    ("fader_scale", "dB-Skala neben dem Fader (true/false; false: breiterer Fader statt Skala)"),
+    ("fader_readout", "dB-Wert unter dem Fader (true/false; false passt zu fader_cap = \"round\")"),
 ];
 
 /// Setzt ein Feld von `[shape]`; Fehlermeldung ohne Zeilennummer.
@@ -223,6 +225,8 @@ fn set_shape(sh: &mut Shapes, field: &str, value: &toml::Value) -> Result<(), St
         "font" => sh.font = choice(field, value, FONTS)?,
         "uppercase" => sh.uppercase = flag(field, value)?,
         "route_arrow" => sh.route_arrow = flag(field, value)?,
+        "fader_readout" => sh.fader_readout = flag(field, value)?,
+        "fader_scale" => sh.fader_scale = flag(field, value)?,
         _ => {
             let best = SHAPE_FIELDS.iter().map(|(n, _)| (edit_distance(field, n), *n)).min();
             let hint = match best {
@@ -264,6 +268,8 @@ fn shape_value(sh: &Shapes, field: &str) -> String {
         "font" => name(FONTS, sh.font),
         "uppercase" => sh.uppercase.to_string(),
         "route_arrow" => sh.route_arrow.to_string(),
+        "fader_readout" => sh.fader_readout.to_string(),
+        "fader_scale" => sh.fader_scale.to_string(),
         _ => String::new(),
     }
 }
@@ -503,6 +509,8 @@ mod tests {
         assert_eq!(p.shapes.fader_cap, crate::theme::CapStyle::Round);
         assert_eq!(p.shapes.knob, crate::theme::KnobStyle::Ring);
         assert!(p.shapes.route_arrow);
+        assert!(!p.shapes.fader_readout);
+        assert!(!p.shapes.fader_scale);
         assert_eq!(p.tokens.unwrap().control, Color::from_rgb8(0x72, 0xC7, 0x9B));
     }
 

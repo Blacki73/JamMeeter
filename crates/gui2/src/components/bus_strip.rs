@@ -14,6 +14,8 @@ use crate::components::scale;
 use crate::components::strip_header;
 use crate::theme::{label, text};
 
+/// Abstand in der Zeile Meter, Skala, Fader.
+const METER_FADER_SPACING: f32 = 5.0;
 const STRIP_WIDTH: f32 = 120.0;
 const STRIP_PADDING: f32 = 8.0;
 const CONTENT_GAP: f32 = 10.0;
@@ -146,9 +148,11 @@ pub fn view<'a>(
     let meter_widget = meter::view(snapshot, false, METER_MAX_WIDTH)
         .map(move |message| BusStripMessage::Meter(bus.id.clone(), message));
 
-    let scale_widget = scale::Scale::view();
+    // Ohne Skala (Theme) bekommt der Fader ihre Breite.
+    let with_scale = crate::theme::s().fader_scale;
+    let fader_width = fader::FADER_WIDTH + if with_scale { 0.0 } else { scale::freed_width(METER_FADER_SPACING) };
 
-    let fader_widget = fader::view(bus.gain_db).map(move |message| match message {
+    let fader_widget = fader::view_with_width(bus.gain_db, fader_width).map(move |message| match message {
         fader::FaderMessage::Start(_) => BusStripMessage::GainDragStarted,
         fader::FaderMessage::Changed(gain_db) => BusStripMessage::GainChanged {
             bus_id: bus.id.clone(),
@@ -157,8 +161,12 @@ pub fn view<'a>(
         fader::FaderMessage::End => BusStripMessage::GainDragEnded,
     });
 
-    let meter_fader = row![meter_widget, scale_widget, fader_widget,]
-        .spacing(5)
+    let mut meter_fader = row![meter_widget].spacing(METER_FADER_SPACING);
+    if with_scale {
+        meter_fader = meter_fader.push(scale::Scale::view());
+    }
+    let meter_fader = meter_fader
+        .push(fader_widget)
         .align_y(iced::Alignment::Center);
 
     let readout = db_readout::view(bus.gain_db);

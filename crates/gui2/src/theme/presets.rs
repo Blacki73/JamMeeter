@@ -397,6 +397,8 @@ pub const STARSHIP_SHAPES: Shapes = Shapes {
     font: FontStyle::Condensed,
     uppercase: true,
     route_arrow: false,
+    fader_readout: true,
+    fader_scale: true,
 };
 
 #[cfg(test)]

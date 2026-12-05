@@ -24,6 +24,8 @@ const SECTION_GAP: f32 = 10.0;
 const FADER_WIDTH: f32 = 24.0;
 /// Abstand zwischen Routing-Knöpfen (A1..B2) und M/S in der Spalte.
 const BUTTON_GROUP_GAP: f32 = 10.0;
+/// Abstand in der Zeile Meter, Skala, Fader, Knöpfe.
+const METER_FADER_SPACING: f32 = 5.0;
 /// Breitestes Meter eines Mehrkanal-Kanals: die Knopfspalte rechts vom Fader
 /// (A1, M, SYNC …) braucht den Rest der festen Kanalbreite.
 const METER_MAX_WIDTH: f32 = 17.0;
@@ -187,9 +189,11 @@ pub fn view<'a>(
     let meter_widget = meter::view(snapshot, is_hardware, METER_MAX_WIDTH)
         .map(move |message| InputStripMessage::Meter(strip.id.clone(), message));
 
-    let scale_widget = scale::Scale::view();
+    // Ohne Skala (Theme) bekommt der Fader ihre Breite.
+    let with_scale = crate::theme::s().fader_scale;
+    let fader_width = if with_scale { FADER_WIDTH } else { FADER_WIDTH + scale::freed_width(METER_FADER_SPACING) };
 
-    let fader_widget = fader::view_with_width(strip.gain_db, FADER_WIDTH).map(move |message| match message {
+    let fader_widget = fader::view_with_width(strip.gain_db, fader_width).map(move |message| match message {
         fader::FaderMessage::Start(_) => InputStripMessage::GainDragStarted,
         fader::FaderMessage::Changed(gain_db) => InputStripMessage::GainChanged {
             strip_id: strip.id.clone(),
@@ -365,8 +369,13 @@ pub fn view<'a>(
         }
     }
 
-    let meter_fader = row![meter_widget, scale_widget, fader_widget, buttons]
-        .spacing(5)
+    let mut meter_fader = row![meter_widget].spacing(METER_FADER_SPACING);
+    if with_scale {
+        meter_fader = meter_fader.push(scale::Scale::view());
+    }
+    let meter_fader = meter_fader
+        .push(fader_widget)
+        .push(buttons)
         .align_y(iced::Alignment::Start);
 
     let mut content = column![

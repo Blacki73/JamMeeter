@@ -13,7 +13,8 @@ use iced::{
 
 use crate::utils::db::{db_to_pos, pos_to_db, FADER_MAX_DB, FADER_MIN_DB};
 
-const FADER_WIDTH: f32 = 34.0;
+/// Breite des Bus-Faders (Eingangskanäle: `input_strip::FADER_WIDTH`).
+pub const FADER_WIDTH: f32 = 34.0;
 const HANDLE_HEIGHT: f32 = 14.0;
 const TRACK_WIDTH: f32 = 4.0;
 const DOUBLE_CLICK_TIME: Duration = Duration::from_millis(350);
@@ -28,10 +29,6 @@ pub enum FaderMessage {
 
     /// Drag wurde beendet.
     End,
-}
-
-pub fn view(value: f32) -> Element<'static, FaderMessage> {
-    view_with_width(value, FADER_WIDTH)
 }
 
 /// Fader mit eigener Breite; der Griff füllt die Breite aus. Input-Strips nutzen
@@ -231,9 +228,11 @@ fn position_to_gain(position: Point, size: Size) -> f32 {
 /// ist die der anderen Formen.
 fn draw_round(frame: &mut Frame, size: Size, value: f32) {
     let t = t();
-    let track_w = (size.width * 0.55).min(14.0).round();
+    // Schmal wie bisher neben der Skala; ohne Skala (breiter Fader) wächst die
+    // Bahn bis 22 px und der Knopf bis 40 px mit.
+    let track_w = (size.width * 0.55).min(14.0).max((size.width * 0.4).min(22.0)).round();
     let x = (size.width - track_w) / 2.0;
-    let d = (size.width - 2.0).min(30.0);
+    let d = (size.width - 2.0).min(30.0).max((size.width * 0.7).min(40.0));
     let r = d / 2.0;
     let cy = ((1.0 - db_to_pos(value)) * size.height).clamp(r, (size.height - r).max(r));
 

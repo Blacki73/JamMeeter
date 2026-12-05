@@ -37,6 +37,12 @@ pub struct Shapes {
     pub uppercase: bool,
     /// Kleines Dreieck (▶) vor den Routing-Knöpfen A1 … B2.
     pub route_arrow: bool,
+    /// dB-Wert unter dem Fader anzeigen. `false` lässt die Zeile leer (die
+    /// Höhe bleibt), sinnvoll mit `CapStyle::Round`, das den Wert im Knopf zeigt.
+    pub fader_readout: bool,
+    /// dB-Skala zwischen Meter und Fader. `false`: keine Skala, der Fader
+    /// bekommt ihre Breite (`scale::freed_width`); die Kanalbreite bleibt.
+    pub fader_scale: bool,
 }
 
 /// Stil der Bedienknöpfe.
@@ -120,4 +126,6 @@ pub const SHAPES_DEFAULT: Shapes = Shapes {
     font: FontStyle::System,
     uppercase: false,
     route_arrow: false,
+    fader_readout: true,
+    fader_scale: true,
 };

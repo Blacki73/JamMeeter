@@ -13,6 +13,12 @@ use crate::utils::db::db_to_pos;
 const TICKS: [f32; 9] = [12.0, 6.0, 0.0, -6.0, -12.0, -20.0, -30.0, -40.0, -60.0];
 
 const SCALE_WIDTH: f32 = 23.0;
+
+/// Breite, die ohne Skala (`Shapes::fader_scale = false`) an den Fader geht:
+/// die Skala plus ein Abstand der Zeile (`spacing`).
+pub fn freed_width(spacing: f32) -> f32 {
+    SCALE_WIDTH + spacing
+}
 const TEXT_SIZE: f32 = 9.0;
 const SHORT_TICK_WIDTH: f32 = 4.0;
 const ZERO_TICK_WIDTH: f32 = 7.0;

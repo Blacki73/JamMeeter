@@ -36,7 +36,7 @@ knob_accent    = "#5FC79B"   # Reglerringe mint
 knob_label     = "#B4C3CE"
 knob_hover     = "#34485A"
 fader_slot     = "#6FC398"   # Fader-Bahn mint
-fader_cap      = "#8C9CA8"   # Fader-Knopf grau
+fader_cap      = "#6B7B86B3" # Fader-Knopf grau, 70 % deckend (Bahn scheint durch)
 fader_border   = "#C8D2DA"
 scale_zero     = "#C8D4DE"
 scale_tick     = "#5A6E7E"
@@ -77,10 +77,12 @@ base_warning   = "#E8C547"
 base_danger    = "#C0392B"
 
 [shape]
-radius_small    = 3
+radius_small    = 6        # Knöpfe deutlich gerundet wie im Original (keine Pillen)
 radius_mid      = 3
 radius_large    = 2
 meter_segmented = true    # Meter in Segmenten wie im Original
 fader_cap       = "round"  # breite Bahn, runder Knopf mit dB-Wert
 knob            = "ring"   # Regler als Ring mit Punkt
 route_arrow     = true     # ▶ vor A1 … B2
+fader_readout   = false    # dB-Wert steht im Fader-Knopf, nicht darunter
+fader_scale     = false    # keine Skala, dafür breiterer Fader

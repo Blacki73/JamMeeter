@@ -92,3 +92,5 @@ frame           = "elbow"  # Rahmen: "box" (Kasten) oder "elbow" (Farbbalken, Na
 font            = "condensed"  # Schrift: "system" oder "condensed" (schmal, mitgeliefert)
 uppercase       = true  # feste Beschriftungen in Großbuchstaben (true/false)
 route_arrow     = false  # Dreieck ▶ vor den Routing-Knöpfen A1 … B2 (true/false)
+fader_scale     = true  # dB-Skala neben dem Fader (true/false; false: breiterer Fader statt Skala)
+fader_readout   = true  # dB-Wert unter dem Fader (true/false; false passt zu fader_cap = "round")

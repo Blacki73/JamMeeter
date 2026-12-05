@@ -109,8 +109,11 @@ border = 0
 | `font` | Schrift: "system" oder "condensed" (schmal, mitgeliefert) |
 | `uppercase` | feste Beschriftungen in Großbuchstaben (true/false) |
 | `route_arrow` | Dreieck ▶ vor den Routing-Knöpfen A1 … B2 (true/false) |
+| `fader_scale` | dB-Skala neben dem Fader (true/false). `false`: keine Skala, der Fader wird um ihre Breite breiter; die Kanalbreite bleibt |
+| `fader_readout` | dB-Wert unter dem Fader (true/false). `false` lässt die Zeile leer, passend zu `fader_cap = "round"`, das den Wert im Knopf zeigt |
 
-Formen ändern nie Größe oder Anordnung der Kanäle und Fenster. Hinweise zum Zusammenspiel mit
+Formen ändern nie die Größe der Kanäle und Fenster; nur `fader_scale = false` verteilt den
+Platz innerhalb eines Kanals neu (Fader statt Skala). Hinweise zum Zusammenspiel mit
 den Farben:
 
 - **`button = "filled"`:** Die Randfarbe eines Knopfs wird zu seiner Füllung, inaktive Knöpfe
