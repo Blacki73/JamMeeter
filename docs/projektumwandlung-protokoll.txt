@@ -3410,3 +3410,24 @@ packaging/build-packages.sh, docs/*.
 Tests:
 - git log zeigt für alle eigenen Commits nur Blacki73 mit No-Reply-Adresse;
 - keine Commit-Nachricht und keine Datei enthält die alte Adresse.
+
+---
+
+Datum: 2026-12-05 – README.md für JAMMeeter
+Anlass (Nutzerwunsch): „Erstelle ein Readme für den JAMMeeter (just another (vibecoded) mixer meeter)“.
+Lösung:
+- README.md im Wurzelverzeichnis (das alte englische README der Tauri-Fassung wurde in 963eb2a
+  entfernt), auf Deutsch.
+- Inhalt:
+  - Namensherkunft und offener Hinweis auf die KI-gestützte Entwicklung;
+  - Funktionen, Voraussetzungen, Installation (Pakete, make install-app, Umstieg von LinuxMeeter);
+  - Handbuch-Links, Entwicklung (Makefile, Crates), Fehler melden;
+  - Herkunft und Lizenz, Markenhinweis zu VoiceMeeter.
+- Bildschirmfotos neu unter Xvfb mit Testtönen aufgenommen:
+  - docs/screenshot.png (Dark Amber, ersetzt das Bild der Tauri-Oberfläche);
+  - docs/screenshot-theme-voicemeeter.png;
+  - docs/screenshot-theme-starship.png.
+- Die vorhandenen Bilder von EQ, Dynamik und Plugins werden weiter verwendet.
+- BUILD.md: .deb-Maintainer ist Blacki73, nicht mehr der neutrale Platzhalter.
+Betroffene Komponenten: README.md, docs/screenshot*.png, BUILD.md.
+Tests: Alle relativen Links im README zeigen auf vorhandene Dateien.
