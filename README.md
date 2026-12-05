@@ -9,10 +9,18 @@ die Discord, OBS, ein Browser oder jedes Aufnahmeprogramm auswählen kann.
 
 ![JAMMeeter](docs/screenshot.png)
 
-> **Vibecoded:** JAMMeeter entsteht größtenteils im Dialog mit einer KI (Claude Code). Jede Änderung
-> ist in [`docs/projektumwandlung-protokoll.txt`](docs/projektumwandlung-protokoll.txt) mit Anlass
-> und Tests festgehalten. Das Projekt ist jung: Fehler bitte als Issue melden, am besten mit
-> Diagnose-Log (siehe [Fehler melden](#fehler-melden)).
+> **Vibecoded – mit KI entwickelt:**
+>
+> - JAMMeeter entsteht größtenteils im Dialog mit einer KI (Claude Code von Anthropic). Schon das
+>   Original LinuxMeeter wurde KI-gestützt geschrieben. Commits mit KI-Anteil tragen den Vermerk
+>   `Co-Authored-By: Claude …`.
+> - Der Code wird durch automatische Tests (auch mit echtem PipeWire-Audio) und durch Ausprobieren
+>   geprüft, aber **nicht Zeile für Zeile von Fachleuten durchgesehen**. Jede Änderung steht mit
+>   Anlass und Tests in [`docs/projektumwandlung-protokoll.txt`](docs/projektumwandlung-protokoll.txt).
+> - Dreh Kopfhörer und Lautsprecher beim ersten Ausprobieren leise: Ein Fehler im Mixer kann laut
+>   werden. Wie bei jeder GPL-Software gibt es keine Gewährleistung.
+> - Das Projekt ist jung: Fehler bitte als Issue melden, am besten mit Diagnose-Log (siehe
+>   [Fehler melden](#fehler-melden)).
 
 ## Funktionen
 

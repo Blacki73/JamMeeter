@@ -10,6 +10,11 @@ JAMMeeter ist eine veränderte Weiterentwicklung von [LinuxMeeter](https://githu
 von Daniel Slapelis und steht wie das Original unter der GNU GPL v3 (oder später). Herkunft und
 Lizenzen stehen auch unter ⚙ → About und ⚙ → Lizenzen.
 
+JAMMeeter wird mit KI-Unterstützung entwickelt (Claude Code), wie schon LinuxMeeter. Der Code wird
+durch automatische Tests und Ausprobieren geprüft, aber nicht Zeile für Zeile von Fachleuten
+durchgesehen. Kopfhörer und Lautsprecher beim ersten Ausprobieren deshalb leise stellen; Fehler
+bitte melden (siehe das README im Projekt).
+
 Aus einem Terminal gestartet, zeigt `jammeeter` nur wenige Statuszeilen (Profil, Geräte,
 Audio-Takt, Plugins, Netzwerk) sowie Warnungen und Fehler. `jammeeter --verbose` zeigt alles,
 `jammeeter --debug` noch mehr; das hilft bei Fehlerberichten. `jammeeter --help` listet die

@@ -19,6 +19,16 @@ pub const PROJECT_URL: &str = "https://github.com/Blacki73/JamMeeter";
 pub const ORIGINAL_URL: &str = "https://github.com/dslapelis/linuxmeeter";
 
 /// Hinweis auf Herkunft und Änderungen (GPL-3.0 Abschnitt 5a).
+/// Hinweis auf die KI-gestützte Entwicklung (README, Kasten „Vibecoded“).
+macro_rules! ai_note {
+    () => {
+        "Mit KI entwickelt: JAMMeeter entsteht größtenteils im Dialog mit einer KI (Claude Code \
+         von Anthropic), schon LinuxMeeter wurde KI-gestützt geschrieben. Der Code wird durch \
+         automatische Tests und Ausprobieren geprüft, aber nicht Zeile für Zeile von Fachleuten \
+         durchgesehen. Beim ersten Ausprobieren Kopfhörer und Lautsprecher leise stellen."
+    };
+}
+
 macro_rules! origin_note {
     () => {
         "JAMMeeter basiert auf LinuxMeeter von Daniel Slapelis \
@@ -133,7 +143,9 @@ pub fn about_view() -> Element<'static, AboutMsg> {
             "JAMMeeter ist freie Software: Sie dürfen es unter den Bedingungen der GNU GPL \
              (Version 3 oder später) weitergeben und ändern. Es wird ohne jede Gewährleistung \
              bereitgestellt; Einzelheiten im Lizenztext.\n\n",
-            origin_note!()
+            origin_note!(),
+            "\n\n",
+            ai_note!()
         ))
         .size(11)
         .color(t().panel_text_2),

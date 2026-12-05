@@ -129,6 +129,9 @@ Description: $SUMMARY
  A1/A2 to hardware outputs, B1/B2 as virtual microphones. All effects are
  built in, no plugins needed; installed LV2 effects can be inserted per
  strip. Native Rust GUI.
+ .
+ Developed largely with AI assistance (Claude Code), as was LinuxMeeter, the
+ project it derives from; tested automatically, not reviewed line by line.
 EOF
     mkdir -p "$DIST"
     local out="$DIST/jammeeter_${ver}_${arch}.deb"
