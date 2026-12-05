@@ -178,10 +178,16 @@ package_appimage() {
 
     mkdir -p "$DIST"
     local out="$DIST/JAMMeeter-${ver}-x86_64.AppImage"
+    # Built next to the target, then renamed over it: an AppImage that is
+    # still running from dist/ cannot be overwritten ("Text file busy"), but
+    # it can be replaced; the running copy keeps its old file.
+    local tmp="$DIST/.JAMMeeter-${ver}-x86_64.AppImage.new"
+    rm -f "$tmp"
     # Extract-and-run: works without FUSE (containers, CI).
     APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 VERSION="$ver" \
-        "$tool" --no-appstream --runtime-file "$runtime" "$appdir" "$out" >"$work/appimagetool.log" 2>&1 \
-        || { cat "$work/appimagetool.log" >&2; die "appimagetool failed"; }
+        "$tool" --no-appstream --runtime-file "$runtime" "$appdir" "$tmp" >"$work/appimagetool.log" 2>&1 \
+        || { rm -f "$tmp"; cat "$work/appimagetool.log" >&2; die "appimagetool failed"; }
+    mv -f "$tmp" "$out"
     rm -rf "$work"
     log "appimage -> $out"
 }

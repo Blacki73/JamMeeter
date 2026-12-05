@@ -3762,3 +3762,16 @@ Betroffene Komponenten: crates/gui2/src/components/strip_rack.rs, BUGS.md.
 Tests: neuer Test über Skalierungsfaktoren 1,0–3,0; gui2-Tests grün; Xvfb mit
 WINIT_X11_SCALE_FACTOR 1,0/1,1/1,25/1,333: Scrollleiste vorher bei 1,333, nachher nirgends.
 Ob beim Nutzer dieselbe Ursache vorliegt (Skalierung unbekannt), ist unbestätigt.
+
+---
+
+Datum: 2026-12-05 – Paketbau: AppImage ersetzen statt überschreiben
+Anlass: `make release` nach BUG-021 brach beim AppImage ab („Could not open regular file for
+writing as destination: Text file busy“). Im Container hielt kein Prozess die Datei; vermutlich
+lief das alte AppImage beim Nutzer direkt aus dist/ (unbestätigt).
+Lösung: packaging/build-packages.sh schreibt das AppImage nach dist/.JAMMeeter-…AppImage.new und
+benennt es danach per mv auf den Zielnamen um. Eine laufende Datei lässt sich ersetzen, nicht
+überschreiben; die laufende Kopie behält ihre alte Datei.
+Betroffene Komponenten: packaging/build-packages.sh.
+Tests: make release PACKAGES=appimage erfolgreich; Programm im entpackten AppImage ist
+bitgleich mit target/release/gui2 (sha256).
