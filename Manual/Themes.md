@@ -53,6 +53,11 @@ mkdir -p ~/.config/linuxmeeter/themes
 cp Manual/themes/voicemeeter-style.toml ~/.config/linuxmeeter/themes/
 ```
 
+[`themes/starship-console.toml`](themes/starship-console.toml) ist das eingebaute Theme
+Starship Console als vollständige eigene Datei („Starship Console (eigen)“), mit allen Farben
+und Formen, jedes Feld kommentiert. Sie ist ein Ausgangspunkt für eigene Konsolen-Varianten
+und wird genauso kopiert.
+
 ### Dateiformat
 
 ```toml

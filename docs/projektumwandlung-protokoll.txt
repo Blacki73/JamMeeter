@@ -3082,3 +3082,17 @@ Betroffene Komponenten: crates/gui2/src/components/meter.rs, BUGS.md.
 Tests:
 - gui2 81 (neu: silence_lights_no_segment);
 - Xvfb: alle sechs Themes mit segmentierten Metern ohne Signal.
+
+---
+
+Datum: 2026-12-05 – Starship Console als Datei im Repository
+Anlass (Nutzerwunsch): „ich brauche das Starship Console theme im repository ordner themes damit
+ich es von dort kopieren kann“.
+Lösung:
+- Manual/themes/starship-console.toml: vollständiger Export des eingebauten Themes
+  („Starship Console (eigen)“), alle Farben und Formen kommentiert.
+- Hinweis im Abschnitt „Beispiel“ von Manual/Themes.md.
+Betroffene Komponenten: Manual/themes/starship-console.toml, Manual/Themes.md,
+crates/gui2/src/theme/user.rs (Test).
+Tests: gui2 82 (neu: Datei liest sich fehlerfrei und gleicht dem eingebauten Theme in Farben und
+Formen).

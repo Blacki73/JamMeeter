@@ -501,6 +501,20 @@ mod tests {
         assert_eq!(p.tokens.unwrap().control, Color::from_rgb8(0x72, 0xC7, 0x9B));
     }
 
+    /// Die Starship-Kopie im Handbuch gibt das eingebaute Theme exakt wieder.
+    #[test]
+    fn manual_starship_copy_matches_the_builtin() {
+        let p = parse(include_str!("../../../../Manual/themes/starship-console.toml"));
+        assert!(p.errors.is_empty(), "{:?}", p.errors);
+        let b = crate::theme::presets::BUILTIN.iter().find(|b| b.id == "starship-console").unwrap();
+        assert_eq!(p.shapes, *b.shapes);
+        let t = p.tokens.unwrap();
+        for role in Tokens::NAMES {
+            let (x, y) = (t.get(role).unwrap(), b.tokens.get(role).unwrap());
+            assert_eq!(format_color(x), format_color(y), "{role}");
+        }
+    }
+
     #[test]
     fn colors_parse_and_format() {
         assert_eq!(parse_color("#ff6a00"), Some(Color::from_rgb8(0xFF, 0x6A, 0x00)));
