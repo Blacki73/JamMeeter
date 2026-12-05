@@ -18,7 +18,7 @@ einem Neustart erhalten (`~/.config/jammeeter/window.json`, Feld `theme`).
 Starship Console ändert neben den Farben auch die Formen: Der Kanalname steht im oberen
 Rahmenbalken (Eingangskanäle orange, Busse lavendel), Knöpfe sind farbige Pillen mit dunkler
 Schrift (aktiv hellblau), Regler zeigen ihren Wert als waagerechten Balken, Fader-Kappen sind
-Pillen, alle Pegelanzeigen segmentiert. Größen und Anordnung bleiben wie in jedem Theme gleich;
+Pillen, alle Pegelanzeigen segmentiert. Größen und Anordnung bleiben die des Standard-Themes;
 Bedienung (Ziehen, Mausrad, Doppelklick) ist dieselbe.
 
 Alle eingebauten Themes halten feste Kontrastregeln ein (Werte mindestens 7:1 zum Grund,

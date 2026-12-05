@@ -65,6 +65,9 @@ Bereich verwenden dieselben Farben.
 | Gelb | −18 bis −6 dBFS | laut |
 | Rot | über −6 dBFS | sehr laut, nah an der Übersteuerung |
 
+Das sind die Farben der eingebauten Themes; eigene Themes können andere wählen (siehe
+[Darstellung je nach Theme](#darstellung-je-nach-theme)).
+
 ## Ablesen an der Skala
 
 Die Zahlen zwischen Pegelanzeige und Regler gelten für **beide**: für die Stellung des Reglers
@@ -92,11 +95,23 @@ die Obergrenze. Er bleibt rot, auch wenn das Signal danach wieder leiser ist, da
 | Eingangskanal (System, Music, Chat, Mikrofon …) | Ausgang des Kanals – nach Gate, Kompressor, EQ und Lautstärkeregler. Regler herunterziehen oder Stummschalten senkt also auch die Anzeige. |
 | Ausgang (A1, A2, B1, B2 …) | Das fertige Signal nach dem Limiter – das, was am Gerät bzw. am virtuellen Mikrofon ankommt. |
 
-## Hardware-Eingänge: Segmentanzeige
+## Darstellung je nach Theme
 
-Kanäle mit einem Hardware-Eingang (z. B. Mikrofon) zeigen den Pegel in kleinen Segmenten statt
-als durchgehenden Balken. Die Bedeutung ist dieselbe: leuchtende Segmente = Durchschnitt, blasse
-Segmente = Spitze, weiße Linie = Peak-Hold.
+Wie die Anzeige aussieht, legt das Theme fest (Feld `meter_style`, siehe
+[Themes](Themes.md#formen-abschnitt-shape)). Die Bedeutung ist bei allen Stilen dieselbe:
+
+| Stil | Aussehen |
+|---|---|
+| LED-Kette | kleine Segmente, unbeleuchtete abgedunkelt sichtbar (Standard aller eingebauten Themes) |
+| LEDs im Rahmen | größere LEDs in einer dunklen, gerundeten Wanne (z. B. Voicemeeter Style) |
+| Runde LEDs | LEDs mit gerundeten Ecken |
+| Balken | durchgehender Balken; Hardware-Eingänge zeigen auch dann LEDs |
+| Verlauf | Balken mit weichem Übergang von Grün über Gelb nach Rot |
+| Linie | nur eine leuchtende Linie in Pegelhöhe |
+
+Auch die Breite der Anzeige (`meter_width`) und die Farben der drei Pegelbereiche und der
+Clip-Anzeige (`meter_low`, `meter_mid`, `meter_high`, `meter_clip`) kann ein Theme ändern. Die
+Grenzen −18 und −6 dBFS bleiben immer gleich.
 
 ## Praxis
 

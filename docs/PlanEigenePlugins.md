@@ -7,7 +7,7 @@ Stand: 2026-12-03. Detailplan zu Phase 4 aus `docs/PlanEngineEinzelnode.md` (dor
 > Limiter sind eigener Rust-Code (`crates/lm-dsp`); die Engine lädt keine LV2-Plugins mehr und
 > hängt nicht mehr von `lm-host` ab. Damit ist überholt, was unten über `Host::lsp()`, die
 > eingebaute LSP-Kette, `Dsp`/`DspMailbox` und `StripTaps` steht: Diese Teile sind entfernt
-> (Muster für die Insert-Mailbox: Git-Stand 30554eb, `mixer/dsp.rs`). Die eigenen Plugins sitzen
+> (Muster für die Insert-Mailbox: Git-Stand 5c1b92a, `mixer/dsp.rs`). Die eigenen Plugins sitzen
 > **nach dem EQ, vor dem Fader**, erst LV2, CLAP später. Der Host lädt dafür direkt mit
 > `full_scan()` im Hintergrund; die Grundfunktion wartet auf nichts. Paketabhängigkeiten
 > (lilv, Vorschlag `lsp-plugins-lv2`) kommen mit dieser Phase zurück.

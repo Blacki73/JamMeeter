@@ -43,7 +43,7 @@ Folgerungen:
   Modul gehört dem Prozess und verschwindet mit ihm. Die Regel „null `lm.*`-Knoten nach dem
   Beenden“ bleibt damit erfüllt.
   - pipewire-rs 0.10 hat dafür keine sichere Hülle. Das alte `filterchain.rs` (git, vor
-    `ef2673a`) hatte einen kleinen FFI-Shim um `pw_context_load_module` /
+    `71216a2`) hatte einen kleinen FFI-Shim um `pw_context_load_module` /
     `pw_impl_module_destroy`, der sich wiederverwenden lässt.
 
 ## Phasen

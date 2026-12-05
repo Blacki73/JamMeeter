@@ -1,8 +1,7 @@
 # Titelleiste
 
 Von links nach rechts: Name, **Profil**, **DEFAULT OUT**, **AUTOSTART**, **↕** (Kompaktansicht),
-**↔** (Fensterbreite), **⚙** (Einstellungen mit den Seiten Audio, Netzwerk-Audio – siehe [Netzwerk](Netzwerk.md) –, Themes, About und Lizenzen) und
-die Fensterknöpfe.
+**↔** (Fensterbreite), **⚙** (Einstellungen, siehe [unten](#einstellungen-)) und die Fensterknöpfe.
 
 ## Profile
 
@@ -37,6 +36,30 @@ Ein Klick auf den Profilnamen öffnet die Liste:
 
 Gespeichert sind die Profile unter `~/.config/jammeeter/profiles/<Name>.toml`.
 
+## DEFAULT OUT
+
+- **Leuchtet (an):** Der erste virtuelle Kanal (ab Werk „System“) wird zur **Standardausgabe des
+  Systems**. Alle Programme ohne eigene Geräteauswahl spielen dann in den Mixer, der ganze
+  Desktop-Ton läuft also durch JAMMeeter.
+- **Aus:** Die vorherige Standardausgabe (z. B. die Lautsprecher) wird wiederhergestellt. Kannte
+  JAMMeeter keine, wählt das System selbst ein Gerät.
+- Die Einstellung gehört zum Profil und wird beim Start wieder angewendet.
+- Wird der erste virtuelle Kanal entfernt, übernimmt der nächste; ohne virtuellen Kanal gilt
+  wieder die vorherige Standardausgabe.
+- Nach dem Beenden gibt es den Kanal nicht mehr; das System spielt dann auf einem anderen Gerät.
+  Welches, entscheidet WirePlumber (vermutlich das zuvor eingestellte; nicht bei allen
+  Systemen geprüft).
+
+## AUTOSTART
+
+- **Leuchtet (an):** JAMMeeter startet bei der Anmeldung am Desktop von selbst. Dafür legt es
+  `~/.config/autostart/jammeeter.desktop` an, mit dem Pfad des gerade laufenden Programms.
+- **Aus:** Die Datei wird gelöscht.
+- Das Fenster öffnet sich auch beim automatischen Start normal (die Option `--minimized` im
+  Eintrag hat derzeit keine Wirkung).
+- Wurde JAMMeeter an einen anderen Ort installiert oder verschoben, AUTOSTART einmal aus- und
+  wieder einschalten, damit der Eintrag den neuen Pfad bekommt.
+
 ## Kompaktansicht (↕)
 
 - **↕ leuchtet (an):** Unter jedem Fader und seiner dB-Anzeige wird alles ausgeblendet:
@@ -70,6 +93,46 @@ Die Einstellung gilt für die App, nicht pro Profil (`~/.config/jammeeter/window
 Das Fenster startet 670 Pixel hoch (in der Kompaktansicht 400). Höher gezogen bekommen nur die Fader mehr Platz; die
 Höhe bleibt bis zum Beenden erhalten.
 
+## Einstellungen (⚙)
+
+⚙ öffnet die Einstellungen: links die Seiten, rechts der Inhalt (bei Bedarf scrollbar). Esc oder **X**
+schließt sie.
+
+| Seite | Inhalt |
+|---|---|
+| **Audio** | Takt und Puffer von PipeWire, siehe unten |
+| **Network (VBAN)** | Netzwerk-Audio, siehe [Netzwerk](Netzwerk.md) |
+| **Themes** | Farbschema und Formen, siehe unten und [Themes](Themes.md) |
+| **About** | Version, Projektseite, Herkunft, Lizenz |
+| **Lizenzen** | Lizenzen aller enthaltenen Teile |
+
+### Audio
+
+Oben steht, womit PipeWire gerade arbeitet:
+
+- **Processing rate** (Abtastrate, z. B. 48 kHz), **Buffer size** (Puffer in Frames) und
+  **Buffer duration** (dieselbe Puffergröße in Millisekunden). Ein kleinerer Puffer heißt weniger
+  Verzögerung, aber mehr Last und eher Aussetzer.
+- Wie viele echte Audiogeräte erkannt sind.
+- **AUDIO SERVICES:** ob die Dienste PipeWire und WirePlumber laufen (über `systemctl --user`;
+  ohne systemd steht dort „unbekannt“).
+- **REFRESH** liest alles neu.
+
+Unter **PIPEWIRE SESSION OVERRIDES** lassen sich Abtastrate und Puffergröße für die **ganze
+Audiositzung** festlegen, nicht nur für JAMMeeter:
+
+- **Sample rate:** „Follow PipeWire“ (PipeWire entscheidet) oder eine der Raten, die PipeWire
+  erlaubt.
+- **Buffer size:** „Follow PipeWire“ oder 32 bis 8192 Frames.
+- **APPLY** setzt die Werte sofort (PipeWire-Einstellungen `clock.force-rate` und
+  `clock.force-quantum`). Sie gelten, bis PipeWire neu startet oder man sie zurücksetzt.
+- **FOLLOW PIPEWIRE** hebt beide Vorgaben wieder auf.
+- **Apply these overrides when JAMMeeter starts:** JAMMeeter setzt die Werte bei jedem Start
+  erneut (gespeichert in `~/.config/jammeeter/audio-settings.json`).
+
+Braucht das Werkzeug `pw-metadata` (Paket von PipeWire). Fehlt es, steht eine Fehlermeldung unter
+den Knöpfen.
+
 ## Themes (Farbschemata)
 
 Unter **⚙ → Themes** zeigt jede Kachel ein Farbschema in seinen eigenen Farben. Ein Klick
@@ -83,14 +146,19 @@ wechselt sofort, ohne Neustart:
 - **Starship Console** – Raumschiff-Konsole mit farbigen Rahmenbalken, Pillenknöpfen und
   schmaler Schrift.
 
+Darunter stehen unter **USER THEMES** die eigenen Themes aus `~/.config/jammeeter/themes/`, mit
+den Knöpfen **EXPORT**, **OPEN FOLDER** und **RELOAD** (siehe [Themes](Themes.md)). Ein Theme
+kann neben Farben auch Formen festlegen: Fader, Drehregler, Pegelanzeige, Knöpfe, Rahmen und die
+Breite der Kanäle. Ändert sich die Breite, passt sich das Fenster an (außer ↔ ist aus).
+
 Das Theme gilt für die App, nicht pro Profil, und bleibt nach einem Neustart erhalten
-(`~/.config/jammeeter/window.json`, Feld `theme`). Eigene Themes als Datei: siehe
-[Themes](Themes.md).
+(`~/.config/jammeeter/window.json`, Feld `theme`).
 
 ## About und Lizenzen
 
-**⚙ → About** zeigt Version, Projektseite und Lizenz von JAMMeeter (GNU GPL v3 oder später);
-**GPL ÖFFNEN** öffnet den Lizenztext.
+**⚙ → About** zeigt Version, Projektseite (<https://github.com/Blacki73/JamMeeter>) und Lizenz
+von JAMMeeter (GNU GPL v3 oder später), die Herkunft aus LinuxMeeter und den Hinweis auf die
+KI-gestützte Entwicklung. **GPL ÖFFNEN** öffnet den Lizenztext.
 
 **⚙ → Lizenzen** listet alles, was JAMMeeter von anderen enthält oder benutzt:
 

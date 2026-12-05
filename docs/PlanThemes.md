@@ -423,7 +423,7 @@ blauviolett.
     Drop-Ziels: Sie bekommen in 5c/5d eigene Varianten.
   - Die Logo-Marke (1) und die Kacheln im Reiter Themes: Die zeigen ab 5e die Formen ihres
     eigenen Themes.
-- **Bildvergleich gegen `2abb10c`:** alle 11 Ansichten pixelgenau gleich (AE 0, ohne Toleranz).
+- **Bildvergleich gegen `c222ec0`:** alle 11 Ansichten pixelgenau gleich (AE 0, ohne Toleranz).
 - **Test:** `classic_themes_keep_the_default_shapes`.
 
 #### Ergebnisse 5b (2026-12-04)
@@ -451,7 +451,7 @@ blauviolett.
   - Alles passt, nichts läuft über.
   - **Für 5e:** Texte mit 9–10 px wirken in Antonio klein. Das Theme braucht dafür
     voraussichtlich einen Größenfaktor für die Schrift (nur Schriftgröße, keine Layoutmaße).
-- **Bildvergleich gegen `2abb10c`:** alle 11 Ansichten pixelgenau gleich.
+- **Bildvergleich gegen `c222ec0`:** alle 11 Ansichten pixelgenau gleich.
 - **Tests:** Symbolregel; die eingebaute Schrift heißt „Antonio“.
 
 #### Ergebnisse 5c (2026-12-05)
@@ -482,7 +482,7 @@ blauviolett.
 - **Bewusst noch nicht:** Slider-Griffe (EQ-Preamp, FX-Parameter); sie folgen in 5e, falls das
   Theme es braucht.
 - **Probelauf** mit allen Varianten an: Hauptfenster und Dialoge stimmig, nichts verschoben.
-- **Bildvergleich Standard gegen `2abb10c`:** alle 11 Ansichten pixelgenau gleich.
+- **Bildvergleich Standard gegen `c222ec0`:** alle 11 Ansichten pixelgenau gleich.
 - **Tests:** Standard lässt Stile unverändert; Filled (Füllung, Text, Pille, Hover, Block).
 
 #### Ergebnisse 5d (2026-12-05)
@@ -514,7 +514,7 @@ blauviolett.
     Grund zurück; im Probelauf ohne Ränder war das sichtbar.
 - **Probelauf** mit Ellbogen, allen Varianten und Randstärke 0: Hauptfenster, EQ und
   Einstellungen stimmig.
-- **Bildvergleich Standard gegen `2abb10c`:** alle 11 Ansichten pixelgenau gleich.
+- **Bildvergleich Standard gegen `c222ec0`:** alle 11 Ansichten pixelgenau gleich.
 
 #### Ergebnisse 5e (2026-12-05)
 
@@ -543,7 +543,7 @@ blauviolett.
   - Bei Bedarf käme er später, mit fester Zeilenhöhe.
 - **Screenshots aller 11 Ansichten** in Starship Console plus der Reiter Themes: alles
   bedienbar, nichts verschoben.
-- **Bildvergleich Standard gegen `2abb10c`:** alle 11 Ansichten pixelgenau gleich.
+- **Bildvergleich Standard gegen `c222ec0`:** alle 11 Ansichten pixelgenau gleich.
 
 #### Ergebnisse 5f (2026-12-05)
 

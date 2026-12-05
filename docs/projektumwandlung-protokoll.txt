@@ -3456,3 +3456,56 @@ Tests:
 - cargo test -p gui2 89/89;
 - .deb mit Platzhalter-Programm gebaut: dpkg-deb -f zeigt den Absatz;
 - Xvfb: About-Seite zeigt den Hinweis.
+
+---
+
+Datum: 2026-12-05 – Handbuch auf den aktuellen Stand
+Anlass (Nutzerwunsch): „Aktualisiere Handbuch um alle neuen und geänderten funktionen“.
+Befund (Handbuch gegen Funktionen und Code abgeglichen):
+- Es fehlten DEFAULT OUT, AUTOSTART und die Seite ⚙ → Audio.
+- Pegelanzeige: Sie beschrieb noch die „Segmentanzeige nur bei Hardware-Eingängen“, die durch die
+  Meter-Stile überholt ist.
+- Kanalbedienung:
+  - Im Bus-Schaubild fehlten Latenzzeile, DELAY und NET.
+  - Fader und Drehregler erwähnten die Theme-Varianten nicht (runder Knopf mit Wert, Balken,
+    Ring, ▶, Breiten).
+- Themes.md: „Größen bleiben in jedem Theme gleich“ ist überholt (strip_width/bus_width).
+Lösung:
+- Titelleiste.md:
+  - neue Abschnitte DEFAULT OUT, AUTOSTART und Einstellungen (⚙) mit Seitentabelle und Audio;
+  - Themes-Abschnitt um USER THEMES und Formen ergänzt;
+  - About um Projektseite, Herkunft und KI-Hinweis ergänzt.
+- Pegelanzeige.md: Abschnitt „Darstellung je nach Theme“ (sechs Stile, Breite, Farben)
+  statt „Segmentanzeige“; Hinweis bei den Farben.
+- Kanalbedienung.md:
+  - Theme-Hinweis unter dem Überblick, bei Fader und Drehreglern;
+  - Bus-Schaubild mit Latenzzeile, DELAY und NET, dazu zwei Erklärpunkte.
+- Themes.md: Satz zu Größen korrigiert.
+- Manual/README.md: Kapitelbeschreibungen.
+- Aus dem Code belegt:
+  - AUTOSTART schreibt den Pfad des laufenden Programms mit --minimized, das gui2 ignoriert;
+  - DEFAULT OUT wird beim Beenden nicht ausdrücklich zurückgesetzt. Was das System danach
+    wählt, ist als unbestätigt markiert.
+  - Die Einstellungen schließen über Esc oder X, nicht über einen Klick daneben.
+Betroffene Komponenten: Manual/{Titelleiste,Pegelanzeige,Kanalbedienung,Themes,README}.md.
+Tests: Links und Anker geprüft; keine Codeänderung.
+
+---
+
+Datum: 2026-12-05 – Commit-Nachrichten auf Englisch
+Anlass (Nutzerwunsch): „Die Commit nachrichten sind auf deutsch verfasst. Übersetze diese mitte auf
+Englisch“.
+Lösung:
+- Alle 66 deutschen Commit-Nachrichten im Zweig native_rust (3245d2d..HEAD) ins Englische übersetzt:
+  git filter-branch --msg-filter mit einer Übersetzungstabelle je Commit.
+  - Co-Authored-By-Zeilen unverändert übernommen.
+  - Die drei schon englischen Nachrichten (0020b2f, f57d484, e956919 alt) und die Commits von
+    Daniel Slapelis unverändert.
+  - Autor, Datum und Inhalte unverändert (Baum von HEAD identisch).
+- Neue Hashes: Tag simple-theme neu gesetzt; Commit-Verweise in docs/ (Plan*.md, dieses Protokoll)
+  umgestellt; die Sicherung refs/original gelöscht.
+- Künftige Commit-Nachrichten auf Englisch. Dokumente und Protokoll bleiben deutsch.
+Betroffene Komponenten: Git-Historie des Zweigs native_rust, docs/*.
+Tests:
+- git log: keine deutsche Nachricht mehr, 69 Commits von Blacki73;
+- Baum vor/nach gleich.

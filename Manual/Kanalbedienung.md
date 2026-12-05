@@ -247,6 +247,16 @@ wird so lange verzögert, bis beide gleichzeitig klingen.
 
 Die Pegelanzeige ist im Kapitel [Pegelanzeige](Pegelanzeige.md) beschrieben.
 
+Das Bild zeigt das Standard-Theme. Andere [Themes](Themes.md) zeichnen dieselben Elemente anders,
+bedient werden sie immer gleich:
+
+- **Fader:** schmale Kappe, Pille oder runder Knopf auf breiter Bahn; beim runden Knopf steht
+  der dB-Wert im Knopf statt darunter.
+- **Skala:** Ohne Skala wird der Fader entsprechend breiter.
+- **Drehregler:** Bogen, waagerechter Balken oder Ring mit Punkt.
+- **Ausgangsknöpfe:** wahlweise mit Dreieck davor (▶ A1).
+- **Breite:** Kanäle und Busse können breiter oder schmaler sein.
+
 ## Gerät
 
 - **Hardware-Eingang**: In der Auswahlliste das Eingangsgerät wählen (z. B. das Mikrofon).
@@ -310,7 +320,8 @@ bestehende Profile ändern sich nicht.
 | Rechtsklick | zurück auf 0 dB |
 
 0 dB bedeutet: unverändert. Darüber wird das Signal lauter, darunter leiser. Die Zahl unter dem
-Regler zeigt den eingestellten Wert.
+Regler zeigt den eingestellten Wert. In Themes mit rundem Fader-Knopf (z. B. Voicemeeter Style)
+steht der Wert im Knopf, die Zeile darunter bleibt leer.
 
 ## Ausgänge A1, A2, B1, B2 …
 
@@ -359,7 +370,8 @@ schaltet man sie über die Beschriftung unter dem jeweiligen Drehregler (siehe u
 | Doppelklick | zurück auf den Standardwert |
 | Klick auf die Beschriftung GATE/COMP | Funktion einzeln an/aus |
 
-Ist die Funktion aus, ist der Regler grau; ist sie an, ist er farbig.
+Ist die Funktion aus, ist der Regler grau; ist sie an, ist er farbig. Je nach Theme ist der Regler
+ein Bogen, ein waagerechter Balken oder ein Ring mit Punkt; die Bedienung ist dieselbe.
 
 ## Klangfarbe (Color-Pad)
 
@@ -571,10 +583,11 @@ Wird die Datei verschoben oder gelöscht, fehlt sie dem Plugin beim nächsten St
 │ [ Arctis Nova ▾][A5.1]│ ◄ Zielgerät (nur A-Busse), Kanalformat
 │ ▌▌ Skala  Fader       │
 │        0.0            │
+│ 21 ms      [  0 ] ms  │ ◄ Gerätelatenz, Zusatz-Verzögerung (nur A-Busse)
 │ ───────────────────── │
-│         (◠)           │
-│         LIM           │ ◄ Begrenzer
-│ [UPMIX   ] [M       ] │ ◄ Upmix, Stumm
+│   (◠)        (◠)      │
+│   LIM       DELAY     │ ◄ Begrenzer, Verzögerung (DELAY nur A-Busse)
+│ [UPMIX] [NET] [M    ] │ ◄ Upmix, Netzwerk (nur mit VBAN-Sender), Stumm
 └───────────────────────┘
 ```
 
@@ -584,6 +597,11 @@ Wird die Datei verschoben oder gelöscht, fehlt sie dem Plugin beim nächsten St
 - **LIM (Begrenzer)**: Verhindert, dass der Ausgang die eingestellte Obergrenze überschreitet –
   Schutz vor Übersteuerung. Leisere Signale bleiben unverändert; der Begrenzer hebt nichts an. Bereich −12 bis 0 dB, Standard −1 dB. Maus über den Regler zeigt den
   Wert, Klick auf die Beschriftung LIM schaltet den Begrenzer an/aus.
+- **Latenzzeile und DELAY** (A-Busse): links die Latenz des Geräts, rechts und am Regler DELAY
+  eine zusätzliche Verzögerung des Ausgangs, siehe
+  [Ausgänge synchronisieren (SYNC)](#ausgänge-synchronisieren-sync).
+- **NET** (nur Busse mit VBAN-Sender): Klick schaltet das Senden an/aus, Rechtsklick öffnet die
+  Netzwerkseite, siehe [Netzwerk](Netzwerk.md#net-knopf-im-bus).
 - **M**: Ausgang stumm. Ausgänge haben kein Solo.
 - **UPMIX**: Klick schaltet den Upmix an/aus (leuchtet amber, wenn an), Rechtsklick öffnet das
   [Upmix-Fenster](#upmix-fenster). Wirkt nur, wenn der Ausgang ein Surround-Format hat.
