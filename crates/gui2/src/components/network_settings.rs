@@ -410,7 +410,7 @@ fn input_style(theme: &Theme, status: text_input::Status, changed: bool) -> text
     s
 }
 
-fn panel_button(accent: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
+pub(crate) fn panel_button(accent: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
     move |_theme: &Theme, status: button::Status| {
         let hovered = matches!(status, button::Status::Hovered);
         let disabled = matches!(status, button::Status::Disabled);

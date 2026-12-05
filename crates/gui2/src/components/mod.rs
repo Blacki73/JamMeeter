@@ -14,6 +14,8 @@ pub mod fxpanel;
 pub mod input_strip;
 pub mod knob;
 pub mod meter;
+pub mod midi_learn;
+pub mod midi_settings;
 pub mod resize_frame;
 pub mod mute_solo_buttons;
 pub mod network_settings;

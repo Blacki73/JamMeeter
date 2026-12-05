@@ -8,6 +8,9 @@ use iced::widget::canvas;
 use iced::{Color, Element, Font, Length, Point, Rectangle, Renderer, Size, Theme};
 
 const KNOB_SIZE: f32 = 28.0;
+/// Grenze zwischen Drehknopf (Wert) und Beschriftung (An/Aus), für den
+/// MIDI-Lernmodus (`midi_learn::Zone`).
+pub const LEARN_SPLIT: f32 = KNOB_SIZE;
 const KNOB_RADIUS: f32 = 8.5;
 const ARC_RADIUS: f32 = 12.0;
 const START_ANGLE: f32 = -135.0;

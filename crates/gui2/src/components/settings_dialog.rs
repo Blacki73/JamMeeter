@@ -21,20 +21,30 @@ pub enum SettingsTab {
     /// Oberfläche: Infobereich (Tray), Fensterliste, Schließen.
     Ui,
     Network,
+    /// MIDI-Steuerung (docs/PlanMidiLearn.md).
+    Midi,
     Themes,
     About,
     Licenses,
 }
 
 impl SettingsTab {
-    pub const ALL: [SettingsTab; 6] =
-        [SettingsTab::Audio, SettingsTab::Ui, SettingsTab::Network, SettingsTab::Themes, SettingsTab::About, SettingsTab::Licenses];
+    pub const ALL: [SettingsTab; 7] = [
+        SettingsTab::Audio,
+        SettingsTab::Ui,
+        SettingsTab::Network,
+        SettingsTab::Midi,
+        SettingsTab::Themes,
+        SettingsTab::About,
+        SettingsTab::Licenses,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
             SettingsTab::Audio => "Audio",
             SettingsTab::Ui => tr!("User interface"),
             SettingsTab::Network => tr!("Network (VBAN)"),
+            SettingsTab::Midi => "MIDI",
             SettingsTab::Themes => tr!("Themes"),
             SettingsTab::About => tr!("About"),
             SettingsTab::Licenses => tr!("Licenses"),
@@ -54,6 +64,8 @@ pub struct Badges {
     pub network_on: bool,
     /// Eine Meldung der Netzwerkseite steht offen (roter Punkt).
     pub network_error: bool,
+    /// Eine MIDI-Meldung steht offen (roter Punkt).
+    pub midi_error: bool,
 }
 
 /// Der Dialog um `page` herum: so hoch wie das Fenster erlaubt (20 px Rand),
@@ -92,6 +104,9 @@ pub fn view<'a, M: Clone + 'a>(
             text(page.label()).size(12)
         };
         let mut label = row![caption].spacing(6).align_y(Alignment::Center);
+        if page == SettingsTab::Midi && badges.midi_error {
+            label = label.push(crate::theme::label("●").size(9).color(t().error));
+        }
         if page == SettingsTab::Network {
             if badges.network_error {
                 label = label.push(crate::theme::label("●").size(9).color(t().error));

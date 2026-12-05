@@ -3,6 +3,10 @@ use iced::widget::{button, column, row};
 use iced::{Element, Length};
 use crate::theme::label;
 
+/// Höhe eines Knopfs und Abstand (auch für die Lernzonen, `midi_learn`).
+pub const BUTTON_HEIGHT: f32 = 22.0;
+pub const SPACING: f32 = 4.0;
+
 /// Nachrichten des frei nutzbaren `view`-Helpers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MuteSoloMessage {
@@ -38,7 +42,7 @@ fn build(
 ) -> Element<'static, MuteSoloMessage> {
     let mute_button = button(label("M").size(10).width(Length::Fill).height(Length::Fill).center())
         .width(Length::Fill)
-        .height(22)
+        .height(BUTTON_HEIGHT)
         .padding(0)
         .style(crate::theme::style::filled(move |_theme: &iced::Theme, _status| {
             if mute {
@@ -76,7 +80,7 @@ fn build(
     if show_solo {
         let solo_button = button(label("S").size(10).width(Length::Fill).height(Length::Fill).center())
             .width(Length::Fill)
-            .height(22)
+            .height(BUTTON_HEIGHT)
             .padding(0)
             .style(crate::theme::style::filled(move |_theme: &iced::Theme, _status| {
                 if solo {
@@ -113,8 +117,8 @@ fn build(
     }
 
     if vertical {
-        column(buttons).spacing(4).width(Length::Fill).into()
+        column(buttons).spacing(SPACING).width(Length::Fill).into()
     } else {
-        row(buttons).spacing(4).width(Length::Fill).into()
+        row(buttons).spacing(SPACING).width(Length::Fill).into()
     }
 }

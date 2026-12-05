@@ -20,6 +20,8 @@ pub struct TopBarState {
     pub auto_width: bool,
     /// Kompaktansicht an.
     pub compact: bool,
+    /// MIDI-Knopf: `None` = MIDI aus (kein Knopf), sonst ob der Lernmodus läuft.
+    pub midi_learn: Option<bool>,
 }
 
 impl Default for TopBarState {
@@ -30,6 +32,7 @@ impl Default for TopBarState {
             autostart: false,
             auto_width: true,
             compact: false,
+            midi_learn: None,
         }
     }
 }
@@ -66,6 +69,8 @@ pub enum TopBarMessage {
     ToggleAutoWidth,
     /// Kompaktansicht an/aus.
     ToggleCompact,
+    /// MIDI-Lernmodus an/aus.
+    ToggleMidiLearn,
     /// Klick auf freie Fläche der Leiste: Fenster anwühlen (drag).
     DragStarted,
     Window(WindowControlMessage),
@@ -229,9 +234,11 @@ pub fn view<'a>(
         center_controls.into(),
         space().width(Length::Fill).into(),
     ];
-    if let Some(vban) = vban {
-        // Etwas mehr Abstand zu ↕ als zwischen den Symbolen rechts.
-        items.push(row![vban, space().width(VBAN_GAP)].into());
+    // MIDI und VBAN rechtsbündig, mit etwas mehr Abstand zu ↕ als zwischen
+    // den Symbolen rechts.
+    let badges: Vec<Element<'a, TopBarMessage>> = state.midi_learn.map(midi_view).into_iter().chain(vban).collect();
+    if !badges.is_empty() {
+        items.push(row![row(badges).spacing(6), space().width(VBAN_GAP)].into());
     }
     items.extend([compact.into(), auto_width.into(), settings.into(), window_controls]);
     let content = iced::widget::Row::with_children(items)
@@ -264,6 +271,51 @@ pub fn view<'a>(
             }
         })
         .into()
+}
+
+/// MIDI-Knopf: Klick schaltet den Lernmodus; an = wie ein aktiver Schalter.
+fn midi_view(learning: bool) -> Element<'static, TopBarMessage> {
+    let color = crate::theme::style::label_color(if learning { t().control } else { t().text_3 });
+    let symbol = button(text("MIDI").size(10).height(Length::Fill).center().color_maybe(color))
+        .height(24)
+        .padding(Padding::from([0, 8]))
+        .style(crate::theme::style::filled(move |_theme: &Theme, status| {
+            let hovered = matches!(status, button::Status::Hovered);
+            button::Style {
+                background: Some(Background::Color(if learning {
+                    t().control_glow
+                } else if hovered {
+                    t().surface_hover
+                } else {
+                    t().surface
+                })),
+                text_color: if learning { t().control } else { t().text_3 },
+                border: Border {
+                    color: if learning { t().control } else { t().border },
+                    width: crate::theme::s().border,
+                    radius: crate::theme::s().radius_small.into(),
+                },
+                ..button::Style::default()
+            }
+        }))
+        .on_press(TopBarMessage::ToggleMidiLearn);
+    let tip = if learning {
+        tr!("MIDI learn mode (on): click a fader, button or knob, then move a control on your device. Right click removes a link. Esc or click here ends it.")
+    } else {
+        tr!("MIDI learn mode: link faders, buttons and knobs to your MIDI controller")
+    };
+    iced::widget::tooltip(
+        symbol,
+        container(text(tip).size(10).color(t().text_1).width(Length::Fixed(260.0)))
+            .padding(6)
+            .style(|_t: &Theme| container::Style {
+                background: Some(Background::Color(t().surface)),
+                border: Border { color: t().border, width: crate::theme::s().border, radius: crate::theme::s().radius_mid.into() },
+                ..container::Style::default()
+            }),
+        iced::widget::tooltip::Position::Bottom,
+    )
+    .into()
 }
 
 /// Zusätzlicher Abstand zwischen VBAN-Symbol und ↕ (zum normalen Abstand).

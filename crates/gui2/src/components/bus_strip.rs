@@ -9,11 +9,13 @@ use crate::components::device_select::DeviceOption;
 use crate::components::fader;
 use crate::components::knob;
 use crate::components::meter;
+use crate::components::midi_learn::{self, Zone};
 use crate::components::mute_solo_buttons;
 use crate::components::scale;
 use crate::components::strip_header;
 use crate::theme::{label, text};
 use lm_i18n::tr;
+use lm_protocol::{MidiControl, MidiTarget};
 
 /// Abstand in der Zeile Meter, Skala, Fader.
 const METER_FADER_SPACING: f32 = 5.0;
@@ -59,12 +61,15 @@ pub enum BusStripMessage {
     Header(String, strip_header::StripHeaderMessage),
     Meter(String, meter::MeterMessage),
     Knob(String, knob::KnobMessage),
+    /// MIDI-Lernmodus: Element gewählt oder Verknüpfung entfernt.
+    Midi(midi_learn::LearnMsg),
 }
 
 /// Baut einen Bus-Strip.
 ///
 /// `devices` enthält die aktuell verfügbaren Audiogeräte.
 /// Systemoperationen werden nicht direkt in dieser Funktion ausgeführt.
+#[allow(clippy::too_many_arguments)]
 pub fn view<'a>(
     bus: &'a BusState,
     devices: &'a [Device],
@@ -73,8 +78,14 @@ pub fn view<'a>(
     rename: Option<&'a str>,
     remove: Option<bool>,
     compact: bool,
+    learn: Option<midi_learn::Learn<'_>>,
 ) -> Element<'a, BusStripMessage> {
     let is_virtual = bus.target_hw_key.is_none();
+    // MIDI-Lernmodus: Ziele dieses Busses (`midi_learn::wrap`).
+    let bid = lm_protocol::BusId::parse(&bus.id);
+    let learn = learn.filter(|_| bid.is_some());
+    let bid = bid.unwrap_or(lm_protocol::BusId::A1);
+    let on_bus = |c: MidiControl| MidiTarget::bus(c, bid);
 
     let device_display = if is_virtual {
         tr!("virtual source").to_owned()
@@ -160,6 +171,7 @@ pub fn view<'a>(
         },
         fader::FaderMessage::End => BusStripMessage::GainDragEnded,
     });
+    let fader_widget = midi_learn::wrap(fader_widget, learn, vec![Zone::whole(on_bus(MidiControl::Gain))], BusStripMessage::Midi);
 
     let mut meter_fader = row![meter_widget].spacing(METER_FADER_SPACING);
     if with_scale {
@@ -192,6 +204,12 @@ pub fn view<'a>(
     )
     .view()
     .map(move |message| BusStripMessage::Knob(bus.id.clone(), message));
+    let limiter = midi_learn::wrap(
+        limiter,
+        learn,
+        crate::components::input_strip::knob_zones(on_bus(MidiControl::LimiterThreshold), on_bus(MidiControl::LimiterOn)),
+        BusStripMessage::Midi,
+    );
 
     // Zusatz-Verzögerung (SYNC) als bipolarer Regler neben LIM, nur A-Busse.
     // Gleicher Wert wie das Textfeld darüber; beide schreiben denselben Zustand.
@@ -210,6 +228,7 @@ pub fn view<'a>(
         .view()
         .map(move |message| BusStripMessage::Knob(bus.id.clone(), message))
     });
+    let delay = delay.map(|d| midi_learn::wrap(d, learn, vec![Zone::whole(on_bus(MidiControl::ExtraDelay))], BusStripMessage::Midi));
 
     let mute_solo = mute_solo_buttons::view(bus.mute, false, false)
         .map(move |message| match message {
@@ -219,6 +238,7 @@ pub fn view<'a>(
                 muted: !bus.mute,
             },
         });
+    let mute_solo = midi_learn::wrap(mute_solo, learn, vec![Zone::whole(on_bus(MidiControl::Mute))], BusStripMessage::Midi);
     // UPMIX links neben M: Klick schaltet, Rechtsklick öffnet das Fenster.
     let upmix_on = bus.upmix.method != lm_protocol::UpmixMethod::Off;
     let upmix = mouse_area(

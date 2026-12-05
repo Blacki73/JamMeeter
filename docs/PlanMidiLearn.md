@@ -1,7 +1,7 @@
 # Plan: MIDI-Steuerung mit Lernmodus
 
-Stand: 2026-12-05, Branch `feature/midi-learn`. Phase 0, 1 und 2 erledigt (Ergebnisse unten),
-Entscheidungen E1–E4 getroffen (am Ende). Als Nächstes: Phase 3 (Oberfläche). Punkte mit
+Stand: 2026-12-05, Branch `feature/midi-learn`. Phase 0 bis 3 erledigt (Ergebnisse unten),
+Entscheidungen E1–E4 getroffen (am Ende). Als Nächstes: Phase 4 (Doku, Test beim Nutzer). Punkte mit
 **[ungeprüft]** werden in Phase 0 geklärt, offene Entscheidungen stehen am Ende (E1–E4).
 
 ## Ergebnisse Phase 0
@@ -345,3 +345,48 @@ Welche Regler und Knöpfe ein Kanal genau hat, wird beim Umsetzen aus `input_str
     (MIDI- und Grundtests grün).
   - **[ungeprüft]:** PipeWire 1.6 mit der echten Midi-Bridge und dem Oxygen Pro 49 (Phase 4
     beim Nutzer).
+
+## Stand Phase 3 (2026-12-05)
+
+- **Titelleiste:** Knopf **MIDI** links von ↕, nur bei eingeschaltetem MIDI. Ein Klick schaltet
+  den Lernmodus, im Lernmodus leuchtet er wie ein aktiver Schalter. Der Tooltip erklärt den
+  Ablauf.
+- **`components/midi_learn.rs`:**
+  - `wrap` legt im Lernmodus eine Hülle (`LearnFrame`) um ein Bedienelement. Ohne Lernmodus
+    gibt sie das Element unverändert zurück.
+  - Die Hülle fängt die Maus ab, damit Klicks keine Werte ändern:
+    - Linksklick wählt das Element (`MidiLearn`). Der Rahmen blinkt in `accent`, bis die Engine
+      `MidiLearned` meldet. Ein zweiter Klick bricht ab.
+    - Rechtsklick entfernt die Verknüpfungen des Elements.
+    - Esc gibt zuerst ein wartendes Element frei und beendet beim nächsten Druck den
+      Lernmodus.
+  - **Rahmen:** alle lernbaren Elemente in `control` (halbtransparent), belegte deckend.
+  - **Marken:** `control` mit `text_on_color`, also keine neuen Theme-Rollen.
+    - Große Elemente (Fader, Drehknopf) tragen die Marke oben rechts.
+    - Kleine Elemente (Knöpfe, Reglerbeschriftung, bis 24 px Höhe) füllt die Marke ganz; der
+      Text wird bei Bedarf gekürzt (`N 36/10` → `N36/10` → `N36`).
+    - Der Tooltip nennt Quelle, Gerät und Art aller Verknüpfungen des Elements.
+  - Gezeichnet wird auf einer eigenen Ebene, sonst lägen die Canvas-Bilder darüber.
+- **Lernbare Elemente:**
+  - Kanal: Fader, A1…/B…, M, S, SYNC, EQ, DYN, FX.
+  - GATE und COMP mit zwei Zonen: Drehknopf = Schwelle, Beschriftung = an/aus.
+  - Bus: Fader, M, LIM (zwei Zonen), DELAY.
+- **⚙-Reiter MIDI (`components/midi_settings.rs`):**
+  - Hauptschalter, erkannte Geräte, Soft Takeover.
+  - Liste der Verknüpfungen: Quelle, Ziel (Kanal- bzw. Busname · Element), Gerät (Auswahl: jedes
+    oder ein bestimmtes, E2), Art (bei Schaltern auswählbar), ×.
+  - „Alle entfernen“ fragt nach.
+  - MIDI-Fehler stehen auf der Seite und als roter Punkt am Reiter.
+- **Texte:** de/fr, 32 neue Einträge. CC, N, MIDI, M, S, SYNC, DELAY bleiben unübersetzt.
+- **Tests:**
+  - neu `midi_learn` (Marken, Kürzen, Zonen) und `midi_settings` (Befehle, Zielnamen);
+  - gui2 105, Übersetzungstest grün.
+- **Unter Xvfb geprüft**, im privaten Testdaemon mit einem Test-Controller (C, `Midi/Bridge`,
+  Port „Oxygen Pro 49: USB MIDI (capture)“):
+  - Fader, M, GATE (Wert und an/aus), A1 und LIM gelernt.
+  - Neustart: Verknüpfungen und Marken sind wieder da.
+  - Rechtsklick entfernt; Esc beendet.
+  - Ohne Lernmodus bewegen CC 7 und Note 36 den Fader (−15,3 dB) und M sichtbar mit.
+  - Deutsch und Französisch passen; nur „GATE marche/arrêt“ bricht in der Liste um.
+- **Screenshots:** `docs/screenshot-midi-learn.png` (Lernmodus mit Marken),
+  `docs/screenshot-midi-settings.png` (Reiter MIDI).

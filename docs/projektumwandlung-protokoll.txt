@@ -4202,3 +4202,48 @@ Tests:
 - In der noble-Umgebung (PipeWire 1.0.5): MIDI-Tests und Grundtests grün.
 - Clippy mit CI-Prüfung sauber; in den neuen Dateien keine Warnungen.
 - PipeWire 1.6 mit echter Midi-Bridge: unbestätigt (Test beim Nutzer in Phase 4).
+
+---
+
+Datum: 2026-12-05 – MIDI Phase 3: Lernmodus und MIDI-Reiter in der Oberfläche (Branch feature/midi-learn)
+Anlass (Nutzerwunsch): „ja“ zu Phase 3 aus docs/PlanMidiLearn.md („Lern-Wrapper in Eingangs- und
+Bus-Kanälen; MIDI-Knopf in der Titelleiste und MIDI-Reiter; Übersetzungen, Screenshots“).
+Lösung:
+- Neu crates/gui2/src/components/midi_learn.rs: Lernhülle um Bedienelemente.
+  - Nur im Lernmodus aktiv.
+  - Fängt die Maus ab: Linksklick = lernen, Rechtsklick = entfernen.
+  - Zeichnet Rahmen, blinkenden Wartezustand und Marken (CC 7, N36/10) auf eigener Ebene.
+  - Zonen teilen Regler in Wert und an/aus.
+- Neu components/midi_settings.rs: Reiter MIDI im ⚙-Dialog.
+  - Hauptschalter, Geräte, Soft Takeover.
+  - Verknüpfungsliste mit Geräte- und Artauswahl, ×.
+  - „Alle entfernen“ mit Rückfrage.
+- top_bar: Knopf MIDI (nur bei eingeschaltetem MIDI).
+- input_strip/bus_strip/strip_rack: Lernzonen für Fader, Routing, M/S, SYNC, EQ/DYN/FX, GATE/COMP,
+  LIM, DELAY.
+- knob, routing_toggle_group, mute_solo_buttons: Maße als Konstanten für die Zonen.
+- app.rs:
+  - MIDI-Zustand aus dem Engine-State;
+  - Lernmodus, wartendes Ziel, Esc;
+  - MidiLearned/MidiError;
+  - Befehle der Seite.
+- settings_dialog: Reiter MIDI mit Fehlerpunkt.
+- Übersetzungen de/fr (32 Einträge).
+- Screenshots docs/screenshot-midi-learn.png, docs/screenshot-midi-settings.png.
+- CLAUDE.md (MIDI: gui2), Plan: Stand Phase 3.
+Betroffene Komponenten: crates/gui2/src/app.rs,
+crates/gui2/src/components/{midi_learn.rs (neu), midi_settings.rs (neu), mod.rs, top_bar.rs,
+settings_dialog.rs, input_strip.rs, bus_strip.rs, strip_rack.rs, knob.rs, routing_toggle_group.rs,
+mute_solo_buttons.rs, network_settings.rs (Knopfstil geteilt)}, crates/lm-i18n/locales/{de,fr}.toml,
+CLAUDE.md, docs/PlanMidiLearn.md, docs/screenshot-midi-*.png.
+Tests:
+- cargo test --workspace grün (gui2 105, neu 5 MIDI-Tests; Übersetzungstest grün).
+- Clippy: CI-Prüfung sauber, keine neuen Warnungen.
+- Unter Xvfb im privaten Testdaemon mit einem Test-Controller (Midi/Bridge, „Oxygen Pro 49: USB
+  MIDI“) geprüft:
+  - Lernen von Fader, M, GATE (Wert und an/aus), A1 und LIM.
+  - Marken nach Neustart wieder da.
+  - Rechtsklick entfernt, Esc beendet.
+  - CC und Note bewegen Fader und M sichtbar.
+  - Deutsch und Französisch ohne Überlauf.
+- Mit dem echten Oxygen Pro 49: unbestätigt (Phase 4 beim Nutzer).

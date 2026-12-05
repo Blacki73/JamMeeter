@@ -320,7 +320,7 @@ fader. Pieces:
 
 ### MIDI control (`crates/lm-engine/src/midi/`, `docs/PlanMidiLearn.md`)
 
-Branch `feature/midi-learn`, phases 0–2 done (GUI learn mode is phase 3).
+Branch `feature/midi-learn`, phases 0–3 done (docs and the test on real hardware are phase 4).
 
 - **Bindings:** they belong to the profile (`MidiConfig`: `bindings`, `soft_takeover`, default on).
   The main switch is global (`config.toml` `midi_enabled`, default on).
@@ -347,6 +347,23 @@ Branch `feature/midi-learn`, phases 0–2 done (GUI learn mode is phase 3).
 - **Learning:** `MidiLearn { target }` binds the next CC or note-on (`MidiLearned` + `State`).
 - **Tests:** `make test-audio` uses `midi::node::MidiSourceNode`, a fake controller with media
   class `Midi/Bridge` (`mixer_midi_*`).
+- **gui2:**
+  - MIDI button in the title bar (only while MIDI is on, `TopBarState::midi_learn`) toggles learn
+    mode (`App::midi_learning`); Esc first drops a waiting target, then leaves.
+  - `components/midi_learn.rs::wrap` puts a `LearnFrame` around a control, but only in learn
+    mode; otherwise the control is returned as it is.
+    - In learn mode it swallows the mouse: left click = `LearnMsg::Select` (sends `MidiLearn`,
+      the waiting frame blinks in `accent`), right click = `Clear` (`ClearMidiBindings`).
+    - It draws frames and badges on its own layer (`with_layer`, so the canvases stay
+      underneath).
+    - `Zone`s split an element: GATE/COMP/LIM are value above `knob::LEARN_SPLIT`, on/off below.
+      Routing and M/S columns use the components' `BUTTON_HEIGHT`/`SPACING`.
+    - Small zones (≤ 24 px) are filled by the badge (`fit_badge` shortens it).
+  - Strips get the `Learn` through `StripEdit.midi`.
+  - ⚙ tab MIDI (`components/midi_settings.rs`):
+    - main switch, devices, soft takeover;
+    - links table: device and mode pick lists → `UpdateMidiBinding`, × → `RemoveMidiBinding`;
+    - REMOVE ALL asks first.
 
 ### Persistence
 

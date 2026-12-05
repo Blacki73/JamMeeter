@@ -10,12 +10,14 @@ use crate::components::device_select::DeviceOption;
 use crate::components::fader;
 use crate::components::knob;
 use crate::components::meter;
+use crate::components::midi_learn::{self, Zone};
 use crate::components::mute_solo_buttons;
 use crate::components::routing_toggle_group;
 use crate::components::scale;
 use crate::components::strip_header;
 use crate::theme::{label, text};
 use lm_i18n::tr;
+use lm_protocol::{BusId, MidiControl, MidiTarget};
 
 const STRIP_PADDING: f32 = 8.0;
 const SECTION_GAP: f32 = 10.0;
@@ -128,6 +130,8 @@ pub enum InputStripMessage {
     Header(String, strip_header::StripHeaderMessage),
     Meter(String, meter::MeterMessage),
     Knob(String, knob::KnobMessage),
+    /// MIDI-Lernmodus: Element gewählt oder Verknüpfung entfernt.
+    Midi(midi_learn::LearnMsg),
 }
 
 /// Rendert einen einzelnen Input-Strip.
@@ -144,8 +148,13 @@ pub fn view<'a>(
     can_sync: bool,
     drop_target: bool,
     compact: bool,
+    learn: Option<midi_learn::Learn<'_>>,
 ) -> Element<'a, InputStripMessage> {
     let is_hardware = strip.kind == "hardware";
+    // MIDI-Lernmodus: Ziele dieses Kanals (`midi_learn::wrap`).
+    let sid: lm_protocol::StripId = strip.id.parse().unwrap_or_default();
+    let learn = learn.filter(|_| strip.id.parse::<lm_protocol::StripId>().is_ok());
+    let on_strip = |c: MidiControl| MidiTarget::strip(c, sid);
 
     let device_display = if is_hardware {
         devices
@@ -201,6 +210,7 @@ pub fn view<'a>(
         },
         fader::FaderMessage::End => InputStripMessage::GainDragEnded,
     });
+    let fader_widget = midi_learn::wrap(fader_widget, learn, vec![Zone::whole(on_strip(MidiControl::Gain))], InputStripMessage::Midi);
 
 
     let readout = db_readout::view(strip.gain_db);
@@ -226,6 +236,7 @@ pub fn view<'a>(
     )
     .view()
     .map(move |message| InputStripMessage::Knob(strip.id.clone(), message));
+    let gate = midi_learn::wrap(gate, learn, knob_zones(on_strip(MidiControl::GateThreshold), on_strip(MidiControl::GateOn)), InputStripMessage::Midi);
 
     let compressor = knob::Knob::new(
         knob::KnobId::Compressor,
@@ -248,6 +259,7 @@ pub fn view<'a>(
     )
     .view()
     .map(move |message| InputStripMessage::Knob(strip.id.clone(), message));
+    let compressor = midi_learn::wrap(compressor, learn, knob_zones(on_strip(MidiControl::CompThreshold), on_strip(MidiControl::CompOn)), InputStripMessage::Midi);
 
     // Linksklick schaltet den EQ, Rechtsklick öffnet das EQ-Fenster.
     let eq_button = mouse_area(panel_button(
@@ -261,7 +273,7 @@ pub fn view<'a>(
         strip_id: strip.id.clone(),
     })
     .interaction(iced::mouse::Interaction::Pointer);
-    let eq_button = hint(eq_button.into(), tr!("Click: EQ on/off\nRight click: EQ settings"));
+    let eq_button = learn_or_hint(eq_button.into(), learn, on_strip(MidiControl::EqOn), tr!("Click: EQ on/off\nRight click: EQ settings"));
 
     // Linksklick schaltet Gate + Kompressor, Rechtsklick öffnet das DYN-Fenster.
     let dynamics_button = mouse_area(panel_button(
@@ -275,8 +287,10 @@ pub fn view<'a>(
         strip_id: strip.id.clone(),
     })
     .interaction(iced::mouse::Interaction::Pointer);
-    let dynamics_button = hint(
+    let dynamics_button = learn_or_hint(
         dynamics_button.into(),
+        learn,
+        on_strip(MidiControl::DynOn),
         tr!("Click: gate + compressor on/off\nRight click: dynamics settings"),
     );
 
@@ -292,8 +306,10 @@ pub fn view<'a>(
         strip_id: strip.id.clone(),
     })
     .interaction(iced::mouse::Interaction::Pointer);
-    let fx_button = hint(
+    let fx_button = learn_or_hint(
         fx_button.into(),
+        learn,
+        on_strip(MidiControl::FxOn),
         tr!("Click: your own plugins on/off (bypass)\nRight click: insert and adjust plugins"),
     );
 
@@ -325,6 +341,20 @@ pub fn view<'a>(
                 }
             }
         });
+    let routing = midi_learn::wrap(
+        routing,
+        learn,
+        bus_ids
+            .iter()
+            .enumerate()
+            .filter_map(|(i, bus)| {
+                let step = routing_toggle_group::BUTTON_HEIGHT + routing_toggle_group::SPACING;
+                let top = i as f32 * step;
+                Some(Zone::band(top, top + routing_toggle_group::BUTTON_HEIGHT, MidiTarget::route(sid, BusId::parse(bus)?)))
+            })
+            .collect(),
+        InputStripMessage::Midi,
+    );
 
     let mute_solo = mute_solo_buttons::view_column(strip.mute, strip.solo, true)
         .map(move |message| match message {
@@ -337,6 +367,15 @@ pub fn view<'a>(
                 solo: !strip.solo,
             },
         });
+    let mute_solo = {
+        use mute_solo_buttons::{BUTTON_HEIGHT as H, SPACING as S};
+        midi_learn::wrap(
+            mute_solo,
+            learn,
+            vec![Zone::band(0.0, H, on_strip(MidiControl::Mute)), Zone::band(H + S, 2.0 * H + S, on_strip(MidiControl::Solo))],
+            InputStripMessage::Midi,
+        )
+    };
 
     // Routing (A1, A2, B1, B2) und M/S untereinander rechts neben dem Fader
     // (BUG-004), oben bündig mit dem Fader-Bereich.
@@ -346,17 +385,16 @@ pub fn view<'a>(
     // SYNC nur bei virtuellen Kanälen (Programme → mehrere Ausgabegeräte).
     if !is_hardware {
         let on = strip.sync;
-        buttons = buttons.push(
-            button(label("SYNC").size(8).width(Length::Fill).height(Length::Fill).center())
-                .width(Length::Fill)
-                .height(22)
-                .padding(0)
-                .style(crate::theme::style::filled(move |_t: &Theme, status| sync_button_style(on, can_sync, status)))
-                .on_press_maybe(can_sync.then(|| InputStripMessage::SyncChanged {
-                    strip_id: strip.id.clone(),
-                    on: !on,
-                })),
-        );
+        let sync = button(label("SYNC").size(8).width(Length::Fill).height(Length::Fill).center())
+            .width(Length::Fill)
+            .height(22)
+            .padding(0)
+            .style(crate::theme::style::filled(move |_t: &Theme, status| sync_button_style(on, can_sync, status)))
+            .on_press_maybe(can_sync.then(|| InputStripMessage::SyncChanged {
+                strip_id: strip.id.clone(),
+                on: !on,
+            }));
+        buttons = buttons.push(midi_learn::wrap(sync, learn, vec![Zone::whole(on_strip(MidiControl::Sync))], InputStripMessage::Midi));
         // Was SYNC gerade tut: verzögerter Ausgang und Zeit in ms.
         if on && can_sync {
             let lines: Vec<String> =
@@ -681,6 +719,24 @@ pub fn app_chip_style(_theme: &Theme) -> container::Style {
 }
 
 /// Tooltip im Stil der Oberfläche (wie `bus_strip::hint`).
+/// Wert (Drehknopf) und An/Aus (Beschriftung) eines Reglers als Lernzonen.
+pub(crate) fn knob_zones(value: MidiTarget, switch: MidiTarget) -> Vec<Zone> {
+    vec![Zone::band(0.0, knob::LEARN_SPLIT, value), Zone::below(knob::LEARN_SPLIT, switch)]
+}
+
+/// Im Lernmodus die Lernhülle (mit eigenem Tooltip), sonst der Hinweis.
+fn learn_or_hint<'a>(
+    content: Element<'a, InputStripMessage>,
+    learn: Option<midi_learn::Learn<'_>>,
+    target: MidiTarget,
+    tip: &'static str,
+) -> Element<'a, InputStripMessage> {
+    match learn {
+        Some(_) => midi_learn::wrap(content, learn, vec![Zone::whole(target)], InputStripMessage::Midi),
+        None => hint(content, tip),
+    }
+}
+
 fn hint<'a>(content: Element<'a, InputStripMessage>, tip: &'static str) -> Element<'a, InputStripMessage> {
     iced::widget::tooltip(
         content,

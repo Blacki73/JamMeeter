@@ -19,13 +19,17 @@ pub enum RoutingToggleMessage {
     },
 }
 
+/// Höhe eines Knopfs und Abstand (auch für die Lernzonen, `midi_learn`).
+pub const BUTTON_HEIGHT: f32 = 22.0;
+pub const SPACING: f32 = 4.0;
+
 /// Senkrechte Variante: ein Knopf pro Zeile (A1, A2, B1, B2 untereinander),
 /// für die Spalte rechts neben dem Fader (BUG-004).
 pub fn view_column<'a>(
     routes: &'a [Route],
     bus_ids: &'a [String],
 ) -> Element<'a, RoutingToggleMessage> {
-    let mut matrix = column![].spacing(4);
+    let mut matrix = column![].spacing(SPACING);
 
     for bus in bus_ids {
         let active = routes
@@ -63,7 +67,7 @@ fn route_button<'a>(
     };
     button(iced::widget::container(caption).width(Length::Fill).height(Length::Fill).center(Length::Fill))
         .width(Length::Fill)
-        .height(22)
+        .height(BUTTON_HEIGHT)
         .padding(0)
         .style(crate::theme::style::filled(move |_theme: &Theme, status| {
             let hovered = matches!(status, iced::widget::button::Status::Hovered);

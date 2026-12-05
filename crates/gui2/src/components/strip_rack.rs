@@ -67,6 +67,8 @@ pub struct StripEdit<'a> {
     pub compact: bool,
     /// Bus, der auf die Bestätigung des Entfernens wartet („A3“).
     pub bus_remove_armed: Option<&'a str>,
+    /// MIDI-Lernmodus an: Verknüpfungen und wartendes Ziel.
+    pub midi: Option<crate::components::midi_learn::Learn<'a>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -292,7 +294,7 @@ fn input_group<'a>(
             let target = is_virtual
                 && edit.dragging_from.is_some_and(|from| from != strip.id)
                 && edit.drop_hover == Some(strip.id.as_str());
-            let element = input_strip::view(strip, devices, bus_ids, snapshot, pad, remove, rename, edit.enabled, target, edit.compact)
+            let element = input_strip::view(strip, devices, bus_ids, snapshot, pad, remove, rename, edit.enabled, target, edit.compact, edit.midi)
                 .map(RackMessage::InputStrip);
             // Ablageziele nur während des Ziehens (sonst kostet jedes
             // Überfahren eine Nachricht).
@@ -343,7 +345,7 @@ fn bus_group<'a>(
             let latency = edit.latency_edit.filter(|(id, _)| *id == bus.id.as_str()).map(|(_, t)| t);
             let rename = edit.renaming.filter(|(id, _)| *id == bus.id.as_str()).map(|(_, v)| v);
             let remove = (edit.enabled && can_remove).then(|| edit.bus_remove_armed == Some(bus.id.as_str()));
-            bus_strip::view(bus, devices, snapshot, latency, rename, remove, edit.compact).map(RackMessage::BusStrip)
+            bus_strip::view(bus, devices, snapshot, latency, rename, remove, edit.compact, edit.midi).map(RackMessage::BusStrip)
         })
         .collect::<Vec<_>>();
 

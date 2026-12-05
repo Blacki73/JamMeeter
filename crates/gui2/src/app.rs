@@ -13,6 +13,7 @@ use lm_protocol::{
 };
 
 use crate::components::audio_settings::{self, AudioEnv, AudioServicesStatus, AudioSettings};
+use crate::components::midi_settings;
 use crate::components::network_settings;
 use crate::components::ui_settings;
 use crate::components::about_settings;
@@ -103,6 +104,8 @@ pub enum Message {
     /// Hinweis „abgesicherter Start“ gelesen.
     DismissSafeMode,
     ProfileMenu(ProfileMenuMsg),
+    /// Seite „MIDI“ der Einstellungen.
+    Midi(midi_settings::MidiMsg),
 }
 
 pub struct App {
@@ -207,6 +210,19 @@ pub struct App {
     pub network_status: lm_protocol::NetworkStatus,
     /// Entwürfe der Textfelder im Netzwerk-Teil (bis Enter).
     pub network_drafts: network_settings::Drafts,
+    /// MIDI (Engine-State): Hauptschalter, Verknüpfungen des Profils, Geräte.
+    pub midi_enabled: bool,
+    pub midi: lm_protocol::MidiConfig,
+    pub midi_devices: Vec<String>,
+    /// Lernmodus an (MIDI in der Titelleiste) und das Ziel, das wartet.
+    pub midi_learning: bool,
+    pub midi_waiting: Option<lm_protocol::MidiTarget>,
+    /// Letzte MIDI-Fehlermeldung der Engine (MIDI-Seite).
+    pub midi_error: Option<String>,
+    /// „Alle entfernen“ wartet auf Bestätigung.
+    pub midi_clear_armed: bool,
+    /// Beginn des Blinkens (wartendes Ziel).
+    pub midi_blink_epoch: Instant,
     /// Offene Seite des Einstellungsdialogs (bleibt bis zum nächsten Öffnen).
     pub settings_tab: SettingsTab,
     /// FX-Fenster: gewählter Slot, Plugin-Auswahl offen, Suchtexte.
@@ -548,6 +564,14 @@ impl App {
             network: Default::default(),
             network_status: Default::default(),
             network_drafts: Default::default(),
+            midi_enabled: false,
+            midi: Default::default(),
+            midi_devices: Vec::new(),
+            midi_learning: false,
+            midi_waiting: None,
+            midi_error: None,
+            midi_clear_armed: false,
+            midi_blink_epoch: Instant::now(),
             settings_tab: SettingsTab::default(),
             fx_selected: None,
             upmix_last: HashMap::new(),
@@ -1129,15 +1153,40 @@ impl App {
                     self.rebuild_view_data();
                     return Task::none();
                 }
+                // Lernmodus: erst das wartende Ziel, dann den Modus beenden.
+                if self.panel.is_none() && self.midi_learning {
+                    if self.midi_waiting.is_some() {
+                        self.midi_waiting = None;
+                        engine::send(EngineCommand::MidiLearn { target: None });
+                    } else {
+                        self.stop_midi_learn(true);
+                    }
+                    return Task::none();
+                }
                 self.panel = None;
+                Task::none()
+            }
+
+            Message::Midi(message) => {
+                if let Some(cmd) = midi_settings::command(&self.midi, &message) {
+                    engine::send(cmd);
+                }
+                match message {
+                    midi_settings::MidiMsg::ClearAll => self.midi_clear_armed = true,
+                    midi_settings::MidiMsg::ClearAllConfirm | midi_settings::MidiMsg::ClearAllCancel => self.midi_clear_armed = false,
+                    midi_settings::MidiMsg::DismissError => self.midi_error = None,
+                    midi_settings::MidiMsg::Enable(_) => self.midi_error = None,
+                    _ => {}
+                }
                 Task::none()
             }
 
             Message::Engine(event) => {
                 match event {
                     EngineEvent::State(state) => {
+                        let profile_changed = state.profile_name != self.top_bar.profile_name;
                         // Anderes Profil: Kanal-Fenster gehören zum alten (Kanal-IDs).
-                        if state.profile_name != self.top_bar.profile_name
+                        if profile_changed
                             && matches!(self.panel, Some(Panel::Eq(_) | Panel::Dyn(_) | Panel::Fx(_) | Panel::Upmix(_)))
                         {
                             self.panel = None;
@@ -1164,6 +1213,18 @@ impl App {
                         self.network = state.network;
                         self.network_status = state.network_status;
                         self.network_drafts.retain(&self.network);
+                        self.midi_enabled = state.midi_enabled;
+                        self.midi = state.midi;
+                        self.midi_devices = state.midi_devices;
+                        if self.midi.bindings.is_empty() {
+                            self.midi_clear_armed = false;
+                        }
+                        // MIDI aus oder anderes Profil: Lernen endet (die Engine
+                        // vergisst ein wartendes Ziel beim Profilwechsel selbst).
+                        if !self.midi_enabled || profile_changed {
+                            self.stop_midi_learn(!self.midi_enabled);
+                        }
+                        self.top_bar.midi_learn = self.midi_enabled.then_some(self.midi_learning);
                         // Entfernte Plugins/Kanäle: ihre Fenster schließt die Engine.
                         let strips = &self.strips;
                         self.fx_ui_open.retain(|(st, sl)| {
@@ -1277,12 +1338,16 @@ impl App {
                         }
                         Task::none()
                     }
+                    // Gelernt: das Ziel wartet nicht mehr; Marke kommt mit dem `State`.
                     EngineEvent::MidiLearned { binding } => {
-                        tracing::info!("MIDI gelernt: {binding:?}");
+                        if self.midi_waiting == Some(binding.target) {
+                            self.midi_waiting = None;
+                        }
                         Task::none()
                     }
                     EngineEvent::MidiError { message } => {
                         tracing::warn!("MIDI: {message}");
+                        self.midi_error = Some(message);
                         Task::none()
                     }
                 }
@@ -1428,6 +1493,7 @@ impl App {
 
     pub fn view(&self) -> Element<'_, Message> {
         let top_bar = top_bar::view(&self.top_bar, self.vban_badge()).map(Message::TopBar);
+        let midi_learn = self.midi_learn_view();
 
         let rack = strip_rack::view(
             &self.view_strips,
@@ -1445,6 +1511,7 @@ impl App {
                 compact: self.window_prefs.compact,
                 bus_remove_armed: self.remove_armed.as_deref(),
                 drop_hover: self.drop_hover.as_deref(),
+                midi: midi_learn,
             },
         )
         .map(Message::Rack);
@@ -1579,6 +1646,16 @@ impl App {
                     })
                     .map(Message::Ui),
                     SettingsTab::Network => self.network_page(),
+                    SettingsTab::Midi => midi_settings::view(midi_settings::MidiView {
+                        enabled: self.midi_enabled,
+                        config: &self.midi,
+                        devices: &self.midi_devices,
+                        strips: &self.strips,
+                        buses: &self.buses,
+                        error: self.midi_error.as_deref(),
+                        clear_armed: self.midi_clear_armed,
+                    })
+                    .map(Message::Midi),
                     SettingsTab::Themes => theme_settings::view(
                         &crate::theme::current_id(),
                         crate::theme::user_themes(),
@@ -1593,6 +1670,7 @@ impl App {
                     settings_dialog::Badges {
                         network_on: self.network_enabled,
                         network_error: self.network_error.is_some(),
+                        midi_error: self.midi_error.is_some(),
                     },
                     page,
                     Message::SettingsDialog,
@@ -1665,6 +1743,17 @@ impl App {
                     Some(_) => None,
                     None => Some(ProfileMenu::default()),
                 };
+                Task::none()
+            }
+
+            TopBarMessage::ToggleMidiLearn => {
+                if self.midi_learning {
+                    self.stop_midi_learn(true);
+                } else if self.midi_enabled {
+                    self.midi_learning = true;
+                    self.midi_blink_epoch = Instant::now();
+                    self.top_bar.midi_learn = Some(true);
+                }
                 Task::none()
             }
 
@@ -1818,6 +1907,7 @@ impl App {
 
     fn update_input(&mut self, message: InputStripMessage) {
         match message {
+            InputStripMessage::Midi(m) => self.midi_learn_msg(m),
             // Ziehen wird in `update` behandelt.
             InputStripMessage::AppDragStart { .. }
             | InputStripMessage::AppToggleExpand { .. }
@@ -2109,6 +2199,7 @@ impl App {
 
     fn update_bus(&mut self, message: BusStripMessage) {
         match message {
+            BusStripMessage::Midi(m) => self.midi_learn_msg(m),
             // Umbenennen wird in `update` behandelt (braucht Fokus-Tasks).
             BusStripMessage::Header(
                 _,
@@ -2743,6 +2834,49 @@ impl App {
     }
 
     /// Engine-Zustand in die View-Structs der Komponenten überführen.
+    /// Lernmodus beenden (`leave`) oder nur ein wartendes Ziel aufgeben.
+    fn stop_midi_learn(&mut self, leave: bool) {
+        if self.midi_waiting.take().is_some() {
+            engine::send(EngineCommand::MidiLearn { target: None });
+        }
+        if leave {
+            self.midi_learning = false;
+            self.top_bar.midi_learn = self.midi_enabled.then_some(false);
+        }
+    }
+
+    /// Klick (wählen; nochmal: abbrechen) oder Rechtsklick (entfernen) im Lernmodus.
+    fn midi_learn_msg(&mut self, m: crate::components::midi_learn::LearnMsg) {
+        use crate::components::midi_learn::LearnMsg;
+        match m {
+            LearnMsg::Select(target) if self.midi_waiting == Some(target) => {
+                self.midi_waiting = None;
+                engine::send(EngineCommand::MidiLearn { target: None });
+            }
+            LearnMsg::Select(target) => {
+                self.midi_waiting = Some(target);
+                self.midi_blink_epoch = Instant::now();
+                engine::send(EngineCommand::MidiLearn { target: Some(target) });
+            }
+            LearnMsg::Clear(target) => {
+                if self.midi_waiting == Some(target) {
+                    self.midi_waiting = None;
+                    engine::send(EngineCommand::MidiLearn { target: None });
+                }
+                engine::send(EngineCommand::ClearMidiBindings { target: Some(target) });
+            }
+        }
+    }
+
+    /// Was die Strips im Lernmodus zeichnen (`None`: Lernmodus aus).
+    fn midi_learn_view(&self) -> Option<crate::components::midi_learn::Learn<'_>> {
+        self.midi_learning.then(|| crate::components::midi_learn::Learn {
+            bindings: &self.midi.bindings,
+            waiting: self.midi_waiting,
+            blink: (self.midi_blink_epoch.elapsed().as_millis() / 400).is_multiple_of(2),
+        })
+    }
+
     /// Übernimmt einen Wert, den MIDI in der Engine gesetzt hat, in den
     /// eigenen Zustand (wie ein Klick, nur ohne Befehl an die Engine).
     fn apply_midi_control(&mut self, t: lm_protocol::MidiTarget, value: lm_protocol::ControlValue) -> bool {
