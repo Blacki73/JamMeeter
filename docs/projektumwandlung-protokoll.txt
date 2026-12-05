@@ -3967,3 +3967,32 @@ Tests:
   Sprachauswahl.
 - Englische Screenshots ohne Überläufe durchgesehen; Live-Umschaltung Deutsch → English geprüft
   (window.json `language` "en").
+
+---
+
+Datum: 2026-12-05 – Mehrsprachigkeit: bisher englische Seiten auch auf Deutsch
+Anlass (Nutzerwunsch): „manche inhalte sind noch nicht auf deutsch, z.b. auf der seite Network
+(VBAN), Themes, Audio. Die überschrift Settings“
+Lösung: Die Texte, die bisher auch in der deutschen Oberfläche englisch waren, laufen jetzt über
+`tr!` und haben deutsche Einträge in locales/de.toml.
+- Einstellungsdialog: Titel EINSTELLUNGEN, Reiter „Netzwerk (VBAN)“ und „Über“.
+- Seite Audio: AUDIO-EINSTELLUNGEN, AKTUALISIEREN, Verarbeitungsrate/Puffergröße/Pufferdauer,
+  AUDIODIENSTE, PIPEWIRE-VORGABEN FÜR DIE SITZUNG, Abtastrate, „PipeWire folgen“, ANWENDEN, die
+  Rückmeldungen. Zahlen mit Dezimalkomma.
+- Seite Netzwerk: alle Überschriften, Knöpfe, Felder, Zustände und Hinweise.
+- Seite Themes: Beschreibung, EIGENE THEMES, NEU LADEN, EXPORTIEREN, ORDNER ÖFFNEN, Meldungen.
+- Seite Über: ÜBER.
+- Hauptfenster: Gruppen „Virtuell“ und „Busse“, FARBE unter dem Farbfeld, „virtuelle Quelle“,
+  „Keine Verbindung zum gewählten Ausgang“ und „Erneut versuchen“.
+- Dialogtitel EFFEKTE und DYNAMIK, Abschnitt „Kompressor“.
+Gängige Audio-Kürzel und -Begriffe bleiben in beiden Sprachen gleich: EQ, DYN, FX, GATE, COMP,
+THRESH, RATIO, ATTACK, RELEASE, LIM, DELAY, UPMIX, SYNC, NET, PRESET, PREAMP, RESET, ON/OFF,
+BYPASS, DEFAULT OUT, AUTOSTART, Themes und Gate. Die englische Oberfläche ist unverändert. Das
+deutsche Handbuch zitiert die neuen deutschen Beschriftungen (Titelleiste, Netzwerk, Themes,
+Kanalbedienung, README).
+Betroffene Komponenten: crates/gui2/src/components/ (settings_dialog, audio_settings,
+network_settings, theme_settings, about_settings, bus_strip, strip_rack, color_pad, fxpanel,
+dynpanel), crates/gui2/src/app.rs, crates/lm-i18n/locales/de.toml, Manual/de/*.md.
+Tests: cargo test --workspace grün (Übersetzungstest deckt die neuen Texte ab). Deutsche
+Screenshots (Release-Build, Xvfb) von Audio, Netzwerk, Themes, Hauptfenster, DYN und FX
+durchgesehen: Alles passt, nichts läuft über.

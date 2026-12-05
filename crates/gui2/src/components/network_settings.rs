@@ -194,7 +194,7 @@ pub struct NetView<'a> {
 
 pub fn view(v: NetView<'_>) -> Element<'_, NetMsg> {
     let header = row![
-        label("NETWORK AUDIO (VBAN)").size(12),
+        label(tr!("NETWORK AUDIO (VBAN)")).size(12),
         Space::new().width(Length::Fill),
         toggler(v.enabled).size(16).on_toggle(NetMsg::Enable),
     ]
@@ -202,10 +202,10 @@ pub fn view(v: NetView<'_>) -> Element<'_, NetMsg> {
 
     let mut content = column![
         header,
-        text(
+        text(tr!(
             "Sends buses to other computers and receives their streams (VBAN, compatible with Voicemeeter). \
              Unencrypted: only for your own network. The firewall must let UDP through on the ports used."
-        )
+        ))
         .size(11)
         .color(t().panel_text_2),
     ]
@@ -214,9 +214,9 @@ pub fn view(v: NetView<'_>) -> Element<'_, NetMsg> {
     // Hinweise stehen immer im Baum (leer, wenn nichts zu sagen ist): iced
     // merkt sich den Eingabefokus über die Position im Widget-Baum, und eine
     // neu erscheinende Zeile schob ihn sonst in ein anderes Textfeld.
-    let off = if v.enabled { String::new() } else { "Off: nothing is loaded and no port is open.".to_string() };
+    let off = if v.enabled { String::new() } else { tr!("Off: nothing is loaded and no port is open.").to_string() };
     let foreign = if v.status.foreign_receiver {
-        "Another program also receives VBAN. Only one receiver per port gets the packets.".to_string()
+        tr!("Another program also receives VBAN. Only one receiver per port gets the packets.").to_string()
     } else {
         String::new()
     };
@@ -235,9 +235,9 @@ pub fn view(v: NetView<'_>) -> Element<'_, NetMsg> {
     );
 
     // ---- senders ----
-    content = content.push(section("SEND"));
+    content = content.push(section(tr!("SEND")));
     if v.net.sends.is_empty() {
-        content = content.push(label("No bus sends yet.").size(11).color(t().panel_text_3));
+        content = content.push(label(tr!("No bus sends yet.")).size(11).color(t().panel_text_3));
     }
     for s in &v.net.sends {
         content = content.push(send_row(&v, s));
@@ -245,23 +245,23 @@ pub fn view(v: NetView<'_>) -> Element<'_, NetMsg> {
     let free_bus = v.buses.first().map(|b| b.id);
     content = content.push(row![
         Space::new().width(Length::Fill),
-        small_button("+ SEND", false).on_press_maybe(free_bus.map(NetMsg::AddSend)),
+        small_button(tr!("+ SEND"), false).on_press_maybe(free_bus.map(NetMsg::AddSend)),
     ]);
 
     // ---- receivers ----
-    content = content.push(section("RECEIVE"));
+    content = content.push(section(tr!("RECEIVE")));
     for r in &v.net.receivers {
         content = content.push(receiver_row(&v, r));
     }
-    content = content.push(row![Space::new().width(Length::Fill), small_button("+ RECEIVER", false).on_press(NetMsg::AddReceiver)]);
+    content = content.push(row![Space::new().width(Length::Fill), small_button(tr!("+ RECEIVER"), false).on_press(NetMsg::AddReceiver)]);
 
-    content = content.push(section("INCOMING STREAMS"));
+    content = content.push(section(tr!("INCOMING STREAMS")));
     if v.incoming.is_empty() {
         content = content.push(
             text(if v.enabled && !v.status.active_receivers.is_empty() {
-                "None at the moment."
+                tr!("None at the moment.")
             } else {
-                "Appear here while a receiver runs."
+                tr!("Appear here while a receiver runs.")
             })
             .size(11)
             .color(t().panel_text_3),
@@ -269,14 +269,14 @@ pub fn view(v: NetView<'_>) -> Element<'_, NetMsg> {
     } else {
         for s in &v.incoming {
             let used = if s.used_by.is_empty() {
-                "choose it as the device of a hardware strip".to_string()
+                tr!("choose it as the device of a hardware strip").to_string()
             } else {
                 format!("in {}", s.used_by.join(", "))
             };
             content = content.push(
                 row![
                     text(s.label.clone()).size(12).width(Length::Fill),
-                    text(format!("{} ch · {used}", s.channels)).size(11).color(t().panel_text_2),
+                    text(tr!("{count} ch · {used}", count = s.channels, used = used)).size(11).color(t().panel_text_2),
                 ]
                 .spacing(8),
             );
@@ -303,20 +303,20 @@ fn send_row<'a>(v: &NetView<'a>, s: &'a VbanSend) -> Element<'a, NetMsg> {
             .style(move |t: &Theme, st| input_style(t, st, changed))
     };
     let state = if !v.enabled || !s.enabled {
-        ("off", t().panel_text_3)
+        (tr!("off"), t().panel_text_3)
     } else if active {
-        ("sending", t().accent)
+        (tr!("sending"), t().accent)
     } else if s.host.is_empty() {
-        ("needs an address", t().warn)
+        (tr!("needs an address"), t().warn)
     } else {
-        ("not running", t().error)
+        (tr!("not running"), t().error)
     };
     column![
         row![
             pick_list(v.buses.clone(), bus, move |b: BusChoice| NetMsg::SendBus(id, b.id)).font(crate::theme::font_or_default()).text_size(12).width(Length::Fixed(120.0)),
-            field("Stream name", Field::Name, s.stream_name.clone(), 110.0),
+            field(tr!("Stream name"), Field::Name, s.stream_name.clone(), 110.0),
             label("→").size(12).color(t().panel_text_3),
-            field("IP address", Field::Host, s.host.clone(), 120.0),
+            field(tr!("IP address"), Field::Host, s.host.clone(), 120.0),
             label(":").size(12).color(t().panel_text_3),
             field("Port", Field::Port, s.port.to_string(), 52.0),
             small_button("×", false).on_press(NetMsg::RemoveSend(id)),
@@ -327,9 +327,9 @@ fn send_row<'a>(v: &NetView<'a>, s: &'a VbanSend) -> Element<'a, NetMsg> {
             pick_list(FormatChoice::ALL, Some(FormatChoice(s.format)), move |f: FormatChoice| NetMsg::SendFormat(id, f.0)).font(crate::theme::font_or_default())
                 .text_size(11)
                 .width(Length::Fixed(90.0)),
-            checkbox(s.enabled).font(crate::theme::font_or_default()).label("on").text_size(11).on_toggle(move |on| NetMsg::SendEnabled(id, on)),
+            checkbox(s.enabled).font(crate::theme::font_or_default()).label(tr!("on")).text_size(11).on_toggle(move |on| NetMsg::SendEnabled(id, on)),
             Space::new().width(Length::Fill),
-            text(if dirty { "Enter applies" } else { "" }).size(10).color(t().accent),
+            text(if dirty { tr!("Enter applies") } else { "" }).size(10).color(t().accent),
             text(state.0).size(11).color(state.1),
         ]
         .spacing(8)
@@ -350,14 +350,14 @@ fn receiver_row<'a>(v: &NetView<'a>, r: &'a VbanReceiver) -> Element<'a, NetMsg>
         latencies.sort_by_key(|l| l.0);
     }
     let state = if !v.enabled || !r.enabled {
-        ("off", t().panel_text_3)
+        (tr!("off"), t().panel_text_3)
     } else if active {
-        ("listening", t().accent)
+        (tr!("listening"), t().accent)
     } else {
-        ("not running", t().error)
+        (tr!("not running"), t().error)
     };
     let line = row![
-        label("UDP port").size(12),
+        label(tr!("UDP port")).size(12),
         text_input("6980", &port).font(crate::theme::font_or_default())
             .on_input(move |t| NetMsg::RecvPort(id, t))
             .on_submit(NetMsg::RecvSubmit(id))
@@ -365,11 +365,11 @@ fn receiver_row<'a>(v: &NetView<'a>, r: &'a VbanReceiver) -> Element<'a, NetMsg>
             .padding(Padding::from([3, 5]))
             .width(Length::Fixed(60.0))
             .style(move |t: &Theme, st| input_style(t, st, changed)),
-        label("buffer").size(12),
+        label(tr!("buffer")).size(12),
         pick_list(latencies, Some(Latency(r.latency_ms)), move |l: Latency| NetMsg::RecvLatency(id, l.0)).font(crate::theme::font_or_default())
             .text_size(12)
             .width(Length::Fixed(80.0)),
-        checkbox(r.enabled).font(crate::theme::font_or_default()).label("on").text_size(11).on_toggle(move |on| NetMsg::RecvEnabled(id, on)),
+        checkbox(r.enabled).font(crate::theme::font_or_default()).label(tr!("on")).text_size(11).on_toggle(move |on| NetMsg::RecvEnabled(id, on)),
         Space::new().width(Length::Fill),
         text(state.0).size(11).color(state.1),
         small_button("×", false).on_press(NetMsg::RemoveReceiver(id)),
@@ -378,7 +378,7 @@ fn receiver_row<'a>(v: &NetView<'a>, r: &'a VbanReceiver) -> Element<'a, NetMsg>
     .align_y(Alignment::Center);
     let guard = checkbox(r.format_guard)
         .font(crate::theme::font_or_default())
-        .label("Catch format changes (restarts a stream when its sender switches 16/24 bit/float)")
+        .label(tr!("Catch format changes (restarts a stream when its sender switches 16/24 bit/float)"))
         .text_size(11)
         .on_toggle(move |on| NetMsg::RecvGuard(id, on));
     column![line, guard].spacing(4).into()

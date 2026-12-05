@@ -10,6 +10,7 @@ use std::fmt;
 use iced::widget::{button, checkbox, column, pick_list, row, Space};
 use iced::{Alignment, Border, Element, Length, Padding, Theme};
 use crate::theme::{label, text};
+use lm_i18n::tr;
 
 /// Live-Umgebung der Einstellungsseite, gelesen aus dem PipeWire-Metadatum `settings`.
 #[derive(Debug, Clone, Default)]
@@ -61,9 +62,9 @@ impl Choice {
 impl fmt::Display for Choice {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match (self.value, self.unit) {
-            (0, _) => write!(f, "Follow PipeWire"),
+            (0, _) => f.write_str(tr!("Follow PipeWire")),
             (v, Unit::Hz) => write!(f, "{v} Hz"),
-            (v, Unit::Frames) => write!(f, "{v} frames"),
+            (v, Unit::Frames) => f.write_str(&tr!("{count} frames", count = v)),
         }
     }
 }
@@ -113,15 +114,15 @@ impl AudioSettings {
 
         let duration = match (env.sample_rate, env.quantum) {
             (Some(rate), Some(quantum)) if rate > 0 => {
-                format!("{:.2} ms", 1000.0 * quantum as f64 / rate as f64)
+                lm_i18n::decimal(format!("{:.2} ms", 1000.0 * quantum as f64 / rate as f64))
             }
             _ => "—".to_string(),
         };
 
         let header = row![
-            label("AUDIO SETTINGS").size(12),
+            label(tr!("AUDIO SETTINGS")).size(12),
             Space::new().width(Length::Fill),
-            button(label("REFRESH").size(10))
+            button(label(tr!("REFRESH")).size(10))
                 .padding(Padding::from([4, 10]))
                 .style(crate::theme::style::filled(panel_button(false)))
                 .on_press(Message::Refresh),
@@ -130,35 +131,35 @@ impl AudioSettings {
         .align_y(Alignment::Center);
 
         let readouts = column![
-            text(format!(
-                "Processing rate: {}",
-                env.sample_rate
-                    .map(|v| format!("{} kHz", v as f64 / 1000.0))
+            text(tr!(
+                "Processing rate: {rate}",
+                rate = env.sample_rate
+                    .map(|v| lm_i18n::decimal(format!("{} kHz", v as f64 / 1000.0)))
                     .unwrap_or_else(|| "—".into())
             ))
             .size(12),
-            text(format!(
-                "Buffer size: {}",
-                env.quantum
-                    .map(|v| format!("{v} frames"))
+            text(tr!(
+                "Buffer size: {size}",
+                size = env.quantum
+                    .map(|v| tr!("{count} frames", count = v))
                     .unwrap_or_else(|| "—".into())
             ))
             .size(12),
-            text(format!("Buffer duration: {duration}")).size(12),
-            text(format!("{device_count} physical devices detected")).size(12),
+            text(tr!("Buffer duration: {duration}", duration = duration)).size(12),
+            text(tr!("{count} physical devices detected", count = device_count)).size(12),
         ]
         .spacing(4);
 
         let services = column![
-            section("AUDIO SERVICES"),
+            section(tr!("AUDIO SERVICES")),
             text(format!(
                 "PipeWire: {}",
-                self.services.as_ref().map(|s| s.pipewire.as_str()).unwrap_or("checking…")
+                self.services.as_ref().map(|s| s.pipewire.as_str()).unwrap_or(tr!("checking…"))
             ))
             .size(12),
             text(format!(
                 "WirePlumber: {}",
-                self.services.as_ref().map(|s| s.wireplumber.as_str()).unwrap_or("checking…")
+                self.services.as_ref().map(|s| s.wireplumber.as_str()).unwrap_or(tr!("checking…"))
             ))
             .size(12),
         ]
@@ -183,32 +184,32 @@ impl AudioSettings {
         let can_apply = !self.busy && env.settings_available;
 
         let advanced = column![
-            section("PIPEWIRE SESSION OVERRIDES"),
+            section(tr!("PIPEWIRE SESSION OVERRIDES")),
             row![
-                label("Sample rate").size(12).width(Length::Fixed(110.0)),
+                label(tr!("Sample rate")).size(12).width(Length::Fixed(110.0)),
                 pick_list(rates, Some(Choice::rate(self.rate)), Message::SetRate).font(crate::theme::font_or_default())
                     .text_size(12)
                     .width(Length::Fill),
             ]
             .align_y(Alignment::Center),
             row![
-                label("Buffer size").size(12).width(Length::Fixed(110.0)),
+                label(tr!("Buffer size")).size(12).width(Length::Fixed(110.0)),
                 pick_list(quanta, Some(Choice::quantum(self.quantum)), Message::SetQuantum).font(crate::theme::font_or_default())
                     .text_size(12)
                     .width(Length::Fill),
             ]
             .align_y(Alignment::Center),
             checkbox(self.apply_on_startup).font(crate::theme::font_or_default())
-                .label("Apply these overrides when JAMMeeter starts")
+                .label(tr!("Apply these overrides when JAMMeeter starts"))
                 .text_size(12)
                 .on_toggle(Message::SetApplyOnStartup),
             row![
                 Space::new().width(Length::Fill),
-                button(label("FOLLOW PIPEWIRE").size(10))
+                button(label(tr!("FOLLOW PIPEWIRE")).size(10))
                     .padding(Padding::from([4, 10]))
                     .style(crate::theme::style::filled(panel_button(false)))
                     .on_press_maybe(can_apply.then_some(Message::FollowPipeWire)),
-                button(text(if self.busy { "APPLYING…" } else { "APPLY" }).size(10))
+                button(text(if self.busy { tr!("APPLYING…") } else { tr!("APPLY") }).size(10))
                     .padding(Padding::from([4, 10]))
                     .style(crate::theme::style::filled(panel_button(true)))
                     .on_press_maybe(can_apply.then_some(Message::Apply)),

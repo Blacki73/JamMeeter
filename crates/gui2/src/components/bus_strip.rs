@@ -77,7 +77,7 @@ pub fn view<'a>(
     let is_virtual = bus.target_hw_key.is_none();
 
     let device_display = if is_virtual {
-        "virtual source".to_owned()
+        tr!("virtual source").to_owned()
     } else {
         devices
             .iter()
@@ -119,10 +119,10 @@ pub fn view<'a>(
         Some(
             container(
                 column![
-                    label("No link to the selected output")
+                    label(tr!("No link to the selected output"))
                         .size(10)
                         .color(t().alert),
-                    button(label("Retry").size(10))
+                    button(label(tr!("Retry")).size(10))
                         .padding(Padding::from([3, 6]))
                         .style(warning_button_style)
                         .on_press_maybe(

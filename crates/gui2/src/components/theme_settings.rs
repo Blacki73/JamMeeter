@@ -11,6 +11,7 @@ use crate::theme::presets::BUILTIN;
 use crate::theme::user::UserTheme;
 use crate::theme::{alpha, t, ButtonStyle, FontStyle, FrameStyle, HeaderStyle, Shapes, Tokens};
 use crate::theme::{label, text};
+use lm_i18n::tr;
 
 const TILE_WIDTH: f32 = 160.0;
 const PREVIEW_HEIGHT: f32 = 88.0;
@@ -31,7 +32,7 @@ pub enum ThemeMsg {
 pub fn view(current: &str, users: Vec<UserTheme>, note: Option<String>) -> Element<'static, ThemeMsg> {
     let header = column![
         label("THEMES").size(12),
-        label("Colors of the whole window. Applies at once and for all profiles.")
+        label(tr!("Colors of the whole window. Applies at once and for all profiles."))
             .size(11)
             .color(t().panel_text_2),
     ]
@@ -45,17 +46,17 @@ pub fn view(current: &str, users: Vec<UserTheme>, note: Option<String>) -> Eleme
     let folder = crate::theme::user::dir();
     let user_header = column![
         row![
-            label("USER THEMES").size(12),
+            label(tr!("USER THEMES")).size(12),
             Space::new().width(Length::Fill),
-            action("RELOAD", ThemeMsg::Reload),
-            action("EXPORT", ThemeMsg::Export),
-            action("OPEN FOLDER", ThemeMsg::OpenFolder),
+            action(tr!("RELOAD"), ThemeMsg::Reload),
+            action(tr!("EXPORT"), ThemeMsg::Export),
+            action(tr!("OPEN FOLDER"), ThemeMsg::OpenFolder),
         ]
         .spacing(6)
         .align_y(Alignment::Center),
-        text(format!(
-            "TOML files in {}. EXPORT writes the current theme there as a complete template.",
-            folder.display()
+        text(tr!(
+            "TOML files in {path}. EXPORT writes the current theme there as a complete template.",
+            path = folder.display()
         ))
         .size(11)
         .color(t().panel_text_2),
@@ -68,7 +69,7 @@ pub fn view(current: &str, users: Vec<UserTheme>, note: Option<String>) -> Eleme
         page = page.push(text(note).size(11).color(t().accent));
     }
     if users.is_empty() {
-        page = page.push(label("No themes of your own yet.").size(11).color(t().panel_text_3));
+        page = page.push(label(tr!("No themes of your own yet.")).size(11).color(t().panel_text_3));
     } else {
         let tiles = users
             .into_iter()
@@ -124,7 +125,7 @@ fn tile(
 ) -> Element<'static, ThemeMsg> {
     let top: Element<'static, ThemeMsg> = match k {
         Some((k, shapes)) => preview(k, shapes),
-        None => container(label("not readable").size(11).color(t().error))
+        None => container(label(tr!("not readable")).size(11).color(t().error))
             .center(Length::Fill)
             .height(PREVIEW_HEIGHT)
             .into(),
@@ -145,7 +146,7 @@ fn tile(
             list = list.push(text(e.clone()).size(10).color(t().error));
         }
         if errors.len() > MAX_ERRORS {
-            list = list.push(text(format!("+ {} more (see console)", errors.len() - MAX_ERRORS)).size(10).color(t().error));
+            list = list.push(text(tr!("+ {count} more (see console)", count = errors.len() - MAX_ERRORS)).size(10).color(t().error));
         }
         content = content.push(container(list).padding(Padding { top: 0.0, right: 6.0, bottom: 6.0, left: 6.0 }));
     }

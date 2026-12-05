@@ -1771,9 +1771,9 @@ impl App {
                     async move {
                         audio_service::save(&saved).map(|()| {
                             if on {
-                                "Overrides will be applied at startup.".to_string()
+                                tr!("Overrides will be applied at startup.").to_string()
                             } else {
-                                "Overrides will no longer be applied at startup.".to_string()
+                                tr!("Overrides will no longer be applied at startup.").to_string()
                             }
                         })
                     },
@@ -3065,9 +3065,9 @@ fn apply_audio(rate: u32, quantum: u32, apply_on_startup: bool) -> Task<Message>
                 force_quantum: quantum,
             })?;
             Ok(if rate == audio_service::FOLLOW && quantum == audio_service::FOLLOW {
-                "Following PipeWire defaults.".to_string()
+                tr!("Following PipeWire defaults.").to_string()
             } else {
-                "Overrides applied.".to_string()
+                tr!("Overrides applied.").to_string()
             })
         },
         Message::AudioApplied,

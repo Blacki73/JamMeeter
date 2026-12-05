@@ -15,7 +15,7 @@ und ersetzt einen eingeschalteten Autostart-Eintrag. Das Programm heißt jetzt `
 
 JAMMeeter ist eine veränderte Weiterentwicklung von [LinuxMeeter](https://github.com/dslapelis/linuxmeeter)
 von Daniel Slapelis und steht wie das Original unter der GNU GPL v3 (oder später). Herkunft und
-Lizenzen stehen auch unter ⚙ → About und ⚙ → Lizenzen.
+Lizenzen stehen auch unter ⚙ → Über und ⚙ → Lizenzen.
 
 JAMMeeter wird mit KI-Unterstützung entwickelt (Claude Code), wie schon LinuxMeeter. Der Code wird
 durch automatische Tests und Ausprobieren geprüft, aber nicht Zeile für Zeile von Fachleuten

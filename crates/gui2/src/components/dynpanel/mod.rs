@@ -137,7 +137,7 @@ pub fn view<'a>(
     history: Option<&VecDeque<DynLevels>>,
 ) -> Element<'a, DynPanelMsg> {
     let header = row![
-        crate::theme::style::title("DYNAMICS", None),
+        crate::theme::style::title(tr!("DYNAMICS"), None),
         text(strip_label.to_string()).size(12).color(t().panel_text_2),
         space().width(Length::Fill),
         button(label("×").size(12).color_maybe(crate::theme::style::label_color(t().panel_text_2)))
@@ -219,7 +219,7 @@ pub fn view<'a>(
     .spacing(KNOB_SPACING);
 
     let comp_row = stage_row(
-        "Compressor",
+        tr!("Compressor"),
         Stage::Comp(*comp),
         comp_hist,
         column![section(comp.enabled, DynPanelMsg::ToggleComp, DynPanelMsg::ResetComp), comp_knobs].spacing(8),

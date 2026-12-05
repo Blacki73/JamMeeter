@@ -32,13 +32,13 @@ Beschriftungen 4,5:1).
 ## Eigene Themes
 
 Eigene Themes sind TOML-Dateien in `~/.config/jammeeter/themes/`. Sie erscheinen im Reiter
-unter **USER THEMES**. Am einfachsten geht es so:
+unter **EIGENE THEMES**. Am einfachsten geht es so:
 
 1. Ein eingebautes Theme wählen, das dem Ziel nahekommt.
-2. **EXPORT** drücken: Das gewählte Theme wird vollständig, mit einer Beschreibung jeder Farbe,
+2. **EXPORTIEREN** drücken: Das gewählte Theme wird vollständig, mit einer Beschreibung jeder Farbe,
    als neue Datei in den Ordner geschrieben (z. B. `dark-blue-eigen.toml`).
-3. **OPEN FOLDER** öffnet den Ordner im Dateimanager. Die Datei bearbeiten und speichern.
-4. **RELOAD** liest die Dateien neu. Ist das eigene Theme gerade gewählt, ist die Änderung
+3. **ORDNER ÖFFNEN** öffnet den Ordner im Dateimanager. Die Datei bearbeiten und speichern.
+4. **NEU LADEN** liest die Dateien neu. Ist das eigene Theme gerade gewählt, ist die Änderung
    sofort sichtbar.
 
 Die Dateien werden außerdem beim Start und beim Öffnen des Reiters gelesen.
@@ -57,7 +57,7 @@ Starship Console als vollständige eigene Datei („Starship Console (eigen)“)
 und Formen, jedes Feld kommentiert. Sie ist ein Ausgangspunkt für eigene Konsolen-Varianten.
 
 **Beide liegen schon im Theme-Ordner:** JAMMeeter legt sie beim ersten Start nach
-`~/.config/jammeeter/themes/`, sie erscheinen also gleich unter **USER THEMES**. Jedes nur einmal:
+`~/.config/jammeeter/themes/`, sie erscheinen also gleich unter **EIGENE THEMES**. Jedes nur einmal:
 Eine bearbeitete Datei wird nie überschrieben, eine gelöschte kommt nicht wieder (die Liste dazu
 steht in der versteckten Datei `.bundled` im Ordner). Wer sie zurückhaben will, löscht `.bundled`
 und startet JAMMeeter neu; vorhandene Dateien gleichen Namens bleiben dabei unangetastet.
@@ -152,7 +152,7 @@ Fehler stehen in der Kachel der Datei, mit Zeilennummer, und in der Konsole:
   nennt die erlaubten Werte; es gilt der Wert aus `base`.
 
 Das Theme bleibt trotz dieser Fehler wählbar. Nur eine Datei mit TOML-Syntaxfehler
-(z. B. fehlendes `]` oder `"`) ist „not readable“ und nicht wählbar. Fehlt das gewählte eigene
+(z. B. fehlendes `]` oder `"`) ist „nicht lesbar“ und nicht wählbar. Fehlt das gewählte eigene
 Theme beim Start oder ist es unlesbar, startet JAMMeeter in Dark Amber.
 
 Eigene Themes werden nicht auf Kontrast geprüft.

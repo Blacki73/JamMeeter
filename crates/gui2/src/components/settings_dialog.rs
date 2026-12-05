@@ -34,9 +34,9 @@ impl SettingsTab {
         match self {
             SettingsTab::Audio => "Audio",
             SettingsTab::Ui => tr!("User interface"),
-            SettingsTab::Network => "Network (VBAN)",
+            SettingsTab::Network => tr!("Network (VBAN)"),
             SettingsTab::Themes => "Themes",
-            SettingsTab::About => "About",
+            SettingsTab::About => tr!("About"),
             SettingsTab::Licenses => tr!("Licenses"),
         }
     }
@@ -65,7 +65,7 @@ pub fn view<'a, M: Clone + 'a>(
     on: impl Fn(DialogMsg) -> M + 'a,
 ) -> Element<'a, M> {
     let title = row![
-        crate::theme::style::title("SETTINGS", Some(t().panel_text_2)),
+        crate::theme::style::title(tr!("SETTINGS"), Some(t().panel_text_2)),
         Space::new().width(Length::Fill),
         button(label("X").size(11))
             .padding(Padding::from([4, 8]))

@@ -246,7 +246,7 @@ pub fn view<'a>(
 
     let hardware_group = input_group("Hardware", "hardware", &hardware, devices, bus_ids, snapshots, pads, edit);
 
-    let virtual_group = input_group("Virtual", "virtual", &virtual_strips, devices, bus_ids, snapshots, pads, edit);
+    let virtual_group = input_group(tr!("Virtual"), "virtual", &virtual_strips, devices, bus_ids, snapshots, pads, edit);
 
     let bus_group = bus_group(buses, devices, snapshots, edit);
 
@@ -402,7 +402,7 @@ fn bus_group_header(enabled: bool) -> Element<'static, RackMessage> {
     };
     container(
         row![
-            group_label("Buses"),
+            group_label(tr!("Buses")),
             add("+A", BusKind::A, tr!("Add hardware output (A)")),
             add("+B", BusKind::B, tr!("Add virtual microphone (B)")),
         ]

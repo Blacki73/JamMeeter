@@ -3,22 +3,22 @@
 [English](../Channels.md) | **Deutsch**
 
 Der Mixer besteht aus senkrechten Streifen (Strips). Links stehen die **Eingangskanäle** –
-alles, was in den Mixer hineingeht –, rechts unter „Buses“ die **Ausgänge**.
+alles, was in den Mixer hineingeht –, rechts unter „Busse“ die **Ausgänge**.
 
 - **Hardware**: Eingänge von echten Geräten, z. B. ein Mikrofon.
-- **Virtual**: virtuelle Ausgabegeräte (z. B. „System“, „Music“, „Chat“). Programme wählen sie in
+- **Virtuell**: virtuelle Ausgabegeräte (z. B. „System“, „Music“, „Chat“). Programme wählen sie in
   den Audioeinstellungen des Systems als Ausgabegerät; dort heißen sie „LM System“, „LM Music“ …
-- **Buses**: A-Busse (A1, A2 …) geben auf echte Geräte aus (Lautsprecher, Kopfhörer), B-Busse
+- **Busse**: A-Busse (A1, A2 …) geben auf echte Geräte aus (Lautsprecher, Kopfhörer), B-Busse
   (B1, B2 …) sind virtuelle Mikrofone, die andere Programme (Discord, OBS …) als Mikrofon
   auswählen können.
 
 ## Kanäle hinzufügen und entfernen
 
-- **Hinzufügen:** **+** neben „Hardware“ oder „Virtual“ klicken. Der neue Kanal erscheint rechts
+- **Hinzufügen:** **+** neben „Hardware“ oder „Virtuell“ klicken. Der neue Kanal erscheint rechts
   in der Gruppe, das Fenster wird breiter.
   - **Hardware** („Input 4“ …): startet **ohne Gerät** („—“); das Eingangsgerät in der
     Auswahlliste wählen. Ab Werk geht er auf **B1**.
-  - **Virtual** („Virtual 5“ …): bekommt ein eigenes Ausgabegerät „LM Virtual 5“, das Programme
+  - **Virtuell** („Virtual 5“ …): bekommt ein eigenes Ausgabegerät „LM Virtual 5“, das Programme
     auswählen können. Ab Werk geht er auf **A1**.
 - **Entfernen:** **×** oben rechts im Kanal klicken – es erscheint **entfernen?** – und zum
   Bestätigen noch einmal klicken. Der Kanal verschwindet samt Einstellungen; bei einem
@@ -32,7 +32,7 @@ alles, was in den Mixer hineingeht –, rechts unter „Buses“ die **Ausgänge
 
 ## Busse hinzufügen und entfernen
 
-- **Hinzufügen:** Neben **Buses** stehen **+A** und **+B**:
+- **Hinzufügen:** Neben **Busse** stehen **+A** und **+B**:
   - **+A** legt einen Hardware-Ausgang an („A3 Output 3“). Er spielt zunächst auf die
     Standardausgabe des Systems; das Gerät wählt man wie bei A1 in der Auswahlliste im Kopf.
     Ohne Ausgabegerät im System lässt sich kein A-Bus anlegen.
@@ -243,7 +243,7 @@ wird so lange verzögert, bis beide gleichzeitig klingen.
 │ ┌───────────────────┐ │
 │ │         •         │ │ ◄ Klangfarbe (Color-Pad)
 │ └───────────────────┘ │
-│        COLOR          │
+│        FARBE          │
 └───────────────────────┘
 ```
 
@@ -442,14 +442,14 @@ Die Felder zeigen „+“ vor Anhebungen, unveränderte Bänder bleiben grau.
 ## DYN-Fenster
 
 Öffnen mit **Rechtsklick auf DYN**. Oben die Preset-Auswahl, darunter der Kompressor
-(„Compressor“) und die Rauschsperre („Gate“) – jeweils mit Überschrift, links eine eigene Kennlinie (Eingangspegel → Ausgangspegel dieser Stufe), rechts daneben ihre Regler.
+(„Kompressor“) und die Rauschsperre („Gate“) – jeweils mit Überschrift, links eine eigene Kennlinie (Eingangspegel → Ausgangspegel dieser Stufe), rechts daneben ihre Regler.
 Gleiche Regler (THRESH, ATTACK, RELEASE) stehen genau untereinander. Im Kanal kommt zuerst die
 Rauschsperre, dann der Kompressor: die Kennlinie des Kompressors bekommt also das Signal, das die
 Rauschsperre durchgelassen hat.
 
-**Presets:** Das Dropdown **PRESET** stellt Gate und Compressor auf einmal ein – Werte und an/aus:
+**Presets:** Das Dropdown **PRESET** stellt Gate und Kompressor auf einmal ein – Werte und an/aus:
 
-| Preset | Gate | Compressor | gedacht für |
+| Preset | Gate | Kompressor | gedacht für |
 |---|---|---|---|
 | Normal | aus | aus | Werkseinstellung, keine Dynamik |
 | Voice | −45 dB | −20 dB, 3:1, +4 dB | Sprache allgemein |
@@ -578,7 +578,7 @@ oder Profilwechsel lädt das Plugin die Datei wieder. Gespeichert wird nur der *
 Wird die Datei verschoben oder gelöscht, fehlt sie dem Plugin beim nächsten Start.
 **RESET** setzt nur die Regler zurück, eine geladene Datei bleibt.
 
-## Ausgänge (Buses)
+## Ausgänge (Busse)
 
 ```
 ┌───────────────────────┐
@@ -595,7 +595,7 @@ Wird die Datei verschoben oder gelöscht, fehlt sie dem Plugin beim nächsten St
 ```
 
 - **Zielgerät** (A-Busse): auf welches Gerät der Ausgang spielt. „none“ = kein Gerät.
-  B-Busse zeigen „virtual source“: Sie sind virtuelle Mikrofone und haben kein Zielgerät.
+  B-Busse zeigen „virtuelle Quelle“: Sie sind virtuelle Mikrofone und haben kein Zielgerät.
 - **Fader**: Gesamtlautstärke des Ausgangs, Bedienung wie beim Eingangskanal.
 - **LIM (Begrenzer)**: Verhindert, dass der Ausgang die eingestellte Obergrenze überschreitet –
   Schutz vor Übersteuerung. Leisere Signale bleiben unverändert; der Begrenzer hebt nichts an. Bereich −12 bis 0 dB, Standard −1 dB. Maus über den Regler zeigt den

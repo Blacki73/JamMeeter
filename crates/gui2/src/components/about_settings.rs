@@ -119,7 +119,7 @@ pub fn about_view() -> Element<'static, AboutMsg> {
     let version = env!("CARGO_PKG_VERSION");
     let crate_count = crates().len();
     column![
-        label("ABOUT").size(12),
+        label(tr!("ABOUT")).size(12),
         text("JAMMeeter").size(20),
         text(format!("Version {version}")).size(12).color(t().panel_text_2),
         text(tr!("Virtual audio mixer for Linux in the style of VoiceMeeter: input channels with gate, \

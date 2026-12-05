@@ -205,7 +205,7 @@ pub fn matching<'a>(catalog: &'a [PluginInfo], search: &str) -> Vec<&'a PluginIn
 
 pub fn view<'a>(v: FxView<'a>) -> Element<'a, FxPanelMsg> {
     let header = row![
-        crate::theme::style::title("EFFECTS", None),
+        crate::theme::style::title(tr!("EFFECTS"), None),
         text(v.strip_label.to_string()).size(12).color(t().panel_text_2),
         space().width(Length::Fill),
         text(if v.chain_latency_ms > 0.05 {

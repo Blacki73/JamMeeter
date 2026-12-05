@@ -66,7 +66,7 @@ Gespeichert sind die Profile unter `~/.config/jammeeter/profiles/<Name>.toml`.
 
 ## Netzwerk-Audio (⇄ VBAN)
 
-Das Symbol erscheint nur, wenn Netzwerk-Audio eingeschaltet ist (⚙ → Network (VBAN)).
+Das Symbol erscheint nur, wenn Netzwerk-Audio eingeschaltet ist (⚙ → Netzwerk (VBAN)).
 
 - **Farbe:** in der Akzentfarbe aktiver Schalter (wie DEFAULT OUT an), sobald mindestens ein
   Sender oder Empfänger läuft; grau, wenn keiner läuft.
@@ -74,7 +74,7 @@ Das Symbol erscheint nur, wenn Netzwerk-Audio eingeschaltet ist (⚙ → Network
   Empfänger (Port, Puffer, ob Formatwechsel abgefangen werden) und der ankommenden Streams mit
   dem Kanal, der sie benutzt. „(aus)“ = abgeschaltet, „(läuft nicht)“ = an, aber nicht aktiv
   (z. B. ohne Adresse).
-- **Klick:** öffnet die Einstellungen auf der Seite Network (VBAN). Mehr dazu in
+- **Klick:** öffnet die Einstellungen auf der Seite Netzwerk (VBAN). Mehr dazu in
   [Netzwerk](Netzwerk.md).
 
 ## Kompaktansicht (↕)
@@ -123,9 +123,9 @@ schließt sie.
 |---|---|
 | **Audio** | Takt und Puffer von PipeWire, siehe unten |
 | **Oberfläche** | Sprache, Symbol im Infobereich, Fensterliste, Schließen, siehe unten |
-| **Network (VBAN)** | Netzwerk-Audio, siehe [Netzwerk](Netzwerk.md) |
+| **Netzwerk (VBAN)** | Netzwerk-Audio, siehe [Netzwerk](Netzwerk.md) |
 | **Themes** | Farbschema und Formen, siehe unten und [Themes](Themes.md) |
-| **About** | Version, Projektseite, Herkunft, Lizenz |
+| **Über** | Version, Projektseite, Herkunft, Lizenz |
 | **Lizenzen** | Lizenzen aller enthaltenen Teile |
 
 ### Oberfläche
@@ -155,24 +155,24 @@ schließt sie.
 
 Oben steht, womit PipeWire gerade arbeitet:
 
-- **Processing rate** (Abtastrate, z. B. 48 kHz), **Buffer size** (Puffer in Frames) und
-  **Buffer duration** (dieselbe Puffergröße in Millisekunden). Ein kleinerer Puffer heißt weniger
+- **Verarbeitungsrate** (Abtastrate, z. B. 48 kHz), **Puffergröße** (Puffer in Frames) und
+  **Pufferdauer** (dieselbe Puffergröße in Millisekunden). Ein kleinerer Puffer heißt weniger
   Verzögerung, aber mehr Last und eher Aussetzer.
 - Wie viele echte Audiogeräte erkannt sind.
-- **AUDIO SERVICES:** ob die Dienste PipeWire und WirePlumber laufen (über `systemctl --user`;
+- **AUDIODIENSTE:** ob die Dienste PipeWire und WirePlumber laufen (über `systemctl --user`;
   ohne systemd steht dort „unbekannt“).
-- **REFRESH** liest alles neu.
+- **AKTUALISIEREN** liest alles neu.
 
-Unter **PIPEWIRE SESSION OVERRIDES** lassen sich Abtastrate und Puffergröße für die **ganze
+Unter **PIPEWIRE-VORGABEN FÜR DIE SITZUNG** lassen sich Abtastrate und Puffergröße für die **ganze
 Audiositzung** festlegen, nicht nur für JAMMeeter:
 
-- **Sample rate:** „Follow PipeWire“ (PipeWire entscheidet) oder eine der Raten, die PipeWire
+- **Abtastrate:** „PipeWire folgen“ (PipeWire entscheidet) oder eine der Raten, die PipeWire
   erlaubt.
-- **Buffer size:** „Follow PipeWire“ oder 32 bis 8192 Frames.
-- **APPLY** setzt die Werte sofort (PipeWire-Einstellungen `clock.force-rate` und
+- **Puffergröße:** „PipeWire folgen“ oder 32 bis 8192 Frames.
+- **ANWENDEN** setzt die Werte sofort (PipeWire-Einstellungen `clock.force-rate` und
   `clock.force-quantum`). Sie gelten, bis PipeWire neu startet oder man sie zurücksetzt.
-- **FOLLOW PIPEWIRE** hebt beide Vorgaben wieder auf.
-- **Apply these overrides when JAMMeeter starts:** JAMMeeter setzt die Werte bei jedem Start
+- **PIPEWIRE FOLGEN** hebt beide Vorgaben wieder auf.
+- **Diese Vorgaben beim Start von JAMMeeter setzen:** JAMMeeter setzt die Werte bei jedem Start
   erneut (gespeichert in `~/.config/jammeeter/audio-settings.json`).
 
 Braucht das Werkzeug `pw-metadata` (Paket von PipeWire). Fehlt es, steht eine Fehlermeldung unter
@@ -191,17 +191,17 @@ wechselt sofort, ohne Neustart:
 - **Starship Console** – Raumschiff-Konsole auf dunkelgrauem Grund mit farbigen Rahmenbalken,
   Pillenknöpfen, Pegeln als Blockkette, Reitern als Farbblöcken und schmaler Schrift.
 
-Darunter stehen unter **USER THEMES** die eigenen Themes aus `~/.config/jammeeter/themes/`, mit
-den Knöpfen **EXPORT**, **OPEN FOLDER** und **RELOAD** (siehe [Themes](Themes.md)). Ein Theme
+Darunter stehen unter **EIGENE THEMES** die eigenen Themes aus `~/.config/jammeeter/themes/`, mit
+den Knöpfen **EXPORTIEREN**, **ORDNER ÖFFNEN** und **NEU LADEN** (siehe [Themes](Themes.md)). Ein Theme
 kann neben Farben auch Formen festlegen: Fader, Drehregler, Pegelanzeige, Knöpfe, Rahmen und die
 Breite der Kanäle. Ändert sich die Breite, passt sich das Fenster an (außer ↔ ist aus).
 
 Das Theme gilt für die App, nicht pro Profil, und bleibt nach einem Neustart erhalten
 (`~/.config/jammeeter/window.json`, Feld `theme`).
 
-## About und Lizenzen
+## Über und Lizenzen
 
-**⚙ → About** zeigt Version, Projektseite (<https://github.com/Blacki73/JamMeeter>) und Lizenz
+**⚙ → Über** zeigt Version, Projektseite (<https://github.com/Blacki73/JamMeeter>) und Lizenz
 von JAMMeeter (GNU GPL v3 oder später), die Herkunft aus LinuxMeeter und den Hinweis auf die
 KI-gestützte Entwicklung. **GPL ÖFFNEN** öffnet den Lizenztext.
 

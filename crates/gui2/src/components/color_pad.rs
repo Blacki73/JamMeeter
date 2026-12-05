@@ -10,6 +10,7 @@ use iced::{
     Size, Theme,
 };
 use crate::theme::label;
+use lm_i18n::tr;
 
 const PAD_HEIGHT: f32 = 56.0;
 const DOT_SIZE: f32 = 9.0;
@@ -45,7 +46,7 @@ pub fn view(
     column![
         pad,
         container(
-            label("COLOR")
+            label(tr!("COLOR"))
                 .size(10)
                 .color(t().text_2),
         )
