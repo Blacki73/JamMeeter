@@ -359,6 +359,12 @@ resolves that key, so hardware strips keep it as `hw_key` and survive a sender r
 as a device ("VBAN: <stream> von <ip>"); its `UNK` ports (≥ 3 channels) count like AUX ports.
 Another program's VBAN receiver (`vban_session.*` that is not an `Audio/Source`) sets
 `NetworkStatus.foreign_receiver` plus one hint. `Shutdown` unloads the modules before the graph.
+`VbanReceiver.format_guard` ("Catch format changes", default off; `net_guard.rs`): instead of one
+`vban-recv` on the port, a relay thread owns the UDP port, reads each packet's header and forwards
+it over loopback to one `vban-recv` per stream (name + IP, not sender port) with the direct module's
+node name/description; a format change gives the stream a new local port, so `Modules::sync`
+reloads its module (`Guards::take_changed` in the 30 Hz tick). Works around vban-recv keeping a
+session's first format (noise after a sender format change).
 gui2: the ⚙ dialog is `components/settings_dialog.rs` (tabs on the left, `SettingsTab`
 Audio | Network | Themes | About | Licenses ("Lizenzen": `components/about_settings.rs`, embeds
 `assets/licenses/crates.tsv` + `THIRD-PARTY-LICENSES.txt` from `scripts/licenses.py` = `make licenses`;

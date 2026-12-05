@@ -3528,3 +3528,52 @@ Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
 Tests:
 - cargo test -p gui2 89/89, davon prüft crate_list_matches_cargo_lock die Lizenzliste;
 - jammeeter --version → „jammeeter 0.10.0“.
+
+---
+
+Datum: 2026-12-05 – VBAN: Formatwechsel abfangen (Option pro Empfänger)
+Anlass (Nutzermeldung): „wenn ich eine vban verbindung herstelle mit 16bit ist alles gut. Wenn ich
+am sender dann auf 24 bit umstelle oder 32 bit float dann kommen kaputte rauschende und stotternde
+audio signal am emfänger an. das ist auch so wenn ich anfangs 24 bit hatte und auf 16 bit herunter
+stelle.“ Später: „kannst du es als zuschaltbare option umsetzen in der vban empfänger
+konfiguration?“
+Ursache, im PipeWire-Quelltext bestätigt (module-vban-recv.c, 1.4.2 und master):
+- find_stream sucht eine Sitzung nur nach dem Streamnamen.
+- Das Format liest do_setup_stream nur beim ersten Paket.
+- Danach werden Pakete ungeprüft im alten Format gelesen: Rauschen nahe 0 dBFS, und die
+  Taktanpassung stottert, weil pro Paket mehr oder weniger Samples ankommen.
+Lösung:
+- lm-protocol: VbanReceiver.format_guard (serde default false, „formatGuard“).
+- lm-engine/net_guard.rs (neu):
+  - Relay-Thread je Empfänger mit Option auf dem öffentlichen UDP-Port;
+  - Kopf lesen (nur Audio/PCM), Pakete unverändert über Loopback an ein vban-recv pro Stream
+    (Name + IP) weiterreichen;
+  - Formatwechsel (Rate, Kanäle, Sampletyp) → nicht weiterleiten, neuer lokaler Port, das Modul
+    wird über Modules::sync neu geladen;
+  - Knotenname und -beschreibung wie beim direkten Modul, die Geräte-Kennung vban:<name>@<ip>
+    bleibt;
+  - höchstens 32 Streams pro Empfänger.
+  - Erster Versuch mit Sitzung = Name + Absender-Port scheiterte im Audiotest (−90 dB nach dem
+    Wechsel): vban-send sendet nach einem Neustart von einem neuen Port. Daher Name + IP.
+- Engine:
+  - net_sync startet und stoppt die Relays und hängt ihre Modulspezifikationen an;
+  - der 30-Hz-Tick prüft take_changed;
+  - Shutdown stoppt die Relays nach den Modulen;
+  - ein belegter Port meldet sich als NetworkError.
+- gui2, Netzwerkseite: Haken „Catch format changes …“ unter jedem Empfänger (NetMsg::RecvGuard).
+- Handbuch Netzwerk.md (Erklärung, Fehlersuche), PlanNetzwerkAudio.md, CLAUDE.md.
+Betroffene Komponenten: crates/lm-protocol/src/lib.rs, crates/lm-engine/src/{net_guard.rs,net.rs,
+engine.rs,lib.rs}, crates/lm-engine/tests/audio.rs, crates/gui2/src/components/network_settings.rs,
+Manual/Netzwerk.md, docs/PlanNetzwerkAudio.md, CLAUDE.md.
+Tests:
+- Unit-Tests: Kopf lesen und fremde Pakete; Knotenname; Weiterleitung, neuer Absender-Port ohne
+  Neustart, Formatwechsel mit neuem Port, Port wieder frei; belegter Port einmal gemeldet;
+  Protokoll-Default; gui2-Nachricht.
+- Gemessene Weiterleitungszeit: Median 0,02 ms, Maximum 0,1 ms (200 Pakete, drei Läufe).
+- Audiotest mixer_vban_format_guard_follows_format_changes: S16 → S24 → F32 → S16 ohne
+  Empfänger-Neustart jeweils −6,02 dBFS, Kanal bleibt verbunden; Option zur Laufzeit aus →
+  direktes Modul, weiter −6,02.
+- Gegenprobe mit format_guard=false im selben Test: nach S24 −1,00 dBFS Rauschen, der Test
+  schlägt fehl. Das ist der gemeldete Fehler.
+- Xvfb: Haken auf der Netzwerkseite sichtbar.
+- Nicht getestet: zwei Rechner im echten LAN, Voicemeeter als Sender.

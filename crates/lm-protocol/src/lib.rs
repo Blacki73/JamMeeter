@@ -767,11 +767,17 @@ pub struct VbanReceiver {
     pub latency_ms: u32,
     #[serde(default = "yes")]
     pub enabled: bool,
+    /// Catch format changes: the engine takes the UDP port itself, reads
+    /// every packet's format and restarts a stream's PipeWire receiver when
+    /// it changes (PipeWire's `vban-recv` keeps a stream's first format and
+    /// plays noise after a change). Off = the module listens directly.
+    #[serde(default)]
+    pub format_guard: bool,
 }
 
 impl Default for VbanReceiver {
     fn default() -> Self {
-        Self { id: 1, port: VBAN_PORT, latency_ms: vban_latency(), enabled: true }
+        Self { id: 1, port: VBAN_PORT, latency_ms: vban_latency(), enabled: true, format_guard: false }
     }
 }
 
@@ -1398,6 +1404,7 @@ mod tests {
         assert_eq!(send["format"], "s16");
         assert_eq!(v["receivers"][0]["latencyMs"], 50);
         assert_eq!(v["receivers"][0]["port"], VBAN_PORT);
+        assert_eq!(v["receivers"][0]["formatGuard"], false);
         let back: NetworkConfig = serde_json::from_value(v).unwrap();
         assert_eq!(back, net);
         // An AppState from before network audio: off, one receiver ready.
@@ -1407,6 +1414,8 @@ mod tests {
         // Sparse entries get their defaults.
         let sparse: NetworkConfig = serde_json::from_str(r#"{"sends":[{"id":3,"bus":"B1","streamName":"Mic"}]}"#).unwrap();
         assert_eq!(sparse.sends[0].port, VBAN_PORT);
+        let old_recv: VbanReceiver = serde_json::from_str(r#"{"id":2,"port":6990}"#).unwrap();
+        assert!(!old_recv.format_guard, "receivers saved before the option keep the direct module");
         assert!(sparse.sends[0].enabled);
         assert!(!sparse.sends[0].is_ready(), "no address yet");
         assert_eq!(sparse.receivers, vec![VbanReceiver::default()]);
@@ -1437,10 +1446,10 @@ mod tests {
                 VbanSend { id: 2, bus: BusId::new(BusKind::A, 3), stream_name: "gone".into(), host: "10.0.0.3".into(), port: VBAN_PORT, format: VbanFormat::S16, enabled: true },
             ],
             receivers: vec![
-                VbanReceiver { id: 1, port: 6980, latency_ms: 1, enabled: true },
-                VbanReceiver { id: 1, port: 6980, latency_ms: 50, enabled: true },
-                VbanReceiver { id: 1, port: 6990, latency_ms: 50_000, enabled: false },
-                VbanReceiver { id: 4, port: 0, latency_ms: 50, enabled: true },
+                VbanReceiver { id: 1, port: 6980, latency_ms: 1, enabled: true, format_guard: false },
+                VbanReceiver { id: 1, port: 6980, latency_ms: 50, enabled: true, format_guard: false },
+                VbanReceiver { id: 1, port: 6990, latency_ms: 50_000, enabled: false, format_guard: false },
+                VbanReceiver { id: 4, port: 0, latency_ms: 50, enabled: true, format_guard: false },
             ],
         };
         net.sanitize(&[BusId::A1, BusId::B1]);

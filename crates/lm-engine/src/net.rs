@@ -59,7 +59,7 @@ pub fn is_foreign_vban(name: &str, media_class: &str) -> bool {
 }
 
 /// SPA-JSON string literal.
-fn quote(s: &str) -> String {
+pub(crate) fn quote(s: &str) -> String {
     let mut q = String::with_capacity(s.len() + 2);
     q.push('"');
     for c in s.chars() {
@@ -148,7 +148,9 @@ pub fn wanted_modules(enabled: bool, net: &NetworkConfig, buses: &[(BusId, Chann
         let Some((_, layout)) = buses.iter().find(|(b, _)| *b == s.bus) else { continue };
         v.push(ModuleSpec { key: format!("send:{}", s.id), module: SEND_MODULE, args: send_args(s, *layout) });
     }
-    for r in net.receivers.iter().filter(|r| r.enabled) {
+    // Receivers with `format_guard` run through `net_guard` (one module per
+    // stream, `Guards::module_specs`).
+    for r in net.receivers.iter().filter(|r| r.enabled && !r.format_guard) {
         v.push(ModuleSpec { key: format!("recv:{}", r.id), module: RECV_MODULE, args: recv_args(r) });
     }
     v
@@ -414,7 +416,7 @@ mod tests {
         ] {
             assert!(a.contains(part), "{part} missing in {a}");
         }
-        let r = recv_args(&VbanReceiver { id: 2, port: 6990, latency_ms: 20, enabled: true });
+        let r = recv_args(&VbanReceiver { id: 2, port: 6990, latency_ms: 20, enabled: true, format_guard: false });
         for part in ["source.ip = \"0.0.0.0\"", "source.port = 6990", "sess.latency.msec = 20", "sess.name = \"~.*\"", "media.class = \"Audio/Source\""] {
             assert!(r.contains(part), "{part} missing in {r}");
         }
@@ -436,6 +438,10 @@ mod tests {
         let b = wanted_modules(true, &net, &[(BusId::A1, ChannelLayout::S5_1), (BusId::B1, ChannelLayout::Stereo)]);
         assert_ne!(a[0].args, b[0].args);
         assert_eq!(a[1], b[1]);
+        // A guarded receiver is not a module of its own (net_guard).
+        net.receivers[0].format_guard = true;
+        let keys: Vec<String> = wanted_modules(true, &net, &buses).into_iter().map(|m| m.key).collect();
+        assert_eq!(keys, vec!["send:1"]);
     }
 
     #[test]

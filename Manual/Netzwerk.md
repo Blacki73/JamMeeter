@@ -44,7 +44,7 @@ Weitere Einstellungen:
 
 | Einstellung | Bedeutung |
 |---|---|
-| Format (16 bit, 24 bit, 32 float) | Auflösung im Netz. 16 bit braucht die halbe Datenmenge und reicht zum Hören; 24 bit für Aufnahmen. Nach einem Wechsel muss ein PipeWire-Empfänger auf der Gegenseite einmal neu starten (siehe „Wenn etwas nicht geht“). |
+| Format (16 bit, 24 bit, 32 float) | Auflösung im Netz. 16 bit braucht die halbe Datenmenge und reicht zum Hören; 24 bit für Aufnahmen. Nach einem Wechsel muss ein PipeWire-Empfänger auf der Gegenseite einmal neu starten, außer dort ist **Catch format changes** an (siehe [Empfangen](#empfangen)). |
 | on | Sender an/aus, ohne ihn zu löschen |
 | × | Sender löschen |
 
@@ -81,7 +81,24 @@ nimmt er jeden VBAN-Stream an, der an diesen Rechner gesendet wird.
 | UDP port | Port, auf dem empfangen wird (Enter übernimmt). Pro Port gibt es einen Empfänger. |
 | buffer | Puffer gegen ungleichmäßig ankommende Pakete. So viel später kommt der Ton an. Im kabelgebundenen Netz reichen 20–50 ms, im WLAN eher 100 ms oder mehr. |
 | on / × | Empfänger an/aus bzw. löschen |
+| Catch format changes | Formatwechsel abfangen, siehe unten. Standard: aus. |
 | + RECEIVER | weiterer Empfänger auf dem nächsten freien Port |
+
+**Catch format changes (Formatwechsel abfangen):** Der VBAN-Empfänger von PipeWire, den
+JAMMeeter benutzt, merkt sich das Format (16 bit, 24 bit, float) eines Streams beim ersten Paket.
+Stellt der Sender danach um, kommt lautes, stotterndes Rauschen an. Ist der Haken gesetzt, nimmt
+JAMMeeter die Pakete auf diesem Port selbst an, prüft bei jedem Paket das Format und startet bei
+einem Wechsel nur den Empfang dieses einen Streams neu:
+
+- Der Ton setzt für einen Moment aus und kommt dann im neuen Format zurück, ohne Rauschen. Der
+  Kanal, der den Stream benutzt, verbindet sich von selbst wieder.
+- Das gilt für jeden Sender (JAMMeeter, Voicemeeter, andere), auch für einen Wechsel der
+  Kanalzahl oder der Abtastrate.
+- Zusätzliche Verzögerung: gemessen etwa 0,02 ms pro Paket, höchstens 0,1 ms. Das ist neben dem
+  Puffer (buffer, Standard 50 ms) nicht zu merken.
+- Nur Audio-Streams (PCM) werden angenommen; VBAN-MIDI, -Text und andere Codecs werden auf diesem
+  Port ignoriert. Höchstens 32 verschiedene Streams pro Empfänger.
+- Ist der Port schon von einem anderen Programm belegt, erscheint eine rote Meldung.
 
 Unter **INCOMING STREAMS** stehen die Streams, die gerade ankommen, mit Kanalzahl. Dahinter steht,
 welcher Kanal sie benutzt.
@@ -139,9 +156,10 @@ Die Zusammenarbeit mit Voicemeeter ist noch nicht an echten Geräten geprüft.
 
 | Problem | Ursache / Abhilfe |
 |---|---|
+| Rote Meldung „Port … lässt sich nicht öffnen“ (mit Catch format changes) | Ein anderes Programm empfängt schon auf diesem Port. Es beenden oder einen anderen Port wählen. |
 | Rote Meldung „… konnte nicht geladen werden“ | PipeWire ohne VBAN-Module. Sie liegen bei Debian/Ubuntu im Paket `libpipewire-0.3-modules` (kommt mit `pipewire`); sehr alte PipeWire-Versionen haben sie noch nicht. |
 | Hinweis „Another program also receives VBAN“ | Ein anderes Programm (oder eine eigene PipeWire-Konfiguration) empfängt ebenfalls VBAN. Laufen zwei Empfänger auf demselben Port, bekommt nur einer die Pakete. Den anderen abschalten oder hier einen anderen Port wählen. |
 | Stream erscheint nicht | Netzwerk-Audio an? Empfänger „listening“? Firewall offen? Sendet die Gegenstelle an die richtige Adresse und den richtigen Port? |
 | Aussetzer, Knacken | Puffer erhöhen (buffer), besonders im WLAN. |
-| Lautes Rauschen, nachdem der Sender das Format (16/24 bit, float) geändert hat | Der Empfänger von PipeWire, also auch JAMMeeter, behält das Format, mit dem der Stream zuerst ankam. Am Empfänger den Empfänger einmal aus- und einschalten (Haken „on“). Vor einem Formatwechsel am besten die Lautstärke des Kanals am Empfänger herunterziehen. |
+| Lautes Rauschen, nachdem der Sender das Format (16/24 bit, float) geändert hat | Der Empfänger von PipeWire, also auch JAMMeeter, behält das Format, mit dem der Stream zuerst ankam. Dauerhaft: am Empfänger **Catch format changes** einschalten. Sonst den Empfänger einmal aus- und einschalten (Haken „on“) und vor einem Formatwechsel die Lautstärke des Kanals am Empfänger herunterziehen. |
 | Ton etwas zu hoch/tief in den ersten Sekunden | Der Empfänger gleicht die Uhren beider Rechner an; nach wenigen Sekunden ist das vorbei. |

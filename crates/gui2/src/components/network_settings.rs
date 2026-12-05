@@ -43,6 +43,7 @@ pub enum NetMsg {
     RecvSubmit(u32),
     RecvLatency(u32, u32),
     RecvEnabled(u32, bool),
+    RecvGuard(u32, bool),
     RemoveReceiver(u32),
     DismissError,
 }
@@ -111,6 +112,7 @@ pub fn update(drafts: &mut Drafts, enabled: bool, net: &NetworkConfig, msg: NetM
         }
         NetMsg::RecvLatency(id, latency_ms) => receiver(id).map_or(Ok(None), |r| update_recv(VbanReceiver { latency_ms, ..r })),
         NetMsg::RecvEnabled(id, enabled) => receiver(id).map_or(Ok(None), |r| update_recv(VbanReceiver { enabled, ..r })),
+        NetMsg::RecvGuard(id, format_guard) => receiver(id).map_or(Ok(None), |r| update_recv(VbanReceiver { format_guard, ..r })),
         NetMsg::RemoveReceiver(id) => {
             drafts.recv_port.remove(&id);
             Ok(Some(EngineCommand::RemoveVbanReceiver { id }))
@@ -348,7 +350,7 @@ fn receiver_row<'a>(v: &NetView<'a>, r: &'a VbanReceiver) -> Element<'a, NetMsg>
     } else {
         ("not running", t().error)
     };
-    row![
+    let line = row![
         label("UDP port").size(12),
         text_input("6980", &port).font(crate::theme::font_or_default())
             .on_input(move |t| NetMsg::RecvPort(id, t))
@@ -367,8 +369,13 @@ fn receiver_row<'a>(v: &NetView<'a>, r: &'a VbanReceiver) -> Element<'a, NetMsg>
         small_button("×", false).on_press(NetMsg::RemoveReceiver(id)),
     ]
     .spacing(6)
-    .align_y(Alignment::Center)
-    .into()
+    .align_y(Alignment::Center);
+    let guard = checkbox(r.format_guard)
+        .font(crate::theme::font_or_default())
+        .label("Catch format changes (restarts a stream when its sender switches 16/24 bit/float)")
+        .text_size(11)
+        .on_toggle(move |on| NetMsg::RecvGuard(id, on));
+    column![line, guard].spacing(4).into()
 }
 
 /// Hinweiszeile; leer = kein Platz (aber ein Element, siehe `view`).
@@ -457,6 +464,8 @@ mod tests {
         assert_eq!(send.format, VbanFormat::S24);
         let Ok(Some(EngineCommand::UpdateVbanReceiver { receiver })) = update(&mut d, true, &n, NetMsg::RecvLatency(1, 20)) else { panic!() };
         assert_eq!(receiver.latency_ms, 20);
+        let Ok(Some(EngineCommand::UpdateVbanReceiver { receiver })) = update(&mut d, true, &n, NetMsg::RecvGuard(1, true)) else { panic!() };
+        assert!(receiver.format_guard, "the option travels in UpdateVbanReceiver");
         assert!(matches!(update(&mut d, true, &n, NetMsg::SendBus(9, BusId::B1)), Ok(None)), "unknown sender");
     }
 

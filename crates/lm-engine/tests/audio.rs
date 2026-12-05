@@ -1736,6 +1736,73 @@ fn mixer_vban_round_trip_over_localhost() {
     assert!(vban_nodes(&m).is_empty(), "after quitting: {:?}", vban_nodes(&m));
 }
 
+/// Receiver option `format_guard` (net_guard.rs): the engine relays the
+/// UDP port and restarts a stream's receiver when its format changes. The
+/// sender switches S16 -> S24 -> F32 -> S16 while the receiver keeps running;
+/// after every switch the tone must come back on A2 at -6.02 dBFS (without
+/// the guard PipeWire's vban-recv plays noise near 0 dBFS until it is
+/// restarted, see `mixer_vban_round_trip_over_localhost`). The device keeps
+/// its key, so the strip relinks by itself. Port 6994.
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn mixer_vban_format_guard_follows_format_changes() {
+    use lm_protocol::{StripKind, VbanFormat, VbanReceiver, VbanSend};
+    const PORT: u16 = 6994;
+    const KEY: &str = "vban:LM-A1@127.0.0.1";
+    let mut m = MixerRig::new();
+    m.send(EngineCommand::AddVbanSend { bus: BusId::A1 });
+    m.pump(300);
+    let st = m.state.clone().unwrap();
+    let send = VbanSend { host: "127.0.0.1".into(), port: PORT, format: VbanFormat::S16, ..st.network.sends[0].clone() };
+    let receiver = VbanReceiver { port: PORT, latency_ms: 20, format_guard: true, ..st.network.receivers[0].clone() };
+    m.send(EngineCommand::UpdateVbanSend { send: send.clone() });
+    m.send(EngineCommand::UpdateVbanReceiver { receiver: receiver.clone() });
+    m.send(EngineCommand::SetNetworkEnabled { on: true });
+    m.play_into_system();
+    let mut found = false;
+    for _ in 0..40 {
+        m.pump(100);
+        if m.state.as_ref().unwrap().devices.iter().any(|d| d.node_name == KEY) {
+            found = true;
+            break;
+        }
+    }
+    let st = m.state.clone().unwrap();
+    assert!(found, "no device {KEY}: devices {:?}, errors {:?}", st.devices, m.network_errors);
+    assert_eq!(st.network_status.active_receivers, vec![receiver.id], "the guarded receiver counts as running");
+    assert_eq!(st.devices.iter().find(|d| d.node_name == KEY).unwrap().description, "VBAN: LM-A1 von 127.0.0.1");
+
+    m.send(EngineCommand::AddStrip { kind: StripKind::Hardware });
+    m.pump(800);
+    let probe = m.state.as_ref().unwrap().strips.iter().map(|s| s.id).max().unwrap();
+    m.send(EngineCommand::SetStripDevice { strip: probe, hw_key: KEY.into() });
+    for (b, on) in [(BusId::A1, false), (BusId::A2, true), (BusId::B1, false), (BusId::B2, false)] {
+        m.send(EngineCommand::SetRoute { strip: probe, bus: b, on });
+    }
+    m.send(EngineCommand::SetRoute { strip: SYSTEM, bus: BusId::A2, on: false });
+    m.pump(1000);
+    let l = m.wait_level("S16 over the guarded receiver", |m| m.bus_level(BusId::A2, 400)[0], |l| (l + 6.02).abs() < 0.5);
+    assert!((l + 6.02).abs() < 0.5, "S16: A2 {l:.2}");
+
+    // Only the sender changes; the receiver is never touched.
+    for format in [VbanFormat::S24, VbanFormat::F32, VbanFormat::S16] {
+        m.send(EngineCommand::UpdateVbanSend { send: VbanSend { format, ..send.clone() } });
+        m.pump(1500);
+        let l = m.wait_level(&format!("{format:?} after a format change"), |m| m.bus_level(BusId::A2, 400)[0], |l| (l + 6.02).abs() < 0.5);
+        assert!((l + 6.02).abs() < 0.5, "{format:?}: A2 {l:.2}");
+        let s = m.state.as_ref().unwrap().strips.iter().find(|s| s.id == probe).unwrap().clone();
+        assert!(s.online, "{format:?}: the strip relinked to the restarted stream");
+    }
+    assert!(m.network_errors.is_empty(), "{:?}", m.network_errors);
+
+    // Guard off at runtime: back to the direct module, still receiving.
+    m.send(EngineCommand::UpdateVbanReceiver { receiver: VbanReceiver { format_guard: false, ..receiver.clone() } });
+    m.pump(1500);
+    let l = m.wait_level("direct module again", |m| m.bus_level(BusId::A2, 400)[0], |l| (l + 6.02).abs() < 0.5);
+    assert!((l + 6.02).abs() < 0.5, "direct: A2 {l:.2}");
+    m.stop();
+}
+
 /// A 5.1 bus over VBAN (docs/PlanNetzwerkAudio.md, phase 4): the stream
 /// carries six channels but no positions (ports `UNK`); a hardware strip on
 /// it, set to Auto as the GUI does, must become 5.1 (channels by count,

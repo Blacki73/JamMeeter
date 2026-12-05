@@ -386,7 +386,21 @@ Weiterhin **[ungeprüft]**:
     trägt es in jedem Paket.
   - Möglicher späterer Ausweg: Die Engine erkennt einen Formatwechsel nicht, weil sie die Pakete
     nicht sieht. Ein Knopf „Empfänger neu starten“ oder ein automatischer Neustart wäre nur eine
-    Linderung. Nicht umgesetzt.
+    Linderung.
+  - **Umgesetzt am 2026-12-05 als Option `VbanReceiver.format_guard`** („Catch format changes“,
+    `crates/lm-engine/src/net_guard.rs`):
+    - Ein Thread der Engine nimmt den UDP-Port selbst an und liest den Kopf jedes Pakets.
+    - Er reicht die Pakete unverändert über Loopback an je ein `vban-recv` pro Stream (Name + IP)
+      weiter.
+    - Bei einem Formatwechsel bekommt der Stream einen neuen lokalen Port; damit lädt
+      `net::Modules::sync` sein Modul neu.
+    - Knotenname und -beschreibung wie beim direkten Modul, die Geräte-Kennung bleibt.
+    - Ursache im PipeWire-Quelltext bestätigt (`module-vban-recv.c`, 1.4.2 und master):
+      `find_stream` sucht nur nach dem Streamnamen, das Format wird nur in `do_setup_stream`
+      gelesen.
+    - Gemessen: Weiterleitung im Median 0,02 ms, höchstens 0,1 ms pro Paket.
+    - Audiotest `mixer_vban_format_guard_follows_format_changes`: S16 → S24 → F32 → S16 jeweils
+      −6,02 dBFS. Gegenprobe ohne Option: nach dem ersten Wechsel −1,00 dBFS Rauschen.
 - **Doku:** `packaging/README.md` (keine neue Abhängigkeit, Modul aus `libpipewire-0.3-modules`,
   Firewall-Port Sache des Nutzers); Handbuch: Hinweis beim Format und Zeile in der Fehlersuche;
   `CLAUDE.md`.

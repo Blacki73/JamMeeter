@@ -58,6 +58,8 @@ struct Engine {
     context: ContextRc,
     /// Loaded VBAN modules (`net_sync`).
     net_modules: crate::net::Modules,
+    /// Relays of the receivers with `format_guard` (`net_sync`).
+    net_guards: crate::net_guard::Guards,
     /// The hint about another program's VBAN receiver was sent.
     net_foreign_warned: bool,
     core: CoreRc,
@@ -261,8 +263,12 @@ impl Engine {
             return;
         }
         let buses: Vec<(BusId, ChannelLayout)> = self.app.buses.iter().map(|b| (b.id, b.layout)).collect();
-        let wanted = crate::net::wanted_modules(self.app.network_enabled, &self.app.network, &buses);
-        for message in self.net_modules.sync(&self.context, &wanted) {
+        let mut errors = self.net_guards.sync(self.app.network_enabled, &self.app.network.receivers);
+        self.net_guards.take_changed();
+        let mut wanted = crate::net::wanted_modules(self.app.network_enabled, &self.app.network, &buses);
+        wanted.extend(self.net_guards.module_specs());
+        errors.extend(self.net_modules.sync(&self.context, &wanted));
+        for message in errors {
             let _ = self.evt_tx.send(EngineEvent::NetworkError { message });
         }
         let mut status = lm_protocol::NetworkStatus {
@@ -277,7 +283,7 @@ impl Engine {
             }
         }
         for r in &self.app.network.receivers {
-            if self.net_modules.is_loaded(&format!("recv:{}", r.id)) {
+            if self.net_modules.is_loaded(&format!("recv:{}", r.id)) || self.net_guards.is_running(r.id) {
                 status.active_receivers.push(r.id);
             }
         }
@@ -781,6 +787,7 @@ impl Engine {
             Ok(true) => {
                 tracing::info!("network: {cmd:?}");
                 self.net_modules.forget_failures();
+                self.net_guards.forget_failures();
                 self.send_state();
             }
             Ok(false) => {}
@@ -2596,6 +2603,7 @@ fn run(
     let engine = Rc::new(RefCell::new(Engine {
         context: context.clone(),
         net_modules: Default::default(),
+        net_guards: Default::default(),
         net_foreign_warned: false,
         core: core.clone(),
         evt_tx,
@@ -2831,6 +2839,7 @@ fn run(
                 e.save_now();
                 e.uis.clear();
                 e.net_modules.clear();
+                e.net_guards.clear();
                 // Tear the graph down while the core is still connected, so
                 // no lm.* node outlives us even briefly.
                 e.mixer = None;
@@ -2860,6 +2869,10 @@ fn run(
                 e.apply_app_moves();
                 if e.apply_auto_layouts() {
                     e.send_state();
+                }
+                // A guarded VBAN stream appeared or changed its format.
+                if e.net_guards.take_changed() {
+                    e.net_sync();
                 }
                 if e.stream_volume_dirty.replace(false) && e.refresh_apps() {
                     e.publish_state();
