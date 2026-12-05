@@ -28,7 +28,7 @@ jobs:
             libxkbcommon-dev libwayland-dev libfontconfig1-dev \
             lsp-plugins-lv2 ca-certificates curl git
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Install Rust (stable)
         run: |
@@ -37,7 +37,7 @@ jobs:
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
 
       - name: Cache Cargo
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             ~/.cargo/registry

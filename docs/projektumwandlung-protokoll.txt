@@ -4071,3 +4071,15 @@ schon und zeigt auf einen Commit ohne Release-Workflow. Der neue Tag v0.10.1 sta
 .github/workflows/release.yml zum ersten Mal.
 Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
 Tests: cargo test --workspace grün (auch der Abgleich der Lizenzliste mit Cargo.lock).
+
+---
+
+Datum: 2026-12-05 – Release-Workflow: Actions mit Node 24
+Anlass (GitHub-Warnung, vom Nutzer eingefügt): „Node.js 20 is deprecated. The following actions
+target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4,
+actions/upload-artifact@v4.“
+Lösung: release.yml nutzt jetzt actions/checkout@v6 und actions/upload-artifact@v6, rust.yml
+actions/checkout@v6 und actions/cache@v5 (Nutzer: „ja“ zum Mitziehen). Alle vier deklarieren
+`using: node24` (action.yml der jeweiligen Version gelesen).
+Betroffene Komponenten: .github/workflows/release.yml, .github/workflows/rust.yml.
+Tests: keine lokal möglich; der nächste Lauf auf GitHub zeigt es.
