@@ -1,4 +1,5 @@
 // Alle Komponenten der Mixer-Oberfläche.
+pub mod about_settings;
 pub mod audio_settings;
 pub mod bus_strip;
 pub mod color_pad;

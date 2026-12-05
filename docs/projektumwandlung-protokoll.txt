@@ -3272,3 +3272,45 @@ Tests:
 - Eingebaute Themes pixelgleich zum Stand davor (11 Ansichten, AE 0).
 - Xvfb mit Tönen (−4/−14/−30 dBFS per pw-play): alle sechs Stile; Voicemeeter Style neben dem
   Original.
+
+---
+
+Datum: 2026-12-05 – Einstellungen: Seiten „About“ und „Lizenzen“
+Anlass (Nutzerwunsch): „füge auf der konfigurations seite zwei tabs hinzu, 1. About 2. Linzenzen
+und füge auf der lizenz seite alle notwendigen lizenz informationen hinzu so wie genutze
+drittanbieter librarys“.
+Lösung:
+- SettingsTab About und Licenses („Lizenzen“), components/about_settings.rs.
+- About: Version (CARGO_PKG_VERSION), Kurzbeschreibung, Projektseite (aus packaging/PKGBUILD),
+  Lizenz GPL-3.0-or-later, Hinweis auf Gewährleistungsausschluss, GPL ÖFFNEN.
+- Lizenzen:
+  - LinuxMeeter (GPL);
+  - Schrift Antonio (OFL, Copyright-Zeile aus der Lizenzdatei);
+  - lilv-Stapel (ISC, im AppImage mitgeliefert);
+  - PipeWire und Systembibliotheken (nicht mitgeliefert);
+  - Liste aller 275 eingebauten Rust-Pakete mit Version und Lizenz;
+  - ÖFFNEN schreibt den Text nach ~/.cache/linuxmeeter/ und ruft xdg-open.
+- scripts/licenses.py (`make licenses`) erzeugt aus `cargo metadata --filter-platform
+  x86_64-unknown-linux-gnu` (nur normale Abhängigkeiten von gui2, ohne eigene Crates):
+  - assets/licenses/crates.tsv;
+  - assets/licenses/THIRD-PARTY-LICENSES.txt (536 KB):
+    - Lizenzdateien der Pakete, gleiche Texte zusammengefasst;
+    - 26 Pakete ohne Datei mit SPDX und Autoren;
+    - Copyright-Dateien des lilv-Stapels vom Build-Host;
+    - Standardtexte MIT, Apache-2.0, Zlib, CC0.
+  - Beide Dateien sind eingebettet. stage.sh installiert die Textdatei nach
+    share/doc/linuxmeeter/.
+- Hinweis: zix ist auf diesem Build-Host nicht installiert, sein Copyright fehlt deshalb im Text.
+  Ein Build auf einem Host mit zix (neueres lilv) nimmt es auf.
+- Unstimmigkeit gefunden, nicht geändert: crates/gui2/Cargo.toml nennt `license = "MIT"`; der
+  Workspace und LICENSE sagen GPL-3.0-or-later. Klärung durch den Nutzer nötig.
+Betroffene Komponenten: components/about_settings.rs (neu), components/settings_dialog.rs,
+components/mod.rs, app.rs, scripts/licenses.py (neu), crates/gui2/assets/licenses/ (neu),
+packaging/stage.sh, packaging/README.md, Makefile, Manual/Titelleiste.md, CLAUDE.md.
+Tests:
+- gui2 89. Neu:
+  - Liste passt zu Cargo.lock;
+  - jedes Paket steht im Lizenztext;
+  - alle Lizenzen GPL-3-vereinbar.
+- Xvfb: beide Seiten. ÖFFNEN schreibt die Datei identisch; im Container fehlt xdg-open, die Seite
+  meldet das mit Pfad.

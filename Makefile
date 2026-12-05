@@ -26,7 +26,7 @@ PACKAGES ?= all
 
 .DEFAULT_GOAL := help
 
-.PHONY: help app run graph test test-audio test-all check clippy fmt fmt-check \
+.PHONY: help app run graph test test-audio test-all check clippy licenses fmt fmt-check \
         build release deb appimage install-app uninstall-app clean
 
 help: ## List targets
@@ -64,6 +64,9 @@ check: ## cargo check across the workspace
 
 clippy: ## cargo clippy across the workspace
 	$(CARGO) clippy --workspace --all-targets
+
+licenses: ## Regenerate the third-party license list and texts (after Cargo.lock changes)
+	python3 -I scripts/licenses.py
 
 fmt: ## Format Rust sources
 	$(CARGO) fmt --all

@@ -29,7 +29,7 @@ make release      # build + all packages into dist/: .deb and AppImage (packagin
 make graph        # headless engine REPL — `state`, `route 1 a1 0`, `gain 1 -6`, `meters 1`, `q`
 ```
 
-Also available: `test-all`, `clippy`, `fmt`, `fmt-check`, `run` (already-built release
+Also available: `test-all`, `clippy`, `licenses` (regenerate third-party license list/texts), `fmt`, `fmt-check`, `run` (already-built release
 binary), `uninstall-app`, `clean`. Environment variables pass through from the command line:
 `make app LM_DIAG=1`. The app icons (`install-app`, .deb, AppImage) are in
 `packaging/icons/`.
@@ -357,7 +357,9 @@ as a device ("VBAN: <stream> von <ip>"); its `UNK` ports (≥ 3 channels) count 
 Another program's VBAN receiver (`vban_session.*` that is not an `Audio/Source`) sets
 `NetworkStatus.foreign_receiver` plus one hint. `Shutdown` unloads the modules before the graph.
 gui2: the ⚙ dialog is `components/settings_dialog.rs` (tabs on the left, `SettingsTab`
-Audio | Network | Themes, the page scrolls on the right; pages draw only their content); the network page is
+Audio | Network | Themes | About | Licenses ("Lizenzen": `components/about_settings.rs`, embeds
+`assets/licenses/crates.tsv` + `THIRD-PARTY-LICENSES.txt` from `scripts/licenses.py` = `make licenses`;
+rerun after every Cargo.lock change, tests check the list against Cargo.lock and GPL-3 compatibility), the page scrolls on the right; pages draw only their content); the network page is
 `components/network_settings.rs` (text
 fields are drafts until Enter, `Drafts`; notes stay in the widget tree so focus does not jump), a
 NET button between UPMIX and M on buses with senders (click toggles them, right click opens ⚙),

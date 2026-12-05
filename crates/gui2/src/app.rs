@@ -14,6 +14,7 @@ use lm_protocol::{
 
 use crate::components::audio_settings::{self, AudioEnv, AudioServicesStatus, AudioSettings};
 use crate::components::network_settings;
+use crate::components::about_settings;
 use crate::components::settings_dialog::{self, SettingsTab};
 use crate::components::theme_settings;
 use crate::components::bus_strip::BusStripMessage;
@@ -71,6 +72,8 @@ pub enum Message {
     Network(network_settings::NetMsg),
     SettingsDialog(settings_dialog::DialogMsg),
     Theme(theme_settings::ThemeMsg),
+    /// Seiten About/Lizenzen: Dokument öffnen.
+    About(about_settings::AboutMsg),
     AudioSettings(audio_settings::Message),
     /// Ergebnis von `pw-metadata -n settings`.
     AudioEnvLoaded(Result<AudioEnv, String>),
@@ -144,6 +147,8 @@ pub struct App {
     pub window_prefs_dirty: Option<Instant>,
     /// Rückmeldung im Reiter Themes (EXPORT, RELOAD, OPEN FOLDER).
     pub theme_note: Option<String>,
+    /// Rückmeldung der Lizenzseite (geöffnete Datei oder Fehler).
+    pub about_note: Option<String>,
 
     /// Engine erlaubt Kanäle hinzuzufügen/zu entfernen (sobald ihr Zustand da ist).
     pub can_edit_strips: bool,
@@ -440,6 +445,7 @@ impl App {
             window_prefs: prefs,
             window_prefs_dirty: None,
             theme_note: None,
+            about_note: None,
             strips: Vec::new(),
             buses: Vec::new(),
             devices: Vec::new(),
@@ -774,6 +780,14 @@ impl App {
                 // Kanalbreiten kommen aus dem Theme: Fenster anpassen (nur wenn
                 // sich die Zielgröße ändert, sonst nichts).
                 self.resize_window()
+            }
+
+            Message::About(about_settings::AboutMsg::Open(doc)) => {
+                self.about_note = Some(match about_settings::open(doc) {
+                    Ok(path) => format!("Geöffnet: {}", path.display()),
+                    Err(e) => format!("Öffnen fehlgeschlagen: {e}"),
+                });
+                Task::none()
             }
 
             Message::Network(message) => {
@@ -1228,6 +1242,8 @@ impl App {
                         self.theme_note.clone(),
                     )
                     .map(Message::Theme),
+                    SettingsTab::About => about_settings::about_view().map(Message::About),
+                    SettingsTab::Licenses => about_settings::licenses_view(self.about_note.clone()).map(Message::About),
                 };
                 Some(scrim(settings_dialog::view(
                     self.settings_tab,

@@ -1,7 +1,7 @@
 # Titelleiste
 
 Von links nach rechts: Name, **Profil**, **DEFAULT OUT**, **AUTOSTART**, **↕** (Kompaktansicht),
-**↔** (Fensterbreite), **⚙** (Einstellungen mit den Seiten Audio, Netzwerk-Audio – siehe [Netzwerk](Netzwerk.md) – und Themes) und
+**↔** (Fensterbreite), **⚙** (Einstellungen mit den Seiten Audio, Netzwerk-Audio – siehe [Netzwerk](Netzwerk.md) –, Themes, About und Lizenzen) und
 die Fensterknöpfe.
 
 ## Profile
@@ -86,3 +86,19 @@ wechselt sofort, ohne Neustart:
 Das Theme gilt für die App, nicht pro Profil, und bleibt nach einem Neustart erhalten
 (`~/.config/linuxmeeter/window.json`, Feld `theme`). Eigene Themes als Datei: siehe
 [Themes](Themes.md).
+
+## About und Lizenzen
+
+**⚙ → About** zeigt Version, Projektseite und Lizenz von LinuxMeeter (GNU GPL v3 oder später);
+**GPL ÖFFNEN** öffnet den Lizenztext.
+
+**⚙ → Lizenzen** listet alles, was LinuxMeeter von anderen enthält oder benutzt:
+
+- die mitgelieferte Schrift Antonio (SIL Open Font License 1.1),
+- den LV2-Host lilv mit serd, sord, sratom und zix (ISC; im AppImage enthalten),
+- PipeWire, WirePlumber und die Grafikbibliotheken (vom System, nicht mitgeliefert),
+- alle eingebauten Rust-Pakete mit Version und Lizenz.
+
+**ÖFFNEN** bzw. **ALLE LIZENZTEXTE ÖFFNEN** legen den Text unter `~/.cache/linuxmeeter/` ab und
+öffnen ihn im Standardprogramm für Textdateien. Dieselben Texte liegen nach der Installation unter
+`/usr/share/doc/linuxmeeter/` (`copyright`, `THIRD-PARTY-LICENSES.txt`, `fonts/Antonio-OFL.txt`).
