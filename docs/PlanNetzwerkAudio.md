@@ -313,7 +313,7 @@ Weiterhin **[ungeprüft]**:
   heute ein abgestecktes Gerät (grau, Hinweis).
 - Ausgangsseite: Im Bus ein kleines Netzwerkzeichen, wenn der Bus zusätzlich sendet (Tooltip:
   Ziel und Streamname).
-- Handbuch: neues Kapitel `Manual/Netzwerk.md` mit Einrichtung, Voicemeeter-Gegenstelle und
+- Handbuch: neues Kapitel `Manual/de/Netzwerk.md` mit Einrichtung, Voicemeeter-Gegenstelle und
   Firewall.
 
 #### Ergebnisse Phase 3 (2026-12-04)
@@ -339,7 +339,7 @@ Weiterhin **[ungeprüft]**:
 - **Hardware-Kanal:** Beim Wählen eines `vban:`-Geräts setzt die GUI das Format auf Auto. Damit
   ist die in Phase 2 offene Einschränkung behoben: Ein 5.1-Stream an einem 2.0-Kanal bleibt nicht
   mehr unverbunden.
-- **Handbuch:** neues Kapitel `Manual/Netzwerk.md`; README und Titelleiste verweisen darauf.
+- **Handbuch:** neues Kapitel `Manual/de/Netzwerk.md`; README und Titelleiste verweisen darauf.
 - **Tests:**
   - gui2 55 (neu 4 in `network_settings`: Entwürfe, Port-Prüfung, sofort wirkende Listen,
     Aufräumen).

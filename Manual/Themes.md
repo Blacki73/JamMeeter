@@ -1,82 +1,83 @@
-# Themes (Farbschemata)
+# Themes (color schemes)
 
-Unter **⚙ → Themes** wählt man das Farbschema der ganzen App. Jede Kachel zeigt das Theme in
-seinen eigenen Farben; ein Klick wechselt sofort. Die Wahl gilt für alle Profile und bleibt nach
-einem Neustart erhalten (`~/.config/jammeeter/window.json`, Feld `theme`).
+**English** | [Deutsch](de/Themes.md)
 
-## Eingebaute Themes
+Under **⚙ → Themes** you choose the color scheme of the whole app. Each tile shows the theme in its
+own colors; a click switches at once. The choice applies to all profiles and is kept after a
+restart (`~/.config/jammeeter/window.json`, field `theme`).
 
-| Theme | Kennung | Beschreibung |
+## Built-in themes
+
+| Theme | Id | Description |
 |---|---|---|
-| Dark Amber | `dark-amber` | Standard: dunkel, Akzent Bernstein, Bedienung blau |
-| Dark Blue | `dark-blue` | dunkel, Akzent blau, Bedienung türkis |
-| Graphite Green | `graphite-green` | neutrales Grau, Akzent grün, Bedienung sandfarben |
-| Light | `light` | hell, für helle Umgebungen |
-| High Contrast | `high-contrast` | Schwarz/Weiß mit kräftigen Rändern, für schlechte Sicht |
-| Starship Console | `starship-console` | Raumschiff-Konsole: schwarzer Grund, farbige Rahmenbalken um Kanäle und Dialoge, Pillenknöpfe, Regler als Balken, schmale Schrift in Großbuchstaben |
+| Dark Amber | `dark-amber` | default: dark, amber accent, blue controls |
+| Dark Blue | `dark-blue` | dark, blue accent, turquoise controls |
+| Graphite Green | `graphite-green` | neutral gray, green accent, sand-colored controls |
+| Light | `light` | bright, for bright surroundings |
+| High Contrast | `high-contrast` | black/white with strong borders, for poor visibility |
+| Starship Console | `starship-console` | starship console: black background, colored frame bars around channels and dialogs, pill buttons, knobs as bars, condensed font in capitals |
 
-Starship Console ändert neben den Farben auch die Formen: Der Kanalname steht im oberen
-Rahmenbalken (Eingangskanäle orange, Busse lavendel), Knöpfe sind farbige Pillen mit dunkler
-Schrift (aktiv hellblau), Regler zeigen ihren Wert als waagerechten Balken, Fader-Kappen sind
-Pillen, alle Pegelanzeigen segmentiert. Größen und Anordnung bleiben die des Standard-Themes;
-Bedienung (Ziehen, Mausrad, Doppelklick) ist dieselbe.
+Besides the colors, Starship Console also changes the shapes: the channel name is in the top frame
+bar (input channels orange, buses lavender), buttons are colored pills with dark text (active light
+blue), knobs show their value as a horizontal bar, fader caps are pills, all level meters are
+segmented. Sizes and layout stay those of the default theme; operation (drag, mouse wheel,
+double-click) is the same.
 
-Alle eingebauten Themes halten feste Kontrastregeln ein (Werte mindestens 7:1 zum Grund,
-Beschriftungen 4,5:1).
+All built-in themes meet fixed contrast rules (values at least 7:1 against the background, labels
+4.5:1).
 
-## Eigene Themes
+## Your own themes
 
-Eigene Themes sind TOML-Dateien in `~/.config/jammeeter/themes/`. Sie erscheinen im Reiter
-unter **USER THEMES**. Am einfachsten geht es so:
+Your own themes are TOML files in `~/.config/jammeeter/themes/`. They appear in the tab under
+**USER THEMES**. The easiest way:
 
-1. Ein eingebautes Theme wählen, das dem Ziel nahekommt.
-2. **EXPORT** drücken: Das gewählte Theme wird vollständig, mit einer Beschreibung jeder Farbe,
-   als neue Datei in den Ordner geschrieben (z. B. `dark-blue-eigen.toml`).
-3. **OPEN FOLDER** öffnet den Ordner im Dateimanager. Die Datei bearbeiten und speichern.
-4. **RELOAD** liest die Dateien neu. Ist das eigene Theme gerade gewählt, ist die Änderung
-   sofort sichtbar.
+1. Choose a built-in theme that comes close to what you want.
+2. Press **EXPORT**: the chosen theme is written completely, with a description of every color, as
+   a new file into the folder (e.g. `dark-blue-eigen.toml`).
+3. **OPEN FOLDER** opens the folder in the file manager. Edit the file and save it.
+4. **RELOAD** reads the files again. If your theme is currently selected, the change is visible at
+   once.
 
-Die Dateien werden außerdem beim Start und beim Öffnen des Reiters gelesen.
+The files are also read at start and when the tab is opened.
 
-### Beispiel
+### Example
 
-[`themes/voicemeeter-style.toml`](themes/voicemeeter-style.toml) ist ein vollständiges eigenes
-Theme in der Farbstimmung von Voicemeeter Banana: Schieferblau, Knöpfe mit Rand (aktiv mintgrün,
-inaktiv grau), mintgrüne Fader-Bahn mit rundem Knopf, Reglerringe, segmentierte grüne Meter, Akzent cyan. Es
-nutzt `[colors]` für alle Rollen und `[shape]` für runde Fader-Knöpfe, Ring-Regler, Dreiecke vor
-A1 … B2, LEDs im Rahmen, breitere Meter und Kanäle und gerundete Ecken. Die Anordnung bleibt die von JAMMeeter: Ein Theme ändert Farben und Formen, nicht das
-Layout. Zum Ausprobieren nach
-`~/.config/jammeeter/themes/` kopieren und im Reiter **RELOAD** drücken:
+[`themes/voicemeeter-style.toml`](themes/voicemeeter-style.toml) is a complete user theme in the
+color mood of Voicemeeter Banana: slate blue, buttons with borders (active mint green, inactive
+gray), mint green fader track with a round knob, knob rings, segmented green meters, cyan accent.
+It uses `[colors]` for all roles and `[shape]` for round fader knobs, ring knobs, triangles before
+A1 … B2, LEDs in a frame, wider meters and channels and rounded corners. The layout stays that of
+JAMMeeter: a theme changes colors and shapes, not the layout. To try it, copy it to
+`~/.config/jammeeter/themes/` and press **RELOAD** in the tab:
 
 ```sh
 mkdir -p ~/.config/jammeeter/themes
 cp Manual/themes/voicemeeter-style.toml ~/.config/jammeeter/themes/
 ```
 
-[`themes/starship-console.toml`](themes/starship-console.toml) ist das eingebaute Theme
-Starship Console als vollständige eigene Datei („Starship Console (eigen)“), mit allen Farben
-und Formen, jedes Feld kommentiert. Sie ist ein Ausgangspunkt für eigene Konsolen-Varianten
-und wird genauso kopiert.
+[`themes/starship-console.toml`](themes/starship-console.toml) is the built-in theme Starship
+Console as a complete user file ("Starship Console (eigen)", own), with all colors and shapes, every
+field commented. It is a starting point for your own console variants and is copied the same way.
 
-### Dateiformat
+### File format
 
 ```toml
-name = "Mein Studio"      # Anzeigename; ohne: der Dateiname
-base = "dark-blue"        # fehlende Farben kommen von hier; ohne: dark-amber
+name = "My Studio"        # display name; without it: the file name
+base = "dark-blue"        # missing colors come from here; without it: dark-amber
 [colors]
 accent    = "#FF6A00"
 rack_bg   = "#101418"
-scrim     = "#0A0B0DB3"   # #RRGGBB oder #RRGGBBAA (AA = Deckkraft)
+scrim     = "#0A0B0DB3"   # #RRGGBB or #RRGGBBAA (AA = opacity)
 ```
 
-Eine Datei muss nicht alle Farben enthalten: Was fehlt, kommt aus `base`. So genügen für ein
-neues Akzent-Theme zwei Zeilen. Auch die Formen (Rahmen, Knöpfe, Regler, Schrift) kommen aus
-`base`; mit `base = "starship-console"` entsteht also eine Konsole in eigenen Farben.
+A file does not need to contain all colors: whatever is missing comes from `base`. So two lines are
+enough for a new accent theme. The shapes (frames, buttons, knobs, font) also come from `base`; with
+`base = "starship-console"` you get a console in your own colors.
 
-### Formen: Abschnitt `[shape]`
+### Shapes: the `[shape]` section
 
-Einzelne Formen lassen sich unabhängig von `base` festlegen, z. B. ein helles Theme mit Rahmenbalken
-und Pillenknöpfen:
+Individual shapes can be set independently of `base`, e.g. a light theme with frame bars and pill
+buttons:
 
 ```toml
 name = "Light Console"
@@ -92,138 +93,139 @@ knob   = "bar"
 border = 0
 ```
 
-| Feld | Bedeutung |
+| Field | Meaning |
 |---|---|
-| `radius_small` | Knöpfe, Felder, Routing (px, 0–40) |
-| `radius_mid` | Felder im Kanalkopf, Tooltips, Reiter (px, 0–40) |
-| `radius_large` | Kanal- und Buskasten, Profilmenü (px, 0–40) |
-| `radius_dialog` | Dialoge (px, 0–40) |
-| `border` | Randstärke (px, 0–4) |
-| `button` | "outline" (Rand) oder "filled" (Farbfläche, Randfarbe wird Füllung) |
-| `pill` | Knöpfe voll gerundet (true/false) |
-| `knob` | Regler: "arc" (Bogen), "bar" (Balken) oder "ring" (voller Ring mit Punkt; farbig, sobald verstellt) |
-| `fader_cap` | Fader: "classic", "pill" oder "round" (breite Bahn, runder Knopf mit dB-Wert) |
-| `meter_style` | Pegelanzeige: "bar" (durchgehender Balken; Hardware-Eingänge zeigen trotzdem LEDs), "led" (LED-Kette, Standard), "led_framed" (größere LEDs in dunklem, gerundetem Rahmen), "led_round" (LEDs mit runden Ecken), "gradient" (Balken mit weichem Farbverlauf), "line" (nur eine leuchtende Linie am Pegel). Das ältere Feld `meter_segmented` (true = "led", false = "bar") wird weiter gelesen |
-| `meter_width` | Breite einer Stereo-Pegelanzeige (px, 6–30, Standard 10) |
-| `header` | Dialogtitel: "line" (Text) oder "bar" (Farbbalken) |
-| `frame` | Rahmen: "box" (Kasten) oder "elbow" (Farbbalken, Name im Balken) |
-| `font` | Schrift: "system" oder "condensed" (schmal, mitgeliefert) |
-| `uppercase` | feste Beschriftungen in Großbuchstaben (true/false) |
-| `route_arrow` | Dreieck ▶ vor den Routing-Knöpfen A1 … B2 (true/false) |
-| `fader_scale` | dB-Skala neben dem Fader (true/false). `false`: keine Skala, der Fader wird um ihre Breite breiter; die Kanalbreite bleibt |
-| `fader_readout` | dB-Wert unter dem Fader (true/false). `false` lässt die Zeile leer, passend zu `fader_cap = "round"`, das den Wert im Knopf zeigt |
-| `strip_width` | Breite eines Eingangskanals (px, 100–200, Standard 120); das Fenster passt sich an |
-| `bus_width` | Breite eines Busses (px, 100–200, Standard 120) |
+| `radius_small` | buttons, fields, routing (px, 0–40) |
+| `radius_mid` | fields in the channel header, tooltips, tabs (px, 0–40) |
+| `radius_large` | channel and bus box, profile menu (px, 0–40) |
+| `radius_dialog` | dialogs (px, 0–40) |
+| `border` | border width (px, 0–4) |
+| `button` | "outline" (border) or "filled" (colored area, the border color becomes the fill) |
+| `pill` | buttons fully rounded (true/false) |
+| `knob` | knobs: "arc", "bar" or "ring" (full ring with a dot; colored as soon as it is turned) |
+| `fader_cap` | fader: "classic", "pill" or "round" (wide track, round knob with the dB value) |
+| `meter_style` | level meter: "bar" (continuous bar; hardware inputs still show LEDs), "led" (LED chain, default), "led_framed" (larger LEDs in a dark, rounded frame), "led_round" (LEDs with round corners), "gradient" (bar with a smooth color gradient), "line" (only a bright line at the level). The older field `meter_segmented` (true = "led", false = "bar") is still read |
+| `meter_width` | width of a stereo level meter (px, 6–30, default 10) |
+| `header` | dialog title: "line" (text) or "bar" (color bar) |
+| `frame` | frame: "box" or "elbow" (color bars, name in the bar) |
+| `font` | font: "system" or "condensed" (narrow, bundled) |
+| `uppercase` | fixed labels in capitals (true/false) |
+| `route_arrow` | triangle ▶ before the routing buttons A1 … B2 (true/false) |
+| `fader_scale` | dB scale next to the fader (true/false). `false`: no scale, the fader gets wider by its width; the channel width stays |
+| `fader_readout` | dB value below the fader (true/false). `false` leaves the line empty, matching `fader_cap = "round"`, which shows the value in the knob |
+| `strip_width` | width of an input channel (px, 100–200, default 120); the window adapts |
+| `bus_width` | width of a bus (px, 100–200, default 120) |
 
-Größen ändern nur die dafür vorgesehenen Felder: `strip_width` und `bus_width` (das Fenster wird
-beim Wählen des Themes entsprechend breiter oder schmaler, außer ↔ ist aus), `meter_width` und
-`fader_scale = false` (Fader statt Skala). Alle anderen Formen ändern weder Größe noch Anordnung.
+Sizes are only changed by the fields meant for it: `strip_width` and `bus_width` (the window gets
+wider or narrower accordingly when the theme is chosen, unless ↔ is off), `meter_width` and
+`fader_scale = false` (fader instead of scale). All other shapes change neither size nor layout.
 
-Die Farben der Pegelbereiche stehen unter `[colors]`: `meter_low` (bis −18 dB), `meter_mid` (bis
-−6 dB), `meter_high` (bis 0 dBFS) und `meter_clip` (Übersteuerung und Clip-Anzeige). Sie gelten
-für jeden Stil; `gradient` blendet weich zwischen ihnen über.
+The colors of the level ranges are under `[colors]`: `meter_low` (up to −18 dB), `meter_mid` (up to
+−6 dB), `meter_high` (up to 0 dBFS) and `meter_clip` (clipping and clip indicator). They apply to
+every style; `gradient` blends smoothly between them.
 
-Hinweise zum Zusammenspiel mit den Farben:
+Notes on how shapes and colors work together:
 
-- **`button = "filled"`:** Die Randfarbe eines Knopfs wird zu seiner Füllung, inaktive Knöpfe
-  also in `border` (Hauptfenster), `panel_border` (Dialoge) und `button_border` (M/S), aktive in
-  `control` bzw. `accent`. Die Schrift wählt JAMMeeter selbst: `text_on_color` oder `text_1`,
-  je nachdem, was besser lesbar ist.
-- **`frame = "elbow"`:** Die Rahmen nehmen `frame_input`, `frame_bus` und `frame_dialog`. Der
-  Kanalname im Balken steht in `text_on_color`; die Farben sollten also dazu passen (dunkler
-  Text auf hellen Balken oder umgekehrt).
+- **`button = "filled"`:** a button's border color becomes its fill, so inactive buttons use
+  `border` (main window), `panel_border` (dialogs) and `button_border` (M/S), active ones `control`
+  or `accent`. JAMMeeter picks the text color itself: `text_on_color` or `text_1`, whichever is more
+  readable.
+- **`frame = "elbow"`:** the frames use `frame_input`, `frame_bus` and `frame_dialog`. The channel
+  name in the bar is drawn in `text_on_color`; the colors should match it (dark text on light bars
+  or vice versa).
 
-### Fehler
+### Errors
 
-Fehler stehen in der Kachel der Datei, mit Zeilennummer, und in der Konsole:
+Errors are shown in the file's tile, with the line number, and in the console:
 
-- **Unbekannte Farbrolle** (Tippfehler): Die Zeile wird übergangen, mit Vorschlag
-  („meinten Sie "accent"?“).
-- **Falsche Farbe** (nicht `#RRGGBB`/`#RRGGBBAA`): Die Rolle behält die Farbe aus `base`.
-- **Unbekanntes `base`:** Es gilt Dark Amber.
-- **Falsches Formfeld** (Tippfehler, falscher Wert, Zahl außerhalb des Bereichs): Die Meldung
-  nennt die erlaubten Werte; es gilt der Wert aus `base`.
+- **Unknown color role** (typo): the line is skipped, with a suggestion (the messages are German:
+  "meinten Sie "accent"?" = did you mean "accent"?).
+- **Invalid color** (not `#RRGGBB`/`#RRGGBBAA`): the role keeps the color from `base`.
+- **Unknown `base`:** Dark Amber applies.
+- **Invalid shape field** (typo, wrong value, number out of range): the message names the allowed
+  values; the value from `base` applies.
 
-Das Theme bleibt trotz dieser Fehler wählbar. Nur eine Datei mit TOML-Syntaxfehler
-(z. B. fehlendes `]` oder `"`) ist „not readable“ und nicht wählbar. Fehlt das gewählte eigene
-Theme beim Start oder ist es unlesbar, startet JAMMeeter in Dark Amber.
+The theme stays selectable despite these errors. Only a file with a TOML syntax error (e.g. a
+missing `]` or `"`) is "not readable" and cannot be selected. If the chosen user theme is missing
+at start or unreadable, JAMMeeter starts in Dark Amber.
 
-Eigene Themes werden nicht auf Kontrast geprüft.
+Your own themes are not checked for contrast.
 
-### Alle Farbrollen
+### All color roles
 
-Zwei Flächen-Familien: das **Hauptfenster** (Kanäle, Busse, Titelleiste; Akzent `control`) und
-die **Dialoge** (EQ, DYN, FX, Upmix, Einstellungen, Profilmenü; Akzent `accent`). Eine exportierte
-Datei enthält alle Rollen mit ihren aktuellen Werten.
+Two surface families: the **main window** (channels, buses, title bar; accent `control`) and the
+**dialogs** (EQ, DYN, FX, upmix, settings, profile menu; accent `accent`). An exported file contains
+all roles with their current values.
 
-**Hauptfenster**
+**Main window**
 
-- `rack_bg` – Grund des Fensters und der Top-Bar.
-- `strip_bg` – Grund eines Kanals / Busses.
-- `surface` – Felder, Knöpfe, Tooltips im Hauptfenster.
-- `surface_hover` – Hover / gedrückt im Hauptfenster.
-- `border` – Ränder im Hauptfenster.
-- `border_soft` – Zarter Rand (Tooltips der Gruppenköpfe).
-- `text_1` – Werte, Namen.
-- `text_2` – Beschriftungen.
-- `text_3` – Nebensächliches.
-- `text_dim` – Gedämpft (fehlendes Gerät, Hinweise im Kanalkopf).
-- `text_disabled` – Nicht verfügbar.
-- `field_off_bg` – Festes, nicht wählbares Feld (Gerät eines virtuellen Kanals): Grund, Text.
+- `rack_bg` – background of the window and the top bar.
+- `strip_bg` – background of a channel / bus.
+- `surface` – fields, buttons, tooltips in the main window.
+- `surface_hover` – hover / pressed in the main window.
+- `border` – borders in the main window.
+- `border_soft` – soft border (tooltips of the group headers).
+- `text_1` – values, names.
+- `text_2` – labels.
+- `text_3` – secondary information.
+- `text_dim` – muted (missing device, notes in the channel header).
+- `text_disabled` – not available.
+- `field_off_bg` – fixed, non-selectable field (device of a virtual channel): background, text.
 - `field_off_text`
-- `control` – Akzent der Bedienung: Routing A1…B2, Regler, Color-Pad, Bus-Kürzel.
-- `control_glow` – Gedämpfter Grund eines aktiven Control-Knopfs.
-- `alert` – Warnung im Kanal (kein Link, Entfernen bestätigen).
-- `ok` – Positiv / in Ordnung (Zusatz-Verzögerung > 0).
+- `control` – accent of the controls: routing A1…B2, knobs, color pad, bus short names.
+- `control_glow` – muted background of an active control button.
+- `alert` – warning in the channel (no link, confirm removal).
+- `ok` – positive / fine (additional delay > 0).
 
-**Bedienelemente**
+**Controls**
 
-- `knob_body` – Reglerkörper.
-- `knob_track` – Reglerbahn und -rand.
-- `knob_accent` – Reglerbogen (aktiv).
-- `knob_label` – Reglerbeschriftung, Skalenbeschriftung, Bogen bei Bypass.
-- `knob_hover` – Hover-Grund der Reglerbeschriftung.
-- `fader_slot` – Fader-Schlitz.
-- `fader_cap` – Fader-Kappe.
-- `fader_border` – Fader-Rand.
-- `scale_zero` – Skala: 0-dB-Beschriftung.
-- `scale_tick` – Skala: Striche.
-- `pad_bg` – Grund des Color-Pads.
-- `button_bg` – M/S-Knopf aus: Grund, Text, Rand.
+- `knob_body` – knob body.
+- `knob_track` – knob track and rim.
+- `knob_accent` – knob arc (active).
+- `knob_label` – knob label, scale label, arc when bypassed.
+- `knob_hover` – hover background of the knob label.
+- `fader_slot` – fader slot.
+- `fader_cap` – fader cap.
+- `fader_border` – fader border.
+- `scale_zero` – scale: 0 dB label.
+- `scale_tick` – scale: ticks.
+- `pad_bg` – background of the color pad.
+- `button_bg` – M/S button off: background, text, border.
 - `button_text`
 - `button_border`
-- `mute` – M an.
-- `solo` – S an.
-- `text_on_color` – Text auf `mute` / `solo`.
+- `mute` – M on.
+- `solo` – S on.
+- `text_on_color` – text on `mute` / `solo`.
 
-**Dialoge**
+**Dialogs**
 
-- `panel_deep` – Tiefster Grund (Grafiken, Meter-Rinne).
-- `panel_side` – Seitenleiste (Einstellungen).
-- `panel_bg` – Grund der Dialoge.
-- `panel_surface` – Felder und Knöpfe in Dialogen.
-- `panel_hover` – Hover in Dialogen.
-- `panel_border` – Ränder in Dialogen.
+- `panel_deep` – deepest background (graphs, meter trough).
+- `panel_side` – sidebar (settings).
+- `panel_bg` – background of the dialogs.
+- `panel_surface` – fields and buttons in dialogs.
+- `panel_hover` – hover in dialogs.
+- `panel_border` – borders in dialogs.
 - `panel_text_1`
 - `panel_text_2`
 - `panel_text_3`
-- `accent` – Hauptakzent: aktive Funktion, Fokus, Hauptknöpfe.
-- `accent_glow` – Gedämpfter Grund eines aktiven Akzent-Knopfs.
-- `error` – Fehler.
-- `danger` – Gefährliche Aktion, Plugin-Fehler.
-- `warn` – Hinweis.
-- `scrim` – Abdunklung hinter Dialogen.
+- `accent` – main accent: active function, focus, main buttons.
+- `accent_glow` – muted background of an active accent button.
+- `error` – error.
+- `danger` – dangerous action, plugin error.
+- `warn` – note.
+- `scrim` – dimming behind dialogs.
 
-**Meter und Grafik**
+**Meters and graphs**
 
 - `meter_low`
 - `meter_mid`
 - `meter_high`
 - `meter_clip`
-- `ink` – Grundfarbe für Raster, Ticks, Achsen, Peak-Hold (mit Alpha benutzt): weiß in dunklen Themes, schwarz in hellen.
-- `graph_ref` – Vergleichskurve (Spektrum vor dem EQ, Eingangs-Histogramm).
+- `ink` – base color for grids, ticks, axes, peak hold (used with alpha): white in dark themes,
+  black in light ones.
+- `graph_ref` – reference curve (spectrum before the EQ, input histogram).
 
-**iced-eigene Widgets (Auswahllisten, Scrollbalken, Toggler)**
+**iced's own widgets (lists, scrollbars, togglers)**
 
 - `base_bg`
 - `base_text`

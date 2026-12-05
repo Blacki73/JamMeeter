@@ -1,5 +1,7 @@
 # Kanalbedienung
 
+[English](../Channels.md) | **Deutsch**
+
 Der Mixer besteht aus senkrechten Streifen (Strips). Links stehen die **Eingangskanäle** –
 alles, was in den Mixer hineingeht –, rechts unter „Buses“ die **Ausgänge**.
 

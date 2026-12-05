@@ -3698,6 +3698,31 @@ auf GitHub (nicht getestet).
 
 ---
 
+Datum: 2026-12-05 – Mehrsprachigkeit: Handbuch und README auf Englisch, Deutsch als Zweitsprache
+Anlass (Nutzerwunsch): „mehrsprachigkeit. zunächst im Handbuch und in readme files. übersetze
+alles auf Englisch und behalte die aktuellen deutschen dokumente als zweitsprache bei.“
+Lösung:
+- Deutsche Dateien unverändert verschoben (git mv): README.md → README.de.md, Manual/*.md →
+  Manual/de/*.md (Dateinamen bleiben). Verweise angepasst (Manual/de/Themes.md auf ../themes/,
+  README.de.md auf Manual/de/).
+- Englische Übersetzung neu: README.md, Manual/README.md, TitleBar.md (Titelleiste), Channels.md
+  (Kanalbedienung), Network.md (Netzwerk), Themes.md, Meters.md (Pegelanzeige). Gleicher Inhalt
+  und Aufbau; Beschriftungen der teils deutschen Oberfläche wörtlich zitiert, deutsche mit
+  Übersetzung in Klammern (im Code geprüft: KOPIEREN, entfernen?, keine Wiedergabe, METHODE,
+  AKTIV/BYPASS, (fehlt), Nicht verbunden, unbekannt, meinten Sie …).
+- Sprachumschalter („English | Deutsch“) oben in jeder Datei.
+- README beider Sprachen um das Symbol im Infobereich ergänzt (fehlte in der Funktionsliste).
+- Verweise in CLAUDE.md, packaging/README.md, BUGS.md und den Plänen in docs/ auf die neuen
+  Pfade; CLAUDE.md: Konvention „Doku zweisprachig, beide Sprachen pflegen“.
+- Nicht übersetzt: BUILD.md (kein Readme, bleibt deutsch), docs/ und dieses Protokoll.
+  packaging/README.md war schon englisch.
+Betroffene Komponenten: README.md, README.de.md, Manual/*.md, Manual/de/*.md, CLAUDE.md, BUGS.md,
+packaging/README.md, docs/PlanMehrkanal.md, docs/PlanNetzwerkAudio.md, docs/PlanThemes.md.
+Tests: Skript prüft alle relativen Links und Sprungmarken (#…) in README*, Manual/ und
+Manual/de/: 0 Fehler. Keine Codeänderung.
+
+---
+
 Datum: 2026-12-05 – Tray: einfarbiges Symbol für helle und dunkle System-Themes
 Anlass (Nutzerwunsch): „baue noch eine option ein um ein farbloses icon in der Taskleiste
 anzuzeigen. Eins für helle System Themes und eines für dunkle System Themes“

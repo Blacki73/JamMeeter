@@ -287,7 +287,7 @@ Stand: 2026-12-05. Phase 1 bis 5 erledigt (Ergebnisse unten).
   - Purple Night gewählt;
   - EXPORT schreibt `purple-night-eigen.toml`;
   - nach dem Neustart weiter Purple Night.
-- **Handbuch:** neues Kapitel `Manual/Themes.md` mit Format, Fehlern und allen Rollen.
+- **Handbuch:** neues Kapitel `Manual/de/Themes.md` mit Format, Fehlern und allen Rollen.
 
 ### Phase 5 – Gestaltung (Formen, Schrift) und das Theme „Starship Console“
 
@@ -404,7 +404,7 @@ blauviolett.
    - `[shape]` in TOML (`parse`/`export`), Fehler wie bei Farben (unbekanntes Feld, falscher
      Wert mit erlaubten Werten).
    - Tests: EXPORT-Rundlauf mit Formen.
-   - `Manual/Themes.md`: Formfelder.
+   - `Manual/de/Themes.md`: Formfelder.
    - CLAUDE.md: Regel „Radien/Ränder nur über `s()`“, analog zu den Farben.
 
 #### Ergebnisse 5a (2026-12-04)

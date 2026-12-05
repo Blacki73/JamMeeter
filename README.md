@@ -1,164 +1,169 @@
 # JAMMeeter
 
-**J**ust **A**nother (vibecoded) **M**ixer **Meeter**: ein virtueller Audio-Mixer für Linux im Stil
-von VoiceMeeter, ganz in Rust, direkt auf **PipeWire**.
+**English** | [Deutsch](README.de.md)
 
-Mikrofone, Line-Eingänge und beliebige Programme laufen durch Kanäle mit Gate, Kompressor und EQ und
-landen auf Ausgängen: auf echter Hardware (Lautsprecher, Kopfhörer) oder als **virtuelle Mikrofone**,
-die Discord, OBS, ein Browser oder jedes Aufnahmeprogramm auswählen kann.
+**J**ust **A**nother (vibecoded) **M**ixer **Meeter**: a VoiceMeeter-style virtual audio mixer for
+Linux, written entirely in Rust, running directly on **PipeWire**.
+
+Microphones, line inputs and any application run through channels with gate, compressor and EQ and
+end up on outputs: on real hardware (speakers, headphones) or as **virtual microphones** that
+Discord, OBS, a browser or any recording program can select.
 
 ![JAMMeeter](docs/screenshot.png)
 
-> **Vibecoded – mit KI entwickelt:**
+> **Vibecoded – developed with AI:**
 >
-> - JAMMeeter entsteht größtenteils im Dialog mit einer KI (Claude Code von Anthropic). Schon das
->   Original LinuxMeeter wurde KI-gestützt geschrieben. Commits mit KI-Anteil tragen den Vermerk
+> - JAMMeeter is largely written in dialogue with an AI (Claude Code by Anthropic). The original
+>   LinuxMeeter was already written with AI assistance. Commits with AI involvement carry the line
 >   `Co-Authored-By: Claude …`.
-> - Der Code wird durch automatische Tests (auch mit echtem PipeWire-Audio) und durch Ausprobieren
->   geprüft, aber **nicht Zeile für Zeile von Fachleuten durchgesehen**. Jede Änderung steht mit
->   Anlass und Tests in [`docs/projektumwandlung-protokoll.txt`](docs/projektumwandlung-protokoll.txt).
-> - Dreh Kopfhörer und Lautsprecher beim ersten Ausprobieren leise: Ein Fehler im Mixer kann laut
->   werden. Wie bei jeder GPL-Software gibt es keine Gewährleistung.
-> - Das Projekt ist jung: Fehler bitte als Issue melden, am besten mit Diagnose-Log (siehe
->   [Fehler melden](#fehler-melden)).
+> - The code is checked by automated tests (including tests with real PipeWire audio) and by trying
+>   it out, but it is **not reviewed line by line by experts**. Every change is logged with its
+>   reason and tests in [`docs/projektumwandlung-protokoll.txt`](docs/projektumwandlung-protokoll.txt)
+>   (in German).
+> - Turn headphones and speakers down the first time you try it: a bug in the mixer can get loud.
+>   As with all GPL software, there is no warranty.
+> - The project is young: please report bugs as an issue, ideally with a diagnostic log (see
+>   [Reporting bugs](#reporting-bugs)).
 
-## Funktionen
+## Features
 
-- **Eingangskanäle**
-  - *Hardware*: echte Aufnahmegeräte (Mikrofon, Line-In, Audio-Interface, auch „Pro Audio“-Profile).
-  - *Virtuell*: erscheinen im System als Ausgabegeräte, in die Programme spielen. Ab Werk gibt es
-    System, Music und Chat. Programme und einzelne Streams (z. B. ein Browser-Tab) lassen sich per
-    Ziehen einem Kanal zuweisen; JAMMeeter merkt sich die Zuordnung.
-- **Eingebaute Effekte pro Kanal, ohne Plugins:** Gate (mit Range und Hold), Kompressor mit
-  Kennlinien-Editor, 15-Band-EQ mit Live-Spektrum, ein Color-Pad für die Stimmfarbe und Presets.
+- **Input channels**
+  - *Hardware*: real capture devices (microphone, line in, audio interface, including "Pro Audio"
+    profiles).
+  - *Virtual*: appear in the system as output devices that applications play into. Out of the box
+    there are System, Music and Chat. Applications and individual streams (e.g. one browser tab) can
+    be assigned to a channel by dragging; JAMMeeter remembers the assignment.
+- **Built-in effects per channel, no plugins needed:** gate (with range and hold), compressor with a
+  curve editor, 15-band EQ with a live spectrum, a color pad for the voice tone, and presets.
 
   ![EQ](docs/screenshot-eq.png)
 
-  ![Dynamik](docs/screenshot-dyn.png)
+  ![Dynamics](docs/screenshot-dyn.png)
 
-- **Eigene LV2-Plugins pro Kanal (FX):**
-  - Installierte LV2-Effekte (z. B. LSP, Calf) lassen sich nach dem EQ einhängen, umsortieren und
-    einzeln umgehen.
-  - Das Originalfenster eines Plugins lässt sich öffnen; seine Latenz wird ausgeglichen.
-  - Nach einem Absturz startet JAMMeeter mit ausgeschalteten Plugins.
+- **Your own LV2 plugins per channel (FX):**
+  - Installed LV2 effects (e.g. LSP, Calf) can be inserted after the EQ, reordered and bypassed
+    individually.
+  - A plugin's own window can be opened; its latency is compensated.
+  - After a crash, JAMMeeter starts with plugins switched off.
 
   ![Plugins](docs/screenshot-plugins.png)
 
-- **Busse:**
-  - A1, A2 … gehen auf Hardware-Ausgänge, B1, B2 … sind virtuelle Mikrofone.
-  - Vier Busse ab Werk, bis zu acht; jeder Bus hat einen Limiter.
-  - Pro Kanal schalten A1 … B2 das Routing; dazu Mute, Solo und Pegelanzeige mit Peak-Hold und
-    Clip-Anzeige.
-- **Mehrkanal:** Kanäle und Busse von Mono bis 7.1, automatisch nach dem Gerät oder fest
-  eingestellt, mit Downmix und Upmix (Stereo → Surround).
-- **Netzwerk-Audio (VBAN):** Busse an andere Rechner senden (auch an Voicemeeter unter Windows) und
-  Streams als Eingangskanal empfangen.
-- **Standardausgang übernehmen:** Mit einem Klick (DEFAULT OUT) wird der System-Kanal zum
-  Standardausgang, und der gesamte Desktop-Ton läuft durch den Mixer.
-- **Symbol im Infobereich:** wahlweise ein Symbol im Infobereich (KDE, Cinnamon, GNOME mit der
-  AppIndicator-Erweiterung); Schließen kann das Fenster dorthin verstecken, der Ton läuft weiter.
-- **Profile:** Alles wird unter `~/.config/jammeeter/` als TOML gespeichert und beim Start
-  wiederhergestellt. Profile lassen sich anlegen, kopieren und im Betrieb umschalten.
-- **Themes:** Sechs eingebaute Themes (u. a. Light und High Contrast) und eigene Themes als
-  TOML-Datei, mit Farben und Formen bis hin zu Fader, Reglern, Pegelanzeige und Kanalbreite.
-  Beispiele liegen in [`Manual/themes/`](Manual/themes):
+- **Buses:**
+  - A1, A2 … go to hardware outputs, B1, B2 … are virtual microphones.
+  - Four buses out of the box, up to eight; every bus has a limiter.
+  - Per channel, A1 … B2 switch the routing; plus mute, solo and a level meter with peak hold and
+    clip indicator.
+- **Multichannel:** channels and buses from mono to 7.1, following the device automatically or set
+  to a fixed format, with downmix and upmix (stereo → surround).
+- **Network audio (VBAN):** send buses to other computers (including Voicemeeter on Windows) and
+  receive streams as input channels.
+- **Take over the default output:** one click (DEFAULT OUT) makes the System channel the default
+  output, so all desktop sound runs through the mixer.
+- **Tray icon:** optionally an icon in the system tray (KDE, Cinnamon, GNOME with the AppIndicator
+  extension); closing the window can hide it there while the audio keeps running.
+- **Profiles:** everything is stored as TOML under `~/.config/jammeeter/` and restored at start.
+  Profiles can be created, copied and switched at runtime.
+- **Themes:** six built-in themes (including Light and High Contrast) and your own themes as TOML
+  files, with colors and shapes down to faders, knobs, level meters and channel width. Examples are
+  in [`Manual/themes/`](Manual/themes):
 
-  | Voicemeeter Style (Benutzer-Theme) | Starship Console (eingebaut) |
+  | Voicemeeter Style (user theme) | Starship Console (built in) |
   |---|---|
   | ![Voicemeeter Style](docs/screenshot-theme-voicemeeter.png) | ![Starship Console](docs/screenshot-theme-starship.png) |
 
-- **Sauber:** Alle Effekte laufen in einem einzigen PipeWire-Knoten. Nach dem Beenden bleibt kein
-  virtuelles Gerät zurück.
+- **Clean:** all effects run in a single PipeWire node. No virtual device is left behind after
+  quitting.
 
-## Voraussetzungen
+## Requirements
 
-- Linux mit **PipeWire ≥ 1.0** und **WirePlumber**. `pipewire-pulse` wird empfohlen, damit auch
-  PulseAudio-Programme in die Kanäle spielen.
-- **liblilv** (Host für die eigenen LV2-Plugins).
-- Optional: `lsp-plugins-lv2` oder andere LV2-Effekte für den FX-Knopf.
-- Referenzplattform ist **Ubuntu 26.04 LTS** (PipeWire 1.6, WirePlumber 0.5).
+- Linux with **PipeWire ≥ 1.0** and **WirePlumber**. `pipewire-pulse` is recommended so that
+  PulseAudio applications can play into the channels too.
+- **liblilv** (host for your own LV2 plugins).
+- Optional: `lsp-plugins-lv2` or other LV2 effects for the FX button.
+- The reference platform is **Ubuntu 26.04 LTS** (PipeWire 1.6, WirePlumber 0.5).
 
 ## Installation
 
-Pakete baust du aus dem Quellcode (`make release`, siehe [BUILD.md](BUILD.md)):
+Build the packages from source (`make release`, see [BUILD.md](BUILD.md), in German):
 
-| Paket | Für |
+| Package | For |
 |---|---|
-| `jammeeter_<version>_amd64.deb` | Ubuntu 26.04 LTS und neuer: `sudo apt install ./jammeeter_*.deb` |
-| `JAMMeeter-<version>-x86_64.AppImage` | x86_64-Distributionen mit glibc ≥ 2.43 |
-| [`packaging/PKGBUILD`](packaging/PKGBUILD) | Arch / Manjaro: `makepkg -si` im Ordner `packaging/` |
+| `jammeeter_<version>_amd64.deb` | Ubuntu 26.04 LTS and newer: `sudo apt install ./jammeeter_*.deb` |
+| `JAMMeeter-<version>-x86_64.AppImage` | x86_64 distributions with glibc ≥ 2.43 |
+| [`packaging/PKGBUILD`](packaging/PKGBUILD) | Arch / Manjaro: `makepkg -si` in the `packaging/` folder |
 
-Ohne Paket, direkt aus dem Quellcode:
+Without a package, straight from source:
 
 ```sh
 git clone https://github.com/Blacki73/JamMeeter.git
 cd JamMeeter
-make install-app          # baut und installiert nach ~/.local (ohne root)
+make install-app          # builds and installs into ~/.local (no root needed)
 jammeeter
 ```
 
-Die nötigen Build-Pakete (Rust, Clang, PipeWire-, lilv- und Wayland-Header) stehen in
-[BUILD.md](BUILD.md). Das [`Containerfile`](Containerfile) bringt eine fertige Ubuntu-26.04-Umgebung
-mit.
+The build packages you need (Rust, Clang, PipeWire, lilv and Wayland headers) are listed in
+[BUILD.md](BUILD.md). The [`Containerfile`](Containerfile) provides a ready-made Ubuntu 26.04
+environment.
 
-**Von LinuxMeeter umsteigen:** Beim ersten Start übernimmt JAMMeeter `~/.config/linuxmeeter`
-(Profile, Themes, Fenster) und einen eingeschalteten Autostart-Eintrag.
+**Moving from LinuxMeeter:** on first start, JAMMeeter takes over `~/.config/linuxmeeter`
+(profiles, themes, window settings) and an enabled autostart entry.
 
-## Bedienung
+## Usage
 
-Das Handbuch liegt in [`Manual/`](Manual/README.md):
+The manual is in [`Manual/`](Manual/README.md):
 
-- [Titelleiste](Manual/Titelleiste.md): Profile, Fenstergröße, Einstellungen, Symbol im Infobereich.
-- [Kanalbedienung](Manual/Kanalbedienung.md): Kanäle, Busse, Routing, EQ, Dynamik, FX, Surround.
-- [Netzwerk](Manual/Netzwerk.md): VBAN senden und empfangen.
-- [Themes](Manual/Themes.md): Themes wählen und selbst schreiben.
-- [Pegelanzeige](Manual/Pegelanzeige.md): Was die Pegelanzeige zeigt.
+- [Title bar](Manual/TitleBar.md): profiles, window size, settings, tray icon.
+- [Channels](Manual/Channels.md): channels, buses, routing, EQ, dynamics, FX, surround.
+- [Network](Manual/Network.md): sending and receiving VBAN.
+- [Themes](Manual/Themes.md): choosing themes and writing your own.
+- [Level meters](Manual/Meters.md): what the level meter shows.
 
-## Entwicklung
+The German manual is in [`Manual/de/`](Manual/de/README.md). Parts of the program's interface are
+still German; the English manual quotes those labels as they appear and translates them.
 
-Alles läuft über das `Makefile` (`make` ohne Ziel listet alle Ziele):
+## Development
+
+Everything goes through the `Makefile` (`make` without a target lists all targets):
 
 ```sh
-make app          # GUI im Debug-Build gegen den laufenden PipeWire-Graphen
-make test         # Unit-Tests, ohne Audiosystem
-make test-audio   # Integrationstests gegen einen privaten Wegwerf-PipeWire-Daemon
-make build        # Release-Binary nach target/release/gui2
-make release      # .deb und AppImage nach dist/
+make app          # GUI as a debug build against the running PipeWire graph
+make test         # unit tests, no audio system needed
+make test-audio   # integration tests against a private throwaway PipeWire daemon
+make build        # release binary into target/release/gui2
+make release      # .deb and AppImage into dist/
 ```
 
-Aufbau:
+Structure:
 
-| Crate | Aufgabe |
+| Crate | Purpose |
 |---|---|
-| `crates/lm-protocol` | Gemeinsame Typen zwischen Engine und GUI |
-| `crates/lm-engine` | Der gesamte PipeWire-Code, läuft auch ohne GUI (`make graph`) |
-| `crates/lm-dsp` | Eingebaute Effekte: Gate, Kompressor, EQ, Limiter, Up-/Downmix |
-| `crates/lm-host` | LV2-Host für eigene Plugins |
-| `crates/gui2` | Die Oberfläche mit [iced](https://iced.rs) |
+| `crates/lm-protocol` | Shared types between engine and GUI |
+| `crates/lm-engine` | All PipeWire code; also runs without the GUI (`make graph`) |
+| `crates/lm-dsp` | Built-in effects: gate, compressor, EQ, limiter, up/downmix |
+| `crates/lm-host` | LV2 host for your own plugins |
+| `crates/gui2` | The interface, built with [iced](https://iced.rs) |
 
-Mehr Details: [BUILD.md](BUILD.md) und [CLAUDE.md](CLAUDE.md) (Architektur und Konventionen).
+More details: [BUILD.md](BUILD.md) and [CLAUDE.md](CLAUDE.md) (architecture and conventions).
 
-## Fehler melden
+## Reporting bugs
 
-Bitte ein Issue auf <https://github.com/Blacki73/JamMeeter/issues> anlegen. Hilfreich sind:
+Please open an issue at <https://github.com/Blacki73/JamMeeter/issues>. Helpful are:
 
-- die Ausgabe von `jammeeter --verbose`;
-- ein Diagnose-Log: `LM_DIAG=1 jammeeter` schreibt `jammeeter-diag-<Zeit>.log` ins aktuelle
-  Verzeichnis (PipeWire- und WirePlumber-Zustand).
+- the output of `jammeeter --verbose`;
+- a diagnostic log: `LM_DIAG=1 jammeeter` writes `jammeeter-diag-<time>.log` into the current
+  directory (PipeWire and WirePlumber state).
 
-## Herkunft und Lizenz
+## Origin and license
 
-JAMMeeter ist eine veränderte Weiterentwicklung von
-[LinuxMeeter](https://github.com/dslapelis/linuxmeeter) von Daniel Slapelis. Teile der Engine und
-des Protokolls stammen noch von dort. Seit 2026 wurde das Projekt auf eine native Rust-Oberfläche
-und eingebaute Effekte umgebaut.
+JAMMeeter is a modified continuation of [LinuxMeeter](https://github.com/dslapelis/linuxmeeter) by
+Daniel Slapelis. Parts of the engine and the protocol still come from there. Since 2026 the project
+has been rebuilt around a native Rust interface and built-in effects.
 
-Lizenz: **GNU General Public License v3.0 oder später** ([LICENSE](LICENSE)).
+License: **GNU General Public License v3.0 or later** ([LICENSE](LICENSE)).
 
-- Die eingebaute Schrift Antonio steht unter der SIL Open Font License 1.1.
-- Die Lizenzen aller eingebauten Rust-Pakete stehen in
+- The embedded Antonio font is licensed under the SIL Open Font License 1.1.
+- The licenses of all embedded Rust packages are in
   [`crates/gui2/assets/licenses/THIRD-PARTY-LICENSES.txt`](crates/gui2/assets/licenses/THIRD-PARTY-LICENSES.txt)
-  und im Programm unter ⚙ → Lizenzen.
+  and in the program under ⚙ → Lizenzen (licenses).
 
-„VoiceMeeter“ ist eine Marke von VB-Audio Software. JAMMeeter steht in keiner Verbindung zu
-VB-Audio.
+"VoiceMeeter" is a trademark of VB-Audio Software. JAMMeeter is not affiliated with VB-Audio.

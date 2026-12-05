@@ -143,7 +143,7 @@
 
 - Status: Behoben, vom Nutzer am laufenden Programm akzeptiert (2026-12-02): Darstellung
   (Teil 1: RMS hell, Peak gedimmt; Teil 2: Maßstab der Fader-Skala) wird so beibehalten.
-  Erklärung der Anzeige für Nutzer: Manual/Pegelanzeige.md.
+  Erklärung der Anzeige für Nutzer: Manual/de/Pegelanzeige.md.
 - Priorität: Hoch
 - Beschreibung:
   Die Pegelanzeige der Audiokanälr zeigt einen grünen bereich, darüber einenschwarzen bereich, darüber einen peak und darüber einen slow peak max, der pegel ausschlag sollte aber vermutlich bis zum peak gehen. Entweder fehlt hier ein stück oder die größen sind nicht korrekt gesetz.

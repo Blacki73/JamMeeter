@@ -1,0 +1,210 @@
+# Title bar
+
+**English** | [Deutsch](de/Titelleiste.md)
+
+From left to right: name, **profile**, **DEFAULT OUT**, **AUTOSTART**, on the right **⇄ VBAN**
+(only while network audio is on), **↕** (compact view), **↔** (window width), **⚙** (settings, see
+[below](#settings-)) and the window buttons.
+
+## Profiles
+
+A profile stores all mixer settings:
+
+- the channels (hardware and virtual) with names, devices, faders, mute, outputs A1–B2, SYNC;
+- EQ, gate, compressor, color pad and your own plugins (FX) with their values;
+- the outputs with their devices, faders, limiters and delays;
+- DEFAULT OUT and which application plays into which channel.
+
+Changes are saved continuously into the active profile; there is no save button.
+
+Clicking the profile name opens the list:
+
+| Action | How |
+|---|---|
+| Switch | Click a name. The mixer is rebuilt from that profile. |
+| New profile | **+ Neues Profil (Grundkonfiguration)** (new profile, default configuration), enter a name, Enter or OK. The new profile looks like the very first start (Mic, System, Music, Chat; A1/A2 on the detected outputs) and becomes active at once. |
+| Copy | **KOPIEREN** (copy) next to a profile, enter a name. The copy becomes active. The active profile is copied as it is currently set. |
+| Rename | **UMBENENNEN** (rename), enter the new name. |
+| Delete | **×**, then confirm with **Löschen** (delete). If the active profile is deleted, JAMMeeter switches to the first other one. The last profile cannot be deleted. |
+
+- Esc or a click beside the list closes it.
+- Names: 1–40 characters, no `/` or `\`, not starting with a dot, no duplicates. Otherwise a red
+  message appears in the list.
+- When switching, applications keep playing if their channel exists in the new profile with the
+  same number and name. Otherwise they briefly land on another device and are then moved, as at
+  start, into the channel the new profile has for them.
+- Open EQ, DYN and FX windows close when switching.
+- At the next start, the last active profile is back.
+
+Profiles are stored in `~/.config/jammeeter/profiles/<name>.toml`.
+
+## DEFAULT OUT
+
+- **Lit (on):** The first virtual channel ("System" out of the box) becomes the **system's
+  default output**. All applications without their own device choice then play into the mixer, so
+  all desktop sound runs through JAMMeeter.
+- **Off:** The previous default output (e.g. the speakers) is restored. If JAMMeeter did not know
+  one, the system picks a device itself.
+- The setting belongs to the profile and is applied again at start.
+- If the first virtual channel is removed, the next one takes over; without any virtual channel,
+  the previous default output applies again.
+- After quitting, the channel no longer exists; the system then plays on another device. Which one
+  is decided by WirePlumber (presumably the one set before; not checked on all systems).
+
+## AUTOSTART
+
+- **Lit (on):** JAMMeeter starts by itself when you log in to the desktop. For this it creates
+  `~/.config/autostart/jammeeter.desktop` with the path of the currently running program.
+- **Off:** The file is deleted.
+- On automatic start (option `--minimized` in the entry), the window stays in the system tray if
+  the tray icon is switched on (see [Oberfläche](#oberfläche-user-interface)); otherwise it opens
+  minimized.
+- If JAMMeeter was installed elsewhere or moved, switch AUTOSTART off and on once so the entry
+  gets the new path.
+
+## Network audio (⇄ VBAN)
+
+The badge appears only while network audio is switched on (⚙ → Network (VBAN)).
+
+- **Color:** in the accent color of active switches (like DEFAULT OUT when on) as soon as at least
+  one sender or receiver is running; gray when none is running.
+- **Mouse over it:** a short list of all senders (bus → address:port, stream name, format), all
+  receivers (port, buffer, whether format changes are caught) and the incoming streams with the
+  channel using them. "(aus)" (off) = switched off, "(läuft nicht)" (not running) = on but not
+  active (e.g. no address).
+- **Click:** opens the settings on the Network (VBAN) page. More in [Network](Network.md).
+
+## Compact view (↕)
+
+- **↕ lit (on):** Everything below each fader and its dB readout is hidden:
+  - in the input channels EQ/DYN/FX, GATE/COMP, the color pad and the application list,
+  - in the buses the latency line, LIM/DELAY and M.
+
+  Header (name, device), level meter, fader and the buttons beside it (A1–B2, M/S, SYNC) remain
+  visible. The window gets lower by that part (270 pixels); the faders of the input channels keep
+  their length.
+- **↕ gray (off, default):** normal view; the window gets taller again by the same amount.
+- The width does not change. A height you dragged yourself is kept relative (270 pixels lower in
+  compact view). In compact view the window may be as low as 330 instead of 600 pixels.
+- Open windows (EQ, DYN, FX) stay open. They cannot be opened in compact view because their
+  buttons are hidden.
+
+The setting applies to the app, not per profile, and is kept after a restart
+(`~/.config/jammeeter/window.json`).
+
+## Window width (↔)
+
+- **↔ lit (on, default):** The window width adapts automatically whenever channels are added or
+  removed, so that all controls are visible.
+- **↔ gray (off):** The window keeps the width you dragged it to, also after a restart. If it is
+  not wide enough for all channels, the mixer scrolls horizontally.
+- Switching it back on makes the window jump to the matching width at once.
+
+The setting applies to the app, not per profile (`~/.config/jammeeter/window.json`).
+
+## Window height
+
+The window starts 670 pixels high (400 in compact view). Dragged taller, only the faders get more
+room; the height is kept until you quit.
+
+## Settings (⚙)
+
+⚙ opens the settings: the pages on the left, the content on the right (scrollable if needed). Esc
+or **X** closes them.
+
+| Page | Contents |
+|---|---|
+| **Audio** | PipeWire's clock and buffer, see below |
+| **Oberfläche** (user interface) | Tray icon, window list, closing, see below |
+| **Network (VBAN)** | Network audio, see [Network](Network.md) |
+| **Themes** | Color scheme and shapes, see below and [Themes](Themes.md) |
+| **About** | Version, project page, origin, license |
+| **Lizenzen** (licenses) | Licenses of all included parts |
+
+### Oberfläche (user interface)
+
+The labels on this page are German:
+
+| Setting | Meaning |
+|---|---|
+| Symbol im Infobereich (Tray) anzeigen (show tray icon) | JAMMeeter icon in the panel's system tray. **Click** shows or hides the window, **right click** opens a menu with "Fenster anzeigen/verstecken" (show/hide window) and **Beenden** (quit). |
+| Symbol (icon) | Look of the icon: **Farbig** (colored, the program icon), **Einfarbig hell (für dunkle Leisten)** (monochrome light, for dark panels) or **Einfarbig dunkel (für helle Leisten)** (monochrome dark, for light panels). The monochrome variants show the shapes of the program icon without a background, like the other icons in the tray. Takes effect at once. |
+| In der Fensterliste (Taskleiste) verstecken (hide from the window list/taskbar) | The open window does not appear in the taskbar or in Alt+Tab; you reach it through the tray icon. Only available with the tray icon. |
+| Schließen versteckt das Fenster im Infobereich, statt zu beenden (closing hides the window in the tray instead of quitting) | X, Alt+F4 and "Close" from the taskbar only hide the window; sound and routing keep running. Quit through the tray icon's menu. Only available with the tray icon. |
+
+- Below the checkboxes it says whether the icon is registered.
+- **KDE Plasma and Cinnamon** show the icon out of the box.
+- **GNOME** needs the extension "AppIndicator and KStatusNotifierItem Support"; on Ubuntu it is
+  preinstalled and enabled. If it is missing, a red message appears there.
+- As long as no icon is registered, JAMMeeter never hides the window: closing quits as usual, and
+  autostart opens the window too. So JAMMeeter can never run unreachable in the background.
+- **Wayland:** Wayland has no way to hide a window from the window list. With the option on,
+  JAMMeeter therefore starts through XWayland; after switching it on, restart once (the page
+  points this out). With fractional scaling (e.g. 125 %) the window may look slightly blurry under
+  XWayland.
+- These settings are stored per user (`~/.config/jammeeter/window.json`), not in the profile.
+
+### Audio
+
+At the top it shows what PipeWire is currently running with:
+
+- **Processing rate** (sample rate, e.g. 48 kHz), **Buffer size** (buffer in frames) and
+  **Buffer duration** (the same buffer size in milliseconds). A smaller buffer means less delay,
+  but more load and dropouts become more likely.
+- How many real audio devices were detected.
+- **AUDIO SERVICES:** whether the PipeWire and WirePlumber services are running (via
+  `systemctl --user`; without systemd it says "unbekannt" (unknown)).
+- **REFRESH** reads everything again.
+
+Under **PIPEWIRE SESSION OVERRIDES** you can set the sample rate and buffer size for the **whole
+audio session**, not just for JAMMeeter:
+
+- **Sample rate:** "Follow PipeWire" (PipeWire decides) or one of the rates PipeWire allows.
+- **Buffer size:** "Follow PipeWire" or 32 to 8192 frames.
+- **APPLY** sets the values at once (PipeWire settings `clock.force-rate` and
+  `clock.force-quantum`). They apply until PipeWire restarts or you reset them.
+- **FOLLOW PIPEWIRE** removes both settings again.
+- **Apply these overrides when JAMMeeter starts:** JAMMeeter sets the values again at every start
+  (stored in `~/.config/jammeeter/audio-settings.json`).
+
+This needs the tool `pw-metadata` (part of PipeWire). If it is missing, an error message appears
+below the buttons.
+
+## Themes (color schemes)
+
+Under **⚙ → Themes**, each tile shows a color scheme in its own colors. A click switches at once,
+without a restart:
+
+- **Dark Amber** – the default, the familiar look.
+- **Dark Blue** – dark, blue accent, turquoise controls.
+- **Graphite Green** – neutral gray, green accent.
+- **Light** – bright, for bright surroundings.
+- **High Contrast** – black/white with strong borders, for poor visibility.
+- **Starship Console** – starship console with colored frame bars, pill buttons and a condensed
+  font.
+
+Below, under **USER THEMES**, are your own themes from `~/.config/jammeeter/themes/`, with the
+buttons **EXPORT**, **OPEN FOLDER** and **RELOAD** (see [Themes](Themes.md)). Besides colors, a
+theme can also set shapes: faders, knobs, level meters, buttons, frames and the width of the
+channels. If the width changes, the window adapts (unless ↔ is off).
+
+The theme applies to the app, not per profile, and is kept after a restart
+(`~/.config/jammeeter/window.json`, field `theme`).
+
+## About and Lizenzen (licenses)
+
+**⚙ → About** shows the version, the project page (<https://github.com/Blacki73/JamMeeter>) and
+the license of JAMMeeter (GNU GPL v3 or later), its origin in LinuxMeeter and the note on
+AI-assisted development. **GPL ÖFFNEN** (open GPL) opens the license text.
+
+**⚙ → Lizenzen** lists everything from others that JAMMeeter contains or uses:
+
+- the bundled Antonio font (SIL Open Font License 1.1),
+- the LV2 host lilv with serd, sord, sratom and zix (ISC; included in the AppImage),
+- PipeWire, WirePlumber and the graphics libraries (from the system, not bundled),
+- all embedded Rust packages with version and license.
+
+**ÖFFNEN** (open) and **ALLE LIZENZTEXTE ÖFFNEN** (open all license texts) put the text into
+`~/.cache/jammeeter/` and open it in the default program for text files. After installation the
+same texts are in `/usr/share/doc/jammeeter/` (`copyright`, `THIRD-PARTY-LICENSES.txt`,
+`fonts/Antonio-OFL.txt`).

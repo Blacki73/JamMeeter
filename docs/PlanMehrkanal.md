@@ -143,8 +143,8 @@ Folgerungen:
   - Hinweis, wenn der Bus 2.0 ist.
   - `SetBusUpmix` schickt die Engine ohne State-Echo zurück (wie Gain), Regler kämpfen also
     nicht mit dem Echo.
-- **Handbuch**: „Kanalformat und Surround“ und „Upmix-Fenster“ in `Manual/Kanalbedienung.md`,
-  Mehrkanal-Balken in `Manual/Pegelanzeige.md`.
+- **Handbuch**: „Kanalformat und Surround“ und „Upmix-Fenster“ in `Manual/de/Kanalbedienung.md`,
+  Mehrkanal-Balken in `Manual/de/Pegelanzeige.md`.
 - **Screenshots** (Xvfb, private PipeWire+WirePlumber-Sitzung mit einer 5.1-Null-Senke):
   `docs/screenshot-surround.png` (Busse, A2 Auto 5.1 mit UPMIX und sechs Balken) und
   `docs/screenshot-upmix.png` (Fenster, PSD).

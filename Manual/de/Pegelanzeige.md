@@ -1,5 +1,7 @@
 # Pegelanzeige (Meter)
 
+[English](../Meters.md) | **Deutsch**
+
 Jeder Kanal (Strip) und jeder Ausgang (Bus) hat links neben dem Lautstärkeregler eine
 Pegelanzeige. Sie zeigt, wie laut das Signal gerade ist und ob es übersteuert.
 

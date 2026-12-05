@@ -1,29 +1,35 @@
-# JAMMeeter – Handbuch
+# JAMMeeter – Manual
 
-Bedienungsanleitung für den Mixer. Die Kapitel beschreiben jeweils einen Teil der Oberfläche.
+**English** | [Deutsch](de/README.md)
 
-JAMMeeter hieß bis Dezember 2026 LinuxMeeter. Beim ersten Start übernimmt es die bisherigen
-Einstellungen (Profile, Themes, Fenster) aus `~/.config/linuxmeeter` nach `~/.config/jammeeter`
-und ersetzt einen eingeschalteten Autostart-Eintrag. Das Programm heißt jetzt `jammeeter`.
+User guide for the mixer. Each chapter covers one part of the interface.
 
-JAMMeeter ist eine veränderte Weiterentwicklung von [LinuxMeeter](https://github.com/dslapelis/linuxmeeter)
-von Daniel Slapelis und steht wie das Original unter der GNU GPL v3 (oder später). Herkunft und
-Lizenzen stehen auch unter ⚙ → About und ⚙ → Lizenzen.
+Parts of the program's interface are still in German. This manual quotes every label exactly as
+it appears on screen; German labels are followed by a translation in parentheses, e.g.
+**KOPIEREN** (copy).
 
-JAMMeeter wird mit KI-Unterstützung entwickelt (Claude Code), wie schon LinuxMeeter. Der Code wird
-durch automatische Tests und Ausprobieren geprüft, aber nicht Zeile für Zeile von Fachleuten
-durchgesehen. Kopfhörer und Lautsprecher beim ersten Ausprobieren deshalb leise stellen; Fehler
-bitte melden (siehe das README im Projekt).
+Until December 2026, JAMMeeter was called LinuxMeeter. On first start it moves the previous
+settings (profiles, themes, window settings) from `~/.config/linuxmeeter` to
+`~/.config/jammeeter` and replaces an enabled autostart entry. The program is now called
+`jammeeter`.
 
-Aus einem Terminal gestartet, zeigt `jammeeter` nur wenige Statuszeilen (Profil, Geräte,
-Audio-Takt, Plugins, Netzwerk) sowie Warnungen und Fehler. `jammeeter --verbose` zeigt alles,
-`jammeeter --debug` noch mehr; das hilft bei Fehlerberichten. `jammeeter --help` listet die
-Optionen.
+JAMMeeter is a modified continuation of [LinuxMeeter](https://github.com/dslapelis/linuxmeeter) by
+Daniel Slapelis and, like the original, is licensed under the GNU GPL v3 (or later). Origin and
+licenses are also shown under ⚙ → About and ⚙ → Lizenzen (licenses).
 
-| Kapitel | Inhalt |
+JAMMeeter is developed with AI assistance (Claude Code), as LinuxMeeter was. The code is checked by
+automated tests and by trying it out, but it is not reviewed line by line by experts. So turn
+headphones and speakers down the first time you try it, and please report bugs (see the project's
+README).
+
+Started from a terminal, `jammeeter` prints only a few status lines (profile, devices, audio clock,
+plugins, network) plus warnings and errors. `jammeeter --verbose` shows everything,
+`jammeeter --debug` even more; that helps with bug reports. `jammeeter --help` lists the options.
+
+| Chapter | Contents |
 |---|---|
-| [Titelleiste](Titelleiste.md) | Profile (umschalten, neu, kopieren, umbenennen, löschen), DEFAULT OUT, AUTOSTART, VBAN-Symbol, Kompaktansicht, Fensterbreite und -höhe, Einstellungen (Audio, Oberfläche mit Symbol im Infobereich, Themes, About, Lizenzen) |
-| [Kanalbedienung](Kanalbedienung.md) | Eingangskanäle und Ausgänge: Kanäle und Busse hinzufügen/entfernen, Programme und einzelne Tabs Kanälen zuweisen, Fader, A1… B1…, M/S, EQ, DYN, GATE/COMP, Color-Pad, EQ- und DYN-Fenster, LIM, Kanalformat und Surround, Upmix |
-| [Netzwerk](Netzwerk.md) | Netzwerk-Audio (VBAN): Busse an andere Rechner senden, Streams empfangen und als Kanal nutzen, NET-Knopf, Firewall, Voicemeeter |
-| [Themes](Themes.md) | Farbschemata wählen, eigene Themes als Datei anlegen: Farben, Formen (Fader, Regler, Pegelanzeige, Kanalbreite), Beispiele, Fehler, alle Farbrollen |
-| [Pegelanzeige](Pegelanzeige.md) | Was der Meter neben jedem Fader anzeigt, wie man ihn abliest, Darstellungsstile |
+| [Title bar](TitleBar.md) | Profiles (switch, new, copy, rename, delete), DEFAULT OUT, AUTOSTART, VBAN badge, compact view, window width and height, settings (Audio, Oberfläche with the tray icon, Themes, About, Lizenzen) |
+| [Channels](Channels.md) | Input channels and outputs: adding/removing channels and buses, assigning applications and single tabs to channels, fader, A1… B1…, M/S, EQ, DYN, GATE/COMP, color pad, EQ and DYN windows, LIM, channel format and surround, upmix |
+| [Network](Network.md) | Network audio (VBAN): sending buses to other computers, receiving streams and using them as channels, NET button, firewall, Voicemeeter |
+| [Themes](Themes.md) | Choosing color schemes, creating your own themes as files: colors, shapes (faders, knobs, level meters, channel width), examples, errors, all color roles |
+| [Level meters](Meters.md) | What the meter next to each fader shows, how to read it, display styles |

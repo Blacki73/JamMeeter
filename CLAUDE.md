@@ -375,7 +375,7 @@ NET button between UPMIX and M on buses with senders (click toggles them, right 
 a "⇄ VBAN" badge in the title bar left of ↕ while the main switch is on (`App::vban_badge` →
 `top_bar::VbanBadge`; styled like an active toggle (`control`) while something runs, tooltip lists senders/receivers/incoming streams,
 click = `TopBarMessage::OpenNetwork`),
-picking a `vban:` device sets the strip to Auto. Manual: `Manual/Netzwerk.md`.
+picking a `vban:` device sets the strip to Auto. Manual: `Manual/Network.md` (German `Manual/de/Netzwerk.md`).
 PipeWire's vban-recv fixes a session's (stream name + address) format at its first packet and
 never drops the session (`cleanup.sec` does not help): after a sender's format change it plays
 loud noise until the receiver restarts. The audio test restarts the receiver per format.
@@ -403,6 +403,12 @@ manages the window) and sent with `.check()` (without the round trip it was some
 
 ## Conventions and gotchas
 
+- User docs are bilingual: English is primary (`README.md`, `Manual/*.md`: `README`, `TitleBar`,
+  `Channels`, `Network`, `Themes`, `Meters`), German is the second language (`README.de.md`,
+  `Manual/de/*.md`, the former files). Every file starts with a language switch line. A change to
+  one language goes into both. Labels of the (partly German) GUI are quoted verbatim in the English
+  manual, German ones followed by a translation in parentheses. `Manual/themes/` is shared.
+
 - Colors come only from the active theme: `crate::theme::t()` returns the `Tokens` (named roles,
   `theme/tokens.rs`; `alpha(c, a)` for translucent variants, `ink` for grid/tick lines). Two
   surface families: main window (`rack_bg`, `strip_bg`, `surface*`, `text_1..3`, accent
@@ -420,7 +426,7 @@ manages the window) and sent with `.check()` (without the round trip it was some
   a file unusable), id `user:<file stem>`, read at start, on opening the tab and by RELOAD;
   EXPORT writes the current theme complete (`Tokens::DOCS` as comments, plus `[shape]` from
   `SHAPE_FIELDS`). `[shape]` sets single `Shapes` fields over the base's (`set_shape`, errors
-  list the allowed values). Manual: `Manual/Themes.md`.
+  list the allowed values). Manual: `Manual/Themes.md` (German `Manual/de/Themes.md`).
   `App::theme()` builds iced's palette from the tokens (`base_*`). Shapes likewise: radii and
   border widths come only from `crate::theme::s()` (`theme/shapes.rs`, `radius_small` 2 /
   `radius_mid` 3 / `radius_large` 4 / `radius_dialog` 6, `border` 1; `SHAPES_DEFAULT` = the

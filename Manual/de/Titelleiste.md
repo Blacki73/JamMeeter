@@ -1,5 +1,7 @@
 # Titelleiste
 
+[English](../TitleBar.md) | **Deutsch**
+
 Von links nach rechts: Name, **Profil**, **DEFAULT OUT**, **AUTOSTART**, rechts **⇄ VBAN** (nur bei eingeschaltetem
 Netzwerk-Audio), **↕** (Kompaktansicht),
 **↔** (Fensterbreite), **⚙** (Einstellungen, siehe [unten](#einstellungen-)) und die Fensterknöpfe.

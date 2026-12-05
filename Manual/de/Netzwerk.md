@@ -1,5 +1,7 @@
 # Netzwerk-Audio (VBAN)
 
+[English](../Network.md) | **Deutsch**
+
 JAMMeeter kann Ton über das lokale Netzwerk **senden** und **empfangen**. Dafür nutzt es VBAN,
 das Netzwerkprotokoll von Voicemeeter. Gegenstellen können ein zweiter Rechner mit JAMMeeter,
 ein Windows-Rechner mit Voicemeeter oder ein anderes VBAN-Programm sein.
