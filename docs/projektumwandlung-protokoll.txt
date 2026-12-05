@@ -3096,3 +3096,24 @@ Betroffene Komponenten: Manual/themes/starship-console.toml, Manual/Themes.md,
 crates/gui2/src/theme/user.rs (Test).
 Tests: gui2 82 (neu: Datei liest sich fehlerfrei und gleicht dem eingebauten Theme in Farben und
 Formen).
+
+---
+
+Datum: 2026-12-05 – Kanalformate „Mono“ und „Stereo“ statt „1.0“ und „2.0“
+Anlass (Nutzerwunsch): „In den Kanalformaten erstze die Bezeichnung 1.0 durch mono und 2.0 durch
+stereo“.
+Lösung:
+- ChannelLayout::label() zeigt „Mono“ und „Stereo“: Formatknopf, Auswahlliste, Tooltip und
+  Upmix-Fenster.
+- Die gespeicherten Namen im Profil bleiben "1.0"/"2.0"; alte Profile laden unverändert.
+- Der Formatknopf ist 36 px breit. „A Stereo“ und „A Mono“ (Auto) stehen deshalb in 8 statt
+  10 px (format_text_size); alle anderen Texte bleiben bei 10 px.
+- Handbuch (Kanalbedienung, Netzwerk) und CLAUDE.md angepasst.
+- device_descriptions (engine.rs) nutzt label() nur als internen Vergleichsschlüssel beim
+  Profilwechsel. Beide Seiten werden zur Laufzeit gleich berechnet; die Systemnamen der Geräte
+  („LM <Name>“) bleiben unverändert.
+Betroffene Komponenten: crates/lm-protocol/src/lib.rs, crates/gui2/src/components/strip_header.rs,
+Manual/Kanalbedienung.md, Manual/Netzwerk.md, CLAUDE.md.
+Tests:
+- gui2 83 (neu: Namen und Schriftgröße auf dem Formatknopf); lm-protocol, lm-engine;
+- Xvfb: „Stereo“ passt in den Knopf.

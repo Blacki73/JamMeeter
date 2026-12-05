@@ -96,7 +96,7 @@ Ein ankommender Stream ist ein Gerät wie ein Mikrofon:
 
 Hinweise:
 
-- Das Kanalformat springt dabei auf **Auto** („A 2.0“, „A 5.1“). VBAN überträgt nur die Zahl der
+- Das Kanalformat springt dabei auf **Auto** („A Stereo“, „A 5.1“). VBAN überträgt nur die Zahl der
   Kanäle; Auto passt den Kanal daran an.
 - Der Kanal merkt sich den Stream an **Streamname und Absenderadresse**. Startet der Sender neu,
   ist der Stream wieder im selben Kanal.

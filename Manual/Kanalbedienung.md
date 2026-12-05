@@ -220,7 +220,7 @@ wird so lange verzögert, bis beide gleichzeitig klingen.
 ```
 ┌───────────────────────┐
 │ System             ×  │ ◄ Name, × = Kanal entfernen
-│ [ lm.strip.1  ] [2.0] │ ◄ Gerät (nur bei Hardware-Eingängen wählbar), Kanalformat
+│ [lm.strip.1 ] [Stereo]│ ◄ Gerät (nur bei Hardware-Eingängen wählbar), Kanalformat
 │                       │
 │ ▌▌ 12 ┃       [A1]    │
 │ ▌▌  6 ┃       [A2]    │ ◄ Ausgänge, auf die der Kanal geht
@@ -262,13 +262,13 @@ Die Pegelanzeige ist im Kapitel [Pegelanzeige](Pegelanzeige.md) beschrieben.
 ## Kanalformat und Surround
 
 Rechts neben der Geräteauswahl steht bei jedem Kanal und jedem Ausgang das **Kanalformat**:
-wie viele Kanäle das Signal hat und welche Lautsprecher sie sind. Standard ist **2.0** (Stereo);
+wie viele Kanäle das Signal hat und welche Lautsprecher sie sind. Standard ist **Stereo**;
 bestehende Profile ändern sich nicht.
 
 | Format | Kanäle | Lautsprecher |
 |---|---|---|
-| 1.0 | 1 | Mono |
-| 2.0 | 2 | vorn links/rechts (FL FR) |
+| Mono | 1 | Mono |
+| Stereo | 2 | vorn links/rechts (FL FR) |
 | 2.1 | 3 | FL FR + Subwoofer (LFE) |
 | 4.0 | 4 | FL FR + hinten links/rechts (RL RR) |
 | 4.1 | 5 | FL FR LFE RL RR |
@@ -280,18 +280,18 @@ bestehende Profile ändern sich nicht.
 - **Klick auf das Format** öffnet die Liste.
 - **Auto** (nur Hardware-Eingänge und A-Busse): Das Format folgt dem Gerät. Der Knopf zeigt
   dann z. B. **A 5.1**. Wechselt man das Gerät, passt sich das Format von selbst an, z. B. von
-  5.1 auf 2.0 für Kopfhörer. Eine Surround-Soundkarte liefert 5.1 meist erst, wenn in den
+  5.1 auf Stereo für Kopfhörer. Eine Surround-Soundkarte liefert 5.1 meist erst, wenn in den
   Audioeinstellungen des Systems ihr Profil auf „Surround 5.1“ (bzw. 4.1, 7.1 …) steht; sonst
   meldet sie sich als Stereo.
 - **Farben**: Formate mit mehr als zwei Kanälen stehen in Amber. **Rot** heißt: Das feste
-  Format passt nicht zum Gerät (z. B. 2.0 an einer 5.1-Karte). Kanäle ohne Gegenstück bleiben
+  Format passt nicht zum Gerät (z. B. Stereo an einer 5.1-Karte). Kanäle ohne Gegenstück bleiben
   dann unverbunden; der Hinweis beim Darüberfahren nennt das Format des Geräts. Abhilfe:
   Auto wählen.
 - **Virtueller Kanal** (System, Music …): Das Format bestimmt das Ausgabegerät, das Programme
   sehen. Mit 5.1 erscheint „LM System“ als 5.1-Gerät, und Spiele oder Videoplayer geben echtes
   5.1 aus. Beim Umschalten wird das Gerät neu angelegt; der Ton setzt kurz aus, laufende
   Programme werden danach automatisch wieder auf den Kanal gelegt.
-- **B-Busse**: Das Format bestimmt das virtuelle Mikrofon (Standard 2.0; OBS z. B. kann 5.1
+- **B-Busse**: Das Format bestimmt das virtuelle Mikrofon (Standard Stereo; OBS z. B. kann 5.1
   aufnehmen).
 - **Zusammenmischen**: Ein Kanal mit mehr Kanälen als der Ausgang wird heruntergemischt (5.1 →
   Kopfhörer: Center und hintere Kanäle anteilig nach vorn, nach ITU-R BS.775). Ein Kanal mit
@@ -599,7 +599,7 @@ Surround-Format haben, werden nie hochgemischt.
 Öffnen: Rechtsklick auf **UPMIX** im Ausgang. Schließen: × oder Esc.
 
 - **FORMAT**: Kanalformat des Ausgangs, wie der Knopf im Kopf (Auto zeigt das erkannte Format
-  daneben). Ist der Ausgang 2.0, weist das Fenster darauf hin, dass Upmix erst mit einem
+  daneben). Ist der Ausgang Stereo, weist das Fenster darauf hin, dass Upmix erst mit einem
   Surround-Format wirkt.
 - **METHODE**:
 

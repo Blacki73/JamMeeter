@@ -60,6 +60,12 @@ pub fn format_text(format: &Format) -> String {
     }
 }
 
+/// Schriftgröße auf dem Formatknopf: „A Mono“/„A Stereo“ sind für 10 px zu
+/// breit (FORMAT_WIDTH), sie stehen in 8 px; alles andere in 10 px.
+pub fn format_text_size(format: &Format) -> f32 {
+    if format.auto && format.layout.channels() <= 2 { 8.0 } else { 10.0 }
+}
+
 /// Festes Format, das nicht zum Gerät passt (Ports bleiben teils unverbunden).
 pub fn format_mismatch(format: &Format) -> bool {
     !format.auto && format.device.is_some_and(|d| d != format.layout)
@@ -224,7 +230,7 @@ fn format_select<'a>(format: &Format) -> Element<'a, StripHeaderMessage> {
     } else {
         t().text_1
     };
-    let label = container(text(format_text(format)).size(10).wrapping(Wrapping::None).color(color))
+    let label = container(text(format_text(format)).size(format_text_size(format)).wrapping(Wrapping::None).color(color))
         .width(Length::Fill)
         .height(Length::Fill)
         .clip(true)
@@ -277,3 +283,21 @@ fn rename_input_style(_theme: &Theme, status: text_input::Status) -> text_input:
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fmt(layout: ChannelLayout, auto: bool) -> Format {
+        Format { layout, auto, can_auto: true, device: None }
+    }
+
+    #[test]
+    fn mono_and_stereo_are_named_and_fit_the_button() {
+        assert_eq!(format_text(&fmt(ChannelLayout::Mono, false)), "Mono");
+        assert_eq!(format_text(&fmt(ChannelLayout::Stereo, true)), "A Stereo");
+        assert_eq!(format_text_size(&fmt(ChannelLayout::Stereo, false)), 10.0);
+        assert_eq!(format_text_size(&fmt(ChannelLayout::Stereo, true)), 8.0);
+        assert_eq!(format_text_size(&fmt(ChannelLayout::Mono, true)), 8.0);
+        assert_eq!(format_text_size(&fmt(ChannelLayout::S5_1Side, true)), 10.0);
+    }
+}

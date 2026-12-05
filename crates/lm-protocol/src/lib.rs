@@ -399,11 +399,11 @@ impl ChannelLayout {
         })
     }
 
-    /// Display name: "2.0", "5.1", "5.1 (Side)".
+    /// Display name: "Mono", "Stereo", "5.1", "5.1 (Side)" (serialized names stay "1.0"/"2.0").
     pub fn label(&self) -> &'static str {
         match self {
-            ChannelLayout::Mono => "1.0",
-            ChannelLayout::Stereo => "2.0",
+            ChannelLayout::Mono => "Mono",
+            ChannelLayout::Stereo => "Stereo",
             ChannelLayout::S2_1 => "2.1",
             ChannelLayout::Quad => "4.0",
             ChannelLayout::S4_1 => "4.1",

@@ -154,7 +154,7 @@ with `layout: None`) follows the device's port channels (`ChannelLayout::from_ch
 one by one); `DeviceInfo.layout` is the same detection. Devices are kept on a profile switch
 only if label *and* layout match. User plugins run on FL/FR only; the other channels of a
 surround strip are delayed by `StripControls.side_delay` (= `plugin_latency_ms`) in the send
-path. gui2: format dropdown beside the device select (`strip_header::format_select`, "A 5.1" =
+path. gui2: format dropdown beside the device select (`strip_header::format_select`, "A 5.1" / "A Stereo" =
 Auto, red = fixed format ≠ `DeviceInfo.layout`), UPMIX button next to a bus's M (click toggles
 Off ↔ the last method, kept per session in `App::upmix_last`; right click =
 `components/upmixpanel.rs`, speaker picture from the bus's meter snapshot).
