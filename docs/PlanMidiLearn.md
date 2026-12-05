@@ -1,7 +1,61 @@
 # Plan: MIDI-Steuerung mit Lernmodus
 
-Stand: 2026-12-05, Branch `feature/midi-learn`. Noch nichts umgesetzt. Punkte mit
+Stand: 2026-12-05, Branch `feature/midi-learn`. Noch kein Code; Phase 0 erledigt (Ergebnisse unten). Punkte mit
 **[ungeprüft]** werden in Phase 0 geklärt, offene Entscheidungen stehen am Ende (E1–E4).
+
+## Ergebnisse Phase 0 (laufend)
+
+**Beim Nutzer (2026-12-05), Oxygen Pro 49 eingesteckt**, `pw-link -o`:
+
+```
+Midi-Bridge:Midi Through: Port-0 (capture)
+Midi-Bridge:Oxygen Pro 49: USB MIDI (capture)
+Midi-Bridge:Oxygen Pro 49: MIDI DIN (capture)
+Midi-Bridge:Oxygen Pro 49: Mackie/HUI (capture)
+Midi-Bridge:Oxygen Pro 49: Editor (capture)
+bluez_midi.server:out
+```
+
+Folgerungen:
+- WirePlumber legt die ALSA-MIDI-Brücke an. Alle Hardware-Geräte hängen als Ausgangsports an
+  **einem** Knoten `Midi-Bridge`, nicht als eigene Knoten. Der PipeWire-Weg funktioniert also
+  für echte Geräte.
+- Ein Gerät kann **mehrere Ports** haben. Beim Oxygen Pro 49 sind es vier: USB MIDI, MIDI DIN,
+  Mackie/HUI, Editor. Welcher Port die Fader und Regler sendet, ist **[ungeprüft]**; vermutlich
+  „USB MIDI“, im DAW-Modus eventuell „Mackie/HUI“.
+- Deshalb werden **Ports** verbunden, nicht Knoten. `lm.midi` hört auf alle MIDI-Ausgangsports
+  außer:
+  - `Midi Through` (ALSA-Durchleitung: Echo von Programmen, kein Gerät);
+  - eigenen `lm.*`-Ports;
+  - Ports von Programmen.
+- `bluez_midi.server` (Bluetooth-MIDI) ist eine Gerätequelle und wird mit verbunden.
+- **Gerätename** (E2) = Portname ohne „ (capture)“, z. B. `Oxygen Pro 49: USB MIDI`. Er enthält
+  keine ALSA-Client-Nummer und ist damit über Neustarts stabil. Ob er sich beim Umstecken an
+  einen anderen USB-Port ändert, ist **[ungeprüft]**.
+- Beim Nutzer: PipeWire **1.6.2**; alle 12 MIDI-Ports melden `format.dsp` = „8 bit raw midi“.
+
+**Spike** (`docs/spikes/midi-filter-spike.c`, C, zwei pw_filter): Ein Sender mit MIDI-Ausgang
+schreibt CC 7 und Note 36 entweder als `SPA_CONTROL_Midi` oder als `SPA_CONTROL_UMP` (MIDI 1.0 in
+UMP, Typ 2). Ein Empfänger hat einen Eingang „8 bit raw midi“, ohne Angabe von Kontrolltypen, und
+druckt, was ankommt. Gelaufen im privaten Testdaemon:
+
+| PipeWire | Sender schreibt | Empfänger bekommt |
+|---|---|---|
+| 1.4.2 (Entwicklungscontainer) | Midi | Midi `b0 07 10`, `90 24 64` |
+| 1.4.2 | UMP | **Midi** `b0 07 10` (PipeWire wandelt um) |
+| 1.0.5 (noble-Umgebung) | Midi | Midi `b0 07 10`, `90 24 64` |
+| 1.0.5 | UMP | UMP unverändert (`10 07 b0 20`, also das 32-Bit-Wort 0x20b00710 in Little Endian) |
+
+Folgerungen:
+- Ein Eingangsport „8 bit raw midi“ ohne `SPA_FORMAT_CONTROL_types` bekommt ab 1.4 klassische
+  MIDI-Bytes, auch wenn die Quelle UMP liefert. Auf 1.0 liefern Geräte (ALSA-Brücke) ohnehin
+  MIDI.
+- `lm.midi` wertet deshalb `SPA_CONTROL_Midi` aus und dekodiert **zusätzlich** UMP-Nachrichten
+  vom Typ 2 (MIDI-1.0-Kanalnachricht: Status, Daten1, Daten2 im 32-Bit-Wort). Das ist eine
+  Absicherung für UMP-Sender auf 1.0. Andere Kontrolltypen werden ignoriert.
+- Dass die Umwandlung auch auf 1.6 für die echte Midi-Bridge gilt, ist **[ungeprüft]**. Das
+  zeigt der erste Test mit dem Oxygen Pro 49.
+- Phase 0 ist damit abgeschlossen: **PipeWire-MIDI**, kein ALSA-Sequencer.
 
 ## Ziel
 

@@ -4107,3 +4107,26 @@ Betroffene Komponenten: docs/PlanMidiLearn.md (neu).
 Tests: keine (nur Plan). Geprüft wurde: Im Container fehlt /dev/snd. Laut
 spa/control/control.h (PipeWire 1.4.2) ist SPA_CONTROL_Midi veraltet und SPA_CONTROL_UMP
 vorgesehen. Bisher gibt es keinen MIDI-Code im Projekt.
+
+---
+
+Datum: 2026-12-05 – MIDI Phase 0: Geräte im Graphen, MIDI-Format (Branch feature/midi-learn)
+Anlass: Phase 0 aus docs/PlanMidiLearn.md. Der Nutzer lieferte `pw-link -o`, `pipewire --version`
+und `format.dsp` seines Systems (Oxygen Pro 49, PipeWire 1.6.2).
+Lösung (nur Doku und Spike, kein Produktcode):
+- Ergebnisse in den Plan eingetragen:
+  - Geräte hängen als Ports am Knoten `Midi-Bridge`. Das Oxygen Pro 49 hat vier Ports.
+    Verbunden werden deshalb Ports, nicht Knoten.
+  - `Midi Through` wird nicht verbunden.
+  - Der Gerätename ist der Portname ohne „ (capture)“.
+- Spike docs/spikes/midi-filter-spike.c: zwei pw_filter, Sender schreibt Midi oder UMP, Empfänger
+  hat einen Eingang „8 bit raw midi“.
+- Entscheidung: PipeWire-MIDI. lm.midi liest SPA_CONTROL_Midi und dekodiert zusätzlich UMP Typ 2.
+Betroffene Komponenten: docs/PlanMidiLearn.md, docs/spikes/midi-filter-spike.c (neu).
+Tests:
+- Spike im privaten Testdaemon:
+  - PipeWire 1.4.2: Midi → Midi, UMP → Midi (PipeWire wandelt um).
+  - PipeWire 1.0.5 (noble-Umgebung): Midi → Midi, UMP → UMP unverändert.
+- Für die noble-Umgebung musste ich im chroot das postinst-Skript von systemd überspringen, um
+  pipewire zu installieren (nur Testumgebung).
+- Die Umwandlung auf 1.6.2 mit der echten Midi-Bridge ist unbestätigt.
