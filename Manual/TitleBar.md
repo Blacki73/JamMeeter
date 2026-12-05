@@ -98,6 +98,9 @@ The setting applies to the app, not per profile, and is kept after a restart
   removed, so that all controls are visible.
 - **↔ gray (off):** The window keeps the width you dragged it to, also after a restart. If it is
   not wide enough for all channels, the mixer scrolls horizontally.
+- **Dragging the width switches ↔ off:** If you drag the window's width wider or narrower while ↔
+  is lit, ↔ switches off by itself and the dragged width stays (also after a restart). Maximizing
+  and restoring do not count as dragging, nor does changing only the height.
 - Switching it back on makes the window jump to the matching width at once.
 
 The setting applies to the app, not per profile (`~/.config/jammeeter/window.json`).

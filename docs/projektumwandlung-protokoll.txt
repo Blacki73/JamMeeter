@@ -3900,3 +3900,19 @@ Lösung: `ingest_frame` setzt `last_tick` nicht mehr auf „jetzt“; sonst war 
 Tick 0 und die Ballistik stand (Spitzen fielen nicht, RMS fror ein). Details in BUGS.md.
 Betroffene Komponenten: crates/gui2/src/state/meters.rs, BUGS.md.
 Tests: neuer Unit-Test (schlägt mit der alten Zeile fehl), gui2 98 grün.
+
+---
+
+Datum: 2026-12-05 – Automatische Fensterbreite: Ziehen der Breite schaltet sie aus
+Anlass (Nutzerwunsch): „wenn die automatisch fensterbreite aktiviert ist und der benutzer manuell
+die breite ändert soll die automatische fenster breite deaktiviert werden.“
+Lösung: Nach jeder eigenen Größenanfrage merkt sich die App die erwartete Breite
+(`auto_width_expect`); 700 ms lang (auch nach Öffnen und Skalenwechsel) übernimmt sie die
+tatsächliche Breite, falls der Fenstermanager begrenzt oder rundet. Kommt danach ein `Resized` mit
+mehr als 2 px Abweichung, fragt sie `window::is_maximized`: nicht maximiert → ↔ aus, gezogene Breite
+in window.json. Maximieren/Wiederherstellen und reine Höhenänderung lassen ↔ an.
+Betroffene Komponenten: crates/gui2/src/app.rs, Manual/TitleBar.md, Manual/de/Titelleiste.md,
+CLAUDE.md.
+Tests: Unit-Test `width_dragged` (Rundung zählt nicht); Xvfb/openbox mit Release-Build: Theme-Wechsel
+mit breiteren Kanälen (1029→1059, ↔ bleibt an), Maximieren per □ und zurück (↔ bleibt an), Breite
+auf 1050 bzw. 800 gezogen (↔ aus, window.json auto_width false, width 800). gui2 99 grün.

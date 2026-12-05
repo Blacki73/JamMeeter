@@ -89,6 +89,8 @@ pub enum Message {
     WindowOpened(Id),
     /// Fenster-Events (Skala, Größe, Schließen-Anfrage).
     WindowEvent(Id, iced::window::Event),
+    /// Breite weicht bei automatischer Breite ab (Breite, ist maximiert).
+    WindowWidthChanged(f32, bool),
     /// Klick oder Menü des Symbols im Infobereich.
     Tray(crate::services::tray::TrayEvent),
     /// Seite „Oberfläche“ der Einstellungen.
@@ -162,6 +164,13 @@ pub struct App {
 
     /// Aktuelle Fenstergröße laut letztem `Resized`-Event (vom Nutzer gezogen).
     pub window_size: Option<Size>,
+    /// Automatische Breite: die Breite, die das Fenster haben soll (zuletzt
+    /// angefordert bzw. kurz danach tatsächlich bekommen). Weicht ein
+    /// `Resized` davon ab, hat der Nutzer die Breite gezogen → ↔ aus.
+    pub auto_width_expect: Option<f32>,
+    /// Bis dahin gelten `Resized`-Events als Folge unserer eigenen Anfrage
+    /// (Fenstermanager kann die Breite noch begrenzen oder runden).
+    pub auto_width_grace: Option<Instant>,
 
     /// Fenster-Einstellungen (Breite automatisch / feste Breite), window.json.
     pub window_prefs: crate::services::window_prefs::WindowPrefs,
@@ -523,6 +532,8 @@ impl App {
             // erste Engine-State damit überein, folgt kein Resize (BUG-017).
             window_target: STARTUP_WINDOW.get().copied(),
             window_size: None,
+            auto_width_expect: None,
+            auto_width_grace: None,
             can_edit_strips: false,
             plugins_safe_mode: false,
             plugin_load: HashMap::new(),
@@ -1281,6 +1292,7 @@ impl App {
 
             Message::WindowOpened(id) => {
                 tracing::info!("window opened {id:?}");
+                self.auto_width_grace = Some(Instant::now() + AUTO_WIDTH_GRACE);
                 crate::services::tray::set_window_open(true);
                 self.skip_taskbar_resend = Some(Instant::now() + Duration::from_millis(800));
                 let mut tasks = vec![self.sync_skip_taskbar()];
@@ -1332,10 +1344,21 @@ impl App {
                     }
                     iced::window::Event::Rescaled(scale) => {
                         tracing::info!("window scale factor = {scale}");
+                        self.auto_width_grace = Some(Instant::now() + AUTO_WIDTH_GRACE);
                     }
                     iced::window::Event::Resized(size) => {
                         tracing::info!("window resized to {size:?}");
                         self.window_size = Some(size);
+                        if self.window_prefs.auto_width {
+                            let ours = self.auto_width_grace.is_some_and(|t| Instant::now() < t);
+                            if ours || self.auto_width_expect.is_none() {
+                                self.auto_width_expect = Some(size.width);
+                            } else if width_dragged(self.auto_width_expect, size.width) {
+                                // Maximieren ist kein Ziehen: erst nachfragen.
+                                return iced::window::is_maximized(id)
+                                    .map(move |max| Message::WindowWidthChanged(size.width, max));
+                            }
+                        }
                         // Feste Breite: die gezogene Breite gilt auch beim nächsten Start.
                         if !self.window_prefs.auto_width && self.window_prefs.width != Some(size.width) {
                             self.window_prefs.width = Some(size.width);
@@ -1344,6 +1367,21 @@ impl App {
                     }
                     _ => {}
                 }
+                Task::none()
+            }
+
+            Message::WindowWidthChanged(width, maximized) => {
+                if maximized || !self.window_prefs.auto_width {
+                    return Task::none();
+                }
+                // Vom Nutzer gezogen: automatische Breite aus, diese Breite gilt.
+                tracing::info!("window width dragged to {width}: automatic width off");
+                self.window_prefs.auto_width = false;
+                self.top_bar.auto_width = false;
+                self.window_prefs.width = Some(width);
+                self.auto_width_expect = None;
+                crate::services::window_prefs::save(&self.window_prefs);
+                self.window_prefs_dirty = None;
                 Task::none()
             }
 
@@ -2943,6 +2981,10 @@ impl App {
             return Task::none();
         }
         let size = Size::new(width, height);
+        if self.window_prefs.auto_width {
+            self.auto_width_expect = Some(width);
+            self.auto_width_grace = Some(Instant::now() + AUTO_WIDTH_GRACE);
+        }
 
         tracing::info!(
             "resize to {size:?} (content {target:?}, strips={}, buses={})",
@@ -2959,6 +3001,18 @@ impl App {
         ])
     }
 
+}
+
+/// So lange nach einer eigenen Größenanfrage (oder Öffnen, Skalenwechsel)
+/// gelten `Resized`-Events als deren Folge.
+const AUTO_WIDTH_GRACE: Duration = Duration::from_millis(700);
+
+/// Mehr als Rundung (gebrochene Skalierung): die Breite wurde gezogen.
+const AUTO_WIDTH_TOLERANCE: f32 = 2.0;
+
+/// Weicht `width` von der erwarteten automatischen Breite ab?
+fn width_dragged(expect: Option<f32>, width: f32) -> bool {
+    expect.is_some_and(|e| (width - e).abs() > AUTO_WIDTH_TOLERANCE)
 }
 
 /// Scrim-Overlay: dunkler halbtransparenter Belag, Dialog zentriert.
@@ -3116,6 +3170,17 @@ fn smooth_spectrum(shown: &mut Vec<f32>, new: &[f32]) {
 
 #[cfg(test)]
 mod spectrum_tests {
+
+    #[test]
+    fn only_a_real_width_change_counts_as_dragged() {
+        assert!(!super::width_dragged(None, 900.0), "nothing expected yet");
+        assert!(!super::width_dragged(Some(1031.0), 1031.0));
+        assert!(!super::width_dragged(Some(1031.0), 1030.0), "rounding at fractional scaling");
+        assert!(!super::width_dragged(Some(1031.0), 1033.0));
+        assert!(super::width_dragged(Some(1031.0), 980.0), "dragged narrower");
+        assert!(super::width_dragged(Some(1031.0), 1100.0), "dragged wider");
+    }
+
     use super::*;
 
     #[test]

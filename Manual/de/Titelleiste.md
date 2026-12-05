@@ -101,6 +101,10 @@ Die Einstellung gilt für die App, nicht pro Profil, und bleibt nach einem Neust
   dazukommen oder wegfallen, sodass alle Regler sichtbar sind.
 - **↔ grau (aus):** Das Fenster behält die Breite, die man selbst gezogen hat, auch nach einem
   Neustart. Reicht sie nicht für alle Kanäle, lässt sich der Mixer waagerecht scrollen.
+- **Breite selbst ziehen schaltet ↔ aus:** Zieht man bei leuchtendem ↔ die Fensterbreite am Rand
+  größer oder kleiner, geht ↔ von selbst aus, und die gezogene Breite bleibt (auch nach einem
+  Neustart). Maximieren und Wiederherstellen zählen nicht als Ziehen; die Höhe allein ändern auch
+  nicht.
 - Beim Wiedereinschalten springt das Fenster sofort auf die passende Breite.
 
 Die Einstellung gilt für die App, nicht pro Profil (`~/.config/jammeeter/window.json`).

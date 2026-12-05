@@ -385,7 +385,9 @@ loud noise until the receiver restarts. The audio test restarts the receiver per
 
 gui2's own window settings live in `window.json` (`services/window_prefs.rs`): `auto_width`
 (↔ in the title bar; off = `resize_window` never resizes, the dragged width is kept and used
-at start) and that width, and `compact` (↕: input and bus strips drop everything below fader
+at start; dragging the width while on switches it off: a `Resized` more than 2 px away from
+`App::auto_width_expect`, outside the 700 ms after our own resize/open/rescale, and not maximized
+(`window::is_maximized` → `Message::WindowWidthChanged`)) and that width, and `compact` (↕: input and bus strips drop everything below fader
 and dB readout; the rack is `strip_rack::COMPACT_HIDDEN_HEIGHT` 270 px lower, `min_window_size`
 too; toggling resizes the window by that amount). The start height is fixed
 (`strip_rack::WINDOW_HEIGHT` 566 + 104 = 670 px, compact 400).
