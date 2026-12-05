@@ -1,0 +1,86 @@
+# LinuxMeeter-Theme im Stil von Voicemeeter (Banana/Potato), aus dem Gedächtnis
+# angenähert: dunkles Blaugrau, aktive Bus-Knöpfe grün gefüllt, Mute rot,
+# Solo gelb, Akzent orange, cyanfarbene Reglerbögen.
+# Beispiel für ein eigenes Theme (Manual/Themes.md): nach
+# ~/.config/linuxmeeter/themes/ kopieren, dann ⚙ → Themes → RELOAD.
+# Voicemeeter ist eine Marke von VB-Audio; dieses Theme übernimmt nur die
+# Farbstimmung und steht in keiner Verbindung zu VB-Audio.
+
+name = "Voicemeeter Style"
+base = "dark-amber"
+
+[colors]
+# Hauptfenster
+rack_bg        = "#1E242C"
+strip_bg       = "#27303B"
+surface        = "#34404D"
+surface_hover  = "#3E4B5A"
+border         = "#4A5868"   # inaktive Knöpfe (gefüllt)
+border_soft    = "#323C48"
+text_1         = "#E8EEF4"
+text_2         = "#B7C3CF"
+text_3         = "#8C99A7"
+text_dim       = "#7B8895"
+text_disabled  = "#4E5966"
+field_off_bg   = "#3A4552"
+field_off_text = "#A9B4C0"
+control        = "#3FE08A"   # aktive Bus-Knöpfe A1…B2: grün
+control_glow   = "#1E3D2E"
+alert          = "#FF5A4E"
+ok             = "#5CD68A"
+
+# Bedienelemente
+knob_body      = "#2E3844"
+knob_track     = "#46525F"
+knob_accent    = "#4FC3F7"   # Reglerbögen cyan
+knob_label     = "#A9B8C6"
+knob_hover     = "#3A4654"
+fader_slot     = "#141A20"
+fader_cap      = "#5A6673"
+fader_border   = "#8C98A5"
+scale_zero     = "#D8E0E8"
+scale_tick     = "#56626F"
+pad_bg         = "#1B232C"
+button_bg      = "#34404D"
+button_text    = "#C9D3DD"
+button_border  = "#4A5868"
+mute           = "#E03C31"
+solo           = "#F2C230"
+text_on_color  = "#101418"
+
+# Dialoge
+panel_deep     = "#12171D"
+panel_side     = "#1B222A"
+panel_bg       = "#222A33"
+panel_surface  = "#2C3641"
+panel_hover    = "#37434F"
+panel_border   = "#46525F"
+panel_text_1   = "#E8EEF4"
+panel_text_2   = "#A9B4C0"
+panel_text_3   = "#7C8996"
+accent         = "#F5A623"   # Akzent orange
+accent_glow    = "#F5A62329"
+error          = "#FF5A4E"
+danger         = "#FF6A5C"
+warn           = "#F2C230"
+scrim          = "#0A0E12B3"
+
+# Meter und Grafik
+meter_low      = "#2ED158"
+meter_mid      = "#F2C230"
+meter_high     = "#FF7A30"
+meter_clip     = "#FF3B30"
+graph_ref      = "#9AA8B6"
+
+# iced-eigene Widgets
+base_bg        = "#2C3641"
+base_text      = "#E6E6E6"
+base_success   = "#1E7F4E"
+base_warning   = "#F2C230"
+base_danger    = "#C0392B"
+
+[shape]
+radius_small = 3
+radius_mid   = 3
+radius_large = 3
+button       = "filled"   # Knöpfe als Farbflächen wie im Original

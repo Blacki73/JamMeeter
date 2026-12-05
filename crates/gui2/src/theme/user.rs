@@ -488,6 +488,17 @@ mod tests {
         }
     }
 
+    /// Das Beispiel im Handbuch muss fehlerfrei bleiben, wenn sich Rollen
+    /// oder Formfelder ändern.
+    #[test]
+    fn manual_example_theme_parses_cleanly() {
+        let p = parse(include_str!("../../../../Manual/themes/voicemeeter-style.toml"));
+        assert!(p.errors.is_empty(), "{:?}", p.errors);
+        assert_eq!(p.name.as_deref(), Some("Voicemeeter Style"));
+        assert_eq!(p.shapes.button, crate::theme::ButtonStyle::Filled);
+        assert_eq!(p.tokens.unwrap().control, Color::from_rgb8(0x3F, 0xE0, 0x8A));
+    }
+
     #[test]
     fn colors_parse_and_format() {
         assert_eq!(parse_color("#ff6a00"), Some(Color::from_rgb8(0xFF, 0x6A, 0x00)));

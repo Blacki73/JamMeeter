@@ -38,6 +38,19 @@ unter **USER THEMES**. Am einfachsten geht es so:
 
 Die Dateien werden außerdem beim Start und beim Öffnen des Reiters gelesen.
 
+### Beispiel
+
+[`themes/voicemeeter-style.toml`](themes/voicemeeter-style.toml) ist ein vollständiges eigenes
+Theme in der Farbstimmung von Voicemeeter: dunkles Blaugrau, aktive Bus-Knöpfe grün gefüllt,
+Mute rot, Solo gelb, Akzent orange, cyanfarbene Reglerbögen. Es nutzt `[colors]` für alle Rollen
+und `[shape]` für gefüllte Knöpfe und leicht gerundete Ecken. Zum Ausprobieren nach
+`~/.config/linuxmeeter/themes/` kopieren und im Reiter **RELOAD** drücken:
+
+```sh
+mkdir -p ~/.config/linuxmeeter/themes
+cp Manual/themes/voicemeeter-style.toml ~/.config/linuxmeeter/themes/
+```
+
 ### Dateiformat
 
 ```toml

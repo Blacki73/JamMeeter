@@ -3005,3 +3005,25 @@ docs/PlanThemes.md.
 Tests:
 - gui2 79 (neu: Formen aus base/[shape], Fehler, Export aller Felder; Rundlauf mit Formen);
 - Xvfb: eigenes Theme mit [shape] auf Basis light geladen und dargestellt.
+
+---
+
+Datum: 2026-12-05 – Beispiel-Theme „Voicemeeter Style“
+Anlass (Nutzerwunsch): „Erstelle ein benutzer thema im stiel des original voicemeeters“, danach
+„ins repository“.
+Lösung:
+- Manual/themes/voicemeeter-style.toml: eigenes Theme in der Farbstimmung von Voicemeeter.
+  - dunkles Blaugrau;
+  - aktive Bus-Knöpfe grün gefüllt, Mute rot, Solo gelb;
+  - Akzent orange, Reglerbögen cyan;
+  - [shape]: gefüllte Knöpfe, Radien 3.
+- Farben aus dem Gedächtnis angenähert (vermutlich nicht exakt; kein Bild des Originals
+  vorhanden).
+- Markenhinweis in der Datei.
+- Abschnitt „Beispiel“ in Manual/Themes.md.
+Betroffene Komponenten: Manual/themes/voicemeeter-style.toml, Manual/Themes.md,
+crates/gui2/src/theme/user.rs (Test).
+Tests:
+- gui2 80 (neu: Beispieldatei fehlerfrei);
+- Kontrastregeln der eingebauten Themes erfüllt;
+- Xvfb: geladen ohne Warnung, Hauptfenster geprüft.
