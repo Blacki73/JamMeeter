@@ -496,8 +496,12 @@ manages the window) and sent with `.check()` (without the round trip it was some
   metadata listener deliberately ignores values starting with `lm.` so the remembered
   hardware default (used for restore) survives while we are the default.
 - Reference platform is **Ubuntu 26.04 LTS** (PipeWire 1.6, WirePlumber 0.5); the
-  `Containerfile` builds that environment (`FROM ubuntu:26.04`) for development, tests
-  and `make release`.
+  `Containerfile` builds that environment (`ARG UBUNTU=26.04`) for development and tests.
+  Release packages are built on **Ubuntu 24.04** (glibc 2.39, PipeWire 1.0.5) in the same
+  image with `--build-arg UBUNTU=24.04`, so they run on 24.04 and newer (the noble .deb's
+  library names exist on 26.04 too). GitHub does it in `.github/workflows/release.yml`
+  (tag `v<version>` = gui2's Cargo version → `make test`, `make release`, glibc ≤ 2.39 check,
+  GitHub release; manual run = artifact only). `rust.yml` stays the 26.04 CI.
 - Without a session manager (`make test-audio`, `own_device_ports()`), PipeWire ≥ 1.4
   applies `adapter.auto-port-config` only to a fully fixed follower format: a null sink
   without `audio.format`/`audio.rate`/`audio.channels` silently stays in convert mode

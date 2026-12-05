@@ -4023,3 +4023,39 @@ Tests: cargo test --workspace grün. Französische Screenshots (Release-Build, X
 Einstellung „system“) von Hauptfenster, allen Einstellungsseiten, DYN, FX, Upmix und Profilmenü
 durchgesehen: nichts läuft über. Im Upmix-Fenster schneidet die niedrige Testfenstergröße den
 letzten Hinweis unten ab; das ist auf Englisch genauso.
+
+---
+
+Datum: 2026-12-05 – Release-Pakete baut GitHub, auf Ubuntu 24.04 (noble)
+Anlass (Nutzerwunsch): „ich möchte gerne dass github die releases baut und das genau so wie du im
+container compatibel mit glibc für noble“
+Lösung:
+- `Containerfile`: `ARG UBUNTU=26.04` / `FROM ubuntu:${UBUNTU}`. Ohne Argument bleibt es die
+  26.04-Umgebung für Entwicklung und Tests. Mit `--build-arg UBUNTU=24.04` entsteht dasselbe Image
+  auf noble.
+- Neuer Workflow `.github/workflows/release.yml`:
+  - Er baut das Image mit UBUNTU=24.04 und führt darin `make test` und `make release` aus.
+  - Er prüft, dass `gui2` höchstens glibc 2.39 braucht.
+  - Bei einem Tag `v<version>` (muss gleich der Version in crates/gui2/Cargo.toml sein) legt er
+    ein GitHub-Release mit .deb und AppImage an.
+  - Ein Start von Hand baut nur und hängt die Pakete als Artefakt an den Lauf.
+  - `rust.yml` bleibt unverändert (CI auf 26.04).
+- Doku: Das .deb gilt jetzt für „Ubuntu 24.04 LTS und neuer“, das AppImage für „glibc ≥ 2.39“.
+  Hinweis auf die Release-Seite in README EN/DE. BUILD.md, packaging/README.md und CLAUDE.md
+  beschreiben den 24.04-Bau.
+Betroffene Komponenten: Containerfile, .github/workflows/release.yml (neu), README.md,
+README.de.md, BUILD.md, packaging/README.md, CLAUDE.md.
+Tests:
+- Hier gibt es kein podman/docker. Stattdessen lief der Bau in einer noble-Umgebung: das offizielle
+  ubuntu-base-24.04.5-Archiv (SHA-256 geprüft), betreten per unshare und chroot, mit den Paketen
+  des Containerfile.
+- `cargo test --workspace` grün, gegen PipeWire 1.0.5, lilv 0.24.22 und das LSP von noble.
+- `make release` erfolgreich: Das Programm braucht höchstens GLIBC_2.39. Das .deb hängt von
+  libc6 (>= 2.39) und libpipewire-0.3-0t64 ab und ist auf noble installierbar (apt-Simulation).
+  Das AppImage startet dort (`--version`).
+- Alle Abhängigkeiten des .deb gibt es auch in 26.04 (resolute), laut Paketindex des Archivs. Auf
+  einem echten 26.04 ist das noch nicht installiert (unbestätigt).
+- Alle 37 Pakete des Containerfile sind in noble vorhanden (apt-Simulation).
+- Workflow-YAML mit PyYAML gelesen. Tag- und glibc-Prüfung lokal nachgespielt: 2.39 erlaubt, eine
+  Grenze von 2.38 lehnt die Prüfung korrekt ab.
+- Ein echter Lauf auf GitHub steht aus; dafür muss gepusht werden.

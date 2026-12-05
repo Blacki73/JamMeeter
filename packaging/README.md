@@ -25,24 +25,31 @@ Output:
 
 | File | For |
 |---|---|
-| `dist/jammeeter_<ver>_amd64.deb` | Ubuntu 26.04 LTS and newer (`sudo apt install ./jammeeter_*.deb`) |
-| `dist/JAMMeeter-<ver>-x86_64.AppImage` | any x86_64 distribution with glibc ≥ 2.43 |
+| `dist/jammeeter_<ver>_amd64.deb` | Ubuntu 24.04 LTS and newer (`sudo apt install ./jammeeter_*.deb`) |
+| `dist/JAMMeeter-<ver>-x86_64.AppImage` | any x86_64 distribution with glibc ≥ 2.39 |
 | `packaging/PKGBUILD` | Arch / Manjaro (AUR package `jammeeter-git`, builds from git) |
 
 The version comes from `crates/gui2/Cargo.toml`; override with
 `make release VERSION=0.2.0`.
 
-**Reference platform: Ubuntu 26.04 LTS.** Release packages are built in the
-`Containerfile` image (`FROM ubuntu:26.04`: PipeWire 1.6, WirePlumber 0.5, glibc
-2.43). The build host's glibc is the floor for both packages, and
-`dpkg-shlibdeps` writes that release's library package names (e.g.
-`libpipewire-0.3-0t64`) into the .deb, so a .deb built elsewhere is not
-installable on 26.04 and vice versa.
+**Release packages are built on Ubuntu 24.04** (noble: glibc 2.39, PipeWire 1.0.5),
+in the `Containerfile` image with `--build-arg UBUNTU=24.04`; the reference platform
+for development and tests stays Ubuntu 26.04 (the image's default). The build host's
+glibc is the floor for both packages, and `dpkg-shlibdeps` writes that release's
+library package names (e.g. `libpipewire-0.3-0t64`) into the .deb. noble's names
+still exist on 26.04, so the noble .deb installs on 24.04 and 26.04; a 26.04 build
+needs glibc ≥ 2.43.
 
 ```sh
-podman build -t jammeeter-dev -f Containerfile .
-podman run --rm -v "$PWD":/workspace:Z jammeeter-dev make release
+podman build --build-arg UBUNTU=24.04 -t jammeeter-release -f Containerfile .
+podman run --rm -v "$PWD":/workspace:Z jammeeter-release make release
 ```
+
+GitHub does the same in `.github/workflows/release.yml`. A tag `v<version>`
+(must equal `crates/gui2/Cargo.toml`) runs `make test` and `make release` in the
+24.04 image, checks that the binary needs at most glibc 2.39 and publishes a
+GitHub release with both packages. A manual run (workflow_dispatch) only builds and
+attaches them to the run as an artifact.
 
 Requirements on any other build host: the Rust build dependencies (see
 `Containerfile`), `dpkg-deb` + `dpkg-shlibdeps` (package `dpkg-dev`) for the

@@ -84,12 +84,14 @@ die Discord, OBS, ein Browser oder jedes Aufnahmeprogramm auswählen kann.
 
 ## Installation
 
-Pakete baust du aus dem Quellcode (`make release`, siehe [BUILD.md](BUILD.md)):
+Fertige Pakete gibt es auf der [Release-Seite](https://github.com/Blacki73/JamMeeter/releases)
+(gebaut auf Ubuntu 24.04). Du kannst sie auch aus dem Quellcode bauen (`make release`, siehe
+[BUILD.md](BUILD.md)):
 
 | Paket | Für |
 |---|---|
-| `jammeeter_<version>_amd64.deb` | Ubuntu 26.04 LTS und neuer: `sudo apt install ./jammeeter_*.deb` |
-| `JAMMeeter-<version>-x86_64.AppImage` | x86_64-Distributionen mit glibc ≥ 2.43 |
+| `jammeeter_<version>_amd64.deb` | Ubuntu 24.04 LTS und neuer: `sudo apt install ./jammeeter_*.deb` |
+| `JAMMeeter-<version>-x86_64.AppImage` | x86_64-Distributionen mit glibc ≥ 2.39 |
 | [`packaging/PKGBUILD`](packaging/PKGBUILD) | Arch / Manjaro: `makepkg -si` im Ordner `packaging/` |
 
 Ohne Paket, direkt aus dem Quellcode:

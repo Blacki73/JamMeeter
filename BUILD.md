@@ -131,16 +131,28 @@ make release VERSION=0.2.0 MAINTAINER="Name <mail@example.org>"
 
 | Ergebnis | Läuft auf |
 |---|---|
-| `dist/jammeeter_<ver>_amd64.deb` | Ubuntu 26.04 LTS und neuer: `sudo apt install ./dist/jammeeter_*.deb` |
-| `dist/JAMMeeter-<ver>-x86_64.AppImage` | x86_64-Distributionen mit glibc ≥ 2.43 |
+| `dist/jammeeter_<ver>_amd64.deb` | Ubuntu 24.04 LTS und neuer: `sudo apt install ./dist/jammeeter_*.deb` |
+| `dist/JAMMeeter-<ver>-x86_64.AppImage` | x86_64-Distributionen mit glibc ≥ 2.39 |
 | `packaging/PKGBUILD` | Arch/Manjaro (`makepkg -si` im Verzeichnis `packaging/`) |
 
-Release-Pakete im Ubuntu-26.04-Container bauen. Die glibc und die
-Bibliotheksnamen des Bausystems landen in den Paketen:
+Die glibc und die Bibliotheksnamen des Bausystems landen in den Paketen. Release-Pakete
+deshalb im Container auf Ubuntu 24.04 bauen (glibc 2.39, PipeWire 1.0.5). Dann laufen sie auf
+24.04 und neuer, und das .deb lässt sich auf 24.04 und 26.04 installieren:
 
 ```sh
-podman run --rm -v "$PWD":/workspace:Z jammeeter-dev make release
+podman build --build-arg UBUNTU=24.04 -t jammeeter-release -f Containerfile .
+podman run --rm -v "$PWD":/workspace:Z jammeeter-release make release
 ```
+
+Ohne `--build-arg` baut das Image auf 26.04; die Pakete brauchen dann glibc ≥ 2.43.
+
+GitHub baut die Release-Pakete genauso (`.github/workflows/release.yml`):
+
+- **Tag `v<version>`:** Die Version muss gleich der in `crates/gui2/Cargo.toml` sein. Der
+  Workflow führt `make test` und `make release` im 24.04-Image aus, prüft, dass das Programm
+  höchstens glibc 2.39 braucht, und legt ein GitHub-Release mit .deb und AppImage an.
+- **Von Hand** (Actions → Release → Run workflow): baut nur und hängt die Pakete als Artefakt
+  an den Lauf.
 
 Ohne die Variablen gilt:
 

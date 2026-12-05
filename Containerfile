@@ -5,7 +5,14 @@
 #
 #   podman build -t jammeeter-dev -f Containerfile .
 #   podman run --rm -it -v "$PWD":/workspace:Z jammeeter-dev
-FROM ubuntu:26.04
+#
+# Release-Pakete (GitHub: .github/workflows/release.yml) entstehen im selben Image
+# auf Ubuntu 24.04 (noble: glibc 2.39, PipeWire 1.0.5). So laufen .deb und AppImage
+# auch auf 24.04; das .deb lässt sich auf 24.04 und 26.04 installieren:
+#   podman build --build-arg UBUNTU=24.04 -t jammeeter-release -f Containerfile .
+#   podman run --rm -v "$PWD":/workspace:Z jammeeter-release make release
+ARG UBUNTU=26.04
+FROM ubuntu:${UBUNTU}
 
 ENV DEBIAN_FRONTEND=noninteractive \
     RUSTUP_HOME=/usr/local/rustup \

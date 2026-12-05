@@ -1,0 +1,67 @@
+name: Release
+
+# Builds the release packages (.deb + AppImage) on Ubuntu 24.04 (noble, glibc 2.39)
+# inside the Containerfile image (build arg UBUNTU=24.04): the same environment as a
+# local `podman build --build-arg UBUNTU=24.04`. The packages then run on Ubuntu 24.04
+# and newer; the .deb names noble's library packages, which 26.04 still has.
+#
+# A tag `v<version>` (equal to the version in crates/gui2/Cargo.toml) publishes a
+# GitHub release with both packages. A manual run (Actions → Release → Run workflow)
+# only builds them and keeps them as a workflow artifact.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  UBUNTU: "24.04"
+  GLIBC_MAX: "2.39"
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tag matches the package version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          v=$(sed -n 's/^version *= *"\(.*\)"/\1/p' crates/gui2/Cargo.toml | head -n1)
+          if [ "v$v" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::tag $GITHUB_REF_NAME, but crates/gui2/Cargo.toml says $v"
+            exit 1
+          fi
+
+      - name: Build the image (Ubuntu ${{ env.UBUNTU }})
+        run: docker build --build-arg UBUNTU="$UBUNTU" -t jammeeter-release -f Containerfile .
+
+      - name: Test and build the packages
+        run: |
+          docker run --rm -v "$PWD":/workspace -w /workspace jammeeter-release \
+            bash -c 'make test && make release'
+
+      - name: Check the glibc floor
+        run: |
+          need=$(objdump -T target/release/gui2 | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -Vu | tail -n1)
+          echo "binary needs glibc $need (allowed: $GLIBC_MAX)"
+          [ "$(printf '%s\n%s\n' "$need" "$GLIBC_MAX" | sort -V | tail -n1)" = "$GLIBC_MAX" ] \
+            || { echo "::error::binary needs glibc $need > $GLIBC_MAX"; exit 1; }
+          ls -l dist/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jammeeter-packages
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Publish the GitHub release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --title "JAMMeeter ${GITHUB_REF_NAME#v}" --generate-notes
