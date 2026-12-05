@@ -4247,3 +4247,26 @@ Tests:
   - CC und Note bewegen Fader und M sichtbar.
   - Deutsch und Französisch ohne Überlauf.
 - Mit dem echten Oxygen Pro 49: unbestätigt (Phase 4 beim Nutzer).
+
+---
+
+Datum: 2026-12-05 – MIDI Phase 4: Dokumentation (Branch feature/midi-learn)
+Anlass (Nutzerwunsch): „ja“ zu Phase 4 („Handbuch Manual/Midi.md und Manual/de/Midi.md, die
+Funktionslisten in beiden READMEs“).
+Lösung:
+- Neu Manual/Midi.md und Manual/de/Midi.md:
+  - Voraussetzungen, Lernen, lernbare Elemente, Arten, Soft Takeover, Seite MIDI, Tipps;
+  - GUI-Texte jeweils wörtlich in der Sprache des Handbuchs.
+- Manual/TitleBar.md, Manual/de/Titelleiste.md: Knopf MIDI, Einstellungsseite MIDI.
+- Manual/README.md, Manual/de/README.md: Kapitel MIDI in der Übersicht.
+- README.md, README.de.md: Funktion MIDI-Steuerung mit Screenshot, Handbuchverweis.
+- CLAUDE.md: Handbuchliste, Stand. Plan: Stand Phase 4.
+- Gegen den Code geprüft:
+  - CC 0 ist lernbar, nur Note Off nicht;
+  - Fader ganz unten = aus;
+  - „Absolut“ wirkt bei Noten wie „Solange gedrückt“.
+Betroffene Komponenten: Manual/{Midi.md (neu), TitleBar.md, README.md},
+Manual/de/{Midi.md (neu), Titelleiste.md, README.md}, README.md, README.de.md, CLAUDE.md,
+docs/PlanMidiLearn.md.
+Tests: keine Codeänderung. Links und Sprachumschaltzeilen geprüft.
+Offen: Test mit dem echten Oxygen Pro 49 beim Nutzer.

@@ -28,8 +28,9 @@ plugins, network) plus warnings and errors. `jammeeter --verbose` shows everythi
 
 | Chapter | Contents |
 |---|---|
-| [Title bar](TitleBar.md) | Profiles (switch, new, copy, rename, delete), DEFAULT OUT, AUTOSTART, VBAN badge, compact view, window width and height, settings (Audio, User interface with language and tray icon, Themes, About, Licenses) |
+| [Title bar](TitleBar.md) | Profiles (switch, new, copy, rename, delete), DEFAULT OUT, AUTOSTART, MIDI learn mode, VBAN badge, compact view, window width and height, settings (Audio, User interface with language and tray icon, MIDI, Themes, About, Licenses) |
 | [Channels](Channels.md) | Input channels and outputs: adding/removing channels and buses, assigning applications and single tabs to channels, fader, A1… B1…, M/S, EQ, DYN, GATE/COMP, color pad, EQ and DYN windows, LIM, channel format and surround, upmix |
 | [Network](Network.md) | Network audio (VBAN): sending buses to other computers, receiving streams and using them as channels, NET button, firewall, Voicemeeter |
+| [MIDI control](Midi.md) | Linking faders, knobs and pads of a MIDI controller (learn mode), modes, soft takeover, the MIDI settings page, devices |
 | [Themes](Themes.md) | Choosing color schemes, creating your own themes as files: colors, shapes (faders, knobs, level meters, channel width), examples, errors, all color roles |
 | [Level meters](Meters.md) | What the meter next to each fader shows, how to read it, display styles |

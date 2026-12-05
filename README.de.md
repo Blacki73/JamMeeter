@@ -55,6 +55,12 @@ die Discord, OBS, ein Browser oder jedes Aufnahmeprogramm auswählen kann.
   eingestellt, mit Downmix und Upmix (Stereo → Surround).
 - **Netzwerk-Audio (VBAN):** Busse an andere Rechner senden (auch an Voicemeeter unter Windows) und
   Streams als Eingangskanal empfangen.
+- **MIDI-Steuerung:** Fader, Regler, Tasten und Pads beliebiger MIDI-Controller im Lernmodus
+  verknüpfen: Element anklicken, am Gerät eines bewegen. Die Verknüpfungen gehören zum Profil; Soft
+  Takeover verhindert springende Fader.
+
+  ![MIDI-Lernmodus](docs/screenshot-midi-learn.png)
+
 - **Standardausgang übernehmen:** Mit einem Klick (DEFAULT OUT) wird der System-Kanal zum
   Standardausgang, und der gesamte Desktop-Ton läuft durch den Mixer.
 - **Englisch, Deutsch und Französisch:** Die Oberfläche folgt der Systemsprache (ohne Übersetzung Englisch) und
@@ -117,6 +123,7 @@ Das Handbuch liegt in [`Manual/de/`](Manual/de/README.md):
 - [Titelleiste](Manual/de/Titelleiste.md): Profile, Fenstergröße, Einstellungen, Symbol im Infobereich.
 - [Kanalbedienung](Manual/de/Kanalbedienung.md): Kanäle, Busse, Routing, EQ, Dynamik, FX, Surround.
 - [Netzwerk](Manual/de/Netzwerk.md): VBAN senden und empfangen.
+- [MIDI-Steuerung](Manual/de/Midi.md): MIDI-Controller und Lernmodus.
 - [Themes](Manual/de/Themes.md): Themes wählen und selbst schreiben.
 - [Pegelanzeige](Manual/de/Pegelanzeige.md): Was die Pegelanzeige zeigt.
 

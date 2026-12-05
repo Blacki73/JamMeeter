@@ -1,7 +1,7 @@
 # Plan: MIDI-Steuerung mit Lernmodus
 
-Stand: 2026-12-05, Branch `feature/midi-learn`. Phase 0 bis 3 erledigt (Ergebnisse unten),
-Entscheidungen E1–E4 getroffen (am Ende). Als Nächstes: Phase 4 (Doku, Test beim Nutzer). Punkte mit
+Stand: 2026-12-05, Branch `feature/midi-learn`. Phase 0 bis 4 erledigt bis auf den Test beim Nutzer
+(Ergebnisse unten), Entscheidungen E1–E4 getroffen (am Ende). Punkte mit
 **[ungeprüft]** werden in Phase 0 geklärt, offene Entscheidungen stehen am Ende (E1–E4).
 
 ## Ergebnisse Phase 0
@@ -390,3 +390,24 @@ Welche Regler und Knöpfe ein Kanal genau hat, wird beim Umsetzen aus `input_str
   - Deutsch und Französisch passen; nur „GATE marche/arrêt“ bricht in der Liste um.
 - **Screenshots:** `docs/screenshot-midi-learn.png` (Lernmodus mit Marken),
   `docs/screenshot-midi-settings.png` (Reiter MIDI).
+
+## Stand Phase 4 (2026-12-05)
+
+- **Handbuch:** `Manual/Midi.md` und `Manual/de/Midi.md` mit Sprachumschaltzeile. Inhalt:
+  Voraussetzungen (Midi-Bridge, `pw-link -o`), Lernen, lernbare Elemente, Arten, Soft Takeover,
+  Seite MIDI, Tipps (mehrere Ports, DAW-Modus, Encoder, keine Rückmeldung).
+- Titelleiste (EN/DE): Abschnitt MIDI-Lernmodus, Zeile MIDI in der Tabelle der Einstellungsseiten.
+- Handbuch-Übersicht (EN/DE): Kapitel MIDI.
+- README EN/DE: Funktion „MIDI control“ mit Screenshot, Verweis aufs Handbuchkapitel.
+- CLAUDE.md: Handbuchliste und Stand.
+- Beim Schreiben gegen den Code geprüft und abweichend vom Plan festgehalten:
+  - CC-Wert 0 ist lernbar, nur Note Off nicht.
+  - Fader ganz unten = aus, knapp darüber −72 dB.
+  - „Absolut“ wirkt bei Noten wie „Solange gedrückt“.
+- **Offen:** Test beim Nutzer mit dem Oxygen Pro 49:
+  - Fader, Regler, Pads lernen;
+  - Neustart;
+  - Ab- und Anstecken;
+  - Profilwechsel;
+  - welcher Port sendet;
+  - ob der Gerätename an einem anderen USB-Anschluss gleich bleibt.

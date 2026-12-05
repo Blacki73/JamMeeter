@@ -2,7 +2,7 @@
 
 [English](../TitleBar.md) | **Deutsch**
 
-Von links nach rechts: Name, **Profil**, **DEFAULT OUT**, **AUTOSTART**, rechts **⇄ VBAN** (nur bei eingeschaltetem
+Von links nach rechts: Name, **Profil**, **DEFAULT OUT**, **AUTOSTART**, rechts **MIDI** (nur bei eingeschaltetem MIDI), **⇄ VBAN** (nur bei eingeschaltetem
 Netzwerk-Audio), **↕** (Kompaktansicht),
 **↔** (Fensterbreite), **⚙** (Einstellungen, siehe [unten](#einstellungen-)) und die Fensterknöpfe.
 
@@ -64,6 +64,15 @@ Gespeichert sind die Profile unter `~/.config/jammeeter/profiles/<Name>.toml`.
 - Wurde JAMMeeter an einen anderen Ort installiert oder verschoben, AUTOSTART einmal aus- und
   wieder einschalten, damit der Eintrag den neuen Pfad bekommt.
 
+## MIDI-Lernmodus (MIDI)
+
+Der Knopf erscheint nur, wenn MIDI eingeschaltet ist (⚙ → MIDI).
+
+- **Klick:** Lernmodus an oder aus. Solange er an ist, leuchtet der Knopf, jedes lernbare
+  Bedienelement hat einen Rahmen, und Klicks verändern keine Werte: Ein Klick wählt das Element zum
+  Verknüpfen, ein Rechtsklick entfernt seine Verknüpfung. Auch **Esc** beendet den Lernmodus.
+- **Maus darüber:** eine kurze Erklärung. Mehr dazu in [MIDI-Steuerung](Midi.md).
+
 ## Netzwerk-Audio (⇄ VBAN)
 
 Das Symbol erscheint nur, wenn Netzwerk-Audio eingeschaltet ist (⚙ → Netzwerk (VBAN)).
@@ -124,6 +133,7 @@ schließt sie.
 | **Audio** | Takt und Puffer von PipeWire, siehe unten |
 | **Oberfläche** | Sprache, Symbol im Infobereich, Fensterliste, Schließen, siehe unten |
 | **Netzwerk (VBAN)** | Netzwerk-Audio, siehe [Netzwerk](Netzwerk.md) |
+| **MIDI** | MIDI-Controller, siehe [MIDI-Steuerung](Midi.md) |
 | **Themes** | Farbschema und Formen, siehe unten und [Themes](Themes.md) |
 | **Über** | Version, Projektseite, Herkunft, Lizenz |
 | **Lizenzen** | Lizenzen aller enthaltenen Teile |

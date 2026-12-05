@@ -2,8 +2,8 @@
 
 **English** | [Deutsch](de/Titelleiste.md)
 
-From left to right: name, **profile**, **DEFAULT OUT**, **AUTOSTART**, on the right **⇄ VBAN**
-(only while network audio is on), **↕** (compact view), **↔** (window width), **⚙** (settings, see
+From left to right: name, **profile**, **DEFAULT OUT**, **AUTOSTART**, on the right **MIDI**
+(only while MIDI is on), **⇄ VBAN** (only while network audio is on), **↕** (compact view), **↔** (window width), **⚙** (settings, see
 [below](#settings-)) and the window buttons.
 
 ## Profiles
@@ -61,6 +61,15 @@ Profiles are stored in `~/.config/jammeeter/profiles/<name>.toml`.
   minimized.
 - If JAMMeeter was installed elsewhere or moved, switch AUTOSTART off and on once so the entry
   gets the new path.
+
+## MIDI learn mode (MIDI)
+
+The button appears only while MIDI is switched on (⚙ → MIDI).
+
+- **Click:** learn mode on or off. While it is on, the button is lit, every control that can be
+  learned has a frame, and clicks no longer change values: a click picks the control to link, a
+  right click removes its link. **Esc** also ends learn mode.
+- **Mouse over it:** a short explanation. More in [MIDI control](Midi.md).
 
 ## Network audio (⇄ VBAN)
 
@@ -120,6 +129,7 @@ or **X** closes them.
 | **Audio** | PipeWire's clock and buffer, see below |
 | **User interface** | Language, tray icon, window list, closing, see below |
 | **Network (VBAN)** | Network audio, see [Network](Network.md) |
+| **MIDI** | MIDI controllers, see [MIDI control](Midi.md) |
 | **Themes** | Color scheme and shapes, see below and [Themes](Themes.md) |
 | **About** | Version, project page, origin, license |
 | **Licenses** | Licenses of all included parts |

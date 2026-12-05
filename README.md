@@ -57,6 +57,12 @@ Discord, OBS, a browser or any recording program can select.
   to a fixed format, with downmix and upmix (stereo → surround).
 - **Network audio (VBAN):** send buses to other computers (including Voicemeeter on Windows) and
   receive streams as input channels.
+- **MIDI control:** link faders, knobs, buttons and pads of any MIDI controller in learn mode:
+  click a control, move one on the device. Links belong to the profile; soft takeover keeps faders
+  from jumping.
+
+  ![MIDI learn mode](docs/screenshot-midi-learn.png)
+
 - **Take over the default output:** one click (DEFAULT OUT) makes the System channel the default
   output, so all desktop sound runs through the mixer.
 - **English, German and French:** the interface follows the system language (English when there
@@ -119,6 +125,7 @@ The manual is in [`Manual/`](Manual/README.md):
 - [Title bar](Manual/TitleBar.md): profiles, window size, settings, tray icon.
 - [Channels](Manual/Channels.md): channels, buses, routing, EQ, dynamics, FX, surround.
 - [Network](Manual/Network.md): sending and receiving VBAN.
+- [MIDI control](Manual/Midi.md): MIDI controllers and learn mode.
 - [Themes](Manual/Themes.md): choosing themes and writing your own.
 - [Level meters](Manual/Meters.md): what the level meter shows.
 
