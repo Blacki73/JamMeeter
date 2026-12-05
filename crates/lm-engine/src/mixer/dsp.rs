@@ -166,7 +166,7 @@ impl Analyzer {
         let end = self.written.load(Ordering::Acquire);
         let n = pre.len().min(post.len()).min(ANALYZER_LEN);
         for i in 0..n {
-            let at = ((end as usize + ANALYZER_LEN - n + i) % ANALYZER_LEN) as usize;
+            let at = (end as usize + ANALYZER_LEN - n + i) % ANALYZER_LEN;
             pre[i] = f32::from_bits(self.pre[at].load(Ordering::Relaxed));
             post[i] = f32::from_bits(self.post[at].load(Ordering::Relaxed));
         }

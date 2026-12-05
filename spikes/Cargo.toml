@@ -1,9 +1,0 @@
-# Phase-0-Spikes der neuen Engine (docs/PlanEngineEinzelnode.md).
-# Eigener Workspace, damit `make check`/`make test` nicht liblilv-dev & Co. voraussetzen.
-# Bauen: cargo build --release --manifest-path spikes/Cargo.toml
-[workspace]
-resolver = "2"
-members = ["lm-spike", "lm-spike-clap"]
-
-[profile.release]
-opt-level = 3

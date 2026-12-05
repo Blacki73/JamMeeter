@@ -157,9 +157,7 @@ impl canvas::Program<FaderMessage> for FaderCanvas {
             }
 
             canvas::Event::Mouse(mouse::Event::WheelScrolled { delta }) => {
-                if cursor.position_in(bounds).is_none() {
-                    return None;
-                }
+                cursor.position_in(bounds)?;
 
                 let steps = match delta {
                     mouse::ScrollDelta::Lines { y, .. } => *y,

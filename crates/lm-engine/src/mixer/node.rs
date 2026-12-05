@@ -5,7 +5,7 @@
 //!   channel of the strip's or bus's layout (`FL`, `FR`, `FC`, `LFE` …). The RT
 //!   process callback runs [`MixCore`]. pipewire-rs 0.10 has no safe
 //!   `pw_filter` wrapper, so this is a small FFI shim (proved in Phase 0,
-//!   `spikes/lm-spike/src/bin/filter.rs`).
+//!   `spikes/lm-spike/src/bin/filter.rs`, removed 2026-12-05, in git history).
 //! - [`virtual_device`]: `support.null-audio-sink` adapters for virtual strips
 //!   (`Audio/Sink`) and B buses (`Audio/Source/Virtual`).
 

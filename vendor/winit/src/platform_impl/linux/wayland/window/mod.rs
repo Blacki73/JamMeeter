@@ -278,8 +278,7 @@ impl Window {
     pub fn inner_size(&self) -> PhysicalSize<u32> {
         let window_state = self.window_state.lock().unwrap();
         let scale_factor = window_state.scale_factor();
-        let reported = super::logical_to_physical_rounded(window_state.inner_size(), scale_factor);
-        reported
+        super::logical_to_physical_rounded(window_state.inner_size(), scale_factor)
     }
 
     #[inline]
@@ -322,8 +321,7 @@ impl Window {
     #[inline]
     pub fn set_min_inner_size(&self, min_size: Option<Size>) {
         let scale_factor = self.scale_factor();
-        let converted: Option<LogicalSize<u32>> = min_size.map(|size| size.to_logical(scale_factor));
-        let min_size = converted;
+        let min_size = min_size.map(|size| size.to_logical(scale_factor));
         self.window_state.lock().unwrap().set_min_inner_size(min_size);
         // NOTE: Requires commit to be applied.
         self.request_redraw();
@@ -333,8 +331,7 @@ impl Window {
     #[inline]
     pub fn set_max_inner_size(&self, max_size: Option<Size>) {
         let scale_factor = self.scale_factor();
-        let converted: Option<LogicalSize<u32>> = max_size.map(|size| size.to_logical(scale_factor));
-        let max_size = converted;
+        let max_size = max_size.map(|size| size.to_logical(scale_factor));
         self.window_state.lock().unwrap().set_max_inner_size(max_size);
         // NOTE: Requires commit to be applied.
         self.request_redraw();

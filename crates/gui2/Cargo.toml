@@ -3,7 +3,7 @@
 name = "gui2"
 version = "0.10.0"
 edition = "2021"
-rust-version = "1.80"
+rust-version = "1.88"
 description = "JAMMeeter - Audio mixer for Linux"
 license = "GPL-3.0-or-later"
 

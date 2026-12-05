@@ -3663,6 +3663,41 @@ Tests:
 
 ---
 
+Datum: 2026-12-05 – Repository aufgeräumt
+Anlass (Nutzerfrage): „ok, ein bisschen aufräumen. ich glaube es sind dinge ins git repository
+geraten die dort nicht hingehören wie z.b. das build verzeichnis. kann das sein?“
+Befund: target/ und dist/ waren nie eingecheckt, auch nicht in der Historie (.gitignore greift).
+Lokal belegt target/ 40 GB (nicht im Repository). Gefundene Kandidaten, vom Nutzer ausgewählt:
+vendor-Reste, spikes/, GitHub-CI. Drei Screenshots ohne Verweis bleiben (nicht gewählt).
+Lösung:
+- vendor/: Entpack-Reste von cargo entfernt (.cargo-ok, Cargo.toml.orig in winit und
+  iced_winit). In winit wayland/window/mod.rs und state.rs wirkungslose Reste einer früheren
+  Messung (Zwischenvariablen) auf den Originalstand zurückgesetzt; die echten Korrekturen für
+  BUG-009 (winit state.rs: Resized bei bestätigter Größe; iced_winit lib.rs: sofort angewandte
+  Größe übernehmen) bleiben. Abgleich gegen winit 0.30.13 und iced_winit 0.14.1 von crates.io.
+  Kommentar in Cargo.toml („instrumented winit (pointer probe)“) durch die tatsächliche
+  Begründung ersetzt.
+- spikes/ gelöscht (Phase-0-Prototypen, eigener Workspace, nie mitgebaut); Verweise in
+  mixer/node.rs und docs/PlanEngineEinzelnode.md auf „entfernt, Git-Historie“ geändert.
+- .github/workflows/rust.yml neu: Container ubuntu:26.04 mit den Paketen aus dem Containerfile
+  (sonst fehlen PipeWire-/lilv-Header und LSP für die lm-host-Tests), Rust stable statt
+  stable/beta/nightly, Schritte Build, Test, Clippy. Clippy scheitert nur an correctness und
+  suspicious (Stil bleibt Warnung). Keine Formatprüfung: Der Code ist von Hand formatiert
+  (Commit 8425a78), rustfmt würde ~1500 Stellen umbauen.
+- Für die CI: cargo clippy --fix (9 Stellen, z. B. is_multiple_of, assert! statt
+  assert_eq!(…, true), unnötiger Cast), db.rs: Moduldoku als //! (einziger suspicious-Fehler).
+- gui2 rust-version 1.80 → 1.88 (iced 0.14 verlangt 1.88; clippy meldete eine 1.82-Funktion).
+Betroffene Komponenten: vendor/winit, vendor/iced_winit, Cargo.toml, spikes/ (entfernt),
+.github/workflows/rust.yml, crates/gui2/Cargo.toml, crates/gui2/src/{utils/db.rs,app.rs,
+components/fader.rs}, crates/lm-engine/src/{engine.rs,mixer/dsp.rs,mixer/node.rs,persist.rs},
+crates/lm-engine/tests/audio.rs, crates/lm-protocol/{src/lib.rs,tests/serde.rs},
+docs/PlanEngineEinzelnode.md.
+Tests: cargo test --workspace 320 bestanden; cargo clippy --workspace --all-targets
+-D clippy::correctness -D clippy::suspicious sauber. Die CI selbst läuft erst nach einem Push
+auf GitHub (nicht getestet).
+
+---
+
 Datum: 2026-12-05 – Tray: einfarbiges Symbol für helle und dunkle System-Themes
 Anlass (Nutzerwunsch): „baue noch eine option ein um ein farbloses icon in der Taskleiste
 anzuzeigen. Eins für helle System Themes und eines für dunkle System Themes“

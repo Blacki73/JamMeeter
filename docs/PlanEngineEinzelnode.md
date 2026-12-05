@@ -201,8 +201,8 @@ und muss dort erneut getestet werden.
 
 ## 8. Ergebnis Phase 0 (2026-12-02)
 
-Alle vier Spikes: **Go**. Code in `spikes/` (eigener Cargo-Workspace, damit `make check`/`make test`
-keine zusätzlichen Systempakete brauchen). Container: PipeWire 0.3.65, LSP 1.2.5, lilv 0.24.14.
+Alle vier Spikes: **Go**. Code war in `spikes/` (eigener Cargo-Workspace, damit `make check`/`make test`
+keine zusätzlichen Systempakete brauchen; am 2026-12-05 entfernt, steht in der Git-Historie). Container: PipeWire 0.3.65, LSP 1.2.5, lilv 0.24.14.
 
 | Spike | Ergebnis | Messung |
 |---|---|---|

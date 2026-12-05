@@ -1,5 +1,11 @@
 name: Rust
 
+# Builds and tests in the reference environment (Ubuntu 26.04, as Containerfile):
+# PipeWire/SPA and lilv headers for the bindings, lsp-plugins-lv2 for lm-host's
+# tests. The audio tests (`make test-audio`) need a private PipeWire daemon and
+# are not run here. No `cargo fmt --check`: the code is hand-formatted
+# (commit 8425a78), rustfmt would rewrite ~1500 places.
+
 on:
   push:
     branches: [main]
@@ -8,32 +14,43 @@ on:
 jobs:
   build-test:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        rust: [stable, beta, nightly]
+    container: ubuntu:26.04
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      CARGO_TERM_COLOR: always
     steps:
-      - uses: actions/checkout@v4
-      - name: Install Rust ${{ matrix.rust }}
-        uses: actions-rs/toolchain@v1
-        with:
-          toolchain: ${{ matrix.rust }}
-          override: true
-          components: rustfmt, clippy
+      - name: Install system packages
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential pkg-config clang libclang-dev \
+            libpipewire-0.3-dev libspa-0.2-dev libasound2-dev liblilv-dev \
+            libxkbcommon-dev libwayland-dev libfontconfig1-dev \
+            lsp-plugins-lv2 ca-certificates curl git
 
-      - name: Cache Cargo registry
+      - uses: actions/checkout@v4
+
+      - name: Install Rust (stable)
+        run: |
+          curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal \
+            --default-toolchain stable --component clippy
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: Cache Cargo
         uses: actions/cache@v4
         with:
-          path: ~/.cargo/registry
-          key: ${{ runner.os }}-cargo-registry-${{ hashFiles('**/Cargo.lock') }}
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
 
-      - name: Build all crates
-        run: cargo build --workspace --verbose
+      - name: Build
+        run: cargo build --workspace --all-targets
 
-      - name: Run tests
-        run: cargo test --workspace --verbose
+      - name: Test
+        run: cargo test --workspace
 
-      - name: Format check
-        run: cargo fmt --all --check
-
-      - name: Lint with clippy
-        run: cargo clippy --workspace --tests -- -D warnings
+      # Style lints stay warnings; correctness and suspicious code fail the build.
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D clippy::correctness -D clippy::suspicious

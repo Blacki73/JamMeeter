@@ -1,5 +1,5 @@
 
-/// Fader taper, dB formatting, meter zone math.
+//! Fader taper, dB formatting, meter zone math.
 
 pub const FADER_MIN_DB: f32 = -72.0;
 pub const FADER_MAX_DB: f32 = 12.0;

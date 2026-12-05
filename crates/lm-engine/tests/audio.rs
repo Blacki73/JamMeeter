@@ -1619,7 +1619,7 @@ fn mixer_network_settings_follow_the_profile() {
 
     // Restart: switch and sender come back from config.toml / the profile.
     m.restart();
-    assert_eq!(net(&m).0, true);
+    assert!(net(&m).0);
     assert_eq!(net(&m).1.sends, vec![a1]);
     m.send(EngineCommand::SetNetworkEnabled { on: false });
     m.pump(300);

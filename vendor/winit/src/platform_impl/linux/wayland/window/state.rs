@@ -271,8 +271,7 @@ impl WindowState {
         // should be delivered before the first configure, thus apply it to
         // properly scale the physical sizes provided by the users.
         if let Some(initial_size) = self.initial_size.take() {
-            let converted: LogicalSize<u32> = initial_size.to_logical(self.scale_factor());
-            self.size = converted;
+            self.size = initial_size.to_logical(self.scale_factor());
             self.stateless_size = self.size;
         }
 

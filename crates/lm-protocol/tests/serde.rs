@@ -1,7 +1,6 @@
 #[cfg(test)]
 mod tests {
     use lm_protocol::{BusId, StripKind};
-    use serde_json;
 
     #[test]
     fn serialize_strip_kind() {

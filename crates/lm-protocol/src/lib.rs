@@ -1630,7 +1630,7 @@ mod tests {
         assert_eq!(serde_json::to_string(&a3).unwrap(), r#""A3""#);
         assert_eq!(serde_json::from_str::<BusId>(r#""B2""#).unwrap(), BusId::B2);
         assert!(serde_json::from_str::<BusId>(r#""X1""#).is_err());
-        let mut v = vec![BusId::B1, BusId::new(BusKind::A, 3), BusId::A1, BusId::new(BusKind::B, 10), BusId::new(BusKind::B, 2)];
+        let mut v = [BusId::B1, BusId::new(BusKind::A, 3), BusId::A1, BusId::new(BusKind::B, 10), BusId::new(BusKind::B, 2)];
         v.sort();
         let names: Vec<String> = v.iter().map(BusId::name).collect();
         assert_eq!(names, ["A1", "A3", "B1", "B2", "B10"]);

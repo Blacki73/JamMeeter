@@ -1509,7 +1509,7 @@ impl Engine {
                 r.max_load_permille as f64 / 10.0,
                 r.cycles
             );
-        } else if self.diag_ticks % 10 == 0 && r.cycles > 0 {
+        } else if self.diag_ticks.is_multiple_of(10) && r.cycles > 0 {
             tracing::debug!(
                 target: "lm_diag",
                 "engine ok: {} cycles/s, max {:.2} ms = {:.0}% of budget, driver={}",

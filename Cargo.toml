@@ -32,7 +32,11 @@ toml = "0.9"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
-# Temporary local patch: instrumented winit (pointer probe ground truth).
+# Local patches (BUG-009, see BUGS.md): winit re-sends `Resized` when the
+# Wayland compositor confirms a size it already had (window/state.rs);
+# iced_winit applies a size that `request_inner_size` returns at once
+# (lib.rs, `window::Action::Resize`). Otherwise iced keeps the old viewport
+# and clicks land offset after a resize.
 [patch.crates-io]
 winit = { path = "vendor/winit" }
 iced_winit = { path = "vendor/iced_winit" }

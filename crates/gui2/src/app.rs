@@ -1164,9 +1164,7 @@ impl App {
 
                         for strip in &self.strips {
                             let key = strip.id.to_string();
-                            if !self.pads.contains_key(&key) {
-                                self.pads.insert(key, pad_from_eq(strip));
-                            }
+                            self.pads.entry(key).or_insert_with(|| pad_from_eq(strip));
                         }
 
                         self.rebuild_snapshots();
