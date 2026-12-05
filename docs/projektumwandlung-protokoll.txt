@@ -3749,3 +3749,16 @@ Symbole auf dunkler/heller Leiste angesehen. Unter Xvfb + Test-SNI-Watcher: Star
 7 Größen am Infobereich; über die Seite auf „Farbig“ → 3 Größen (Programmsymbol), auf
 „Einfarbig dunkel“ → 7 Größen, window.json `tray_icon: mono_dark`. Nicht geprüft: echtes KDE,
 GNOME, Cinnamon.
+
+---
+
+Datum: 2026-12-05 – BUG-021: Scrollleiste bei automatischer Fensterbreite
+Anlass (Nutzerwunsch): „bei der automatischen fenster breite erscheint unten eine scrollbar. ich
+vermute dass es sich hier um einen oder zwei pixel handelt die fehlen.“
+Lösung: Bei gebrochener Skalierung rundet das System die Fensterbreite auf Bildschirmpixel, teils
+ab (133 %: 1028 → 1027,8 logische Pixel), dann scrollt der Rack. Die berechnete Fensterbreite
+bekommt 1 logisches Pixel Reserve (`strip_rack::WIDTH_ROUNDING_SLACK`). Details in BUGS.md.
+Betroffene Komponenten: crates/gui2/src/components/strip_rack.rs, BUGS.md.
+Tests: neuer Test über Skalierungsfaktoren 1,0–3,0; gui2-Tests grün; Xvfb mit
+WINIT_X11_SCALE_FACTOR 1,0/1,1/1,25/1,333: Scrollleiste vorher bei 1,333, nachher nirgends.
+Ob beim Nutzer dieselbe Ursache vorliegt (Skalierung unbekannt), ist unbestätigt.

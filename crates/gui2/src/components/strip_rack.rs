@@ -144,21 +144,42 @@ pub fn min_window_size(compact: bool, bus_count: usize) -> iced::Size {
     iced::Size::new(MIN_WINDOW_WIDTH, base + extra_bus_height(bus_count))
 }
 
+/// Reserve der Fensterbreite für die Rundung auf Bildschirmpixel: Bei
+/// gebrochener Skalierung (z. B. 133 %) rundet das System die angeforderte
+/// Breite auf ganze Pixel, teils ab (1028 × 1,333 = 1370,3 → 1370 = 1027,8
+/// logische Pixel). Dem Rack fehlt dann ein Bruchteil eines Pixels und unten
+/// erscheint die Scrollleiste. 1 logisches Pixel ist bei jedem Faktor
+/// mindestens ein halbes Bildschirmpixel mehr, als die Rundung wegnehmen kann.
+const WIDTH_ROUNDING_SLACK: f32 = 1.0;
+
 /// Fenstergröße, bei der der ganze Rack ohne Scrollen sichtbar ist.
 pub fn window_size(strips: &[Strip], buses: &[BusState], compact: bool) -> iced::Size {
     let rack = desired_size(strips, buses, compact);
-    iced::Size::new(rack.width, rack.height + WINDOW_EXTRA_HEIGHT)
+    iced::Size::new(rack.width + WIDTH_ROUNDING_SLACK, rack.height + WINDOW_EXTRA_HEIGHT)
 }
 
 /// Fenstergröße aus den Kanalzahlen; Gegenstück zu [`window_size`].
 pub fn window_size_for_counts(hardware_count: usize, virtual_count: usize, bus_count: usize, compact: bool) -> iced::Size {
     let rack = size_for_counts(hardware_count, virtual_count, bus_count, compact);
-    iced::Size::new(rack.width, rack.height + WINDOW_EXTRA_HEIGHT)
+    iced::Size::new(rack.width + WIDTH_ROUNDING_SLACK, rack.height + WINDOW_EXTRA_HEIGHT)
 }
 
 #[cfg(test)]
 mod size_tests {
     use super::*;
+
+    #[test]
+    fn window_is_wider_than_the_rack_so_pixel_rounding_never_scrolls() {
+        let rack = size_for_counts(0, 3, 4, false);
+        let win = window_size_for_counts(0, 3, 4, false);
+        // Bei jedem üblichen Skalierungsfaktor bleibt nach dem Runden auf
+        // Bildschirmpixel mindestens die Rack-Breite übrig.
+        for scale in [1.0_f32, 1.1, 1.2, 1.25, 1.333, 1.4, 1.5, 1.667, 1.75, 2.0, 2.25, 2.5, 3.0] {
+            let physical = (win.width * scale).round();
+            assert!(physical / scale >= rack.width, "scale {scale}: {} < {}", physical / scale, rack.width);
+        }
+        assert!(win.width - rack.width <= 1.0, "at most one pixel of slack");
+    }
 
     #[test]
     fn window_starts_670_high_and_above_the_minimum() {

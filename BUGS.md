@@ -881,3 +881,26 @@
     `meter_segmented`); die Balkenanzeige bleibt unverändert.
 - Betroffene Komponenten: crates/gui2/src/components/meter.rs.
 - Tests: meter.rs silence_lights_no_segment; Xvfb-Ausschnitte aller sechs Themes ohne Signal.
+
+## BUG-021 - Automatische Fensterbreite: unten erscheint eine Scrollleiste
+
+- Status: Fix angewendet (2026-12-05), unter X11 (Xvfb) mit Skalierungsfaktoren verifiziert;
+  Bestätigung auf dem Nutzersystem steht aus.
+- Priorität: Niedrig
+- Beschreibung (Nutzer): „bei der automatischen fenster breite erscheint unten eine scrollbar.
+  ich vermute dass es sich hier um einen oder zwei pixel handelt die fehlen.“
+- Ursache (unter Xvfb nachgestellt, `WINIT_X11_SCALE_FACTOR`):
+  - Bei 100 % passt die Breite in allen Themes genau (1028 px Fenster = 1028 px Rack).
+  - Bei gebrochener Skalierung rechnet das System die angeforderte Breite in Bildschirmpixel um
+    und rundet. Bei 133 % wird abgerundet: 1028 × 1,333 = 1370,3 → 1370 px = 1027,8 logische
+    Pixel. Dem Rack fehlen 0,2 px, iced zeigt die horizontale Scrollleiste. Bei 110 %, 125 % und
+    150 % rundet es auf oder geht genau auf, dort erschien keine Leiste.
+  - Welcher Faktor beim Nutzer läuft, ist nicht bekannt (unbestätigt, dass es dieselbe Ursache
+    ist).
+- Lösung: `strip_rack::WIDTH_ROUNDING_SLACK` = 1 logisches Pixel Reserve in `window_size` und
+  `window_size_for_counts` (Start und automatische Breite). Das ist bei jedem Faktor mehr, als
+  die Rundung wegnehmen kann; die Fläche bekommt die Rack-Farbe.
+- Betroffene Komponenten: crates/gui2/src/components/strip_rack.rs.
+- Tests: strip_rack window_is_wider_than_the_rack_so_pixel_rounding_never_scrolls (Faktoren
+  1,0–3,0). Xvfb mit 1,0 / 1,1 / 1,25 / 1,333, Dark Amber und Voicemeeter Style: vorher
+  Scrollleiste bei 1,333, nachher bei keinem Faktor.
