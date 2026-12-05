@@ -4,7 +4,7 @@ JAMMeeter – Lizenzen der Drittanbieter-Bibliotheken
 JAMMeeter selbst steht unter der GNU General Public License v3.0 oder
 später (Datei LICENSE bzw. copyright). Dieses Dokument enthält die Lizenzen
 der eingebauten Rust-Bibliotheken und der mitgelieferten C-Bibliotheken.
-Erzeugt von scripts/licenses.py aus Cargo.lock (275 Rust-Pakete, x86_64-unknown-linux-gnu).
+Erzeugt von scripts/licenses.py aus Cargo.lock (283 Rust-Pakete, x86_64-unknown-linux-gnu).
 
 Teil 1: Rust-Pakete und ihre Lizenztexte
 ----------------------------------------
@@ -190,7 +190,7 @@ Gilt für: ab_glyph 0.2.32 (LICENSE), ab_glyph_rasterizer 0.1.10 (LICENSE), half
 
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Gilt für: ahash 0.8.12 (LICENSE-APACHE), arrayvec 0.7.8 (LICENSE-APACHE), async-channel 2.5.0 (LICENSE-APACHE), async-executor 1.14.0 (LICENSE-APACHE), async-io 2.6.0 (LICENSE-APACHE), async-lock 3.4.2 (LICENSE-APACHE), async-process 2.5.0 (LICENSE-APACHE), async-recursion 1.2.0 (LICENSE-APACHE), async-signal 0.2.14 (LICENSE-APACHE), async-task 4.7.1 (LICENSE-APACHE), atomic-waker 1.1.2 (LICENSE-APACHE), bitflags 2.13.2 (LICENSE-APACHE), blocking 1.7.0 (LICENSE-APACHE), cfg-if 1.0.5 (LICENSE-APACHE), concurrent-queue 2.5.0 (LICENSE-APACHE), crossbeam-utils 0.8.23 (LICENSE-APACHE), cryoglyph 0.1.0 (LICENSE-APACHE), equivalent 1.0.3 (LICENSE-APACHE), errno 0.3.14 (LICENSE-APACHE), euclid 0.22.14 (LICENSE-APACHE), event-listener 5.4.2 (LICENSE-APACHE), event-listener-strategy 0.5.4 (LICENSE-APACHE), fastrand 2.5.0 (LICENSE-APACHE), futures-lite 2.6.1 (LICENSE-APACHE), gethostname 1.1.0 (LICENSE), glow 0.16.0 (LICENSE-APACHE), hashbrown 0.15.5 (LICENSE-APACHE), hashbrown 0.16.1 (LICENSE-APACHE), hashbrown 0.17.1 (LICENSE-APACHE), indexmap 2.14.2 (LICENSE-APACHE), khronos-egl 6.0.0 (LICENSE-APACHE), lazy_static 1.5.1 (LICENSE-APACHE), linux-raw-sys 0.12.1 (LICENSE-APACHE), linux-raw-sys 0.4.15 (LICENSE-APACHE), lock_api 0.4.14 (LICENSE-APACHE), lock_api 0.5.0 (LICENSE-APACHE), log 0.4.34 (LICENSE-APACHE), lv2-sys 2.0.0 (LICENSE-APACHE), num-traits 0.2.19 (LICENSE-APACHE), once_cell 1.21.4 (LICENSE-APACHE), ordered-stream 0.2.0 (LICENSE-APACHE), parking 2.2.1 (LICENSE-APACHE), parking_lot 0.12.5 (LICENSE-APACHE), parking_lot 0.13.0 (LICENSE-APACHE), parking_lot_core 0.10.0 (LICENSE-APACHE), parking_lot_core 0.9.12 (LICENSE-APACHE), percent-encoding 2.3.2 (LICENSE-APACHE), piper 0.2.5 (LICENSE-APACHE), polling 3.11.0 (LICENSE-APACHE), regex-automata 0.4.18 (LICENSE-APACHE), regex-syntax 0.8.11 (LICENSE-APACHE), renderdoc-sys 1.1.0 (LICENSE-APACHE), ringbuf 0.5.3 (LICENSE-APACHE), roxmltree 0.20.0 (LICENSE-APACHE), rustc-hash 1.1.0 (LICENSE-APACHE), rustix 0.38.44 (LICENSE-APACHE), rustix 1.1.5 (LICENSE-APACHE), scoped-tls 1.0.1 (LICENSE-APACHE), scopeguard 1.2.0 (LICENSE-APACHE), signal-hook-registry 1.4.8 (LICENSE-APACHE), smallvec 1.16.4 (LICENSE-APACHE), smol_str 0.2.2 (LICENSE-APACHE), swash 0.2.10 (LICENSE-APACHE), thread_local 1.1.10 (LICENSE-APACHE), ttf-parser 0.25.1 (LICENSE-APACHE), unicode-bidi 0.3.18 (LICENSE-APACHE), unicode-segmentation 1.13.3 (LICENSE-APACHE), unicode-width 0.2.2 (LICENSE-APACHE), uuid 1.29.0 (LICENSE-APACHE), yazi 0.2.1 (LICENSE-APACHE), zeno 0.3.3 (LICENSE-APACHE)
+Gilt für: ahash 0.8.12 (LICENSE-APACHE), arc-swap 1.9.5 (LICENSE-APACHE), arrayvec 0.7.8 (LICENSE-APACHE), async-channel 2.5.0 (LICENSE-APACHE), async-executor 1.14.0 (LICENSE-APACHE), async-io 2.6.0 (LICENSE-APACHE), async-lock 3.4.2 (LICENSE-APACHE), async-process 2.5.0 (LICENSE-APACHE), async-recursion 1.2.0 (LICENSE-APACHE), async-signal 0.2.14 (LICENSE-APACHE), async-task 4.7.1 (LICENSE-APACHE), atomic-waker 1.1.2 (LICENSE-APACHE), bitflags 2.13.2 (LICENSE-APACHE), blocking 1.7.0 (LICENSE-APACHE), cfg-if 1.0.5 (LICENSE-APACHE), concurrent-queue 2.5.0 (LICENSE-APACHE), crossbeam-queue 0.3.14 (LICENSE-APACHE), crossbeam-utils 0.8.23 (LICENSE-APACHE), cryoglyph 0.1.0 (LICENSE-APACHE), equivalent 1.0.3 (LICENSE-APACHE), errno 0.3.14 (LICENSE-APACHE), euclid 0.22.14 (LICENSE-APACHE), event-listener 5.4.2 (LICENSE-APACHE), event-listener-strategy 0.5.4 (LICENSE-APACHE), fastrand 2.5.0 (LICENSE-APACHE), futures-lite 2.6.1 (LICENSE-APACHE), gethostname 1.1.0 (LICENSE), glow 0.16.0 (LICENSE-APACHE), hashbrown 0.15.5 (LICENSE-APACHE), hashbrown 0.16.1 (LICENSE-APACHE), hashbrown 0.17.1 (LICENSE-APACHE), indexmap 2.14.2 (LICENSE-APACHE), khronos-egl 6.0.0 (LICENSE-APACHE), lazy_static 1.5.1 (LICENSE-APACHE), linux-raw-sys 0.12.1 (LICENSE-APACHE), linux-raw-sys 0.4.15 (LICENSE-APACHE), lock_api 0.4.14 (LICENSE-APACHE), lock_api 0.5.0 (LICENSE-APACHE), log 0.4.34 (LICENSE-APACHE), lv2-sys 2.0.0 (LICENSE-APACHE), num-traits 0.2.19 (LICENSE-APACHE), once_cell 1.21.4 (LICENSE-APACHE), ordered-stream 0.2.0 (LICENSE-APACHE), parking 2.2.1 (LICENSE-APACHE), parking_lot 0.12.5 (LICENSE-APACHE), parking_lot 0.13.0 (LICENSE-APACHE), parking_lot_core 0.10.0 (LICENSE-APACHE), parking_lot_core 0.9.12 (LICENSE-APACHE), percent-encoding 2.3.2 (LICENSE-APACHE), piper 0.2.5 (LICENSE-APACHE), polling 3.11.0 (LICENSE-APACHE), regex-automata 0.4.18 (LICENSE-APACHE), regex-syntax 0.8.11 (LICENSE-APACHE), renderdoc-sys 1.1.0 (LICENSE-APACHE), ringbuf 0.5.3 (LICENSE-APACHE), roxmltree 0.20.0 (LICENSE-APACHE), rustc-hash 1.1.0 (LICENSE-APACHE), rustix 0.38.44 (LICENSE-APACHE), rustix 1.1.5 (LICENSE-APACHE), scoped-tls 1.0.1 (LICENSE-APACHE), scopeguard 1.2.0 (LICENSE-APACHE), signal-hook-registry 1.4.8 (LICENSE-APACHE), smallvec 1.16.4 (LICENSE-APACHE), smol_str 0.2.2 (LICENSE-APACHE), socket2 0.6.5 (LICENSE-APACHE), swash 0.2.10 (LICENSE-APACHE), thread_local 1.1.10 (LICENSE-APACHE), ttf-parser 0.25.1 (LICENSE-APACHE), unicode-bidi 0.3.18 (LICENSE-APACHE), unicode-segmentation 1.13.3 (LICENSE-APACHE), unicode-width 0.2.2 (LICENSE-APACHE), uuid 1.29.0 (LICENSE-APACHE), yazi 0.2.1 (LICENSE-APACHE), zeno 0.3.3 (LICENSE-APACHE)
 
                               Apache License
                         Version 2.0, January 2004
@@ -460,7 +460,7 @@ THE SOFTWARE.
 
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Gilt für: aho-corasick 1.1.5 (UNLICENSE), memchr 2.8.3 (UNLICENSE), termcolor 1.4.1 (UNLICENSE)
+Gilt für: aho-corasick 1.1.5 (UNLICENSE), ksni 0.3.8 (UNLICENSE), memchr 2.8.3 (UNLICENSE), termcolor 1.4.1 (UNLICENSE)
 
 This is free and unencumbered software released into the public domain.
 
@@ -486,6 +486,36 @@ ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 OTHER DEALINGS IN THE SOFTWARE.
 
 For more information, please refer to <http://unlicense.org/>
+
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Gilt für: arc-swap 1.9.5 (LICENSE-MIT)
+
+Copyright (c) 2017 arc-swap developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
 
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -1109,7 +1139,7 @@ SOFTWARE.
 
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Gilt für: async-channel 2.5.0 (LICENSE-MIT), async-executor 1.14.0 (LICENSE-MIT), async-io 2.6.0 (LICENSE-MIT), async-lock 3.4.2 (LICENSE-MIT), async-process 2.5.0 (LICENSE-MIT), async-recursion 1.2.0 (LICENSE-MIT), async-signal 0.2.14 (LICENSE-MIT), async-task 4.7.1 (LICENSE-MIT), async-trait 0.1.92 (LICENSE-MIT), atomic-waker 1.1.2 (LICENSE-MIT), blocking 1.7.0 (LICENSE-MIT), concurrent-queue 2.5.0 (LICENSE-MIT), cryoglyph 0.1.0 (LICENSE-MIT), endi 1.1.1 (LICENSE-MIT), event-listener 5.4.2 (LICENSE-MIT), event-listener-strategy 0.5.4 (LICENSE-MIT), fastrand 2.5.0 (LICENSE-MIT), futures-lite 2.6.1 (LICENSE-MIT), glam 0.25.0 (LICENSE-MIT), glow 0.16.0 (LICENSE-MIT), itoa 1.0.18 (LICENSE-MIT), khronos-egl 6.0.0 (LICENSE-MIT), lazy_static 1.5.1 (LICENSE-MIT), linux-raw-sys 0.12.1 (LICENSE-MIT), linux-raw-sys 0.4.15 (LICENSE-MIT), lv2-sys 2.0.0 (LICENSE-MIT), once_cell 1.21.4 (LICENSE-MIT), ordered-stream 0.2.0 (LICENSE-MIT), parking 2.2.1 (LICENSE-MIT), pin-project-lite 0.2.17 (LICENSE-MIT), piper 0.2.5 (LICENSE-MIT), polling 3.11.0 (LICENSE-MIT), portable-atomic 1.15.0 (LICENSE-MIT), portable-atomic-util 0.2.8 (LICENSE-MIT), proc-macro-crate 3.5.0 (LICENSE-MIT), proc-macro2 1.0.107 (LICENSE-MIT), quote 1.0.47 (LICENSE-MIT), rustc-hash 1.1.0 (LICENSE-MIT), rustc-hash 2.1.3 (LICENSE-MIT), rustix 0.38.44 (LICENSE-MIT), rustix 1.1.5 (LICENSE-MIT), serde 1.0.229 (LICENSE-MIT), serde_core 1.0.229 (LICENSE-MIT), serde_derive 1.0.229 (LICENSE-MIT), serde_json 1.0.154 (LICENSE-MIT), serde_repr 0.1.21 (LICENSE-MIT), smol_str 0.2.2 (LICENSE-MIT), syn 2.0.119 (LICENSE-MIT), syn 3.0.9 (LICENSE-MIT), thiserror 1.0.69 (LICENSE-MIT), thiserror 2.0.21 (LICENSE-MIT), thiserror-impl 1.0.69 (LICENSE-MIT), thiserror-impl 2.0.21 (LICENSE-MIT), unicode-ident 1.0.27 (LICENSE-MIT), x11-dl 2.21.0 (LICENSE-MIT), zmij 1.0.23 (LICENSE-MIT), zvariant_utils 4.2.0 (LICENSE)
+Gilt für: async-channel 2.5.0 (LICENSE-MIT), async-executor 1.14.0 (LICENSE-MIT), async-io 2.6.0 (LICENSE-MIT), async-lock 3.4.2 (LICENSE-MIT), async-process 2.5.0 (LICENSE-MIT), async-recursion 1.2.0 (LICENSE-MIT), async-signal 0.2.14 (LICENSE-MIT), async-task 4.7.1 (LICENSE-MIT), async-trait 0.1.92 (LICENSE-MIT), atomic-waker 1.1.2 (LICENSE-MIT), blocking 1.7.0 (LICENSE-MIT), concurrent-queue 2.5.0 (LICENSE-MIT), cryoglyph 0.1.0 (LICENSE-MIT), endi 1.1.1 (LICENSE-MIT), event-listener 5.4.2 (LICENSE-MIT), event-listener-strategy 0.5.4 (LICENSE-MIT), fastrand 2.5.0 (LICENSE-MIT), futures-lite 2.6.1 (LICENSE-MIT), glam 0.25.0 (LICENSE-MIT), glow 0.16.0 (LICENSE-MIT), itoa 1.0.18 (LICENSE-MIT), khronos-egl 6.0.0 (LICENSE-MIT), lazy_static 1.5.1 (LICENSE-MIT), linux-raw-sys 0.12.1 (LICENSE-MIT), linux-raw-sys 0.4.15 (LICENSE-MIT), lv2-sys 2.0.0 (LICENSE-MIT), once_cell 1.21.4 (LICENSE-MIT), ordered-stream 0.2.0 (LICENSE-MIT), parking 2.2.1 (LICENSE-MIT), pastey 0.2.3 (LICENSE-MIT), pin-project-lite 0.2.17 (LICENSE-MIT), piper 0.2.5 (LICENSE-MIT), polling 3.11.0 (LICENSE-MIT), portable-atomic 1.15.0 (LICENSE-MIT), portable-atomic-util 0.2.8 (LICENSE-MIT), proc-macro-crate 3.5.0 (LICENSE-MIT), proc-macro2 1.0.107 (LICENSE-MIT), quote 1.0.47 (LICENSE-MIT), rustc-hash 1.1.0 (LICENSE-MIT), rustc-hash 2.1.3 (LICENSE-MIT), rustix 0.38.44 (LICENSE-MIT), rustix 1.1.5 (LICENSE-MIT), rustversion 1.0.23 (LICENSE-MIT), serde 1.0.229 (LICENSE-MIT), serde_core 1.0.229 (LICENSE-MIT), serde_derive 1.0.229 (LICENSE-MIT), serde_json 1.0.154 (LICENSE-MIT), serde_repr 0.1.21 (LICENSE-MIT), smol_str 0.2.2 (LICENSE-MIT), syn 2.0.119 (LICENSE-MIT), syn 3.0.9 (LICENSE-MIT), thiserror 1.0.69 (LICENSE-MIT), thiserror 2.0.21 (LICENSE-MIT), thiserror-impl 1.0.69 (LICENSE-MIT), thiserror-impl 2.0.21 (LICENSE-MIT), unicode-ident 1.0.27 (LICENSE-MIT), x11-dl 2.21.0 (LICENSE-MIT), zmij 1.0.23 (LICENSE-MIT), zvariant_utils 4.2.0 (LICENSE)
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
@@ -1137,7 +1167,7 @@ DEALINGS IN THE SOFTWARE.
 
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Gilt für: async-trait 0.1.92 (LICENSE-APACHE), itoa 1.0.18 (LICENSE-APACHE), libc 0.2.191 (LICENSE-APACHE), litrs 1.0.1 (LICENSE-APACHE), proc-macro2 1.0.107 (LICENSE-APACHE), quote 1.0.47 (LICENSE-APACHE), rustc-hash 2.1.3 (LICENSE-APACHE), serde 1.0.229 (LICENSE-APACHE), serde_core 1.0.229 (LICENSE-APACHE), serde_derive 1.0.229 (LICENSE-APACHE), serde_json 1.0.154 (LICENSE-APACHE), serde_repr 0.1.21 (LICENSE-APACHE), syn 2.0.119 (LICENSE-APACHE), syn 3.0.9 (LICENSE-APACHE), thiserror 1.0.69 (LICENSE-APACHE), thiserror 2.0.21 (LICENSE-APACHE), thiserror-impl 1.0.69 (LICENSE-APACHE), thiserror-impl 2.0.21 (LICENSE-APACHE), unicode-ident 1.0.27 (LICENSE-APACHE)
+Gilt für: async-trait 0.1.92 (LICENSE-APACHE), itoa 1.0.18 (LICENSE-APACHE), libc 0.2.191 (LICENSE-APACHE), litrs 1.0.1 (LICENSE-APACHE), pastey 0.2.3 (LICENSE-APACHE), proc-macro2 1.0.107 (LICENSE-APACHE), quote 1.0.47 (LICENSE-APACHE), rustc-hash 2.1.3 (LICENSE-APACHE), rustversion 1.0.23 (LICENSE-APACHE), serde 1.0.229 (LICENSE-APACHE), serde_core 1.0.229 (LICENSE-APACHE), serde_derive 1.0.229 (LICENSE-APACHE), serde_json 1.0.154 (LICENSE-APACHE), serde_repr 0.1.21 (LICENSE-APACHE), syn 2.0.119 (LICENSE-APACHE), syn 3.0.9 (LICENSE-APACHE), thiserror 1.0.69 (LICENSE-APACHE), thiserror 2.0.21 (LICENSE-APACHE), thiserror-impl 1.0.69 (LICENSE-APACHE), thiserror-impl 2.0.21 (LICENSE-APACHE), unicode-ident 1.0.27 (LICENSE-APACHE)
 
                               Apache License
                         Version 2.0, January 2004
@@ -1808,7 +1838,7 @@ THE SOFTWARE.
 
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Gilt für: cfg-if 1.0.5 (LICENSE-MIT), scoped-tls 1.0.1 (LICENSE-MIT)
+Gilt für: cfg-if 1.0.5 (LICENSE-MIT), scoped-tls 1.0.1 (LICENSE-MIT), socket2 0.6.5 (LICENSE-MIT)
 
 Copyright (c) 2014 Alex Crichton
 
@@ -2314,7 +2344,7 @@ SOFTWARE.
 
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Gilt für: crossbeam-utils 0.8.23 (LICENSE-MIT)
+Gilt für: crossbeam-queue 0.3.14 (LICENSE-MIT), crossbeam-utils 0.8.23 (LICENSE-MIT)
 
 The MIT License (MIT)
 
@@ -5650,6 +5680,30 @@ DEALINGS IN THE SOFTWARE.
 
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
+Gilt für: mio 1.2.5 (LICENSE)
+
+Copyright (c) 2014 Carl Lerche and other MIO contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
 Gilt für: naga 27.0.3 (LICENSE.MIT), wgpu 27.0.1 (LICENSE.MIT), wgpu-core 27.0.3 (LICENSE.MIT), wgpu-core-deps-windows-linux-android 27.0.0 (LICENSE.MIT), wgpu-hal 27.0.4 (LICENSE.MIT), wgpu-types 27.0.1 (LICENSE.MIT)
 
 MIT License
@@ -7614,6 +7668,33 @@ Gilt für: tokio 1.54.1 (LICENSE), tokio-stream 0.1.19 (LICENSE), tokio-util 0.7
 
 MIT License
 
+Copyright (c) Tokio Contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Gilt für: tokio-macros 2.7.2 (LICENSE)
+
+MIT License
+
+Copyright (c) 2019 Yoshua Wuyts
 Copyright (c) Tokio Contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy

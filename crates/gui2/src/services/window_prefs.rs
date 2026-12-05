@@ -18,15 +18,42 @@ pub struct WindowPrefs {
     /// Gewähltes Theme (Kennung, `theme::presets::BUILTIN`); unbekannt →
     /// Dark Amber (docs/PlanThemes.md).
     pub theme: String,
+    /// Symbol im Infobereich (Tray) anzeigen.
+    pub tray: bool,
+    /// In der Fensterliste (Taskleiste) verstecken; nur mit `tray` wirksam.
+    pub skip_taskbar: bool,
+    /// Schließen (X, Alt+F4) versteckt das Fenster im Infobereich; nur mit `tray`.
+    pub close_to_tray: bool,
+    /// Aussehen des Symbols: farbig, einfarbig hell oder dunkel.
+    pub tray_icon: crate::services::tray::IconStyle,
 }
 
 impl Default for WindowPrefs {
     fn default() -> Self {
-        Self { auto_width: true, width: None, compact: false, theme: crate::theme::DEFAULT_ID.to_string() }
+        Self {
+            auto_width: true,
+            width: None,
+            compact: false,
+            theme: crate::theme::DEFAULT_ID.to_string(),
+            tray: false,
+            skip_taskbar: false,
+            close_to_tray: false,
+            tray_icon: Default::default(),
+        }
     }
 }
 
 impl WindowPrefs {
+    /// Fensterliste verstecken: nur mit Symbol im Infobereich.
+    pub fn wants_skip_taskbar(&self) -> bool {
+        self.tray && self.skip_taskbar
+    }
+
+    /// Schließen versteckt nur mit Symbol im Infobereich.
+    pub fn wants_close_to_tray(&self) -> bool {
+        self.tray && self.close_to_tray
+    }
+
     /// Startgröße: Inhaltsgröße, bei fester Breite die gespeicherte Breite
     /// (nie schmaler als `min_width`).
     pub fn startup_size(&self, content: iced::Size, min_width: f32) -> iced::Size {
@@ -61,6 +88,29 @@ mod tests {
     use super::*;
 
     const CONTENT: iced::Size = iced::Size::new(1050.0, 670.0);
+
+    #[test]
+    fn tray_options_need_the_tray_and_old_files_load() {
+        let p: WindowPrefs = serde_json::from_str(r#"{"auto_width":false,"compact":true}"#).unwrap();
+        assert!(!p.tray && !p.skip_taskbar && !p.close_to_tray, "older window.json: all off");
+        let p = WindowPrefs { tray: false, skip_taskbar: true, close_to_tray: true, ..WindowPrefs::default() };
+        assert!(!p.wants_skip_taskbar() && !p.wants_close_to_tray(), "without the tray icon nothing hides");
+        let p = WindowPrefs { tray: true, ..p };
+        assert!(p.wants_skip_taskbar() && p.wants_close_to_tray());
+    }
+
+    #[test]
+    fn tray_icon_style_defaults_to_color_and_is_stored_by_name() {
+        use crate::services::tray::IconStyle;
+        let old: WindowPrefs = serde_json::from_str(r#"{"tray":true}"#).unwrap();
+        assert_eq!(old.tray_icon, IconStyle::Color, "older window.json: colored icon");
+        for (style, name) in [(IconStyle::Color, "color"), (IconStyle::MonoLight, "mono_light"), (IconStyle::MonoDark, "mono_dark")] {
+            let p = WindowPrefs { tray_icon: style, ..WindowPrefs::default() };
+            let json = serde_json::to_string(&p).unwrap();
+            assert!(json.contains(&format!(r#""tray_icon":"{name}""#)), "{json}");
+            assert_eq!(serde_json::from_str::<WindowPrefs>(&json).unwrap(), p);
+        }
+    }
 
     #[test]
     fn automatic_width_uses_the_content() {

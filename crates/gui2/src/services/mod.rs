@@ -1,3 +1,5 @@
 //! Systemdienste/Prozessaufrufe außerhalb der Audio-Engine.
 pub mod audio_settings;
+pub mod tray;
 pub mod window_prefs;
+pub mod x11_taskbar;

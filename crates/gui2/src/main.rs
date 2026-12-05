@@ -64,7 +64,7 @@ fn parse_args() -> Verbosity {
                 println!("jammeeter {}", env!("CARGO_PKG_VERSION"));
                 std::process::exit(0);
             }
-            "--minimized" => {}
+            "--minimized" => app::START_MINIMIZED.store(true, std::sync::atomic::Ordering::Relaxed),
             other => eprintln!("jammeeter: unbekannte Option {other:?} (--help zeigt alle)"),
         }
     }
@@ -174,8 +174,15 @@ fn handle_signals() {
 
 fn main() -> iced::Result {
     let verbosity = parse_args();
+    // Vor jedem Thread: „In der Fensterliste verstecken“ gibt es nur unter X11,
+    // in einer Wayland-Sitzung also über XWayland.
+    let forced_x11 =
+        services::x11_taskbar::force_x11_for_skip_taskbar(services::window_prefs::load().wants_skip_taskbar());
     handle_signals();
     init_logging(verbosity);
+    if forced_x11 {
+        tracing::info!(target: lm_engine::STATUS, "Fensterliste verstecken ist an: JAMMeeter läuft über XWayland");
+    }
 
     // Umbenennung LinuxMeeter → JAMMeeter: alten Einstellungsordner und
     // Autostart-Eintrag übernehmen, bevor irgendetwas die Einstellungen liest.
@@ -201,30 +208,17 @@ fn main() -> iced::Result {
     let (target, min_size) = startup_window_size();
     let _ = app::STARTUP_WINDOW.set(target);
 
-    let result = iced::application(App::init, App::update, App::view)
-        .title("JAMMeeter")
+    let _ = app::STARTUP_MIN_SIZE.set(min_size);
+
+    // Daemon statt Application: Das Fenster kann geschlossen werden, während
+    // JAMMeeter im Infobereich weiterläuft (Wayland kann Fenster nicht
+    // verstecken, nur schließen und wieder öffnen). Beendet wird über
+    // `App::quit` (iced::exit).
+    let result = iced::daemon(App::init, App::update, App::view_window)
+        .title(|_: &App, _id| "JAMMeeter".to_string())
         .font(theme::FONT_BYTES)
-        .theme(App::theme)
+        .theme(|app: &App, _id| app.theme())
         .subscription(App::subscription)
-        // Eigene Titelleiste via TopBar/window_controls (wie im Original).
-        // Anders als im Tauri-Original (resizable=false) ist das Fenster
-        // skalierbar (BUG-008): Startgröße = Inhaltsgröße, Mindestgröße fest,
-        // keine Maximalgröße. Gezogen wird über components::resize_frame.
-        .window(iced::window::Settings {
-            size: target,
-            min_size: Some(min_size),
-            max_size: None,
-            resizable: true,
-            decorations: false,
-            // Wayland app_id / X11 WM_CLASS: muss zu packaging/jammeeter.desktop
-            // (StartupWMClass, Dateiname) passen, sonst ordnet die Taskleiste
-            // das Fenster nicht dem Starter-Icon zu.
-            platform_specific: iced::window::settings::PlatformSpecific {
-                application_id: "jammeeter".into(),
-                ..Default::default()
-            },
-            ..Default::default()
-        })
         .run();
 
     // Sauberer Engine-Shutdown: `Shutdown` senden, kurz warten,

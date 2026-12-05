@@ -386,6 +386,20 @@ at start) and that width, and `compact` (↕: input and bus strips drop everythi
 and dB readout; the rack is `strip_rack::COMPACT_HIDDEN_HEIGHT` 270 px lower, `min_window_size`
 too; toggling resizes the window by that amount). The start height is fixed
 (`strip_rack::WINDOW_HEIGHT` 566 + 104 = 670 px, compact 400).
+Tray (⚙ page "Oberfläche", `components/ui_settings.rs`; `window.json` `tray`, `skip_taskbar`,
+`close_to_tray`, the latter two only with `tray`): `services/tray.rs` is a StatusNotifierItem
+(`ksni`, blocking, own thread; KDE, Cinnamon, GNOME with the AppIndicator extension), click =
+`TrayEvent::Toggle`, menu show/hide + "Beenden"; `tray_icon` (`tray::IconStyle`: `color` = the
+program icon from `assets/tray/*.rgba`, `mono_light`/`mono_dark` = its shapes drawn in code,
+`mono_inside`, one color, 16–128 px, `tray::set_style` swaps it live); its state is polled (`tray::status()` in the 33 ms
+tick) so no result is lost. gui2 runs as `iced::daemon`: hiding closes the window
+(`App::hide_window`, Wayland cannot hide), showing opens a new one (`open_window`,
+`window_settings`); `exit_on_close_request: false`, `request_close` decides quit vs. hide, `quit`
+= `iced::exit()`. Never hidden unless the tray is `Ready` (no watcher → window opens, X quits).
+`--minimized` (autostart) starts hidden with the tray, otherwise minimized. Skip taskbar is EWMH
+`_NET_WM_STATE_SKIP_TASKBAR` (`services/x11_taskbar.rs`, x11rb; X11 only, so `main` drops
+`WAYLAND_DISPLAY` when it is on → XWayland), re-sent 0.8 s after opening (lost before the WM
+manages the window) and sent with `.check()` (without the round trip it was sometimes lost).
 
 ## Conventions and gotchas
 

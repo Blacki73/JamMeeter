@@ -56,8 +56,9 @@ Gespeichert sind die Profile unter `~/.config/jammeeter/profiles/<Name>.toml`.
 - **Leuchtet (an):** JAMMeeter startet bei der Anmeldung am Desktop von selbst. Dafür legt es
   `~/.config/autostart/jammeeter.desktop` an, mit dem Pfad des gerade laufenden Programms.
 - **Aus:** Die Datei wird gelöscht.
-- Das Fenster öffnet sich auch beim automatischen Start normal (die Option `--minimized` im
-  Eintrag hat derzeit keine Wirkung).
+- Beim automatischen Start (Option `--minimized` im Eintrag) bleibt das Fenster im Infobereich,
+  wenn dort das Symbol eingeschaltet ist (siehe [Oberfläche](#oberfläche)); sonst öffnet es
+  minimiert.
 - Wurde JAMMeeter an einen anderen Ort installiert oder verschoben, AUTOSTART einmal aus- und
   wieder einschalten, damit der Eintrag den neuen Pfad bekommt.
 
@@ -115,10 +116,33 @@ schließt sie.
 | Seite | Inhalt |
 |---|---|
 | **Audio** | Takt und Puffer von PipeWire, siehe unten |
+| **Oberfläche** | Symbol im Infobereich, Fensterliste, Schließen, siehe unten |
 | **Network (VBAN)** | Netzwerk-Audio, siehe [Netzwerk](Netzwerk.md) |
 | **Themes** | Farbschema und Formen, siehe unten und [Themes](Themes.md) |
 | **About** | Version, Projektseite, Herkunft, Lizenz |
 | **Lizenzen** | Lizenzen aller enthaltenen Teile |
+
+### Oberfläche
+
+| Einstellung | Bedeutung |
+|---|---|
+| Symbol im Infobereich (Tray) anzeigen | JAMMeeter-Symbol im Infobereich der Kontrollleiste. **Klick** zeigt oder versteckt das Fenster, **Rechtsklick** öffnet ein Menü mit „Fenster anzeigen/verstecken“ und **Beenden**. |
+| Symbol | Aussehen des Symbols: **Farbig** (das Programmsymbol), **Einfarbig hell (für dunkle Leisten)** oder **Einfarbig dunkel (für helle Leisten)**. Die einfarbigen Varianten zeigen die Formen des Programmsymbols ohne Hintergrund, wie die übrigen Symbole im Infobereich. Wirkt sofort. |
+| In der Fensterliste (Taskleiste) verstecken | Das offene Fenster erscheint nicht in der Taskleiste und nicht bei Alt+Tab; erreichbar über das Symbol. Nur mit Symbol wählbar. |
+| Schließen versteckt das Fenster im Infobereich, statt zu beenden | X, Alt+F4 und „Schließen“ der Taskleiste verstecken das Fenster nur; Ton und Routing laufen weiter. Beenden über das Menü des Symbols. Nur mit Symbol wählbar. |
+
+- Unter dem Haken steht, ob das Symbol angemeldet ist.
+- **KDE Plasma und Cinnamon** zeigen das Symbol ab Werk.
+- **GNOME** braucht die Erweiterung „AppIndicator and KStatusNotifierItem Support“; bei Ubuntu ist
+  sie vorinstalliert und an. Fehlt sie, steht dort eine rote Meldung.
+- Solange kein Symbol angemeldet ist, versteckt JAMMeeter das Fenster nie: Schließen beendet dann
+  wie gewohnt, und auch der Autostart öffnet das Fenster. So kann JAMMeeter nie unerreichbar im
+  Hintergrund laufen.
+- **Wayland:** Wayland kennt das Verstecken aus der Fensterliste nicht. Ist die Option an, startet
+  JAMMeeter deshalb über XWayland; nach dem Einschalten also einmal neu starten (die Seite weist
+  darauf hin). Bei gebrochener Skalierung (z. B. 125 %) kann das Fenster unter XWayland etwas
+  unscharf sein.
+- Gespeichert wird das für den Benutzer (`~/.config/jammeeter/window.json`), nicht im Profil.
 
 ### Audio
 

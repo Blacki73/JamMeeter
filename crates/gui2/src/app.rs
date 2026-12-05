@@ -14,6 +14,7 @@ use lm_protocol::{
 
 use crate::components::audio_settings::{self, AudioEnv, AudioServicesStatus, AudioSettings};
 use crate::components::network_settings;
+use crate::components::ui_settings;
 use crate::components::about_settings;
 use crate::components::settings_dialog::{self, SettingsTab};
 use crate::components::theme_settings;
@@ -84,8 +85,16 @@ pub enum Message {
     Engine(EngineEvent),
     Tick(Instant),
     WindowId(Option<Id>),
-    /// Debug: Fenster-Events (Skala, Größe) protokollieren.
-    WindowEvent(iced::window::Event),
+    /// Fenster ist (wieder) offen (`open_window`).
+    WindowOpened(Id),
+    /// Fenster-Events (Skala, Größe, Schließen-Anfrage).
+    WindowEvent(Id, iced::window::Event),
+    /// Klick oder Menü des Symbols im Infobereich.
+    Tray(crate::services::tray::TrayEvent),
+    /// Seite „Oberfläche“ der Einstellungen.
+    Ui(ui_settings::UiMsg),
+    /// Ergebnis von „in der Fensterliste verstecken“ (X11).
+    SkipTaskbarApplied(Result<(), String>),
     /// Druck auf eine Kante/Ecke des Resize-Rahmens (BUG-008).
     ResizeWindow(iced::window::Direction),
     /// Hinweis „abgesicherter Start“ gelesen.
@@ -132,7 +141,20 @@ pub struct App {
     /// Zustand des Audio-Settings-Dialogs.
     pub audio_settings: AudioSettings,
 
+    /// Offenes Fenster; `None`, solange es im Infobereich versteckt ist.
     pub window_id: Option<Id>,
+    /// Stand des Symbols im Infobereich (aus `tray::status()`).
+    pub tray: crate::services::tray::TrayStatus,
+    /// Start mit `--minimized` und Symbol: Fenster bleibt zu, bis das Symbol
+    /// steht; scheitert es (oder dauert > 5 s), öffnet es doch.
+    pub start_hidden: Option<Instant>,
+    /// Nach dem Öffnen minimieren (`--minimized` ohne Symbol).
+    pub minimize_on_open: bool,
+    /// Zuletzt gesetzte Fensterlisten-Angabe (X11).
+    pub skip_taskbar_applied: bool,
+    /// Angabe kurz nach dem Öffnen noch einmal schicken: Vor der Übernahme
+    /// durch den Fenstermanager geht sie verloren (gesehen mit Openbox).
+    pub skip_taskbar_resend: Option<Instant>,
 
     /// Zuletzt an das Fenster geschickte Zielgröße (BUG-009): nur bei echter
     /// Änderung der Strip-/Bus-Anzahl neu setzen, nicht bei jedem Engine-State.
@@ -215,6 +237,35 @@ pub struct App {
 
 /// Größe, mit der main.rs das Fenster öffnet (aus dem gespeicherten Profil).
 pub static STARTUP_WINDOW: std::sync::OnceLock<Size> = std::sync::OnceLock::new();
+/// Mindestgröße beim Start (vor dem ersten Engine-State), aus main.rs.
+pub static STARTUP_MIN_SIZE: std::sync::OnceLock<Size> = std::sync::OnceLock::new();
+/// `--minimized` (Autostart-Eintrag).
+pub static START_MINIMIZED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Fenster-Einstellungen (beim Start und beim Wiederöffnen aus dem Infobereich).
+pub fn window_settings(size: Size, min: Size) -> iced::window::Settings {
+    iced::window::Settings {
+        // Eigene Titelleiste via TopBar/window_controls (wie im Original).
+        // Anders als im Tauri-Original (resizable=false) ist das Fenster
+        // skalierbar (BUG-008): Startgröße = Inhaltsgröße, Mindestgröße fest,
+        // keine Maximalgröße. Gezogen wird über components::resize_frame.
+        size,
+        min_size: Some(min),
+        max_size: None,
+        resizable: true,
+        decorations: false,
+        // Schließen entscheidet `App::request_close` (beenden oder in den Infobereich).
+        exit_on_close_request: false,
+        // Wayland app_id / X11 WM_CLASS: muss zu packaging/jammeeter.desktop
+        // (StartupWMClass, Dateiname) passen, sonst ordnet die Taskleiste
+        // das Fenster nicht dem Starter-Icon zu.
+        platform_specific: iced::window::settings::PlatformSpecific {
+            application_id: "jammeeter".into(),
+            ..Default::default()
+        },
+        ..Default::default()
+    }
+}
 
 impl App {
     /// Demo-Daten nur für die Startfenstergröße; echte Daten kommen von der Engine.
@@ -463,6 +514,11 @@ impl App {
             panel: None,
             audio_settings: AudioSettings::default(),
             window_id: None,
+            tray: Default::default(),
+            start_hidden: None,
+            minimize_on_open: false,
+            skip_taskbar_applied: false,
+            skip_taskbar_resend: None,
             // Das Fenster öffnet bereits in dieser Größe (main.rs); stimmt der
             // erste Engine-State damit überein, folgt kein Resize (BUG-017).
             window_target: STARTUP_WINDOW.get().copied(),
@@ -499,14 +555,177 @@ impl App {
         };
         app.top_bar.autostart = autostart_path().exists();
 
-        (app, iced::window::oldest().map(Message::WindowId))
+        // `--minimized` (Autostart): mit Symbol im Infobereich gar kein
+        // Fenster, sonst minimiert öffnen.
+        let minimized = START_MINIMIZED.load(std::sync::atomic::Ordering::Relaxed);
+        if app.window_prefs.tray {
+            crate::services::tray::start(!minimized, app.window_prefs.tray_icon);
+            app.tray = crate::services::tray::TrayStatus::Starting;
+        }
+        let task = if minimized && app.window_prefs.tray {
+            app.start_hidden = Some(Instant::now());
+            Task::none()
+        } else {
+            app.minimize_on_open = minimized;
+            app.open_window()
+        };
+        (app, task)
+    }
+
+    /// Fenster öffnen: beim Start in der Startgröße, nach dem Verstecken in
+    /// der zuletzt benutzten Größe.
+    fn open_window(&mut self) -> Task<Message> {
+        if self.window_id.is_some() {
+            return Task::none();
+        }
+        let size = self.window_size.or(STARTUP_WINDOW.get().copied()).unwrap_or(strip_rack::MIN_WINDOW_SIZE);
+        let min = if self.view_buses.is_empty() {
+            STARTUP_MIN_SIZE.get().copied().unwrap_or(strip_rack::MIN_WINDOW_SIZE)
+        } else {
+            strip_rack::min_window_size(self.window_prefs.compact, self.view_buses.len())
+        };
+        let (id, task) = iced::window::open(window_settings(size, min));
+        self.window_id = Some(id);
+        self.skip_taskbar_applied = false;
+        task.map(Message::WindowOpened)
+    }
+
+    /// Fenster in den Infobereich: nur, wenn das Symbol wirklich da ist.
+    fn hide_window(&mut self) -> Task<Message> {
+        if !self.tray.is_ready() {
+            return Task::none();
+        }
+        match self.window_id.take() {
+            Some(id) => {
+                crate::services::tray::set_window_open(false);
+                iced::window::close(id)
+            }
+            None => Task::none(),
+        }
+    }
+
+    /// Fenster zeigen: versteckt → neu öffnen, minimiert → hervorholen.
+    fn show_window(&mut self) -> Task<Message> {
+        match self.window_id {
+            Some(id) => Task::batch([iced::window::minimize(id, false), iced::window::gain_focus(id)]),
+            None => self.open_window(),
+        }
+    }
+
+    /// X-Knopf, Alt+F4, Schließen aus der Taskleiste.
+    fn request_close(&mut self) -> Task<Message> {
+        if self.window_prefs.wants_close_to_tray() && self.tray.is_ready() {
+            self.hide_window()
+        } else {
+            self.quit()
+        }
+    }
+
+    /// Programm beenden (main.rs fährt danach die Engine herunter).
+    fn quit(&mut self) -> Task<Message> {
+        if self.window_prefs_dirty.take().is_some() {
+            crate::services::window_prefs::save(&self.window_prefs);
+        }
+        crate::services::tray::stop();
+        iced::exit()
+    }
+
+    /// „In der Fensterliste verstecken“ auf das offene Fenster anwenden, wenn
+    /// es sich geändert hat (nur X11/XWayland, sonst eine Warnung im Log).
+    fn sync_skip_taskbar(&mut self) -> Task<Message> {
+        let want = self.window_prefs.wants_skip_taskbar() && self.tray.is_ready();
+        let Some(id) = self.window_id else { return Task::none() };
+        if want == self.skip_taskbar_applied {
+            return Task::none();
+        }
+        self.skip_taskbar_applied = want;
+        iced::window::run(id, move |w| {
+            use raw_window_handle::RawWindowHandle;
+            let xid = match w.window_handle().map(|h| h.as_raw()) {
+                Ok(RawWindowHandle::Xlib(h)) => Some(h.window as u32),
+                Ok(RawWindowHandle::Xcb(h)) => Some(h.window.get()),
+                _ => None,
+            };
+            match xid {
+                Some(xid) => crate::services::x11_taskbar::set_skip_taskbar(xid, want),
+                None => Err("das Fenster läuft unter Wayland (wirkt nach einem Neustart)".into()),
+            }
+        })
+        .map(Message::SkipTaskbarApplied)
+    }
+
+    fn update_ui_settings(&mut self, msg: ui_settings::UiMsg) -> Task<Message> {
+        use crate::services::tray;
+        match msg {
+            ui_settings::UiMsg::Tray(on) => {
+                self.window_prefs.tray = on;
+                if on {
+                    tray::start(self.window_id.is_some(), self.window_prefs.tray_icon);
+                    self.tray = tray::TrayStatus::Starting;
+                } else {
+                    tray::stop();
+                    self.tray = tray::TrayStatus::Off;
+                }
+            }
+            ui_settings::UiMsg::SkipTaskbar(on) => self.window_prefs.skip_taskbar = on,
+            ui_settings::UiMsg::CloseToTray(on) => self.window_prefs.close_to_tray = on,
+            ui_settings::UiMsg::Icon(style) => {
+                self.window_prefs.tray_icon = style;
+                tray::set_style(style);
+            }
+        }
+        crate::services::window_prefs::save(&self.window_prefs);
+        self.sync_skip_taskbar()
+    }
+
+    /// Stand des Symbols nachführen (33-ms-Takt). Ohne Symbol darf das Fenster
+    /// nie versteckt bleiben.
+    fn tray_tick(&mut self, now: Instant) -> Task<Message> {
+        use crate::services::tray::{self, TrayStatus};
+        let status = tray::status();
+        if !self.window_prefs.tray {
+            // Eine noch laufende Anmeldung kam nach dem Ausschalten an.
+            if status != TrayStatus::Off {
+                tray::stop();
+            }
+            self.tray = TrayStatus::Off;
+        } else if status != self.tray {
+            tracing::info!("tray: {status:?}");
+            self.tray = status;
+        }
+        if self.skip_taskbar_resend.is_some_and(|t| now >= t) {
+            self.skip_taskbar_resend = None;
+            if self.skip_taskbar_applied {
+                self.skip_taskbar_applied = false;
+            }
+        }
+        let mut tasks = vec![self.sync_skip_taskbar()];
+        if self.window_id.is_none() {
+            let waiting = self.start_hidden.is_some_and(|t| now.duration_since(t) < Duration::from_secs(5));
+            let open = match &self.tray {
+                TrayStatus::Ready => false,
+                TrayStatus::Starting => !waiting,
+                TrayStatus::Off | TrayStatus::Failed(_) => true,
+            };
+            if open {
+                tracing::warn!("kein Symbol im Infobereich ({:?}): Fenster wird geöffnet", self.tray);
+                self.start_hidden = None;
+                tasks.push(self.open_window());
+            }
+        } else {
+            self.start_hidden = None;
+        }
+        Task::batch(tasks)
     }
 
     /// 33-ms-Takt für die Meter-Ballistik plus Engine-Events.
     pub fn subscription(&self) -> Subscription<Message> {
         let mut subs = vec![
             iced::time::every(Duration::from_millis(33)).map(Message::Tick),
-            iced::window::events().map(|(_id, event)| Message::WindowEvent(event)),
+            iced::window::events().map(|(id, event)| Message::WindowEvent(id, event)),
+            Subscription::run(tray_stream)
+                .filter_map(|event: Result<crate::services::tray::TrayEvent, tokio_stream::wrappers::errors::BroadcastStreamRecvError>| event.ok())
+                .map(Message::Tray),
             Subscription::run(engine_stream)
                 .filter_map(|event: Result<EngineEvent, tokio_stream::wrappers::errors::BroadcastStreamRecvError>| event.ok())
                 .map(Message::Engine),
@@ -1049,6 +1268,36 @@ impl App {
                 }
                 self.meters.tick(now);
                 self.rebuild_snapshots();
+                self.tray_tick(now)
+            }
+
+            Message::WindowOpened(id) => {
+                tracing::info!("window opened {id:?}");
+                crate::services::tray::set_window_open(true);
+                self.skip_taskbar_resend = Some(Instant::now() + Duration::from_millis(800));
+                let mut tasks = vec![self.sync_skip_taskbar()];
+                if std::mem::take(&mut self.minimize_on_open) {
+                    tasks.push(iced::window::minimize(id, true));
+                }
+                Task::batch(tasks)
+            }
+
+            Message::Tray(event) => {
+                use crate::services::tray::TrayEvent;
+                match event {
+                    TrayEvent::Toggle if self.window_id.is_some() => self.hide_window(),
+                    TrayEvent::Toggle | TrayEvent::Show => self.show_window(),
+                    TrayEvent::Hide => self.hide_window(),
+                    TrayEvent::Quit => self.quit(),
+                }
+            }
+
+            Message::Ui(msg) => self.update_ui_settings(msg),
+
+            Message::SkipTaskbarApplied(result) => {
+                if let Err(e) = result {
+                    tracing::warn!("Fensterliste verstecken: {e}");
+                }
                 Task::none()
             }
 
@@ -1063,8 +1312,16 @@ impl App {
                 }
             }
 
-            Message::WindowEvent(event) => {
+            Message::WindowEvent(id, event) => {
+                if self.window_id != Some(id) {
+                    return Task::none();
+                }
                 match event {
+                    iced::window::Event::CloseRequested => return self.request_close(),
+                    iced::window::Event::Closed => {
+                        self.window_id = None;
+                        crate::services::tray::set_window_open(false);
+                    }
                     iced::window::Event::Rescaled(scale) => {
                         tracing::info!("window scale factor = {scale}");
                     }
@@ -1091,6 +1348,11 @@ impl App {
 
     pub fn theme(&self) -> Theme {
         theme::mixer_theme()
+    }
+
+    /// Ansicht für iced::daemon (ein Fenster, die Id ist egal).
+    pub fn view_window(&self, _id: Id) -> Element<'_, Message> {
+        self.view()
     }
 
     pub fn view(&self) -> Element<'_, Message> {
@@ -1235,6 +1497,15 @@ impl App {
                             .count();
                         self.audio_settings.view(device_count).map(Message::AudioSettings)
                     }
+                    SettingsTab::Ui => ui_settings::view(ui_settings::UiView {
+                        tray: self.window_prefs.tray,
+                        skip_taskbar: self.window_prefs.skip_taskbar,
+                        close_to_tray: self.window_prefs.close_to_tray,
+                        icon: self.window_prefs.tray_icon,
+                        status: &self.tray,
+                        skip_needs_restart: std::env::var_os("WAYLAND_DISPLAY").is_some(),
+                    })
+                    .map(Message::Ui),
                     SettingsTab::Network => self.network_page(),
                     SettingsTab::Themes => theme_settings::view(
                         &crate::theme::current_id(),
@@ -1410,9 +1681,7 @@ impl App {
                     (Some(id), WindowControlMessage::ToggleMaximize) => {
                         iced::window::toggle_maximize::<Message>(id)
                     }
-                    (Some(id), WindowControlMessage::Close) => {
-                        iced::window::close::<Message>(id)
-                    }
+                    (Some(_), WindowControlMessage::Close) => self.request_close(),
                     (None, _) => Task::none(),
                 }
             }
@@ -2768,6 +3037,10 @@ fn set_autostart(enabled: bool) {
 }
 
 /// Engine-Events als iced-Subscription-Stream.
+fn tray_stream() -> tokio_stream::wrappers::BroadcastStream<crate::services::tray::TrayEvent> {
+    tokio_stream::wrappers::BroadcastStream::new(crate::services::tray::events())
+}
+
 fn engine_stream() -> tokio_stream::wrappers::BroadcastStream<EngineEvent> {
     tokio_stream::wrappers::BroadcastStream::new(engine::events())
 }

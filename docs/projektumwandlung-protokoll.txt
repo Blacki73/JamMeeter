@@ -3601,3 +3601,91 @@ crates/gui2/src/app.rs, Manual/Titelleiste.md, Manual/README.md, CLAUDE.md.
 Tests: cargo test -p gui2 (89 ok). Xvfb mit eingeschaltetem Netzwerk-Audio: Symbol rechts vor ↕,
 Tooltip mit zwei Sendern, einem Empfänger, einem Stream; Klick öffnet ⚙ auf Network (VBAN).
 Bei ausgeschaltetem Netzwerk-Audio fehlt das Symbol (Code-Pfad, kein eigener Screenshot).
+
+---
+
+Datum: 2026-12-05 – Seite „Oberfläche“: Symbol im Infobereich, Fensterliste, Schließen
+Anlass (Nutzerwunsch): „ok. in der konfiguration benötige ich nun noch eine seite "Oberfläche" hier
+soll es die optionen geben 1. in taskbar anzeigen 2. in anwendungsliste verstecken (aber nur wenn 1
+aktiv) 3. schließen minimiert in taskbar anstatt zu schließen. Dazu benötigt das taskbar symbol
+noch ein contextmenu in welchem man beenden auswählen kann. Dies soll sowohl unter kde, gnome als
+auch cinnamon funktionieren.“
+Auslegung: „taskbar anzeigen“ = Symbol im Infobereich (Tray), „Anwendungsliste“ = Fensterliste
+der Taskleiste/Alt+Tab.
+Lösung:
+- services/tray.rs (neu): StatusNotifierItem über ksni 0.3 (reines Rust, D-Bus über das ohnehin
+  vorhandene zbus 5); KDE und Cinnamon ab Werk, GNOME mit der AppIndicator-Erweiterung. Symbol als
+  ARGB-Pixmaps 32/64/128 (assets/tray/*.rgba aus packaging/icons/icon.png), Klick =
+  zeigen/verstecken, Menü „Fenster anzeigen/verstecken“, „Beenden“. Stand (Starting/Ready/
+  Failed) in einer Statusvariablen, die App fragt sie im 33-ms-Takt ab.
+- gui2 läuft als iced::daemon statt iced::application: Verstecken schließt das Fenster
+  (Wayland kann Fenster nicht verstecken), Zeigen öffnet ein neues in der letzten Größe.
+  exit_on_close_request = false; X, Alt+F4 und Schließen aus der Taskleiste gehen über
+  request_close (beenden oder verstecken); Beenden über iced::exit, danach wie bisher
+  engine::shutdown.
+- Absicherung: versteckt wird nur, wenn das Symbol angemeldet ist. Kein Infobereich → Fenster
+  öffnet (auch bei --minimized, spätestens nach 5 s), Schließen beendet. Infobereich verschwindet
+  zur Laufzeit → Fenster öffnet, Fensterliste wieder an.
+- --minimized (Autostart) hat jetzt eine Wirkung: mit Symbol startet JAMMeeter im Infobereich,
+  sonst minimiert.
+- In der Fensterliste verstecken: services/x11_taskbar.rs, EWMH _NET_WM_STATE_SKIP_TASKBAR und
+  _SKIP_PAGER über x11rb. Nur unter X11; in einer Wayland-Sitzung startet main.rs dann ohne
+  WAYLAND_DISPLAY, also über XWayland (Hinweis auf der Seite: wirkt nach Neustart).
+- Gefundene Fehler beim Testen: Die Anfrage ging ohne Rundreise zum X-Server beim Schließen der
+  Verbindung manchmal verloren (auch bei xmessage reproduzierbar) → .check(). Kurz nach dem Öffnen
+  hatte der Fenstermanager das Fenster noch nicht übernommen → nach 0,8 s erneut senden.
+- Seite „Oberfläche“ (components/ui_settings.rs) im ⚙-Dialog nach Audio; Optionen 2 und 3 nur mit
+  Option 1 wählbar; Statuszeile (aktiv / rote Meldung mit GNOME-Hinweis).
+- window.json: tray, skip_taskbar, close_to_tray (Default aus, alte Dateien laden).
+- make licenses (ksni, x11rb, raw-window-handle u. a. neu in der Liste).
+- Handbuch Titelleiste.md (Seite Oberfläche, AUTOSTART), README.md, CLAUDE.md.
+Betroffene Komponenten: crates/gui2/{Cargo.toml,src/main.rs,src/app.rs,src/services/{tray.rs,
+x11_taskbar.rs,window_prefs.rs,mod.rs},src/components/{ui_settings.rs,settings_dialog.rs,mod.rs},
+assets/tray/,assets/licenses/}, Cargo.lock, Manual/Titelleiste.md, Manual/README.md, CLAUDE.md.
+Tests:
+- Unit-Tests: Icons ARGB in drei Größen, GNOME-Hinweis, window.json-Defaults und Abhängigkeit
+  der Optionen 2/3 von 1.
+- Xvfb + Openbox + eigener Sitzungsbus mit einem nachgebauten StatusNotifierWatcher (Testwerkzeug
+  im Scratchpad, D-Bus-Aufrufe wie ein Infobereich):
+  1. Symbol mit Titel, Id, drei Pixmaps und Menü angemeldet; _NET_WM_STATE_SKIP_TASKBAR gesetzt;
+     X versteckt (Prozess läuft, Menü wechselt auf „Fenster anzeigen“); Klick (Activate) öffnet
+     wieder mit Skip; Alt+F4 versteckt; Menü „Fenster anzeigen“ öffnet; Menü „Beenden“ beendet,
+     0 lm.*-Nodes.
+  2. Symbol an, Schließen-Option aus: X beendet, 0 lm.*-Nodes.
+  3. --minimized mit Symbol: kein Fenster, Klick öffnet, „Beenden“ beendet.
+  4. Kein Infobereich, --minimized + Schließen-Option: Fenster öffnet trotzdem, kein Skip, X
+     beendet.
+  5. Laufzeit: Haken Symbol an → angemeldet; Haken Fensterliste → Skip gesetzt, window.json
+     gespeichert; Symbol aus → Skip entfernt, Symbol weg.
+- Screenshots der Seite: aktiv, rote Meldung ohne Infobereich, Optionen 2/3 ausgegraut.
+- Nicht getestet: echte Desktops KDE, GNOME, Cinnamon; Wayland-Sitzung (XWayland-Umschaltung,
+  Schließen/Öffnen unter Wayland).
+
+---
+
+Datum: 2026-12-05 – Tray: einfarbiges Symbol für helle und dunkle System-Themes
+Anlass (Nutzerwunsch): „baue noch eine option ein um ein farbloses icon in der Taskleiste
+anzuzeigen. Eins für helle System Themes und eines für dunkle System Themes“
+Lösung:
+- Seite „Oberfläche“: Auswahl „Symbol:“ unter dem Tray-Schalter mit „Farbig“ (bisher, Standard),
+  „Einfarbig hell (für dunkle Leisten)“, „Einfarbig dunkel (für helle Leisten)“. Gespeichert in
+  window.json als `tray_icon` (color | mono_light | mono_dark); ältere Dateien → farbig. Auch ohne
+  eingeschaltetes Symbol wählbar, gilt dann beim Einschalten.
+- Einfarbige Symbole (services/tray.rs, `mono_icons`): die Formen des Programmsymbols (Quadrat,
+  zwei Pegelbalken, Fader-Bahn mit Kappe) ohne dunklen Hintergrund, im Code gezeichnet (abgerundete
+  Rechtecke, 4×4-Überabtastung), in 16, 22, 24, 32, 48, 64 und 128 px, damit der Infobereich nicht
+  hochskaliert. Linien kräftiger als im farbigen Symbol, damit sie bei 16 px stehen bleiben; die
+  Kappe als volle Fläche mit Abstand zur Bahn (ein Ring wirkte bei 22 px zerbrochen). Farben wie die
+  symbolischen Symbole der Desktops: hell #F2F2F2, dunkel #2E3436 (Adwaita-Ton).
+- Wechsel wirkt sofort (`tray::set_style` → ksni meldet NewIcon).
+- Nicht automatisch nach dem System-Theme: StatusNotifierItem kennt keine Angabe, ob die Leiste
+  hell oder dunkel ist (die Desktops färben nur Symbole aus ihrem Icon-Theme um), daher die
+  manuelle Wahl.
+Betroffene Komponenten: crates/gui2/src/services/tray.rs, services/window_prefs.rs,
+components/ui_settings.rs, app.rs; Manual/TitleBar.md, Manual/de/Titelleiste.md, CLAUDE.md.
+Tests: cargo test -p gui2: 94 bestanden (neu: einfarbig, eine Farbe, Hintergrund transparent,
+Formen an Prüfpunkten; window.json-Feld mit Standard und Namen). clippy-Gate sauber. Vorschau der
+Symbole auf dunkler/heller Leiste angesehen. Unter Xvfb + Test-SNI-Watcher: Start mit mono_light →
+7 Größen am Infobereich; über die Seite auf „Farbig“ → 3 Größen (Programmsymbol), auf
+„Einfarbig dunkel“ → 7 Größen, window.json `tray_icon: mono_dark`. Nicht geprüft: echtes KDE,
+GNOME, Cinnamon.

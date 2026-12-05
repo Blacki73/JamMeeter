@@ -55,6 +55,8 @@ die Discord, OBS, ein Browser oder jedes Aufnahmeprogramm auswählen kann.
   Streams als Eingangskanal empfangen.
 - **Standardausgang übernehmen:** Mit einem Klick (DEFAULT OUT) wird der System-Kanal zum
   Standardausgang, und der gesamte Desktop-Ton läuft durch den Mixer.
+- **Symbol im Infobereich:** wahlweise ein Symbol im Infobereich (KDE, Cinnamon, GNOME mit der
+  AppIndicator-Erweiterung); Schließen kann das Fenster dorthin verstecken, der Ton läuft weiter.
 - **Profile:** Alles wird unter `~/.config/jammeeter/` als TOML gespeichert und beim Start
   wiederhergestellt. Profile lassen sich anlegen, kopieren und im Betrieb umschalten.
 - **Themes:** Sechs eingebaute Themes (u. a. Light und High Contrast) und eigene Themes als
@@ -106,7 +108,7 @@ mit.
 
 Das Handbuch liegt in [`Manual/`](Manual/README.md):
 
-- [Titelleiste](Manual/Titelleiste.md): Profile, Fenstergröße, Einstellungen.
+- [Titelleiste](Manual/Titelleiste.md): Profile, Fenstergröße, Einstellungen, Symbol im Infobereich.
 - [Kanalbedienung](Manual/Kanalbedienung.md): Kanäle, Busse, Routing, EQ, Dynamik, FX, Surround.
 - [Netzwerk](Manual/Netzwerk.md): VBAN senden und empfangen.
 - [Themes](Manual/Themes.md): Themes wählen und selbst schreiben.

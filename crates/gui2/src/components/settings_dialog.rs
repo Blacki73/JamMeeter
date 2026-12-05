@@ -17,6 +17,8 @@ pub const MAX_HEIGHT: f32 = 600.0;
 pub enum SettingsTab {
     #[default]
     Audio,
+    /// Oberfläche: Infobereich (Tray), Fensterliste, Schließen.
+    Ui,
     Network,
     Themes,
     About,
@@ -24,12 +26,13 @@ pub enum SettingsTab {
 }
 
 impl SettingsTab {
-    pub const ALL: [SettingsTab; 5] =
-        [SettingsTab::Audio, SettingsTab::Network, SettingsTab::Themes, SettingsTab::About, SettingsTab::Licenses];
+    pub const ALL: [SettingsTab; 6] =
+        [SettingsTab::Audio, SettingsTab::Ui, SettingsTab::Network, SettingsTab::Themes, SettingsTab::About, SettingsTab::Licenses];
 
     pub fn label(self) -> &'static str {
         match self {
             SettingsTab::Audio => "Audio",
+            SettingsTab::Ui => "Oberfläche",
             SettingsTab::Network => "Network (VBAN)",
             SettingsTab::Themes => "Themes",
             SettingsTab::About => "About",

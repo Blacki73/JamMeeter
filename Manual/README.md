@@ -22,7 +22,7 @@ Optionen.
 
 | Kapitel | Inhalt |
 |---|---|
-| [Titelleiste](Titelleiste.md) | Profile (umschalten, neu, kopieren, umbenennen, löschen), DEFAULT OUT, AUTOSTART, VBAN-Symbol, Kompaktansicht, Fensterbreite und -höhe, Einstellungen (Audio, Themes, About, Lizenzen) |
+| [Titelleiste](Titelleiste.md) | Profile (umschalten, neu, kopieren, umbenennen, löschen), DEFAULT OUT, AUTOSTART, VBAN-Symbol, Kompaktansicht, Fensterbreite und -höhe, Einstellungen (Audio, Oberfläche mit Symbol im Infobereich, Themes, About, Lizenzen) |
 | [Kanalbedienung](Kanalbedienung.md) | Eingangskanäle und Ausgänge: Kanäle und Busse hinzufügen/entfernen, Programme und einzelne Tabs Kanälen zuweisen, Fader, A1… B1…, M/S, EQ, DYN, GATE/COMP, Color-Pad, EQ- und DYN-Fenster, LIM, Kanalformat und Surround, Upmix |
 | [Netzwerk](Netzwerk.md) | Netzwerk-Audio (VBAN): Busse an andere Rechner senden, Streams empfangen und als Kanal nutzen, NET-Knopf, Firewall, Voicemeeter |
 | [Themes](Themes.md) | Farbschemata wählen, eigene Themes als Datei anlegen: Farben, Formen (Fader, Regler, Pegelanzeige, Kanalbreite), Beispiele, Fehler, alle Farbrollen |

@@ -14,6 +14,9 @@ lm-dsp = { path = "../lm-dsp" }
 lm-engine = { path = "../lm-engine" }
 pipewire = "0.10"
 libc = "0.2"
+ksni = { version = "0.3", features = ["blocking"] }
+raw-window-handle = "0.6"
+x11rb = "0.13"
 tokio = { version = "1", features = ["sync"] }
 tokio-stream = { version = "0.1", features = ["sync"] }
 serde = { workspace = true }

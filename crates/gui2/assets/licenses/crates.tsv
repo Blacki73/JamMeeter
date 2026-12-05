@@ -3,6 +3,7 @@ ab_glyph	0.2.32	Apache-2.0	https://github.com/alexheretic/ab-glyph
 ab_glyph_rasterizer	0.1.10	Apache-2.0	https://github.com/alexheretic/ab-glyph
 ahash	0.8.12	MIT OR Apache-2.0	https://github.com/tkaitchuck/ahash
 aho-corasick	1.1.5	Unlicense OR MIT	https://github.com/BurntSushi/aho-corasick
+arc-swap	1.9.5	MIT OR Apache-2.0	https://github.com/vorner/arc-swap
 arrayref	0.3.9	BSD-2-Clause	https://github.com/droundy/arrayref
 arrayvec	0.7.8	MIT OR Apache-2.0	https://github.com/bluss/arrayvec
 as-raw-xcb-connection	1.0.1	MIT OR Apache-2.0	https://github.com/psychon/as-raw-xcb-connection
@@ -37,6 +38,7 @@ concurrent-queue	2.5.0	Apache-2.0 OR MIT	https://github.com/smol-rs/concurrent-q
 cookie-factory	0.3.3	MIT	https://github.com/rust-bakery/cookie-factory
 core_maths	0.1.1	MIT	https://github.com/robertbastian/core_maths
 cosmic-text	0.15.0	MIT OR Apache-2.0	https://github.com/pop-os/cosmic-text
+crossbeam-queue	0.3.14	MIT OR Apache-2.0	https://github.com/crossbeam-rs/crossbeam
 crossbeam-utils	0.8.23	MIT OR Apache-2.0	https://github.com/crossbeam-rs/crossbeam
 cryoglyph	0.1.0	MIT OR Apache-2.0 OR Zlib	https://github.com/iced-rs/cryoglyph
 ctor	0.10.1	Apache-2.0 OR MIT	https://github.com/mmastrac/rust-ctor
@@ -104,6 +106,7 @@ iced_winit	0.14.1	MIT	https://github.com/iced-rs/iced
 indexmap	2.14.2	Apache-2.0 OR MIT	https://github.com/indexmap-rs/indexmap
 itoa	1.0.18	MIT OR Apache-2.0	https://github.com/dtolnay/itoa
 khronos-egl	6.0.0	MIT/Apache-2.0	https://github.com/timothee-haudebourg/khronos-egl
+ksni	0.3.8	Unlicense	https://github.com/iovxw/ksni
 kurbo	0.10.4	MIT OR Apache-2.0	https://github.com/linebender/kurbo
 lazy_static	1.5.1	MIT OR Apache-2.0	https://github.com/rust-lang-nursery/lazy-static.rs
 libc	0.2.191	MIT OR Apache-2.0	https://github.com/rust-lang/libc
@@ -133,6 +136,7 @@ lyon_tessellation	1.0.23	MIT OR Apache-2.0	https://github.com/nical/lyon
 matchers	0.2.0	MIT	https://github.com/hawkw/matchers
 memchr	2.8.3	Unlicense OR MIT	https://github.com/BurntSushi/memchr
 memmap2	0.9.12	MIT OR Apache-2.0	https://github.com/RazrFalcon/memmap2-rs
+mio	1.2.5	MIT	https://github.com/tokio-rs/mio
 mundy	0.2.3	Apache-2.0	https://github.com/tautropfli/mundy
 naga	27.0.3	MIT OR Apache-2.0	https://github.com/gfx-rs/wgpu
 nom	8.0.0	MIT	https://github.com/rust-bakery/nom
@@ -147,6 +151,7 @@ parking_lot	0.12.5	MIT OR Apache-2.0	https://github.com/Amanieu/parking_lot
 parking_lot	0.13.0	MIT OR Apache-2.0	https://github.com/Amanieu/parking_lot
 parking_lot_core	0.10.0	MIT OR Apache-2.0	https://github.com/Amanieu/parking_lot
 parking_lot_core	0.9.12	MIT OR Apache-2.0	https://github.com/Amanieu/parking_lot
+pastey	0.2.3	MIT OR Apache-2.0	https://github.com/as1100k/pastey
 percent-encoding	2.3.2	MIT OR Apache-2.0	https://github.com/servo/rust-url/
 pin-project-lite	0.2.17	Apache-2.0 OR MIT	https://github.com/taiki-e/pin-project-lite
 piper	0.2.5	MIT OR Apache-2.0	https://github.com/smol-rs/piper
@@ -173,6 +178,7 @@ rustc-hash	1.1.0	Apache-2.0/MIT	https://github.com/rust-lang-nursery/rustc-hash
 rustc-hash	2.1.3	Apache-2.0 OR MIT	https://github.com/rust-lang/rustc-hash
 rustix	0.38.44	Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT	https://github.com/bytecodealliance/rustix
 rustix	1.1.5	Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT	https://github.com/bytecodealliance/rustix
+rustversion	1.0.23	MIT OR Apache-2.0	https://github.com/dtolnay/rustversion
 scoped-tls	1.0.1	MIT/Apache-2.0	https://github.com/alexcrichton/scoped-tls
 scopeguard	1.2.0	MIT OR Apache-2.0	https://github.com/bluss/scopeguard
 sctk-adwaita	0.10.1	MIT	https://github.com/PolyMeilex/sctk-adwaita
@@ -194,6 +200,7 @@ smithay-client-toolkit	0.19.2	MIT	https://github.com/smithay/client-toolkit
 smithay-client-toolkit	0.20.0	MIT	https://github.com/smithay/client-toolkit
 smithay-clipboard	0.7.3	MIT	https://github.com/smithay/smithay-clipboard
 smol_str	0.2.2	MIT OR Apache-2.0	https://github.com/rust-analyzer/smol_str
+socket2	0.6.5	MIT OR Apache-2.0	https://github.com/rust-lang/socket2
 softbuffer	0.4.8	MIT OR Apache-2.0	https://github.com/rust-windowing/softbuffer
 spirv	0.3.0+sdk-1.3.268.0	Apache-2.0	https://github.com/gfx-rs/rspirv
 static_assertions	1.1.0	MIT OR Apache-2.0	https://github.com/nvzqz/static-assertions-rs
@@ -214,6 +221,7 @@ tiny-skia-path	0.11.4	BSD-3-Clause	https://github.com/RazrFalcon/tiny-skia/tree/
 tiny-xlib	0.2.5	MIT OR Apache-2.0 OR Zlib	https://github.com/rust-windowing/tiny-xlib
 tinyvec	1.13.3	Zlib OR Apache-2.0 OR MIT	https://github.com/Lokathor/tinyvec
 tokio	1.54.1	MIT	https://github.com/tokio-rs/tokio
+tokio-macros	2.7.2	MIT	https://github.com/tokio-rs/tokio
 tokio-stream	0.1.19	MIT	https://github.com/tokio-rs/tokio
 tokio-util	0.7.20	MIT	https://github.com/tokio-rs/tokio
 toml	0.9.12+spec-1.1.0	MIT OR Apache-2.0	https://github.com/toml-rs/toml
