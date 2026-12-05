@@ -28,6 +28,8 @@ pub struct Shapes {
     pub meter_segmented: bool,
     /// Titel der Dialoge.
     pub header: HeaderStyle,
+    /// Rahmen von Kanälen, Bussen und Dialogen.
+    pub frame: FrameStyle,
     /// Schrift der Beschriftungen (Zahlen bleiben monospace).
     pub font: FontStyle,
     /// Feste Beschriftungen in Großbuchstaben (`theme::label`); Namen,
@@ -67,6 +69,17 @@ pub enum CapStyle {
     Pill,
 }
 
+/// Rahmen von Kanälen, Bussen und Dialogen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FrameStyle {
+    /// Kasten mit Rand (heute).
+    Box,
+    /// Farbbalken oben, links, unten (`components/elbow.rs`); der Kanalname
+    /// steht im oberen Balken.
+    #[allow(dead_code)] // 5e
+    Elbow,
+}
+
 /// Titel der Dialoge.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HeaderStyle {
@@ -100,6 +113,7 @@ pub const SHAPES_DEFAULT: Shapes = Shapes {
     fader_cap: CapStyle::Classic,
     meter_segmented: false,
     header: HeaderStyle::Line,
+    frame: FrameStyle::Box,
     font: FontStyle::System,
     uppercase: false,
 };

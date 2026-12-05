@@ -155,6 +155,11 @@ tokens! {
     warn,
     /// Abdunklung hinter Dialogen.
     scrim,
+    /// Ellbogen-Rahmen (`FrameStyle::Elbow`) der Eingangskanäle, Busse,
+    /// Dialoge; Text darauf in `text_on_color`.
+    frame_input,
+    frame_bus,
+    frame_dialog,
 
     // ---- Meter und Grafik ---------------------------------------------
     meter_low,
@@ -228,6 +233,9 @@ pub const DARK_AMBER: Tokens = Tokens {
     danger: hex(0xFF6B5B),
     warn: hex(0xE09A3A),
     scrim: hexa(0x0A0B0D, 0.7),
+    frame_input: hex(0xFFB020),
+    frame_bus: hex(0x71B8FF),
+    frame_dialog: hex(0xFFB020),
 
     meter_low: hex(0x2BD96A),
     meter_mid: hex(0xF5B800),
@@ -251,6 +259,11 @@ pub fn contrast(a: Color, b: Color) -> f32 {
     }
     let (la, lb) = (lum(a), lum(b));
     (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
+}
+
+/// `a` um den Anteil `f` (0…1) in Richtung `b` verschoben; Deckkraft von `a`.
+pub fn mix(a: Color, b: Color, f: f32) -> Color {
+    Color { r: a.r + (b.r - a.r) * f, g: a.g + (b.g - a.g) * f, b: a.b + (b.b - a.b) * f, a: a.a }
 }
 
 /// `c` mit Deckkraft `a`.

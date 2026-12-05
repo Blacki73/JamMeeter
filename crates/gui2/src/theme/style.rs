@@ -5,7 +5,7 @@
 use iced::widget::{button, container};
 use iced::{Background, Border, Color, Element, Padding, Theme};
 
-use super::tokens::{contrast, Tokens};
+use super::tokens::{contrast, mix, Tokens};
 use super::{label, s, t, ButtonStyle, HeaderStyle, Shapes};
 
 /// Hülle für den Stil eines Bedienknopfs: `.style(filled(mein_stil))`.
@@ -38,7 +38,8 @@ fn apply(mut style: button::Style, status: button::Status, shapes: &Shapes, t: &
         Some(Background::Color(c)) => c,
         _ => Color::TRANSPARENT,
     };
-    let mut fill = if style.border.width > 0.0 && style.border.color.a > 0.0 { style.border.color } else { background };
+    // Die Randfarbe zählt auch, wenn das Theme die Randstärke auf 0 setzt.
+    let mut fill = if style.border.color.a > 0.0 { style.border.color } else { background };
     match status {
         button::Status::Hovered | button::Status::Pressed => fill = mix(fill, t.ink, 0.18),
         button::Status::Disabled => fill.a *= 0.4,
@@ -79,10 +80,6 @@ pub fn title<'a, M: 'a>(caption: &'static str, color: Option<Color>) -> Element<
     }
 }
 
-fn mix(a: Color, b: Color, f: f32) -> Color {
-    Color { r: a.r + (b.r - a.r) * f, g: a.g + (b.g - a.g) * f, b: a.b + (b.b - a.b) * f, a: a.a }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -120,6 +117,11 @@ mod tests {
         assert_eq!(off.text_color, DARK_AMBER.text_1, "light text on the dark gray");
         let hover = apply(outline(false), button::Status::Hovered, &shapes, &DARK_AMBER, true);
         assert_ne!(hover.background, off.background);
+        let borderless = Shapes { border: 0.0, ..shapes };
+        let mut thin = outline(true);
+        thin.border.width = 0.0;
+        let on0 = apply(thin, button::Status::Active, &borderless, &DARK_AMBER, true);
+        assert_eq!(on0.background, Some(Background::Color(DARK_AMBER.control)), "border width 0 keeps the color");
         let block = apply(outline(true), button::Status::Active, &shapes, &DARK_AMBER, false);
         assert_eq!(block.border.radius, 2.0.into(), "blocks never become pills");
     }

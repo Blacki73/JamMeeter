@@ -267,10 +267,9 @@ pub fn view<'a>(v: FxView<'a>) -> Element<'a, FxPanelMsg> {
         .height(Length::Fill),
     );
 
-    container(body)
+    container(crate::components::elbow::dialog(container(body).padding(12)))
         .width(Length::Fixed(PANEL_W))
         .height(Length::Fixed(PANEL_H))
-        .padding(12)
         .style(panel_style)
         .into()
 }

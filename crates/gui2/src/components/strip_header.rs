@@ -116,12 +116,15 @@ pub fn view<'a>(
     format: Option<&Format>,
 ) -> Element<'a, StripHeaderMessage> {
     let mut name_row = row![];
+    // Ellbogen-Theme: Die Namenszeile liegt im farbigen oberen Balken.
+    let on_bar = crate::components::elbow::on();
+    let bar_text = |normal: iced::Color| if on_bar { t().text_on_color } else { normal };
 
     if let Some(bus_id) = bus_badge {
         // Gleiche Größe wie der Kanalname (12), Farbe bleibt blau; rechts etwas
         // Luft, damit Kürzel und Name nicht ineinanderlaufen („A1 Speakers“).
         name_row = name_row.push(
-            container(text(bus_id).size(12).color(t().control))
+            container(text(bus_id).size(12).color(bar_text(t().control)))
                 .padding(Padding { right: 4.0, ..Padding::ZERO }),
         );
     }
@@ -143,7 +146,7 @@ pub fn view<'a>(
                     // Kein Umbruch: der Kopf bleibt einzeilig, auch wenn „entfernen?“
                     // Platz braucht; der Name wird dann abgeschnitten (clip).
                     .wrapping(iced::widget::text::Wrapping::None)
-                    .color(t().text_1),
+                    .color(bar_text(t().text_1)),
             )
             .width(Length::Fill)
             .clip(true);
@@ -161,6 +164,7 @@ pub fn view<'a>(
 
     if let Some(armed) = remove {
         let (label, color) = if armed { ("entfernen?", t().alert) } else { ("×", t().text_dim) };
+        let color = bar_text(color);
         name_row = name_row.push(
             button(text(label).size(if armed { 9 } else { 12 }).color(color))
                 .padding(Padding::from([0, 3]))

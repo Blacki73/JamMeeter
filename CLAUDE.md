@@ -405,6 +405,10 @@ too; toggling resizes the window by that amount). The start height is fixed
   for `Filled` the outline's border color becomes the fill; `pill` rounds them. Dialog titles use
   `theme::style::title(..)` (`HeaderStyle`); `Shapes::knob` (`Arc`/`Bar`, `knob.rs::draw_bar`),
   `fader_cap` (`Classic`/`Pill`), `meter_segmented` switch the canvas drawings.
+  `FrameStyle::Elbow` (`components/elbow.rs`): strips get colored bars top/left/bottom inside
+  their padding (`elbow::strip`, frame under the content, strip name in the top bar in
+  `text_on_color`; colors `frame_input`/`frame_bus`), dialogs a thin frame over the content
+  (`elbow::dialog`, `frame_dialog`). Both draw in `stack!` canvas layers and change no size.
 - The window self-sizes its width to the strip/bus population
   (`strip_rack::window_size`, `App::resize_window`) unless ↔ is off; it is resizable with
   a minimum size (BUG-008).

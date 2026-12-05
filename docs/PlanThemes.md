@@ -485,6 +485,37 @@ blauviolett.
 - **Bildvergleich Standard gegen `baed14b`:** alle 11 Ansichten pixelgenau gleich.
 - **Tests:** Standard lässt Stile unverändert; Filled (Füllung, Text, Pille, Hover, Block).
 
+#### Ergebnisse 5d (2026-12-05)
+
+- **`components/elbow.rs`:** ein Canvas-Umriss wie ein eckiges „[“.
+  - Er hat oben, links und unten einen Balken mit gerundeten Außenecken und Innenkehlen
+    (4 px).
+  - `Shapes.frame` schaltet ihn (`Box` heute / `Elbow`).
+- **Kanäle und Busse:** `elbow::strip` legt den Rahmen per `Stack::push_under` *unter* den
+  Inhalt.
+  - Balken: oben 26 px (Innenabstand 8 + Namenszeile 16 + 2), links und unten 6 px, alles im
+    vorhandenen Innenabstand. Der äußere Container verliert seinen Innenabstand, der innere
+    trägt ihn: gleiche Größen.
+  - Im Kanalkopf werden Name, Bus-Kürzel und × in `text_on_color` gesetzt.
+  - Drop-Ziel: Der Rahmen wird heller (statt 2 px Rand); offline wird er gedämpft wie der
+    Grund.
+  - Der Name passt in 120 px, der Rückfall aus dem Risiko unten war nicht nötig.
+- **Dialoge** (EQ, DYN, FX, Upmix, Einstellungen): `elbow::dialog` legt einen dünnen Rahmen
+  (6 px) *über* den Inhalt, in dessen Innenabstand (12 px).
+  - Geprüft: Ein Canvas meldet keine Mausinteraktion, die Ebene darunter bleibt bedienbar
+    (`Stack::update` gibt den Cursor dann weiter).
+  - In den Einstellungen liegt der linke Balken über der Seitenleiste.
+- **Neue Farbrollen** `frame_input`, `frame_bus`, `frame_dialog`. In den klassischen Themes
+  sind sie gleich `accent` / `control` / `accent`; sie werden dort nicht benutzt.
+- **Nebenbei behoben:**
+  - Der Kanalkasten hatte noch eine feste Randstärke 1 (in 5a übersehen, weil abhängig vom
+    Drop-Ziel), jetzt `s().border`.
+  - `filled` nimmt die Randfarbe auch bei Randstärke 0. Vorher fiel der Knopf auf den dunklen
+    Grund zurück; im Probelauf ohne Ränder war das sichtbar.
+- **Probelauf** mit Ellbogen, allen Varianten und Randstärke 0: Hauptfenster, EQ und
+  Einstellungen stimmig.
+- **Bildvergleich Standard gegen `baed14b`:** alle 11 Ansichten pixelgenau gleich.
+
 #### Risiken
 
 - **Ellbogen in 120 px:** Der Platz ist knapp. Liegt der Kanalname im Balken, wird er kürzer

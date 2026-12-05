@@ -166,12 +166,12 @@ pub fn view<'a>(
     .spacing(4)
     .align_y(Alignment::Center);
 
-    container(
+    container(crate::components::elbow::dialog(
         column![header, presets, canvas, legend, chips, preamp]
             .spacing(10)
             .padding(12)
             .width(Length::Fixed(PANEL_W)),
-    )
+    ))
     .style(panel_style)
     .into()
 }

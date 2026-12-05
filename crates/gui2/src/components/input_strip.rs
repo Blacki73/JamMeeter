@@ -395,10 +395,26 @@ pub fn view<'a>(
     .width(Length::Fill)
     .height(Length::Fill);
 
-    container(content)
+    // Ellbogen-Theme: Rahmen in der Kanalfarbe, beim Ziehen heller, offline
+    // gedämpft wie der Grund.
+    let elbow = crate::components::elbow::on();
+    let body: Element<'a, InputStripMessage> = if elbow {
+        let mut color = t().frame_input;
+        if drop_target {
+            color = crate::theme::mix(color, t().ink, 0.35);
+        }
+        if !strip.online {
+            color = ColorWithOpacity::apply(color, 0.45);
+        }
+        crate::components::elbow::strip(content, STRIP_PADDING, color)
+    } else {
+        content.into()
+    };
+
+    container(body)
         .width(STRIP_WIDTH)
         .height(Length::Fill)
-        .padding(STRIP_PADDING)
+        .padding(crate::components::elbow::outer_padding(STRIP_PADDING))
         .style(move |_theme: &Theme| container::Style {
             background: Some(Background::Color(if strip.online {
                 t().strip_bg
@@ -407,7 +423,7 @@ pub fn view<'a>(
             })),
             border: Border {
                 color: if drop_target { crate::theme::t().accent } else { t().border },
-                width: if drop_target { 2.0 } else { 1.0 },
+                width: if elbow { 0.0 } else if drop_target { 2.0 } else { crate::theme::s().border },
                 radius: crate::theme::s().radius_large.into(),
             },
             text_color: Some(t().text_1),

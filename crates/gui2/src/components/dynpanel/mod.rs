@@ -230,7 +230,7 @@ pub fn view<'a>(
         column![section(gate.enabled, DynPanelMsg::ToggleGate, DynPanelMsg::ResetGate), gate_knobs].spacing(8),
     );
 
-    container(
+    container(crate::components::elbow::dialog(
         column![
             header,
             presets,
@@ -241,7 +241,7 @@ pub fn view<'a>(
         .spacing(10)
         .padding(12)
         .width(Length::Fixed(PANEL_W)),
-    )
+    ))
     .style(panel_style)
     .into()
 }

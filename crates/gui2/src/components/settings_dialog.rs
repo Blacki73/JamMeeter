@@ -100,11 +100,11 @@ pub fn view<'a, M: Clone + 'a>(
     ]
     .height(Length::Fill);
 
-    let dialog = container(column![
+    let dialog = container(crate::components::elbow::dialog(column![
         title,
         container(Space::new().width(Length::Fill).height(1)).style(divider_style),
         body,
-    ])
+    ]))
     .width(Length::Fixed(WIDTH))
     .height(Length::Fill)
     .max_height(MAX_HEIGHT)

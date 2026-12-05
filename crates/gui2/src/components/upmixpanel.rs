@@ -236,7 +236,7 @@ pub fn view<'a>(v: UpmixView<'a>) -> Element<'a, UpmixPanelMsg> {
     // Feste Höhe: das Fenster springt beim Methodenwechsel nicht.
     .height(Length::Fixed(ROOM_H));
 
-    container(
+    container(crate::components::elbow::dialog(
         column![
             header,
             format_row,
@@ -248,7 +248,7 @@ pub fn view<'a>(v: UpmixView<'a>) -> Element<'a, UpmixPanelMsg> {
         .spacing(12)
         .padding(12)
         .width(Length::Fixed(PANEL_W)),
-    )
+    ))
     .style(panel_style)
     .into()
 }

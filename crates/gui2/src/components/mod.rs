@@ -4,6 +4,7 @@ pub mod bus_strip;
 pub mod color_pad;
 pub mod db_readout;
 pub mod device_select;
+pub mod elbow;
 pub mod dynpanel;
 pub mod eqpanel;
 pub mod fader;

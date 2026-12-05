@@ -283,10 +283,16 @@ pub fn view<'a>(
         bus_strip_lower(content, bus, latency_edit, is_virtual, limiter, delay, mute_solo)
     };
 
-    container(content)
+    let body: Element<'a, BusStripMessage> = if crate::components::elbow::on() {
+        crate::components::elbow::strip(content, STRIP_PADDING, t().frame_bus)
+    } else {
+        content.into()
+    };
+
+    container(body)
         .width(STRIP_WIDTH)
         .height(Length::Fill)
-        .padding(STRIP_PADDING)
+        .padding(crate::components::elbow::outer_padding(STRIP_PADDING))
         .style(move |_theme: &Theme| container::Style {
             background: Some(Background::Color(t().strip_bg)),
             border: Border {

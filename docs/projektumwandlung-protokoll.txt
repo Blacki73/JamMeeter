@@ -2947,3 +2947,25 @@ Tests:
 - gui2 76 (neu: style-Tests);
 - Bildvergleich Standard gegen baed14b: pixelgenau gleich;
 - Probelauf mit allen Varianten: Hauptfenster und Dialoge geprüft.
+
+---
+
+Datum: 2026-12-05 – Themes Phase 5d: Ellbogen-Rahmen
+Anlass (Nutzerwunsch): „ja“ (5c committen, weiter mit 5d).
+Lösung:
+- components/elbow.rs: Rahmen als Canvas („[“-Form, gerundete Ecken) mit Shapes.frame
+  (Box/Elbow).
+- Kanäle und Busse: Rahmen unter dem Inhalt; der Name steht im oberen Balken. Drop-Ziel heller,
+  offline gedämpft.
+- Dialoge: dünner Rahmen über dem Inhalt.
+- Neue Farbrollen frame_input, frame_bus, frame_dialog.
+- Behoben:
+  - feste Randstärke 1 am Kanalkasten → s().border;
+  - gefüllte Knöpfe verloren bei Randstärke 0 ihre Farbe.
+Betroffene Komponenten: crates/gui2/src/components/{elbow,mod,input_strip,bus_strip,
+strip_header,eqpanel/mod,dynpanel/mod,fxpanel/mod,upmixpanel,settings_dialog}.rs,
+theme/{shapes,tokens,presets,style,mod}.rs, CLAUDE.md, docs/PlanThemes.md.
+Tests:
+- gui2 76 (Filled-Test erweitert: Randstärke 0);
+- Bildvergleich Standard gegen baed14b: pixelgenau gleich;
+- Probelauf mit Ellbogen: Hauptfenster, EQ und Einstellungen geprüft.
