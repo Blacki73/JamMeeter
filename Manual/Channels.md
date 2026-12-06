@@ -74,6 +74,8 @@ into that channel, e.g. "Firefox" or "Spotify". An application with several stre
 with the count in parentheses ("▸ Firefox (2)"). If nothing is playing, it says
 "no playback".
 
+![JAMMeeter](../docs/screenshot-appstream-DnD.png)
+
 Below each application name is a horizontal volume slider with a percentage. It controls the
 volume of that application itself, independent of the channel's fader. The scale matches the
 system's volume control (pavucontrol, KDE): 100 % = unchanged, 50 % ≈ −18 dB. Changes made there
@@ -123,12 +125,12 @@ assignment is stored in the profile and applies permanently (see above).
 separate stream, but without any identifier for the tab or window. In `pactl list sink-inputs`,
 Firefox's streams differ only in:
 
-| Entry | Meaning | Usable for recognition? |
-|---|---|---|
-| `media.name` | Title of the page or video | only as long as the title stays the same |
-| `object.id` | Number of the stream in PipeWire | no: freed numbers are reused immediately; a new stream often gets the old number, even if it belongs to a different tab |
-| `object.serial` | running number, never reused | shows whether it is a **new** stream, but not which tab it belongs to |
-| `pulse.corked` | playback paused | no |
+| Entry           | Meaning                          | Usable for recognition?                                                                                                 |
+| --------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `media.name`    | Title of the page or video       | only as long as the title stays the same                                                                                |
+| `object.id`     | Number of the stream in PipeWire | no: freed numbers are reused immediately; a new stream often gets the old number, even if it belongs to a different tab |
+| `object.serial` | running number, never reused     | shows whether it is a **new** stream, but not which tab it belongs to                                                   |
+| `pulse.corked`  | playback paused                  | no                                                                                                                      |
 
 `client.id` and `application.process.id` are the same for **all** tabs: Firefox talks to PipeWire
 over a single connection (one "client") for all tabs.
@@ -273,17 +275,17 @@ To the right of the device selection, every channel and every output shows its *
 how many channels the signal has and which speakers they are. The default is **Stereo**; existing
 profiles do not change.
 
-| Format | Channels | Speakers |
-|---|---|---|
-| Mono | 1 | mono |
-| Stereo | 2 | front left/right (FL FR) |
-| 2.1 | 3 | FL FR + subwoofer (LFE) |
-| 4.0 | 4 | FL FR + rear left/right (RL RR) |
-| 4.1 | 5 | FL FR LFE RL RR |
-| 5.1 | 6 | FL FR + center (FC) + LFE + RL RR |
-| 5.1S | 6 | like 5.1, but side (SL SR) instead of rear |
-| 7.1 | 8 | FL FR FC LFE RL RR SL SR |
-| 7.2 | 9 | like 7.1 + a second subwoofer |
+| Format | Channels | Speakers                                   |
+| ------ | -------- | ------------------------------------------ |
+| Mono   | 1        | mono                                       |
+| Stereo | 2        | front left/right (FL FR)                   |
+| 2.1    | 3        | FL FR + subwoofer (LFE)                    |
+| 4.0    | 4        | FL FR + rear left/right (RL RR)            |
+| 4.1    | 5        | FL FR LFE RL RR                            |
+| 5.1    | 6        | FL FR + center (FC) + LFE + RL RR          |
+| 5.1S   | 6        | like 5.1, but side (SL SR) instead of rear |
+| 7.1    | 8        | FL FR FC LFE RL RR SL SR                   |
+| 7.2    | 9        | like 7.1 + a second subwoofer              |
 
 - **Click the format** to open the list.
 - **Auto** (hardware inputs and A buses only): the format follows the device. The button then shows
@@ -308,12 +310,12 @@ profiles do not change.
 
 ## Volume control (fader)
 
-| Action | Effect |
-|---|---|
-| Drag | set the volume (−72 to +12 dB) |
-| Mouse wheel over the fader | in steps of 0.5 dB |
-| Double-click | back to 0 dB |
-| Right click | back to 0 dB |
+| Action                     | Effect                         |
+| -------------------------- | ------------------------------ |
+| Drag                       | set the volume (−72 to +12 dB) |
+| Mouse wheel over the fader | in steps of 0.5 dB             |
+| Double-click               | back to 0 dB                   |
+| Right click                | back to 0 dB                   |
 
 0 dB means: unchanged. Above it the signal gets louder, below it quieter. The number below the
 fader shows the set value. In themes with a round fader knob (e.g. Voicemeeter Style) the value is
@@ -337,15 +339,15 @@ A2 on, B1 off.
 
 ## EQ, DYN and FX
 
-| Button | Left click | Right click |
-|---|---|---|
-| **EQ** | channel equalizer on/off | open the equalizer window |
-| **DYN** | noise gate and compressor together on/off | open the dynamics window |
-| **FX** | bypass the channel's own plugins / switch them back on | open the FX window (see [FX window](#fx-window-own-plugins)) |
+| Button  | Left click                                             | Right click                                                  |
+| ------- | ------------------------------------------------------ | ------------------------------------------------------------ |
+| **EQ**  | channel equalizer on/off                               | open the equalizer window                                    |
+| **DYN** | noise gate and compressor together on/off              | open the dynamics window                                     |
+| **FX**  | bypass the channel's own plugins / switch them back on | open the FX window (see [FX window](#fx-window-own-plugins)) |
 
 **FX** is lit when the channel has its own plugins and they are not bypassed.
 
-A button is lit when the function is on. **DYN** is lit as soon as the noise gate *or* the
+A button is lit when the function is on. **DYN** is lit as soon as the noise gate _or_ the
 compressor is on; a left click then switches both off, otherwise both on. To switch them
 individually, click the label below the respective knob (see below).
 
@@ -356,14 +358,14 @@ individually, click the label below the respective knob (see below).
 - **COMP (compressor)**: everything louder than the threshold is attenuated. Loud and quiet passages
   move closer together. Range −60 to 0 dB, default −18 dB.
 
-| Action | Effect |
-|---|---|
-| Mouse over the knob | the label shows the current value instead of the name (e.g. −40.0 dB) |
-| Drag up/down | set the threshold |
-| Mouse wheel over the knob | in small steps |
-| Arrow up/down (mouse over the knob) | in small steps, very fine with Shift |
-| Double-click | back to the default value |
-| Click the label GATE/COMP | switch the function on/off individually |
+| Action                              | Effect                                                                |
+| ----------------------------------- | --------------------------------------------------------------------- |
+| Mouse over the knob                 | the label shows the current value instead of the name (e.g. −40.0 dB) |
+| Drag up/down                        | set the threshold                                                     |
+| Mouse wheel over the knob           | in small steps                                                        |
+| Arrow up/down (mouse over the knob) | in small steps, very fine with Shift                                  |
+| Double-click                        | back to the default value                                             |
+| Click the label GATE/COMP           | switch the function on/off individually                               |
 
 When the function is off, the knob is gray; when it is on, it is colored. Depending on the theme,
 the knob is an arc, a horizontal bar or a ring with a dot; it works the same way.
@@ -394,6 +396,8 @@ window work independently of each other: settings in one do not change the other
 
 ## EQ window
 
+![JAMMeeter](../docs/screenshot-eq.png)
+
 Open it with a **right click on EQ**. The window shows the channel's frequency curve with eleven
 points, distributed from 32 Hz to 16 kHz out of the box: at the very bottom the lows (100 Hz,
 "LOW"), at the very top the highs (8 kHz, "HIGH"), in between nine bells ("PEAK"). All start at
@@ -414,21 +418,23 @@ Behind the curve runs a **live analysis** of what is currently playing through t
 So you see directly what a setting does. The analysis scale is on the right edge (−20 / −40 /
 −60 dBFS; top = full scale). The analysis runs only while the window is open.
 
-| Action | Effect |
-|---|---|
-| Drag a point | left/right: frequency, up/down: boost or cut (±18 dB) |
-| Mouse wheel over a point | bandwidth (Q): narrower or wider |
-| Double-click a point | this band to 0 dB |
-| Click a field below the curve | select the band; type, frequency, gain and Q are shown at the bottom right |
-| PREAMP | level before the EQ, −24 to +12 dB; Ctrl+click sets it to 0 |
-| RESET | reset all eleven bands and the preamp (on/off stays unchanged) |
-| ON/OFF | equalizer on/off (like a left click on EQ); off = the preamp has no effect either |
-| × or Esc | close the window |
+| Action                        | Effect                                                                            |
+| ----------------------------- | --------------------------------------------------------------------------------- |
+| Drag a point                  | left/right: frequency, up/down: boost or cut (±18 dB)                             |
+| Mouse wheel over a point      | bandwidth (Q): narrower or wider                                                  |
+| Double-click a point          | this band to 0 dB                                                                 |
+| Click a field below the curve | select the band; type, frequency, gain and Q are shown at the bottom right        |
+| PREAMP                        | level before the EQ, −24 to +12 dB; Ctrl+click sets it to 0                       |
+| RESET                         | reset all eleven bands and the preamp (on/off stays unchanged)                    |
+| ON/OFF                        | equalizer on/off (like a left click on EQ); off = the preamp has no effect either |
+| × or Esc                      | close the window                                                                  |
 
 The points may overtake each other; the fields below the curve always sort themselves by frequency.
 The fields show "+" before boosts; unchanged bands stay gray.
 
 ## DYN window
+
+![JAMMeeter](../docs/screenshot-dyn.png)
 
 Open it with a **right click on DYN**. At the top is the preset selection, below it the compressor
 ("Compressor") and the noise gate ("Gate") – each with a heading, on the left its own curve (input
@@ -438,25 +444,25 @@ compressor: so the compressor's curve receives the signal the noise gate let thr
 
 **Presets:** the **PRESET** dropdown sets gate and compressor in one go – values and on/off:
 
-| Preset | Gate | Compressor | Intended for |
-|---|---|---|---|
-| Normal | off | off | factory setting, no dynamics |
-| Voice | −45 dB | −20 dB, 3:1, +4 dB | speech in general |
-| Podcast | −50 dB | −18 dB, 4:1, +6 dB | evenly loud speech |
-| Streaming | −40 dB | −22 dB, 4:1, +6 dB | microphone in a stream |
-| Gaming Chat | −38 dB | −20 dB, 3:1, +4 dB | headset, hiding keyboard/fan |
-| Vocals | off | −16 dB, 3:1, +3 dB | singing |
-| Noise Gate | −35 dB, range −60 dB | off | only hiding noise |
-| Gentle | off | −24 dB, 2:1, +2 dB | light compression |
-| Broadcast | −45 dB | −28 dB, 8:1, +8 dB | radio voice, heavily compressed |
-| Music | off | −20 dB, 2.5:1, +2 dB | music |
-| Brickwall | off | −6 dB, 20:1 | hard limiting of peaks |
+| Preset      | Gate                 | Compressor           | Intended for                    |
+| ----------- | -------------------- | -------------------- | ------------------------------- |
+| Normal      | off                  | off                  | factory setting, no dynamics    |
+| Voice       | −45 dB               | −20 dB, 3:1, +4 dB   | speech in general               |
+| Podcast     | −50 dB               | −18 dB, 4:1, +6 dB   | evenly loud speech              |
+| Streaming   | −40 dB               | −22 dB, 4:1, +6 dB   | microphone in a stream          |
+| Gaming Chat | −38 dB               | −20 dB, 3:1, +4 dB   | headset, hiding keyboard/fan    |
+| Vocals      | off                  | −16 dB, 3:1, +3 dB   | singing                         |
+| Noise Gate  | −35 dB, range −60 dB | off                  | only hiding noise               |
+| Gentle      | off                  | −24 dB, 2:1, +2 dB   | light compression               |
+| Broadcast   | −45 dB               | −28 dB, 8:1, +8 dB   | radio voice, heavily compressed |
+| Music       | off                  | −20 dB, 2.5:1, +2 dB | music                           |
+| Brickwall   | off                  | −6 dB, 20:1          | hard limiting of peaks          |
 
 As soon as a knob is changed or a stage is switched on/off and the setting no longer matches any
 preset, the dropdown shows **Manual**.
 
 **Live analysis:** behind each curve, the level of the last 5 seconds or so scrolls from right to
-left – gray ("in") the level *before* this stage, green ("out") *after* it. Where gray
+left – gray ("in") the level _before_ this stage, green ("out") _after_ it. Where gray
 sticks out above green, this stage is attenuating right now. The **green dot** ("now") shows
 where on the curve the signal is working at the moment; below it on the right are the two values
 ("−12.0 → −15.3 dB"), in silence "no signal". The analysis runs only while the window
@@ -464,13 +470,13 @@ is open.
 
 **Compressor (COMP)** – five knobs in a row:
 
-| Knob | Meaning | Default |
-|---|---|---|
-| THRESH (threshold) | the level from which it attenuates | −18.0 dB |
-| RATIO | how strongly: at 4:1, 4 dB above the threshold become only 1 dB | 4.0:1 |
-| MAKEUP (makeup gain) | compensates the loss of volume caused by the attenuation | 0.0 dB |
-| ATTACK | how fast the compressor reacts | 20 ms |
-| RELEASE | how fast it lets go again | 100 ms |
+| Knob                 | Meaning                                                         | Default  |
+| -------------------- | --------------------------------------------------------------- | -------- |
+| THRESH (threshold)   | the level from which it attenuates                              | −18.0 dB |
+| RATIO                | how strongly: at 4:1, 4 dB above the threshold become only 1 dB | 4.0:1    |
+| MAKEUP (makeup gain) | compensates the loss of volume caused by the attenuation        | 0.0 dB   |
+| ATTACK               | how fast the compressor reacts                                  | 20 ms    |
+| RELEASE              | how fast it lets go again                                       | 100 ms   |
 
 You can drag directly in the compressor's curve: the **knee point** (circle) moves threshold and
 makeup gain, the **line to the right of the knee** changes the ratio. A double-click in this curve
@@ -478,13 +484,13 @@ resets the compressor values (on/off stays unchanged).
 
 **Noise gate (GATE)** – five knobs:
 
-| Knob | Meaning | Default |
-|---|---|---|
-| THRESH (threshold) | below it the signal is suppressed | −40.0 dB |
-| RANGE | how far the closed gate attenuates; all the way left (−∞) = complete silence | −24 dB |
-| ATTACK | how fast it opens when the signal gets louder | 20 ms |
-| RELEASE | how fast it closes again | 100 ms |
-| HOLD | how long it stays open at least after the signal got quieter | 50 ms |
+| Knob               | Meaning                                                                      | Default  |
+| ------------------ | ---------------------------------------------------------------------------- | -------- |
+| THRESH (threshold) | below it the signal is suppressed                                            | −40.0 dB |
+| RANGE              | how far the closed gate attenuates; all the way left (−∞) = complete silence | −24 dB   |
+| ATTACK             | how fast it opens when the signal gets louder                                | 20 ms    |
+| RELEASE            | how fast it closes again                                                     | 100 ms   |
+| HOLD               | how long it stays open at least after the signal got quieter                 | 50 ms    |
 
 The noise gate opens at the threshold and only closes 3 dB below it (after the hold time has
 passed). So it does not flutter when the signal hovers around the threshold.
@@ -604,6 +610,8 @@ misses it at the next start. **RESET** resets only the controls; a loaded file s
 
 ## Upmix window
 
+![JAMMeeter](../docs/screenshot-upmix.png)
+
 Upmix spreads stereo (and mono) over all speakers of a surround output, e.g. music on a 5.1
 system. Without upmix, stereo plays only on front left/right. Channels that already have a surround
 format themselves are never upmixed.
@@ -615,27 +623,28 @@ Open: right click on **UPMIX** in the output. Close: × or Esc.
   surround format.
 - **METHOD**:
 
-  | Method | Center | Subwoofer (LFE) | Surround |
-  |---|---|---|---|
-  | **Off** | – | – | – |
-  | **Copy** | – | – | copy of left/right |
-  | **Simple** | (L+R)/2 | lows of L+R | copy of left/right |
-  | **PSD** | what L and R have in common, up to C-BAND | lows of L+R | difference L−R, damped above 7 kHz, delayed by DELAY |
+  | Method     | Center                                    | Subwoofer (LFE) | Surround                                             |
+  | ---------- | ----------------------------------------- | --------------- | ---------------------------------------------------- |
+  | **Off**    | –                                         | –               | –                                                    |
+  | **Copy**   | –                                         | –               | copy of left/right                                   |
+  | **Simple** | (L+R)/2                                   | lows of L+R     | copy of left/right                                   |
+  | **PSD**    | what L and R have in common, up to C-BAND | lows of L+R     | difference L−R, damped above 7 kHz, delayed by DELAY |
 
   **PSD** (passive surround decoding) puts voices and everything that is the same on left and right
   into the center, and room, reverb and effects to the rear – the most natural for films and
   concert recordings. **Simple** and **Copy** sound fuller but less spacious. The methods
   correspond to PipeWire's `simple` and `psd`. Switching does not click.
+
 - **Knobs** (double-click = default; knobs the chosen method does not use are gray):
 
-  | Knob | Effect | Range | Default |
-  |---|---|---|---|
-  | CENTER | level of the center | −24 … +6 dB | −3 dB |
-  | C-BAND | upper limit of the center (PSD) | 1 … 20 kHz | 12 kHz |
-  | SURR | level of the surround channels | −24 … +6 dB | −3 dB |
-  | DELAY | delay of the surround channels (PSD) | 0 … 50 ms | 12 ms |
-  | LFE | level of the subwoofer | −24 … +6 dB | 0 dB |
-  | LFE-HZ | crossover frequency of the subwoofer | 40 … 300 Hz | 150 Hz |
+  | Knob   | Effect                               | Range       | Default |
+  | ------ | ------------------------------------ | ----------- | ------- |
+  | CENTER | level of the center                  | −24 … +6 dB | −3 dB   |
+  | C-BAND | upper limit of the center (PSD)      | 1 … 20 kHz  | 12 kHz  |
+  | SURR   | level of the surround channels       | −24 … +6 dB | −3 dB   |
+  | DELAY  | delay of the surround channels (PSD) | 0 … 50 ms   | 12 ms   |
+  | LFE    | level of the subwoofer               | −24 … +6 dB | 0 dB    |
+  | LFE-HZ | crossover frequency of the subwoofer | 40 … 300 Hz | 150 Hz  |
 
 - **RESET**: all knobs to default; method and LFE option stay.
 - **Speaker picture**: every speaker of the format with its current level – the brighter, the
@@ -651,8 +660,8 @@ Open: right click on **UPMIX** in the output. Close: × or Esc.
 
 ## Keyboard shortcuts
 
-| Key | Effect |
-|---|---|
-| Esc | close an open EQ, DYN, FX, upmix or settings window |
-| Arrow up/down | adjust the knob under the mouse pointer |
-| Shift + arrow | the same, very fine |
+| Key           | Effect                                              |
+| ------------- | --------------------------------------------------- |
+| Esc           | close an open EQ, DYN, FX, upmix or settings window |
+| Arrow up/down | adjust the knob under the mouse pointer             |
+| Shift + arrow | the same, very fine                                 |

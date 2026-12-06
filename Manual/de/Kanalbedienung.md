@@ -75,6 +75,8 @@ Kanal spielen, z. B. „Firefox“ oder „Spotify“. Ein Programm mit mehreren
 erscheint einmal, mit der Anzahl in Klammern („▸ Firefox (2)“). Spielt nichts, steht dort
 „keine Wiedergabe“.
 
+![JAMMeeter](../../docs/screenshot-appstream-DnD.png)
+
 Unter jedem Programmnamen sitzt ein waagrechter Lautstärkeregler mit Prozentanzeige. Er
 regelt die Lautstärke dieses Programms selbst, unabhängig vom Fader des Kanals. Die Skala
 entspricht der Lautstärkeregelung des Systems (pavucontrol, KDE): 100 % = unverändert,
@@ -125,12 +127,12 @@ Diese Zuordnung steht im Profil und gilt dauerhaft (siehe oben).
 Tab als eigenen Stream, aber ohne Kennung für Tab oder Fenster. In
 `pactl list sink-inputs` unterscheiden sich die Streams von Firefox nur in:
 
-| Eintrag | Bedeutung | Taugt zum Wiedererkennen? |
-|---|---|---|
-| `media.name` | Titel der Seite bzw. des Videos | nur solange der Titel gleich bleibt |
-| `object.id` | Nummer des Streams in PipeWire | nein: frei gewordene Nummern werden sofort neu vergeben; ein neuer Stream bekommt oft die alte Nummer, auch wenn er zu einem anderen Tab gehört |
-| `object.serial` | fortlaufende Nummer, nie wiederverwendet | zeigt, ob es ein **neuer** Stream ist, aber nicht, zu welchem Tab er gehört |
-| `pulse.corked` | Wiedergabe pausiert | nein |
+| Eintrag         | Bedeutung                                | Taugt zum Wiedererkennen?                                                                                                                       |
+| --------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `media.name`    | Titel der Seite bzw. des Videos          | nur solange der Titel gleich bleibt                                                                                                             |
+| `object.id`     | Nummer des Streams in PipeWire           | nein: frei gewordene Nummern werden sofort neu vergeben; ein neuer Stream bekommt oft die alte Nummer, auch wenn er zu einem anderen Tab gehört |
+| `object.serial` | fortlaufende Nummer, nie wiederverwendet | zeigt, ob es ein **neuer** Stream ist, aber nicht, zu welchem Tab er gehört                                                                     |
+| `pulse.corked`  | Wiedergabe pausiert                      | nein                                                                                                                                            |
 
 `client.id` und `application.process.id` sind für **alle** Tabs gleich: Firefox spricht mit
 einer einzigen Verbindung (einem „Client“) für alle Tabs mit PipeWire.
@@ -278,17 +280,17 @@ Rechts neben der Geräteauswahl steht bei jedem Kanal und jedem Ausgang das **Ka
 wie viele Kanäle das Signal hat und welche Lautsprecher sie sind. Standard ist **Stereo**;
 bestehende Profile ändern sich nicht.
 
-| Format | Kanäle | Lautsprecher |
-|---|---|---|
-| Mono | 1 | Mono |
-| Stereo | 2 | vorn links/rechts (FL FR) |
-| 2.1 | 3 | FL FR + Subwoofer (LFE) |
-| 4.0 | 4 | FL FR + hinten links/rechts (RL RR) |
-| 4.1 | 5 | FL FR LFE RL RR |
-| 5.1 | 6 | FL FR + Center (FC) + LFE + RL RR |
-| 5.1S | 6 | wie 5.1, aber seitlich (SL SR) statt hinten |
-| 7.1 | 8 | FL FR FC LFE RL RR SL SR |
-| 7.2 | 9 | wie 7.1 + zweiter Subwoofer |
+| Format | Kanäle | Lautsprecher                                |
+| ------ | ------ | ------------------------------------------- |
+| Mono   | 1      | Mono                                        |
+| Stereo | 2      | vorn links/rechts (FL FR)                   |
+| 2.1    | 3      | FL FR + Subwoofer (LFE)                     |
+| 4.0    | 4      | FL FR + hinten links/rechts (RL RR)         |
+| 4.1    | 5      | FL FR LFE RL RR                             |
+| 5.1    | 6      | FL FR + Center (FC) + LFE + RL RR           |
+| 5.1S   | 6      | wie 5.1, aber seitlich (SL SR) statt hinten |
+| 7.1    | 8      | FL FR FC LFE RL RR SL SR                    |
+| 7.2    | 9      | wie 7.1 + zweiter Subwoofer                 |
 
 - **Klick auf das Format** öffnet die Liste.
 - **Auto** (nur Hardware-Eingänge und A-Busse): Das Format folgt dem Gerät. Der Knopf zeigt
@@ -315,12 +317,12 @@ bestehende Profile ändern sich nicht.
 
 ## Lautstärkeregler (Fader)
 
-| Aktion | Wirkung |
-|---|---|
-| Ziehen | Lautstärke einstellen (−72 bis +12 dB) |
-| Mausrad über dem Regler | in Schritten von 0,5 dB |
-| Doppelklick | zurück auf 0 dB |
-| Rechtsklick | zurück auf 0 dB |
+| Aktion                  | Wirkung                                |
+| ----------------------- | -------------------------------------- |
+| Ziehen                  | Lautstärke einstellen (−72 bis +12 dB) |
+| Mausrad über dem Regler | in Schritten von 0,5 dB                |
+| Doppelklick             | zurück auf 0 dB                        |
+| Rechtsklick             | zurück auf 0 dB                        |
 
 0 dB bedeutet: unverändert. Darüber wird das Signal lauter, darunter leiser. Die Zahl unter dem
 Regler zeigt den eingestellten Wert. In Themes mit rundem Fader-Knopf (z. B. Voicemeeter Style)
@@ -344,16 +346,16 @@ A1 und A2 an, B1 aus.
 
 ## EQ, DYN und FX
 
-| Knopf | Linksklick | Rechtsklick |
-|---|---|---|
-| **EQ** | Klangregelung des Kanals an/aus | Einstellungsfenster der Klangregelung öffnen |
-| **DYN** | Rauschsperre und Kompressor gemeinsam an/aus | Einstellungsfenster der Dynamik öffnen |
-| **FX** | eigene Plugins des Kanals überbrücken (Bypass) / wieder einschalten | FX-Fenster öffnen (siehe [FX-Fenster](#fx-fenster-eigene-plugins)) |
+| Knopf   | Linksklick                                                          | Rechtsklick                                                        |
+| ------- | ------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| **EQ**  | Klangregelung des Kanals an/aus                                     | Einstellungsfenster der Klangregelung öffnen                       |
+| **DYN** | Rauschsperre und Kompressor gemeinsam an/aus                        | Einstellungsfenster der Dynamik öffnen                             |
+| **FX**  | eigene Plugins des Kanals überbrücken (Bypass) / wieder einschalten | FX-Fenster öffnen (siehe [FX-Fenster](#fx-fenster-eigene-plugins)) |
 
 **FX** leuchtet, wenn der Kanal eigene Plugins hat und sie nicht überbrückt sind.
 
 Ein Knopf leuchtet, wenn die Funktion eingeschaltet ist. **DYN** leuchtet, sobald Rauschsperre
-*oder* Kompressor an ist; ein Linksklick schaltet dann beide aus, sonst beide ein. Einzeln
+_oder_ Kompressor an ist; ein Linksklick schaltet dann beide aus, sonst beide ein. Einzeln
 schaltet man sie über die Beschriftung unter dem jeweiligen Drehregler (siehe unten).
 
 ## Drehregler GATE und COMP
@@ -364,14 +366,14 @@ schaltet man sie über die Beschriftung unter dem jeweiligen Drehregler (siehe u
 - **COMP (Kompressor)**: Alles, was lauter als die Schwelle ist, wird abgeschwächt. Laute und
   leise Stellen liegen dadurch näher beieinander. Bereich −60 bis 0 dB, Standard −18 dB.
 
-| Aktion | Wirkung |
-|---|---|
-| Maus über den Regler | Beschriftung zeigt statt des Namens den aktuellen Wert (z. B. −40.0 dB) |
-| Nach oben/unten ziehen | Schwelle einstellen |
-| Mausrad über dem Regler | in kleinen Schritten |
-| Pfeil hoch/runter (Maus über dem Regler) | in kleinen Schritten, mit Umschalt-Taste sehr fein |
-| Doppelklick | zurück auf den Standardwert |
-| Klick auf die Beschriftung GATE/COMP | Funktion einzeln an/aus |
+| Aktion                                   | Wirkung                                                                 |
+| ---------------------------------------- | ----------------------------------------------------------------------- |
+| Maus über den Regler                     | Beschriftung zeigt statt des Namens den aktuellen Wert (z. B. −40.0 dB) |
+| Nach oben/unten ziehen                   | Schwelle einstellen                                                     |
+| Mausrad über dem Regler                  | in kleinen Schritten                                                    |
+| Pfeil hoch/runter (Maus über dem Regler) | in kleinen Schritten, mit Umschalt-Taste sehr fein                      |
+| Doppelklick                              | zurück auf den Standardwert                                             |
+| Klick auf die Beschriftung GATE/COMP     | Funktion einzeln an/aus                                                 |
 
 Ist die Funktion aus, ist der Regler grau; ist sie an, ist er farbig. Je nach Theme ist der Regler
 ein Bogen, ein waagerechter Balken oder ein Ring mit Punkt; die Bedienung ist dieselbe.
@@ -403,6 +405,8 @@ das EQ-Fenster arbeiten unabhängig voneinander: Einstellungen im einen verände
 
 ## EQ-Fenster
 
+![JAMMeeter](../../docs/screenshot-eq.png)
+
 Öffnen mit **Rechtsklick auf EQ**. Das Fenster zeigt die Frequenzkurve des Kanals mit elf
 Punkten, ab Werk verteilt von 32 Hz bis 16 kHz: ganz unten Tiefen (100 Hz, „LOW“), ganz oben
 Höhen (8 kHz, „HIGH“), dazwischen neun Glocken („PEAK“). Alle stehen zunächst auf 0 dB.
@@ -424,22 +428,23 @@ So sieht man direkt, was eine Einstellung bewirkt. Die Skala der Analyse steht r
 (−20 / −40 / −60 dBFS; oben = Vollaussteuerung). Die Analyse läuft nur, solange das Fenster
 offen ist.
 
-| Aktion | Wirkung |
-|---|---|
-| Punkt ziehen | links/rechts: Frequenz, hoch/runter: Anhebung oder Absenkung (±18 dB) |
-| Mausrad über einem Punkt | Bandbreite (Q): schmaler oder breiter |
-| Doppelklick auf einen Punkt | dieses Band auf 0 dB |
-| Feld unter der Kurve anklicken | Band auswählen; rechts unten stehen Art, Frequenz, Verstärkung und Q |
-| PREAMP | Pegel vor dem EQ, −24 bis +12 dB; Strg+Klick setzt ihn auf 0 |
-| RESET | alle elf Bänder und den Preamp zurücksetzen (an/aus bleibt unverändert) |
-| ON/OFF | Klangregelung an/aus (wie Linksklick auf EQ); aus = auch der Preamp wirkt nicht |
-| × oder Esc | Fenster schließen |
+| Aktion                         | Wirkung                                                                         |
+| ------------------------------ | ------------------------------------------------------------------------------- |
+| Punkt ziehen                   | links/rechts: Frequenz, hoch/runter: Anhebung oder Absenkung (±18 dB)           |
+| Mausrad über einem Punkt       | Bandbreite (Q): schmaler oder breiter                                           |
+| Doppelklick auf einen Punkt    | dieses Band auf 0 dB                                                            |
+| Feld unter der Kurve anklicken | Band auswählen; rechts unten stehen Art, Frequenz, Verstärkung und Q            |
+| PREAMP                         | Pegel vor dem EQ, −24 bis +12 dB; Strg+Klick setzt ihn auf 0                    |
+| RESET                          | alle elf Bänder und den Preamp zurücksetzen (an/aus bleibt unverändert)         |
+| ON/OFF                         | Klangregelung an/aus (wie Linksklick auf EQ); aus = auch der Preamp wirkt nicht |
+| × oder Esc                     | Fenster schließen                                                               |
 
 Die Punkte dürfen sich überholen; die Felder unter der Kurve ordnen sich immer nach Frequenz.
 Die Felder zeigen „+“ vor Anhebungen, unveränderte Bänder bleiben grau.
 
-
 ## DYN-Fenster
+
+![JAMMeeter](../../docs/screenshot-dyn.png)
 
 Öffnen mit **Rechtsklick auf DYN**. Oben die Preset-Auswahl, darunter der Kompressor
 („Kompressor“) und die Rauschsperre („Gate“) – jeweils mit Überschrift, links eine eigene Kennlinie (Eingangspegel → Ausgangspegel dieser Stufe), rechts daneben ihre Regler.
@@ -449,25 +454,25 @@ Rauschsperre durchgelassen hat.
 
 **Presets:** Das Dropdown **PRESET** stellt Gate und Kompressor auf einmal ein – Werte und an/aus:
 
-| Preset | Gate | Kompressor | gedacht für |
-|---|---|---|---|
-| Normal | aus | aus | Werkseinstellung, keine Dynamik |
-| Voice | −45 dB | −20 dB, 3:1, +4 dB | Sprache allgemein |
-| Podcast | −50 dB | −18 dB, 4:1, +6 dB | gleichmäßig laute Sprache |
-| Streaming | −40 dB | −22 dB, 4:1, +6 dB | Mikrofon im Stream |
-| Gaming Chat | −38 dB | −20 dB, 3:1, +4 dB | Headset, Tastatur/Lüfter ausblenden |
-| Vocals | aus | −16 dB, 3:1, +3 dB | Gesang |
-| Noise Gate | −35 dB, Absenkung −60 dB | aus | nur Rauschen ausblenden |
-| Gentle | aus | −24 dB, 2:1, +2 dB | leichte Verdichtung |
-| Broadcast | −45 dB | −28 dB, 8:1, +8 dB | Radio-Stimme, stark verdichtet |
-| Music | aus | −20 dB, 2,5:1, +2 dB | Musik |
-| Brickwall | aus | −6 dB, 20:1 | Spitzen hart begrenzen |
+| Preset      | Gate                     | Kompressor           | gedacht für                         |
+| ----------- | ------------------------ | -------------------- | ----------------------------------- |
+| Normal      | aus                      | aus                  | Werkseinstellung, keine Dynamik     |
+| Voice       | −45 dB                   | −20 dB, 3:1, +4 dB   | Sprache allgemein                   |
+| Podcast     | −50 dB                   | −18 dB, 4:1, +6 dB   | gleichmäßig laute Sprache           |
+| Streaming   | −40 dB                   | −22 dB, 4:1, +6 dB   | Mikrofon im Stream                  |
+| Gaming Chat | −38 dB                   | −20 dB, 3:1, +4 dB   | Headset, Tastatur/Lüfter ausblenden |
+| Vocals      | aus                      | −16 dB, 3:1, +3 dB   | Gesang                              |
+| Noise Gate  | −35 dB, Absenkung −60 dB | aus                  | nur Rauschen ausblenden             |
+| Gentle      | aus                      | −24 dB, 2:1, +2 dB   | leichte Verdichtung                 |
+| Broadcast   | −45 dB                   | −28 dB, 8:1, +8 dB   | Radio-Stimme, stark verdichtet      |
+| Music       | aus                      | −20 dB, 2,5:1, +2 dB | Musik                               |
+| Brickwall   | aus                      | −6 dB, 20:1          | Spitzen hart begrenzen              |
 
 Sobald ein Regler verändert oder eine Stufe ein-/ausgeschaltet wird und die Einstellung zu keinem
 Preset mehr passt, zeigt das Dropdown **Manual**.
 
 **Live-Analyse:** Hinter jeder Kennlinie läuft der Pegel der letzten etwa 5 Sekunden von rechts
-nach links durch – grau („ein“) der Pegel *vor* dieser Stufe, grün („aus“) *danach*. Wo grau über
+nach links durch – grau („ein“) der Pegel _vor_ dieser Stufe, grün („aus“) _danach_. Wo grau über
 grün herausragt, schwächt diese Stufe gerade ab. Der **grüne Punkt** („jetzt“) zeigt, wo das
 Signal im Moment auf der Kennlinie arbeitet; darunter rechts stehen die beiden Werte
 („−12.0 → −15.3 dB“), bei Stille „kein Signal“. Die Analyse läuft nur, solange das Fenster offen
@@ -475,13 +480,13 @@ ist.
 
 **Kompressor (COMP)** – fünf Regler in einer Reihe:
 
-| Regler | Bedeutung | Standard |
-|---|---|---|
-| THRESH (Schwelle) | ab welchem Pegel abgeschwächt wird | −18.0 dB |
-| RATIO (Verhältnis) | wie stark: bei 4:1 wird aus 4 dB Überschreitung nur noch 1 dB | 4.0:1 |
-| MAKEUP (Aufholverstärkung) | gleicht den Lautstärkeverlust durch das Abschwächen wieder aus | 0.0 dB |
-| ATTACK (Ansprechzeit) | wie schnell der Kompressor eingreift | 20 ms |
-| RELEASE (Rücklaufzeit) | wie schnell er wieder loslässt | 100 ms |
+| Regler                     | Bedeutung                                                      | Standard |
+| -------------------------- | -------------------------------------------------------------- | -------- |
+| THRESH (Schwelle)          | ab welchem Pegel abgeschwächt wird                             | −18.0 dB |
+| RATIO (Verhältnis)         | wie stark: bei 4:1 wird aus 4 dB Überschreitung nur noch 1 dB  | 4.0:1    |
+| MAKEUP (Aufholverstärkung) | gleicht den Lautstärkeverlust durch das Abschwächen wieder aus | 0.0 dB   |
+| ATTACK (Ansprechzeit)      | wie schnell der Kompressor eingreift                           | 20 ms    |
+| RELEASE (Rücklaufzeit)     | wie schnell er wieder loslässt                                 | 100 ms   |
 
 In der Kennlinie des Kompressors lässt sich direkt ziehen: der **Knickpunkt** (Kreis) verschiebt
 Schwelle und Aufholverstärkung, die **Linie rechts vom Knick** ändert das Verhältnis. Doppelklick
@@ -489,13 +494,13 @@ in diese Kennlinie setzt die Kompressor-Werte zurück (an/aus bleibt unveränder
 
 **Rauschsperre (GATE)** – fünf Regler:
 
-| Regler | Bedeutung | Standard |
-|---|---|---|
-| THRESH (Schwelle) | unterhalb davon wird das Signal unterdrückt | −40.0 dB |
-| RANGE (Absenkung) | wie weit die geschlossene Rauschsperre absenkt; ganz links (−∞) = völlige Stille | −24 dB |
-| ATTACK (Ansprechzeit) | wie schnell sie öffnet, wenn das Signal lauter wird | 20 ms |
-| RELEASE (Rücklaufzeit) | wie schnell sie wieder schließt | 100 ms |
-| HOLD (Haltezeit) | wie lange sie mindestens offen bleibt, nachdem das Signal leiser wurde | 50 ms |
+| Regler                 | Bedeutung                                                                        | Standard |
+| ---------------------- | -------------------------------------------------------------------------------- | -------- |
+| THRESH (Schwelle)      | unterhalb davon wird das Signal unterdrückt                                      | −40.0 dB |
+| RANGE (Absenkung)      | wie weit die geschlossene Rauschsperre absenkt; ganz links (−∞) = völlige Stille | −24 dB   |
+| ATTACK (Ansprechzeit)  | wie schnell sie öffnet, wenn das Signal lauter wird                              | 20 ms    |
+| RELEASE (Rücklaufzeit) | wie schnell sie wieder schließt                                                  | 100 ms   |
+| HOLD (Haltezeit)       | wie lange sie mindestens offen bleibt, nachdem das Signal leiser wurde           | 50 ms    |
 
 Die Rauschsperre öffnet an der Schwelle und schließt erst 3 dB darunter wieder (nach Ablauf
 der Haltezeit). So flattert sie nicht, wenn das Signal knapp um die Schwelle liegt.
@@ -617,6 +622,8 @@ Wird die Datei verschoben oder gelöscht, fehlt sie dem Plugin beim nächsten St
 
 ## Upmix-Fenster
 
+![JAMMeeter](../../docs/screenshot-upmix.png)
+
 Upmix verteilt Stereo (und Mono) auf alle Lautsprecher eines Surround-Ausgangs, z. B. Musik auf
 eine 5.1-Anlage. Ohne Upmix spielt Stereo nur vorn links/rechts. Kanäle, die selbst schon ein
 Surround-Format haben, werden nie hochgemischt.
@@ -628,27 +635,28 @@ Surround-Format haben, werden nie hochgemischt.
   Surround-Format wirkt.
 - **METHODE**:
 
-  | Methode | Center | Subwoofer (LFE) | Surround |
-  |---|---|---|---|
-  | **Aus** | – | – | – |
-  | **Kopie** | – | – | Kopie von links/rechts |
-  | **Einfach** | (L+R)/2 | Tiefen von L+R | Kopie von links/rechts |
-  | **PSD** | Gemeinsames von L und R, bis C-BAND | Tiefen von L+R | Unterschied L−R, gedämpft über 7 kHz, um DELAY verzögert |
+  | Methode     | Center                              | Subwoofer (LFE) | Surround                                                 |
+  | ----------- | ----------------------------------- | --------------- | -------------------------------------------------------- |
+  | **Aus**     | –                                   | –               | –                                                        |
+  | **Kopie**   | –                                   | –               | Kopie von links/rechts                                   |
+  | **Einfach** | (L+R)/2                             | Tiefen von L+R  | Kopie von links/rechts                                   |
+  | **PSD**     | Gemeinsames von L und R, bis C-BAND | Tiefen von L+R  | Unterschied L−R, gedämpft über 7 kHz, um DELAY verzögert |
 
   **PSD** (passive Surround-Dekodierung) legt Stimmen und alles, was links und rechts gleich ist,
   in die Mitte, und Raum, Hall und Effekte nach hinten – am natürlichsten für Filme und
   Konzertaufnahmen. **Einfach** und **Kopie** klingen voller, aber weniger räumlich. Die
   Methoden entsprechen PipeWires `simple` und `psd`. Umschalten knackt nicht.
+
 - **Regler** (Doppelklick = Standard; nicht benutzte Regler der gewählten Methode sind grau):
 
-  | Regler | Wirkung | Bereich | Standard |
-  |---|---|---|---|
-  | CENTER | Pegel des Centers | −24 … +6 dB | −3 dB |
-  | C-BAND | obere Grenze des Centers (PSD) | 1 … 20 kHz | 12 kHz |
-  | SURR | Pegel der Surround-Kanäle | −24 … +6 dB | −3 dB |
-  | DELAY | Verzögerung der Surround-Kanäle (PSD) | 0 … 50 ms | 12 ms |
-  | LFE | Pegel des Subwoofers | −24 … +6 dB | 0 dB |
-  | LFE-HZ | Grenzfrequenz des Subwoofers | 40 … 300 Hz | 150 Hz |
+  | Regler | Wirkung                               | Bereich     | Standard |
+  | ------ | ------------------------------------- | ----------- | -------- |
+  | CENTER | Pegel des Centers                     | −24 … +6 dB | −3 dB    |
+  | C-BAND | obere Grenze des Centers (PSD)        | 1 … 20 kHz  | 12 kHz   |
+  | SURR   | Pegel der Surround-Kanäle             | −24 … +6 dB | −3 dB    |
+  | DELAY  | Verzögerung der Surround-Kanäle (PSD) | 0 … 50 ms   | 12 ms    |
+  | LFE    | Pegel des Subwoofers                  | −24 … +6 dB | 0 dB     |
+  | LFE-HZ | Grenzfrequenz des Subwoofers          | 40 … 300 Hz | 150 Hz   |
 
 - **RESET**: alle Regler auf Standard; Methode und LFE-Option bleiben.
 - **Lautsprecherbild**: jeder Lautsprecher des Formats mit seinem aktuellen Pegel – je heller,
@@ -664,8 +672,8 @@ Surround-Format haben, werden nie hochgemischt.
 
 ## Tastenkürzel
 
-| Taste | Wirkung |
-|---|---|
-| Esc | offenes EQ-, DYN-, FX-, Upmix- oder Einstellungsfenster schließen |
-| Pfeil hoch/runter | Drehregler unter dem Mauszeiger verstellen |
-| Umschalt + Pfeil | dasselbe, sehr fein |
+| Taste             | Wirkung                                                           |
+| ----------------- | ----------------------------------------------------------------- |
+| Esc               | offenes EQ-, DYN-, FX-, Upmix- oder Einstellungsfenster schließen |
+| Pfeil hoch/runter | Drehregler unter dem Mauszeiger verstellen                        |
+| Umschalt + Pfeil  | dasselbe, sehr fein                                               |
