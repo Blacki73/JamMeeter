@@ -44,7 +44,7 @@ Your own themes are TOML files in `~/.config/jammeeter/themes/`. They appear in 
 
 The files are also read at start and when the tab is opened.
 
-### Example
+### Examples
 
 [`themes/voicemeeter-style.toml`](themes/voicemeeter-style.toml) is a complete user theme in the
 color mood of Voicemeeter Banana: slate blue, buttons with borders (active mint green, inactive
@@ -57,8 +57,18 @@ JAMMeeter: a theme changes colors and shapes, not the layout.
 Console as a complete user file ("Starship Console (eigen)", own), with all colors and shapes, every
 field commented. It is a starting point for your own console variants.
 
-**Both are already in the theme folder:** JAMMeeter puts them into `~/.config/jammeeter/themes/` at
-first start, so they show up under **USER THEMES** right away. Each only once: an edited file is
+Four more show other level meter styles (`meter_style`, see [Level meters](Meters.md#look-by-theme)):
+
+| File | Name | Look | Meter |
+|---|---|---|---|
+| [`themes/midnight-studio.toml`](themes/midnight-studio.toml) | Midnight Studio | night blue, cool blue controls, ring knobs, pill fader knob | round LEDs (`led_round`) |
+| [`themes/tube-amp.toml`](themes/tube-amp.toml) | Tube Amp | warm brown like a tube amplifier, amber controls, cream text | round LEDs (`led_round`) |
+| [`themes/arctic-light.toml`](themes/arctic-light.toml) | Arctic Light | light and cool, ice blue controls, dark meter trough | gradient green → yellow → red (`gradient`) |
+| [`themes/neon-night.toml`](themes/neon-night.toml) | Neon Night | synthwave violet, magenta controls, cyan accent, pill buttons, fader filled up to the value | gradient cyan → violet → magenta (`gradient`) |
+
+**All of them are already in the theme folder:** JAMMeeter puts them into `~/.config/jammeeter/themes/` at
+first start, so they show up under **USER THEMES** right away; examples added in a later version
+arrive with the next start. Each only once: an edited file is
 never overwritten, a deleted one does not come back (the list is kept in the hidden file `.bundled`
 in the folder). To get them back, delete `.bundled` and restart JAMMeeter; existing files with the
 same name stay untouched.

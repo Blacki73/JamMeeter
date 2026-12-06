@@ -43,7 +43,7 @@ unter **EIGENE THEMES**. Am einfachsten geht es so:
 
 Die Dateien werden außerdem beim Start und beim Öffnen des Reiters gelesen.
 
-### Beispiel
+### Beispiele
 
 [`themes/voicemeeter-style.toml`](../themes/voicemeeter-style.toml) ist ein vollständiges eigenes
 Theme in der Farbstimmung von Voicemeeter Banana: Schieferblau, Knöpfe mit Rand (aktiv mintgrün,
@@ -56,8 +56,19 @@ Layout.
 Starship Console als vollständige eigene Datei („Starship Console (eigen)“), mit allen Farben
 und Formen, jedes Feld kommentiert. Sie ist ein Ausgangspunkt für eigene Konsolen-Varianten.
 
-**Beide liegen schon im Theme-Ordner:** JAMMeeter legt sie beim ersten Start nach
-`~/.config/jammeeter/themes/`, sie erscheinen also gleich unter **EIGENE THEMES**. Jedes nur einmal:
+Vier weitere zeigen andere Darstellungen der Pegelanzeige (`meter_style`, siehe
+[Pegelanzeige](Pegelanzeige.md#darstellung-je-nach-theme)):
+
+| Datei | Name | Aussehen | Pegelanzeige |
+|---|---|---|---|
+| [`themes/midnight-studio.toml`](../themes/midnight-studio.toml) | Midnight Studio | Nachtblau, kühles Blau als Bedienfarbe, Ring-Regler, Fader-Knopf als Pille | runde LEDs (`led_round`) |
+| [`themes/tube-amp.toml`](../themes/tube-amp.toml) | Tube Amp | warmes Braun wie ein Röhrenverstärker, Bernstein als Bedienfarbe, cremefarbene Schrift | runde LEDs (`led_round`) |
+| [`themes/arctic-light.toml`](../themes/arctic-light.toml) | Arctic Light | hell und kühl, Eisblau als Bedienfarbe, dunkle Meter-Rinne | Farbverlauf Grün → Gelb → Rot (`gradient`) |
+| [`themes/neon-night.toml`](../themes/neon-night.toml) | Neon Night | Synthwave-Violett, Magenta als Bedienfarbe, Akzent Cyan, Pillenknöpfe, Fader bis zum Wert gefüllt | Farbverlauf Cyan → Violett → Magenta (`gradient`) |
+
+**Alle liegen schon im Theme-Ordner:** JAMMeeter legt sie beim ersten Start nach
+`~/.config/jammeeter/themes/`, sie erscheinen also gleich unter **EIGENE THEMES**; Beispiele, die
+eine spätere Version mitbringt, kommen beim nächsten Start dazu. Jedes nur einmal:
 Eine bearbeitete Datei wird nie überschrieben, eine gelöschte kommt nicht wieder (die Liste dazu
 steht in der versteckten Datei `.bundled` im Ordner). Wer sie zurückhaben will, löscht `.bundled`
 und startet JAMMeeter neu; vorhandene Dateien gleichen Namens bleiben dabei unangetastet.

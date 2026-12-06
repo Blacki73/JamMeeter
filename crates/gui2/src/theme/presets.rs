@@ -484,6 +484,37 @@ mod tests {
         assert!(bad.is_empty(), "{bad:#?}");
     }
 
+    /// Die mitgelieferten eigenen Themes (`Manual/themes/`) laden ohne Fehler
+    /// und halten dieselben Regeln ein wie die eingebauten.
+    #[test]
+    fn bundled_user_themes_load_cleanly_and_keep_the_contrasts() {
+        let mut bad = Vec::new();
+        for (file, text) in crate::theme::user::BUNDLED {
+            let parsed = crate::theme::user::parse(text);
+            assert!(parsed.errors.is_empty(), "{file}: {:?}", parsed.errors);
+            let tokens = parsed.tokens.expect("colors");
+            let sh = parsed.shapes;
+            let mut extra: Vec<_> = Vec::new();
+            if sh.button == ButtonStyle::Filled || sh.frame == FrameStyle::Elbow {
+                extra.extend(FILLED_RULES);
+            }
+            if sh.tabs == TabStyle::Blocks {
+                extra.extend(TAB_BLOCK_RULES);
+            }
+            for (fgs, bgs, min) in RULES.iter().chain(extra.iter()) {
+                for fg in *fgs {
+                    for bg in *bgs {
+                        let c = contrast(tokens.get(fg).unwrap(), tokens.get(bg).unwrap());
+                        if c < *min {
+                            bad.push(format!("{file}: {fg} auf {bg} = {c:.2} < {min}"));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(bad.is_empty(), "{bad:#?}");
+    }
+
     #[test]
     fn only_overlays_may_be_translucent() {
         for b in BUILTIN {

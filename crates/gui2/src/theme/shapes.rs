@@ -111,7 +111,7 @@ pub enum MeterStyle {
     Led,
     /// Größere LEDs in einem dunklen, gerundeten Rahmen.
     LedFramed,
-    /// LEDs mit runden Ecken.
+    /// Runde LEDs (Kreise so breit wie der Balken).
     LedRound,
     /// Durchgehender Balken mit weichem Farbverlauf grün → gelb → rot.
     Gradient,

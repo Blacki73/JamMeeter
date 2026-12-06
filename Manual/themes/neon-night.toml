@@ -1,0 +1,80 @@
+# JAMMeeter-Theme „Neon Night“: Synthwave-Nacht in Violett, Magenta als
+# Bedienfarbe, Cyan als Akzent; die Pegelanzeige ist ein Farbverlauf
+# Cyan → Violett → Magenta (meter_style = "gradient"), der Fader füllt sich bis zum
+# Wert. Beispiel für ein eigenes Theme (Manual/Themes.md): JAMMeeter legt es beim
+# ersten Start in ~/.config/jammeeter/themes/ ab.
+
+name = "Neon Night"
+base = "dark-blue"
+
+[colors]
+rack_bg        = "#0D0A17"
+strip_bg       = "#161126"
+surface        = "#211936"
+surface_hover  = "#2D2248"
+border         = "#45356B"
+border_soft    = "#2A2042"
+text_1         = "#F4EEFF"
+text_2         = "#C7B8E8"
+text_3         = "#8E7DB5"
+text_dim       = "#8574AA"
+text_disabled  = "#4C3F6E"
+field_off_bg   = "#211936"
+field_off_text = "#9C8CC2"
+control        = "#FF4FD8"
+control_glow   = "#3E1A45"
+alert          = "#FF4F6D"
+ok             = "#3DF5C2"
+knob_body      = "#161126"
+knob_track     = "#3A2D5C"
+knob_accent    = "#2EE6FF"
+knob_label     = "#C7B8E8"
+knob_hover     = "#2D2248"
+fader_slot     = "#0A0712"
+fader_cap      = "#E9E0FF"
+fader_border   = "#2EE6FF"
+scale_zero     = "#F4EEFF"
+scale_tick     = "#4F4175"
+pad_bg         = "#0E0A1A"
+button_bg      = "#211936"
+button_text    = "#C7B8E8"
+button_border  = "#45356B"
+mute           = "#FF3D7F"
+solo           = "#FFD23F"
+text_on_color  = "#0D0A17"
+panel_deep     = "#07050D"
+panel_side     = "#130F21"
+panel_bg       = "#161126"
+panel_surface  = "#211936"
+panel_hover    = "#2D2248"
+panel_border   = "#45356B"
+panel_text_1   = "#F4EEFF"
+panel_text_2   = "#C7B8E8"
+panel_text_3   = "#8E7DB5"
+accent         = "#2EE6FF"
+accent_glow    = "#2EE6FF29"
+error          = "#FF5C7A"
+danger         = "#FF6B88"
+warn           = "#FFD23F"
+scrim          = "#07050DB3"
+meter_low      = "#2EE6FF"
+meter_mid      = "#B36BFF"
+meter_high     = "#FF4FD8"
+meter_clip     = "#FF2E5B"
+graph_ref      = "#A898D0"
+base_bg        = "#211936"
+base_text      = "#F4EEFF"
+base_success   = "#2BBF95"
+base_warning   = "#FFD23F"
+base_danger    = "#E0335A"
+
+[shape]
+radius_small  = 4
+radius_mid    = 4
+radius_large  = 6
+radius_dialog = 8
+pill          = true         # Knöpfe voll gerundet
+meter_style   = "gradient"   # Farbverlauf Cyan → Violett → Magenta (meter_low/mid/high)
+meter_width   = 14
+knob          = "arc"        # Regler als Bogen
+fader_cap     = "track"      # Fader-Bahn bis zum Wert gefüllt

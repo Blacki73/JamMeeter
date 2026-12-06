@@ -320,7 +320,7 @@ fn draw_meter(
 
         match style {
             MeterStyle::Led => draw_leds(frame, x, bar, height, bar_top, rms, peak, Leds::PLAIN),
-            MeterStyle::LedRound => draw_leds(frame, x, bar, height, bar_top, rms, peak, Leds::ROUND),
+            MeterStyle::LedRound => draw_leds(frame, x, bar, height, bar_top, rms, peak, Leds::round(bar)),
             MeterStyle::Blocks => draw_leds(frame, x, bar, height, bar_top, rms, peak, Leds::BLOCKS),
             MeterStyle::LedFramed => {
                 draw_leds(frame, x, bar, height - inset, bar_top + inset, rms, peak, Leds::FRAMED)
@@ -398,8 +398,13 @@ struct Leds {
 impl Leds {
     /// `MeterStyle::Led`: 3 px Segmente im 4-px-Raster (wie seit jeher).
     const PLAIN: Leds = Leds { height: 3.0, pitch: 4.0, radius: 0.0, caps: false };
-    /// `MeterStyle::LedRound`: wie PLAIN, Ecken gerundet.
-    const ROUND: Leds = Leds { height: 3.0, pitch: 4.0, radius: 1.5, caps: false };
+    /// `MeterStyle::LedRound`: runde LEDs, Durchmesser = Balkenbreite, dazu
+    /// eine Fuge von gut einem Viertel davon (mindestens 1 px).
+    fn round(bar: f32) -> Leds {
+        let d = bar.max(1.0);
+        let gap = (d * 0.3).max(1.0);
+        Leds { height: d, pitch: (d + gap).round(), radius: d / 2.0, caps: false }
+    }
     /// `MeterStyle::LedFramed`: größere Segmente.
     const FRAMED: Leds = Leds { height: 4.0, pitch: 5.0, radius: 0.5, caps: false };
     /// `MeterStyle::Blocks`: große Blöcke mit 2 px Fuge, Enden rund.
@@ -451,6 +456,22 @@ fn draw_leds(frame: &mut Frame, x: f32, bar: f32, bottom: f32, top: f32, rms: f3
 
         frame.fill(&segment, color);
         y -= leds.pitch;
+    }
+}
+
+#[cfg(test)]
+mod round_led_tests {
+    use super::Leds;
+
+    #[test]
+    fn round_leds_are_circles_as_wide_as_the_bar() {
+        // Stereo mit meter_width 12: 5 px Balken → 5-px-Kreise im 7-px-Raster.
+        let l = Leds::round(5.0);
+        assert_eq!((l.height, l.radius), (5.0, 2.5));
+        assert!(l.pitch > l.height, "gap between the LEDs");
+        // Schmale Mehrkanalbalken: kleine Kreise, Fuge mindestens 1 px.
+        let l = Leds::round(2.0);
+        assert_eq!((l.height, l.radius, l.pitch), (2.0, 1.0, 3.0));
     }
 }
 

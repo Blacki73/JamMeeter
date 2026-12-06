@@ -4304,3 +4304,70 @@ Tests:
   - Grundtest ohne lm.midi.
   - Beide MIDI-Tests schalten MIDI erst ein: vorher kein lm.midi und keine Geräte; nach dem
     Neustart ist es noch an.
+
+---
+
+Datum: 2026-12-06 – Vier weitere mitgelieferte Themes (runde LEDs, Farbverlauf)
+Anlass (Nutzerwunsch): „erstelle zwei weitere custom themes mit led_round als meter. und zwei
+weitere mit gradient meter.“
+Lösung:
+- Neue Theme-Dateien in Manual/themes/:
+  - midnight-studio.toml: Nachtblau, led_round.
+  - tube-amp.toml: warmes Braun, led_round.
+  - arctic-light.toml: hell, base light, gradient.
+  - neon-night.toml: Synthwave, gradient Cyan → Violett → Magenta, Fader „track“.
+- Alle vier sind in user::BUNDLED eingetragen. JAMMeeter legt sie beim ersten Start in den
+  Theme-Ordner; bei bestehenden Installationen kommen sie über die Merkliste .bundled einmalig dazu.
+- Handbuch EN/DE:
+  - Themes: Beispieltabelle;
+  - Pegelanzeige: Beispiele je Stil.
+Betroffene Komponenten: Manual/themes/{midnight-studio,tube-amp,arctic-light,neon-night}.toml,
+crates/gui2/src/theme/{user.rs, presets.rs (Test)}, Manual/Themes.md, Manual/de/Themes.md,
+Manual/Meters.md, Manual/de/Pegelanzeige.md.
+Tests:
+- Neuer Test bundled_user_themes_load_cleanly_and_keep_the_contrasts: alle mitgelieferten Themes
+  laden fehlerfrei und halten die WCAG-Regeln der eingebauten ein.
+- Der Installationstest deckt auch das Nachliefern neuer Beispiele ab.
+- gui2: 106 Tests grün.
+- Unter Xvfb mit Ton auf zwei Kanälen angesehen: runde LEDs bzw. Farbverlauf sichtbar.
+
+---
+
+Datum: 2026-12-06 – Pegelanzeige „led_round“ mit echten runden LEDs
+Anlass (Nutzerwunsch): „kann es sein das led_roud nicht wirklich wie runde leds aussieht?“
+Befund: led_round zeichnete dieselben 3 px hohen Segmente wie led und rundete nur die Ecken um
+1,5 px. Bei 5 px Balkenbreite sah das praktisch rechteckig aus.
+Lösung:
+- Leds::round(bar) zeichnet Kreise mit dem Durchmesser der Balkenbreite.
+- Die Fuge ist etwa 30 % davon, mindestens 1 px; das Raster ist auf ganze Pixel gerundet.
+- Bei schmalen Mehrkanalbalken werden die Kreise entsprechend kleiner.
+- Handbuch EN/DE (Pegelanzeige) angepasst.
+Betroffene Komponenten: crates/gui2/src/components/meter.rs, crates/gui2/src/theme/shapes.rs
+(Kommentar), Manual/Meters.md, Manual/de/Pegelanzeige.md.
+Tests:
+- Neuer Unit-Test round_leds_are_circles_as_wide_as_the_bar; gui2: 107 Tests grün.
+- Unter Xvfb mit Midnight Studio und Tube Amp angesehen: runde Punkte.
+
+---
+
+Datum: 2026-12-06 – Ruhigere RMS-Anzeige
+Anlass (Nutzerwunsch): „die rms anzeige wirkt sehr hecktisch und zittrig. könnte man die etwas
+glätten?“
+Befund: Die Engine liefert je Frame (30 Hz) den RMS-Wert eines 33-ms-Fensters. gui2 folgte dem in dB
+mit einer Zeitkonstante von etwa 80 ms (RMS_SMOOTHING 12/s). Bei Musik springt der Wert von Fenster
+zu Fenster, und die Anzeige zitterte mit.
+Lösung (state/meters.rs):
+- Beim Einlesen jedes Frames wird die Leistung (linear) gleitend gemittelt, Zeitkonstante 250 ms
+  (RMS_AVERAGE_SECS), wie bei einem RMS-/VU-Meter.
+- Erst danach wird in dB umgerechnet. Die bisherige Glättung zwischen den Ticks bleibt.
+- Nach Stille fällt die Anzeige mit etwa 17 dB/s.
+- Peak, Peak-Hold und Clip bleiben unverändert.
+- Handbuch EN/DE (Technische Details) angepasst.
+Betroffene Komponenten: crates/gui2/src/state/meters.rs, Manual/Meters.md, Manual/de/Pegelanzeige.md.
+Tests:
+- Neu rms_display_is_calm_on_jumpy_frames: Frames abwechselnd −10/−30 dB; die Anzeige schwankt um
+  weniger als 1,5 dB und steht bei der mittleren Leistung (≈ −13 dB).
+- Neu rms_rises_within_half_a_second_and_falls_to_dark.
+- Der bestehende Test BUG-024 läuft jetzt 20 statt 10 Frames.
+- gui2 grün.
+- Hörbar/sichtbar beim Nutzer: unbestätigt.

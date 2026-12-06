@@ -11,6 +11,13 @@ const SILENT: f32 = -90.0;
 const EPSILON_DB: f32 = 0.1;
 const PEAK_FALL_DB_PER_SEC: f32 = 40.0;
 const RMS_SMOOTHING: f32 = 12.0;
+/// Zeitkonstante der RMS-Mittelung (s). Die Engine liefert je Frame (30 Hz)
+/// den RMS-Wert eines 33-ms-Fensters; bei Musik springt er von Frame zu
+/// Frame. Gemittelt wird die Leistung (wie ein RMS-/VU-Meter mit ~250 ms),
+/// danach erst in dB umgerechnet. Abfall nach Stille damit ≈ 17 dB/s.
+const RMS_AVERAGE_SECS: f32 = 0.25;
+/// Abstand zweier Engine-Frames (s).
+const FRAME_SECS: f32 = 1.0 / 30.0;
 const HOLD_TIME_MS: u64 = 1_500;
 const HOLD_FALL_DB_PER_SEC: f32 = 12.0;
 const CLIP_THRESHOLD_DB: f32 = -0.3;
@@ -60,6 +67,8 @@ pub struct MeterFrame {
 pub struct MeterState {
     pub target_peak: [f32; CH],
     pub target_rms: [f32; CH],
+    /// Gemittelte Leistung (linear) hinter `target_rms`.
+    pub rms_power: [f32; CH],
     pub peak: [f32; CH],
     pub rms: [f32; CH],
     pub hold: [f32; CH],
@@ -74,6 +83,7 @@ impl Default for MeterState {
         Self {
             target_peak: [SILENT; CH],
             target_rms: [SILENT; CH],
+            rms_power: [0.0; CH],
             peak: [SILENT; CH],
             rms: [SILENT; CH],
             hold: [SILENT; CH],
@@ -226,25 +236,40 @@ fn apply_targets(
             state.rms[ch] = SILENT;
             state.hold[ch] = SILENT;
             state.hold_at[ch] = None;
+            state.rms_power[ch] = 0.0;
+            state.target_rms[ch] = SILENT;
         }
         state.channels = values.channels;
         state.dirty = true;
     }
 
+    let alpha = 1.0 - (-FRAME_SECS / RMS_AVERAGE_SECS).exp();
     for ch in 0..CH {
+        // RMS: Leistung gleitend mitteln, dann in dB.
+        let power = db_to_power(values.rms[ch]);
+        state.rms_power[ch] += (power - state.rms_power[ch]) * alpha;
+        let rms = power_to_db(state.rms_power[ch]);
+
         if (values.peak[ch] - state.target_peak[ch]).abs() >= EPSILON_DB
-            || (values.rms[ch] - state.target_rms[ch]).abs() >= EPSILON_DB
+            || (rms - state.target_rms[ch]).abs() >= EPSILON_DB
         {
             moved = true;
         }
 
         state.target_peak[ch] = values.peak[ch];
-        state.target_rms[ch] = values.rms[ch];
+        state.target_rms[ch] = rms;
     }
 
     moved
 }
 
+fn db_to_power(db: f32) -> f32 {
+    if db <= SILENT { 0.0 } else { 10f32.powf(db / 10.0) }
+}
+
+fn power_to_db(power: f32) -> f32 {
+    if power <= 0.0 { SILENT } else { (10.0 * power.log10()).max(SILENT) }
+}
 
 fn advance(
     state: &mut MeterState,
@@ -336,7 +361,7 @@ mod tests {
         m.ingest_frame(&frame(-6.0, -40.0), &[1], &[]);
         m.tick(now);
         assert_eq!(m.snapshot(&key).peak[0], -6.0, "peak rises at once");
-        for _ in 0..10 {
+        for _ in 0..20 {
             std::thread::sleep(Duration::from_millis(33));
             let now = Instant::now();
             m.ingest_frame(&frame(-60.0, -20.0), &[1], &[]);
@@ -345,5 +370,45 @@ mod tests {
         let s = m.snapshot(&key);
         assert!(s.peak[0] < -15.0, "peak falls at 40 dB/s: {}", s.peak[0]);
         assert!(s.rms[0] > -22.0, "rms follows the target: {}", s.rms[0]);
+    }
+
+    /// Simulierter 30-Hz-Takt: ein Frame je Tick, Zeit vorgegeben.
+    fn run(m: &mut MeterManager, start: Instant, from: usize, frames: impl IntoIterator<Item = f32>) -> Vec<f32> {
+        let key = MeterKey::Strip(1);
+        frames
+            .into_iter()
+            .enumerate()
+            .map(|(i, rms)| {
+                m.ingest_frame(&frame(rms, rms), &[1], &[]);
+                m.tick(start + Duration::from_millis(((from + i) as u64) * 33));
+                m.snapshot(&key).rms[0]
+            })
+            .collect()
+    }
+
+    /// Musik: der RMS eines 33-ms-Fensters springt von Frame zu Frame. Die
+    /// Anzeige bleibt ruhig und steht bei der mittleren Leistung.
+    #[test]
+    fn rms_display_is_calm_on_jumpy_frames() {
+        let mut m = MeterManager::new();
+        let start = Instant::now();
+        // Abwechselnd −10 und −30 dB: mittlere Leistung ≈ −13 dB.
+        let shown = run(&mut m, start, 0, (0..90).map(|i| if i % 2 == 0 { -10.0 } else { -30.0 }));
+        let settled = &shown[60..];
+        let (lo, hi) = settled.iter().fold((f32::MAX, f32::MIN), |(lo, hi), v| (lo.min(*v), hi.max(*v)));
+        assert!(hi - lo < 1.5, "display swings {lo:.1}…{hi:.1} dB");
+        assert!((-14.5..-11.5).contains(&lo), "around the mean power: {lo:.1}");
+    }
+
+    /// Rauf schnell genug, nach Stille dunkel in wenigen Sekunden.
+    #[test]
+    fn rms_rises_within_half_a_second_and_falls_to_dark() {
+        let mut m = MeterManager::new();
+        let start = Instant::now();
+        let up = run(&mut m, start, 0, std::iter::repeat_n(-12.0, 15));
+        assert!(*up.last().unwrap() > -14.0, "after 0.5 s: {:.1}", up.last().unwrap());
+        let down = run(&mut m, start, 15, std::iter::repeat_n(SILENT, 150));
+        assert!(down[30] > -40.0, "falls gradually, not at once: {:.1}", down[30]);
+        assert!(*down.last().unwrap() < -60.0, "dark after 5 s: {:.1}", down.last().unwrap());
     }
 }

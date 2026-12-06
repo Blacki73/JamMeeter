@@ -1,0 +1,78 @@
+# JAMMeeter-Theme „Midnight Studio“: Nachtblau mit kühlem Blau als Bedienfarbe,
+# Pegelanzeige aus runden LEDs (meter_style = "led_round"), Regler als Ring,
+# Fader als Pille. Beispiel für ein eigenes Theme (Manual/Themes.md): JAMMeeter
+# legt es beim ersten Start in ~/.config/jammeeter/themes/ ab.
+
+name = "Midnight Studio"
+base = "dark-blue"
+
+[colors]
+rack_bg        = "#0E1420"
+strip_bg       = "#151D2C"
+surface        = "#1C2638"
+surface_hover  = "#26324A"
+border         = "#34425C"
+border_soft    = "#222D40"
+text_1         = "#E8EEF8"
+text_2         = "#AEBBD0"
+text_3         = "#7A8AA4"
+text_dim       = "#6E7D96"
+text_disabled  = "#445069"
+field_off_bg   = "#1C2638"
+field_off_text = "#8592A8"
+control        = "#5B9DFF"
+control_glow   = "#1E3354"
+alert          = "#FF5D6C"
+ok             = "#4FD1A5"
+knob_body      = "#151D2C"
+knob_track     = "#2E3B52"
+knob_accent    = "#6FB0FF"
+knob_label     = "#AEBBD0"
+knob_hover     = "#26324A"
+fader_slot     = "#0A0F18"
+fader_cap      = "#C9D6EA"
+fader_border   = "#8FA3C2"
+scale_zero     = "#DCE5F2"
+scale_tick     = "#4A5A75"
+pad_bg         = "#0B111B"
+button_bg      = "#1C2638"
+button_text    = "#AEBBD0"
+button_border  = "#34425C"
+mute           = "#E5484D"
+solo           = "#F2C94C"
+text_on_color  = "#0B111B"
+panel_deep     = "#070B12"
+panel_side     = "#121A28"
+panel_bg       = "#151D2C"
+panel_surface  = "#1C2638"
+panel_hover    = "#26324A"
+panel_border   = "#34425C"
+panel_text_1   = "#E8EEF8"
+panel_text_2   = "#AEBBD0"
+panel_text_3   = "#7A8AA4"
+accent         = "#7CC4FF"
+accent_glow    = "#7CC4FF29"
+error          = "#FF6B78"
+danger         = "#FF7A85"
+warn           = "#F2C94C"
+scrim          = "#070B12B3"
+meter_low      = "#3DDC97"
+meter_mid      = "#F5C542"
+meter_high     = "#FF7A45"
+meter_clip     = "#FF3B5C"
+graph_ref      = "#9FB0C8"
+base_bg        = "#1C2638"
+base_text      = "#E8EEF8"
+base_success   = "#2E9E6E"
+base_warning   = "#F2C94C"
+base_danger    = "#D63B4A"
+
+[shape]
+radius_small  = 4
+radius_mid    = 4
+radius_large  = 6
+radius_dialog = 8
+meter_style   = "led_round"  # Pegelanzeige aus runden LEDs
+meter_width   = 12
+knob          = "ring"       # Regler als Ring mit Punkt
+fader_cap     = "pill"       # Fader-Knopf als Pille

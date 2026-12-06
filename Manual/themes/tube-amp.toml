@@ -1,0 +1,78 @@
+# JAMMeeter-Theme „Tube Amp“: warmes Braun wie ein Röhrenverstärker, Bernstein als
+# Bedienfarbe, cremefarbene Schrift, Pegelanzeige aus runden LEDs
+# (meter_style = "led_round"). Beispiel für ein eigenes Theme (Manual/Themes.md):
+# JAMMeeter legt es beim ersten Start in ~/.config/jammeeter/themes/ ab.
+
+name = "Tube Amp"
+base = "dark-amber"
+
+[colors]
+rack_bg        = "#1E1612"
+strip_bg       = "#2A1F19"
+surface        = "#352820"
+surface_hover  = "#44342A"
+border         = "#5E4838"
+border_soft    = "#3B2D24"
+text_1         = "#F6E7D2"
+text_2         = "#D9BFA0"
+text_3         = "#A68B6E"
+text_dim       = "#9A8066"
+text_disabled  = "#5E4A3A"
+field_off_bg   = "#352820"
+field_off_text = "#B49A7C"
+control        = "#F0A04B"
+control_glow   = "#4A321C"
+alert          = "#FF6A4D"
+ok             = "#9CCB6B"
+knob_body      = "#2A1F19"
+knob_track     = "#4E3C30"
+knob_accent    = "#F3B15F"
+knob_label     = "#D9BFA0"
+knob_hover     = "#44342A"
+fader_slot     = "#140E0B"
+fader_cap      = "#E8D4B8"
+fader_border   = "#B89A78"
+scale_zero     = "#F1DFC6"
+scale_tick     = "#6E5644"
+pad_bg         = "#17110D"
+button_bg      = "#352820"
+button_text    = "#D9BFA0"
+button_border  = "#5E4838"
+mute           = "#D9503A"
+solo           = "#F2C14E"
+text_on_color  = "#1A120D"
+panel_deep     = "#0F0A07"
+panel_side     = "#241B15"
+panel_bg       = "#2A1F19"
+panel_surface  = "#352820"
+panel_hover    = "#44342A"
+panel_border   = "#5E4838"
+panel_text_1   = "#F6E7D2"
+panel_text_2   = "#D9BFA0"
+panel_text_3   = "#A68B6E"
+accent         = "#F0A04B"
+accent_glow    = "#F0A04B29"
+error          = "#FF6A4D"
+danger         = "#FF7B5E"
+warn           = "#F2C14E"
+scrim          = "#0F0A07B3"
+meter_low      = "#8FD16A"
+meter_mid      = "#F2C14E"
+meter_high     = "#F08A3C"
+meter_clip     = "#FF4A3A"
+graph_ref      = "#C9AE8E"
+base_bg        = "#352820"
+base_text      = "#F6E7D2"
+base_success   = "#6A9E45"
+base_warning   = "#F2C14E"
+base_danger    = "#C0442F"
+
+[shape]
+radius_small  = 3
+radius_mid    = 3
+radius_large  = 5
+radius_dialog = 6
+meter_style   = "led_round"  # Pegelanzeige aus runden LEDs
+meter_width   = 12
+knob          = "arc"        # Regler als Bogen
+fader_cap     = "classic"

@@ -106,9 +106,9 @@ Wie die Anzeige aussieht, legt das Theme fest (Feld `meter_style`, siehe
 |---|---|
 | LED-Kette | kleine Segmente, unbeleuchtete abgedunkelt sichtbar (Standard der eingebauten Themes außer Starship Console) |
 | LEDs im Rahmen | größere LEDs in einer dunklen, gerundeten Wanne (z. B. Voicemeeter Style) |
-| Runde LEDs | LEDs mit gerundeten Ecken |
+| Runde LEDs | runde Punkte so breit wie der Balken, mit kleinen Fugen (z. B. Midnight Studio, Tube Amp) |
 | Balken | durchgehender Balken; Hardware-Eingänge zeigen auch dann LEDs |
-| Verlauf | Balken mit weichem Übergang von Grün über Gelb nach Rot |
+| Verlauf | Balken mit weichem Übergang von Grün über Gelb nach Rot, in den drei Meterfarben des Themes (z. B. Arctic Light, Neon Night) |
 | Linie | nur eine leuchtende Linie in Pegelhöhe |
 | Blöcke | große Blöcke mit schmalen Fugen, die Kette oben und unten rund (Starship Console) |
 
@@ -132,7 +132,7 @@ Grenzen −18 und −6 dBFS bleiben immer gleich.
 |---|---|
 | Aktualisierung | 30-mal pro Sekunde |
 | Spitze (Peak) | steigt sofort, fällt mit 40 dB/s |
-| Durchschnitt (RMS) | geglättet in beide Richtungen |
+| Durchschnitt (RMS) | Leistung über etwa 250 ms gemittelt (wie ein RMS-/VU-Meter), fällt nach Stille mit etwa 17 dB/s |
 | Peak-Hold | 1,5 s halten, danach Abfall mit 12 dB/s |
 | Clip-Schwelle | −0,3 dBFS, bleibt bis zum Zurücksetzen |
 | Anzeigebereich | −60 bis 0 dBFS |

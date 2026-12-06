@@ -1,0 +1,78 @@
+# JAMMeeter-Theme „Arctic Light“: hell und kühl, Eisblau als Bedienfarbe, dunkle
+# Meter-Rinne mit weichem Farbverlauf grün → gelb → rot (meter_style = "gradient").
+# Beispiel für ein eigenes Theme (Manual/Themes.md): JAMMeeter legt es beim
+# ersten Start in ~/.config/jammeeter/themes/ ab.
+
+name = "Arctic Light"
+base = "light"
+
+[colors]
+rack_bg        = "#E9EEF3"
+strip_bg       = "#F7F9FB"
+surface        = "#E3E9F0"
+surface_hover  = "#D6DFE9"
+border         = "#A9B6C5"
+border_soft    = "#CBD5E0"
+text_1         = "#0F1B2A"
+text_2         = "#2E3F55"
+text_3         = "#5D6E84"
+text_dim       = "#66778C"
+text_disabled  = "#9AA7B7"
+field_off_bg   = "#E3E9F0"
+field_off_text = "#4F6078"
+control        = "#1565C0"
+control_glow   = "#D3E4F8"
+alert          = "#C62828"
+ok             = "#1E7D4F"
+knob_body      = "#F7F9FB"
+knob_track     = "#C6D1DD"
+knob_accent    = "#1565C0"
+knob_label     = "#2E3F55"
+knob_hover     = "#E3E9F0"
+fader_slot     = "#C9D3DE"
+fader_cap      = "#FFFFFF"
+fader_border   = "#6E8096"
+scale_zero     = "#0F1B2A"
+scale_tick     = "#9AA8B8"
+pad_bg         = "#EEF2F6"
+button_bg      = "#F7F9FB"
+button_text    = "#2E3F55"
+button_border  = "#A9B6C5"
+mute           = "#C62828"
+solo           = "#A86A10"
+text_on_color  = "#FFFFFF"
+panel_deep     = "#1B2635"
+panel_side     = "#E3E9F0"
+panel_bg       = "#F7F9FB"
+panel_surface  = "#EEF2F6"
+panel_hover    = "#E3E9F0"
+panel_border   = "#A9B6C5"
+panel_text_1   = "#0F1B2A"
+panel_text_2   = "#2E3F55"
+panel_text_3   = "#5D6E84"
+accent         = "#0B6BB8"
+accent_glow    = "#0B6BB829"
+error          = "#C62828"
+danger         = "#B71C1C"
+warn           = "#A86A10"
+scrim          = "#0F1B2A66"
+meter_low      = "#2FD08A"
+meter_mid      = "#F2C230"
+meter_high     = "#FF7A3D"
+meter_clip     = "#FF3355"
+graph_ref      = "#5D6E84"
+base_bg        = "#F7F9FB"
+base_text      = "#0F1B2A"
+base_success   = "#1E7D4F"
+base_warning   = "#A86A10"
+base_danger    = "#C62828"
+
+[shape]
+radius_small  = 5
+radius_mid    = 5
+radius_large  = 8
+radius_dialog = 10
+meter_style   = "gradient"   # Balken mit weichem Farbverlauf
+meter_width   = 12
+knob          = "ring"       # Regler als Ring mit Punkt
+fader_cap     = "pill"       # Fader-Knopf als Pille

@@ -60,6 +60,10 @@ pub fn dir() -> PathBuf {
 pub const BUNDLED: &[(&str, &str)] = &[
     ("voicemeeter-style.toml", include_str!("../../../../Manual/themes/voicemeeter-style.toml")),
     ("starship-console.toml", include_str!("../../../../Manual/themes/starship-console.toml")),
+    ("midnight-studio.toml", include_str!("../../../../Manual/themes/midnight-studio.toml")),
+    ("tube-amp.toml", include_str!("../../../../Manual/themes/tube-amp.toml")),
+    ("arctic-light.toml", include_str!("../../../../Manual/themes/arctic-light.toml")),
+    ("neon-night.toml", include_str!("../../../../Manual/themes/neon-night.toml")),
 ];
 
 /// Merkliste im Theme-Ordner: welche mitgelieferten Themes schon einmal
@@ -630,10 +634,21 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("lm-theme-bundled-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let themes = dir.join("themes");
-        // Erster Start: Ordner fehlt, beide werden abgelegt und sind lesbar.
-        assert_eq!(install_bundled(&themes).unwrap(), ["voicemeeter-style.toml", "starship-console.toml"]);
+        // Erster Start: Ordner fehlt, alle werden abgelegt und sind lesbar.
+        let all: Vec<&str> = BUNDLED.iter().map(|(f, _)| *f).collect();
+        assert_eq!(install_bundled(&themes).unwrap(), all);
         let found = scan(&themes);
-        assert_eq!(found.iter().map(|u| u.id.as_str()).collect::<Vec<_>>(), ["user:starship-console", "user:voicemeeter-style"]);
+        assert_eq!(
+            found.iter().map(|u| u.id.as_str()).collect::<Vec<_>>(),
+            [
+                "user:arctic-light",
+                "user:midnight-studio",
+                "user:neon-night",
+                "user:starship-console",
+                "user:tube-amp",
+                "user:voicemeeter-style"
+            ]
+        );
         assert!(found.iter().all(|u| u.tokens.is_some() && u.errors.is_empty()), "bundled themes parse cleanly");
         // Zweiter Start: nichts zu tun.
         assert!(install_bundled(&themes).unwrap().is_empty());
@@ -643,6 +658,11 @@ mod tests {
         assert!(install_bundled(&themes).unwrap().is_empty());
         assert!(!themes.join("starship-console.toml").exists());
         assert_eq!(std::fs::read_to_string(themes.join("voicemeeter-style.toml")).unwrap(), "name = \"Mine\"");
+        // Update: Merkliste mit den ersten beiden, später dazugekommene werden abgelegt.
+        std::fs::remove_file(themes.join("tube-amp.toml")).unwrap();
+        std::fs::write(themes.join(BUNDLED_RECORD), "voicemeeter-style.toml\nstarship-console.toml\nmidnight-studio.toml\narctic-light.toml\nneon-night.toml\n").unwrap();
+        assert_eq!(install_bundled(&themes).unwrap(), ["tube-amp.toml"]);
+        assert!(install_bundled(&themes).unwrap().is_empty());
         // Ältere Installation ohne Merkliste, eigene Datei gleichen Namens: bleibt.
         std::fs::remove_file(themes.join(BUNDLED_RECORD)).unwrap();
         assert_eq!(install_bundled(&themes).unwrap(), ["starship-console.toml"]);

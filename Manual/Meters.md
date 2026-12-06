@@ -104,9 +104,9 @@ How the meter looks is set by the theme (field `meter_style`, see
 |---|---|
 | LED chain | small segments, unlit ones visible dimmed (default of the built-in themes except Starship Console) |
 | LEDs in a frame | larger LEDs in a dark, rounded trough (e.g. Voicemeeter Style) |
-| Round LEDs | LEDs with rounded corners |
+| Round LEDs | round dots as wide as the bar, with small gaps (e.g. Midnight Studio, Tube Amp) |
 | Bar | continuous bar; hardware inputs still show LEDs |
-| Gradient | bar with a smooth transition from green through yellow to red |
+| Gradient | bar with a smooth transition from green through yellow to red, in the theme's three meter colors (e.g. Arctic Light, Neon Night) |
 | Line | only a bright line at the level |
 | Blocks | large blocks with narrow gaps, the chain rounded at top and bottom (Starship Console) |
 
@@ -129,7 +129,7 @@ boundaries −18 and −6 dBFS always stay the same.
 |---|---|
 | Update | 30 times per second |
 | Peak | rises immediately, falls at 40 dB/s |
-| Average (RMS) | smoothed in both directions |
+| Average (RMS) | power averaged over about 250 ms (like an RMS/VU meter), falls at about 17 dB/s after silence |
 | Peak hold | held for 1.5 s, then falls at 12 dB/s |
 | Clip threshold | −0.3 dBFS, stays until reset |
 | Display range | −60 to 0 dBFS |
