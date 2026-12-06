@@ -4371,3 +4371,19 @@ Tests:
 - Der bestehende Test BUG-024 läuft jetzt 20 statt 10 Frames.
 - gui2 grün.
 - Hörbar/sichtbar beim Nutzer: unbestätigt.
+
+---
+
+Datum: 2026-12-06 – Version 0.11.1
+Anlass (Nutzerwunsch): „ja“ zum Vorschlag, den Stand nach v0.11.0 als 0.11.1 zu veröffentlichen.
+v0.11.0 war schon auf GitHub, auf bc01c88.
+Lösung:
+- Version 0.11.1 in Cargo.toml (Workspace) und crates/gui2/Cargo.toml; Cargo.lock folgt.
+- Lokaler Tag v0.11.1 auf main.
+- Pakete in dist/ neu gebaut.
+- Enthalten gegenüber 0.11.0:
+  - vier neue Beispiel-Themes;
+  - echte runde LEDs bei led_round;
+  - ruhigere RMS-Anzeige.
+Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
+Tests: cargo test --workspace grün.
