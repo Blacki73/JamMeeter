@@ -4476,3 +4476,16 @@ Tests:
   Fenster.
 - Polarity-Recorder: nicht geprüft (nicht verfügbar), ob er denselben Zugriff braucht, ist
   unbestätigt.
+
+---
+
+Datum: 2026-12-06 – Version 0.11.2
+Anlass (Nutzerwunsch): „update die version zu 0.11.2 und setzt ein neues tag“
+Lösung:
+- Version 0.11.2 in Cargo.toml (Workspace) und crates/gui2/Cargo.toml; Cargo.lock folgt.
+- Lokaler Tag v0.11.2 auf main.
+- Enthalten gegenüber 0.11.1:
+  - die gemerkte Fensterposition (X11/XWayland);
+  - Plugin-Fenster mit instance-access/data-access (Cardinal FX).
+Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
+Tests: cargo test --workspace grün.
