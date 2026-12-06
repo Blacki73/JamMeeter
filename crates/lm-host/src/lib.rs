@@ -181,13 +181,6 @@ impl Host {
             .latency_port_index()
             .map(PortIndex)
             .filter(|i| outputs.contains(i));
-        let controls = Arc::new(Controls {
-            latency: AtomicU32::new(f32::NAN.to_bits()),
-            values: ports.iter().map(|p| AtomicU32::new(p.default_value.to_bits())).collect(),
-            ports: ports.iter().map(|p| p.index).collect(),
-            symbols: ports.iter().enumerate().map(|(i, p)| (p.symbol.clone(), i)).collect(),
-            link: link.clone(),
-        });
 
         let mut insts = Vec::with_capacity(copies);
         for _ in 0..copies {
@@ -204,8 +197,24 @@ impl Host {
             });
         }
 
+        // Window access to the first instance (instance-access, data-access).
+        let first = insts[0].instance.raw().instance();
+        let direct = Arc::new(Direct::new(
+            first.handle(),
+            first.descriptor().and_then(|d| d.extension_data),
+        ));
+        let controls = Arc::new(Controls {
+            latency: AtomicU32::new(f32::NAN.to_bits()),
+            values: ports.iter().map(|p| AtomicU32::new(p.default_value.to_bits())).collect(),
+            ports: ports.iter().map(|p| p.index).collect(),
+            symbols: ports.iter().enumerate().map(|(i, p)| (p.symbol.clone(), i)).collect(),
+            link: link.clone(),
+            direct: direct.clone(),
+        });
+
         let plugin = Plugin {
             uri: uri.to_string(),
+            direct,
             alive: Arc::new(()),
             insts,
             controls: controls.clone(),
@@ -348,6 +357,87 @@ struct Controls {
     ports: Vec<PortIndex>,
     symbols: HashMap<String, usize>,
     link: Arc<UiLink>,
+    direct: Arc<Direct>,
+}
+
+/// A plugin window's direct access to the first instance (LV2
+/// `instance-access`: the instance handle, `data-access`: the plugin's
+/// `extension_data`), for UIs that require it (DPF with direct access, e.g.
+/// Cardinal). Such a window calls into the running plugin from its own
+/// thread, as the plugin was written for.
+///
+/// The instance must outlive the window: [`Plugin`]'s drop revokes the access
+/// and waits until the window has run its cleanup ([`Direct::release`]). If
+/// the window does not let go in time, the instances are leaked rather than
+/// freed under it.
+pub struct Direct {
+    handle: *mut std::ffi::c_void,
+    extension_data: Option<ExtensionData>,
+    revoked: AtomicBool,
+    /// A window holds the access.
+    held: std::sync::Mutex<bool>,
+    released: std::sync::Condvar,
+}
+
+// SAFETY: the pointers are only handed to a plugin window, which the plugin
+// explicitly supports using from its UI thread; their lifetime is guarded by
+// `revoked`/`held`.
+unsafe impl Send for Direct {}
+unsafe impl Sync for Direct {}
+
+/// A plugin's `extension_data` function.
+pub type ExtensionData = extern "C" fn(*const std::ffi::c_char) -> *const std::ffi::c_void;
+
+/// How long a plugin's drop waits for its window to let go.
+const DIRECT_RELEASE_WAIT: std::time::Duration = std::time::Duration::from_secs(3);
+
+impl Direct {
+    fn new(
+        handle: *mut std::ffi::c_void,
+        extension_data: Option<ExtensionData>,
+    ) -> Self {
+        Self { handle, extension_data, revoked: AtomicBool::new(false), held: Default::default(), released: Default::default() }
+    }
+
+    /// The instance handle (`instance-access`).
+    pub fn handle(&self) -> *mut std::ffi::c_void {
+        self.handle
+    }
+
+    /// The plugin's `extension_data` (`data-access`).
+    pub fn extension_data(&self) -> Option<ExtensionData> {
+        self.extension_data
+    }
+
+    /// A window takes the access; false if the plugin is going away or
+    /// another window holds it.
+    pub fn acquire(&self) -> bool {
+        let mut held = self.held.lock().unwrap_or_else(|e| e.into_inner());
+        if *held || self.revoked.load(Ordering::Acquire) {
+            return false;
+        }
+        *held = true;
+        true
+    }
+
+    /// The plugin is going away: the window must close.
+    pub fn is_revoked(&self) -> bool {
+        self.revoked.load(Ordering::Acquire)
+    }
+
+    /// The window ran its cleanup and no longer touches the instance.
+    pub fn release(&self) {
+        *self.held.lock().unwrap_or_else(|e| e.into_inner()) = false;
+        self.released.notify_all();
+    }
+
+    /// Revoke and wait for the window; false if it did not let go in time.
+    fn revoke_and_wait(&self, wait: std::time::Duration) -> bool {
+        self.revoked.store(true, Ordering::Release);
+        let held = self.held.lock().unwrap_or_else(|e| e.into_inner());
+        let (held, _) = self.released.wait_timeout_while(held, wait, |h| *h).unwrap_or_else(|e| e.into_inner());
+        !*held
+    }
 }
 
 /// What a plugin instance and its window exchange besides control inputs:
@@ -406,6 +496,11 @@ impl Params {
     pub fn ui_link(&self) -> Arc<UiLink> {
         self.0.link.clone()
     }
+
+    /// Direct access for windows that require it ([`Direct`]).
+    pub fn direct(&self) -> Arc<Direct> {
+        self.0.direct.clone()
+    }
 }
 
 /// One LV2 instance with its own port buffers.
@@ -424,6 +519,8 @@ struct Inst {
 /// instances; graphs, meters and control outputs come from the left one.
 pub struct Plugin {
     uri: String,
+    /// See [`Direct`]; revoked on drop.
+    direct: Arc<Direct>,
     /// Only `StateTap`s hold weak references: they see when it is gone.
     alive: Arc<()>,
     insts: Vec<Inst>,
@@ -553,6 +650,16 @@ impl Plugin {
                 };
                 self.link.to_ui.write(port, &[header, ev.data]);
             }
+        }
+    }
+}
+
+impl Drop for Plugin {
+    fn drop(&mut self) {
+        // A window with direct access must be gone before the instances are.
+        if !self.direct.revoke_and_wait(DIRECT_RELEASE_WAIT) {
+            tracing::warn!("{}: its window still holds the instance; leaking the instance", self.uri);
+            std::mem::forget(std::mem::take(&mut self.insts));
         }
     }
 }

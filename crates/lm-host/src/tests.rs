@@ -539,3 +539,29 @@ fn state_carries_a_loaded_file_to_a_new_instance() {
     assert!(h.restore_state(&mut c, &saved).is_err());
     std::fs::remove_dir_all(&dir).ok();
 }
+
+/// A window holding direct access delays the plugin's drop until it lets go;
+/// one that never does is waited for only up to the timeout.
+#[test]
+fn direct_access_is_revoked_and_waited_for() {
+    let d = Arc::new(crate::Direct::new(std::ptr::null_mut(), None));
+    assert!(d.acquire(), "first window takes it");
+    assert!(!d.acquire(), "only one window at a time");
+    let w = d.clone();
+    let window = std::thread::spawn(move || {
+        while !w.is_revoked() {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(30)); // cleanup
+        w.release();
+    });
+    let t = std::time::Instant::now();
+    assert!(d.revoke_and_wait(std::time::Duration::from_secs(3)), "released in time");
+    assert!(t.elapsed() >= std::time::Duration::from_millis(30), "waited for the cleanup");
+    window.join().unwrap();
+    assert!(!d.acquire(), "revoked: no new window");
+
+    let stuck = crate::Direct::new(std::ptr::null_mut(), None);
+    assert!(stuck.acquire());
+    assert!(!stuck.revoke_and_wait(std::time::Duration::from_millis(50)), "never released: timeout");
+}

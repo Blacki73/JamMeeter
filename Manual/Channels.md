@@ -536,6 +536,9 @@ such plugins itself. A large selection comes, for example, with the package `lsp
     the spectrum analysis is off by default (switch it on in the plugin window under "FFT" or in the
     control list under "FFT analysis"). After every version change, LSP shows a welcome dialog once;
     close it with "Close".
+    Some interfaces work directly on the running plugin (e.g. Cardinal FX). They open only while
+    the plugin is switched on. If the chain is rebuilt (another plugin inserted or removed, sample
+    rate changed), such a window closes briefly and opens again.
 - **ACTIVE/BYPASS** (top right) bypasses the whole chain, like a left click on
   **FX**.
 - **×** or **Esc** closes the window.

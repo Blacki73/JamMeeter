@@ -258,6 +258,8 @@
 "UI library: {error}" = "UI-Bibliothek: {error}"
 "{uri} not in the UI library" = "{uri} nicht in der UI-Bibliothek"
 "the plugin window could not be started" = "die Plugin-Oberfläche ließ sich nicht starten"
+"this window needs the running plugin: switch it on first" = "dieses Fenster braucht das laufende Plugin: erst einschalten"
+"the plugin is being rebuilt, try again" = "das Plugin wird gerade neu aufgebaut, bitte noch einmal versuchen"
 
 # Oberfläche: Sprachauswahl (ui_settings.rs)
 "System language ({language})" = "Systemsprache ({language})"

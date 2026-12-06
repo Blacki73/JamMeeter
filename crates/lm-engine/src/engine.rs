@@ -2012,7 +2012,9 @@ impl Engine {
             EngineCommand::RemovePlugin { strip, slot } => {
                 if let Some(s) = self.app.strips.iter_mut().find(|s| s.id == strip) {
                     if crate::plugins::remove(&mut s.plugins, slot) {
-                        self.uis.remove(&(strip, slot));
+                        if self.uis.remove(&(strip, slot)).is_some() {
+                            let _ = self.evt_tx.send(EngineEvent::PluginUi { strip, slot, open: false });
+                        }
                         self.build_inserts(strip);
                         self.send_state();
                     }
@@ -2223,7 +2225,7 @@ impl Engine {
         let Some(host) = &self.host else { return };
         let Some(s) = self.app.strips.iter().find(|s| s.id == strip) else { return };
         let Some(p) = s.plugins.iter().find(|p| p.slot_id == slot) else { return };
-        let Some(ui) = host.ui_info(&p.uri) else {
+        let Some(mut ui) = host.ui_info(&p.uri) else {
             return self.plugin_error(strip, Some(slot), tr!("{name} has no window of its own.", name = p.name));
         };
         let info = self.catalog.iter().find(|i| i.uri == p.uri);
@@ -2232,8 +2234,11 @@ impl Engine {
             .unwrap_or_default();
         let title = format!("{} – {}", p.name, s.label);
         tracing::info!("strip {strip}: open UI of slot {slot} ({})", ui.ui_uri);
-        let link = self.live_slot(strip, slot).map(|l| l.params.ui_link());
-        self.uis.insert((strip, slot), lm_host::ui::open(ui, title, values, link));
+        ui.sample_rate = f64::from(self.graph_rate());
+        let live = self.live_slot(strip, slot);
+        let link = live.map(|l| l.params.ui_link());
+        let direct = live.map(|l| l.params.direct());
+        self.uis.insert((strip, slot), lm_host::ui::open(ui, title, values, link, direct));
         let _ = self.evt_tx.send(EngineEvent::PluginUi { strip, slot, open: true });
     }
 
@@ -2388,9 +2393,26 @@ impl Engine {
             self.live_inserts.insert(id, live);
         }
         // Open windows of this strip talk to the new instances from now on.
+        // A window with direct access works on the old instance itself: it is
+        // closed (the old plugin's drop waits for that) and reopened on the
+        // new one, or stays closed if the plugin no longer runs.
+        let mut reopen = Vec::new();
         for (&(strip, slot), ui) in &self.uis {
-            if strip == id {
+            if strip != id {
+                continue;
+            }
+            if ui.is_direct() {
+                reopen.push(slot);
+            } else {
                 ui.relink(self.live_slot(strip, slot).map(|l| l.params.ui_link()));
+            }
+        }
+        for slot in reopen {
+            self.uis.remove(&(id, slot));
+            if self.live_slot(id, slot).is_some() {
+                self.open_plugin_ui(id, slot);
+            } else {
+                let _ = self.evt_tx.send(EngineEvent::PluginUi { strip: id, slot, open: false });
             }
         }
         for (slot, msg) in errors {

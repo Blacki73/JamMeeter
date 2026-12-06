@@ -548,6 +548,10 @@ JAMMeeter bringt selbst keine solchen Plugins mit. Eine große Auswahl liefert z
     Plugins laufen live mit; bei LSP-EQs ist die Spektrumanalyse ab Werk aus (im Plugin-Fenster
     unter „FFT“ oder in der Reglerliste unter „FFT analysis“ einschalten). LSP zeigt nach jedem
     Versionswechsel einmal einen Begrüßungsdialog; den schließt man mit „Close“.
+    Manche Oberflächen arbeiten direkt mit dem laufenden Plugin (z. B. Cardinal FX). Sie öffnen
+    sich nur, solange das Plugin eingeschaltet ist. Wird die Kette neu aufgebaut (anderes Plugin
+    eingefügt oder entfernt, Abtastrate geändert), schließt sich so ein Fenster kurz und öffnet
+    sich wieder.
 - **AKTIV/BYPASS** (oben rechts) überbrückt die ganze Kette, wie ein Linksklick auf **FX**.
 - **×** oder **Esc** schließt das Fenster.
 

@@ -4424,3 +4424,55 @@ Tests:
   - gespeicherte Position auf einem nicht mehr vorhandenen rechten Bildschirm → 361,97 auf dem
     vorhandenen.
 - Mit echtem Fenstermanager und mehreren Bildschirmen: unbestätigt.
+
+---
+
+Datum: 2026-12-06 – Plugin-Fenster mit Direktzugriff (instance-access, data-access)
+Anlass (Nutzer): „dann habe ich ein plugin namens cardinal FX, hier lässt sich die oberfläche nicht
+öffnen.“
+Meldung: „[dpf] Data or instance access missing, cannot continue!“. Danach: „ja aber in einem
+neuen branch“.
+Branch: feature/plugin-instance-access.
+
+Befund:
+- Cardinals X11-UI verlangt (lv2:requiredFeature): instance-access, data-access, opts:options,
+  ui:idleInterface und urid:map.
+- Unser Host bot nur urid:map/unmap, ui:parent und ui:resize an; Plugin-Fenster fassten den
+  DSP-Teil bewusst nie an.
+
+Lösung:
+- lm-host, neues `Direct`: Instanz-Handle und extension_data der ersten Instanz.
+  - Ein Fenster nimmt es mit acquire() und gibt es nach seinem cleanup mit release() frei.
+  - Das Drop von `Plugin` widerruft es und wartet, bis das Fenster losgelassen hat (höchstens
+    3 s). Sonst wird die Instanz absichtlich geleakt statt unter dem Fenster freigegeben.
+- ui.rs:
+  - `UiInfo.direct`, aus lv2:requiredFeature der UI.
+  - Nur dann gibt es die beiden Features. LSP führt sie bloß als optional und bleibt getrennt.
+  - Neu für alle UIs: options mit param:sampleRate (Graph-Rate) und das ui:idleInterface-Feature.
+  - Das Fenster schließt sich selbst, sobald der Zugriff widerrufen ist.
+- Engine:
+  - open_plugin_ui gibt den Direktzugriff des laufenden Slots mit.
+  - build_inserts schließt solche Fenster und öffnet sie auf der neuen Instanz wieder statt relink;
+    läuft der Slot nicht mehr, bleibt das Fenster zu.
+  - RemovePlugin meldet jetzt PluginUi { open: false }, wenn ein Fenster offen war.
+- Zwei neue Meldungen (de/fr):
+  - „Fenster braucht das laufende Plugin“;
+  - „Plugin wird gerade neu aufgebaut“.
+
+Betroffene Komponenten: crates/lm-host/src/{lib.rs, ui.rs, tests.rs},
+crates/lm-engine/src/engine.rs, crates/lm-engine/tests/audio.rs, crates/lm-i18n/locales/{de,fr}.toml,
+Manual/Channels.md, Manual/de/Kanalbedienung.md, CLAUDE.md.
+
+Tests:
+- Unit-Test direct_access_is_revoked_and_waited_for: Drop wartet auf das Aufräumen; Zeitlimit,
+  wenn ein Fenster nie loslässt.
+- Neuer Audio-Test mixer_plugin_window_with_direct_access_follows_its_instance: Cardinal FX auf
+  dem Kanal, Fenster öffnet ohne Fehler, beim Neuaufbau der Kette (LSP-EQ dazu) wieder offen,
+  Ton läuft weiter, beim Entfernen zu. Er wird übersprungen ohne Cardinal auf LV2_PATH oder ohne
+  DISPLAY.
+- Lauf mit Cardinal 26.02 (CardinalFX.lv2 aus dem GitHub-Release, nur im Scratchpad, nicht im
+  Containerfile, das Archiv ist 1,1 GB): alle 37 Audio-Tests grün.
+- Unter Xvfb: Cardinal-Fenster sichtbar; beim Freigeben des Plugins wartet Drop etwa 30 ms auf das
+  Fenster.
+- Polarity-Recorder: nicht geprüft (nicht verfügbar), ob er denselben Zugriff braucht, ist
+  unbestätigt.

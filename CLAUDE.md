@@ -302,8 +302,13 @@ fader. Pieces:
 - gui2: FX button (click = `SetFxBypass`, right click = `components/fxpanel`).
 - The plugin's own window (`lm-host/src/ui.rs`, X11 LV2 UIs only, `PluginInfo.ui`):
   `OpenPluginUi`/`ClosePluginUi`. Each window runs on its own thread with its own X
-  connection: our top-level is the UI's `ui:parent`, idle at 30 Hz, no
-  `instance-access` (the UI never touches the DSP instance). Values cross as symbols and
+  connection: our top-level is the UI's `ui:parent`, idle at 30 Hz, `options`
+  (`param:sampleRate`), no `instance-access` (the UI never touches the DSP instance) — except for
+  UIs that *require* `instance-access`/`data-access` (`UiInfo.direct`, DPF with direct access, e.g.
+  Cardinal; LSP only lists them as optional): they get `lm_host::Direct` (handle + `extension_data`
+  of the first instance). `Plugin`'s drop revokes it and waits (≤ 3 s, else leaks the instances)
+  until the window ran its cleanup; `build_inserts` closes and reopens such windows on the new
+  instance instead of `relink` (closed if the slot no longer runs). Values cross as symbols and
   floats: UI writes → `ui_tick` (30 Hz) stores and applies them and emits
   `EngineEvent::PluginParam`; `SetPluginParam`/`ResetPlugin` are forwarded to the window.
   Never embedded into the iced window (impossible under Wayland; XWayland window

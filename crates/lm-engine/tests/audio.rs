@@ -315,6 +315,8 @@ struct MixerRig {
     midi_learned: Vec<lm_protocol::MidiBinding>,
     midi_controls: Vec<(lm_protocol::MidiTarget, lm_protocol::ControlValue)>,
     midi_errors: Vec<String>,
+    /// `PluginUi` events: (slot, open).
+    plugin_uis: Vec<(u32, bool)>,
 }
 
 impl MixerRig {
@@ -336,7 +338,7 @@ impl MixerRig {
         }
         assert_eq!(engine_nodes(&rig), Vec::<String>::new(), "graph not clean before the test");
         let engine = spawn();
-        let mut m = Self { rig, engine, stopped: false, bus_order: Vec::new(), state: None, spectra: Vec::new(), dynamics: Vec::new(), catalog: None, plugin_errors: Vec::new(), profile_errors: Vec::new(), network_errors: Vec::new(), midi_learned: Vec::new(), midi_controls: Vec::new(), midi_errors: Vec::new() };
+        let mut m = Self { rig, engine, stopped: false, bus_order: Vec::new(), state: None, spectra: Vec::new(), dynamics: Vec::new(), catalog: None, plugin_errors: Vec::new(), profile_errors: Vec::new(), network_errors: Vec::new(), midi_learned: Vec::new(), midi_controls: Vec::new(), midi_errors: Vec::new(), plugin_uis: Vec::new() };
         m.pump(800);
         assert!(!m.bus_order.is_empty(), "engine never reported its state (graph not built?)");
         m
@@ -364,7 +366,8 @@ impl MixerRig {
                     EngineEvent::MidiLearned { binding } => self.midi_learned.push(binding),
                     EngineEvent::MidiControl { target, value } => self.midi_controls.push((target, value)),
                     EngineEvent::MidiError { message } => self.midi_errors.push(message),
-                    EngineEvent::PluginParam { .. } | EngineEvent::PluginUi { .. } | EngineEvent::PluginLoad(_) => {}
+                    EngineEvent::PluginUi { slot, open, .. } => self.plugin_uis.push((slot, open)),
+                    EngineEvent::PluginParam { .. } | EngineEvent::PluginLoad(_) => {}
                 }
             }
         }
@@ -1446,6 +1449,55 @@ fn mixer_plugin_changes_leave_other_strips_alone() {
     m.stop();
 }
 
+
+const CARDINAL_FX: &str = "https://distrho.kx.studio/plugins/cardinal#fx";
+
+/// A window that requires `instance-access`/`data-access` (Cardinal FX, a DPF
+/// plugin): it opens on the running instance, is reopened on the new one
+/// when the strip's chain is rebuilt (the old instance waits for it), and
+/// closes when the plugin is removed. Skipped without Cardinal on
+/// `LV2_PATH` or without an X display.
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn mixer_plugin_window_with_direct_access_follows_its_instance() {
+    if std::env::var_os("DISPLAY").is_none() {
+        eprintln!("skipped: no DISPLAY");
+        return;
+    }
+    let mut m = MixerRig::new();
+    m.wait_catalog();
+    if !m.catalog.as_ref().is_some_and(|c| c.iter().any(|p| p.uri == CARDINAL_FX && p.compatible)) {
+        eprintln!("skipped: Cardinal FX not installed");
+        m.stop();
+        return;
+    }
+    m.play_into_system();
+    m.send(EngineCommand::AddPlugin { strip: SYSTEM, uri: CARDINAL_FX.into(), index: None });
+    m.pump(1500);
+    let slot = m.strip_plugins(SYSTEM).last().expect("slot added").slot_id;
+    m.send(EngineCommand::OpenPluginUi { strip: SYSTEM, slot });
+    m.pump(4000);
+    assert!(m.plugin_errors.is_empty(), "{:?}", m.plugin_errors);
+    assert_eq!(m.plugin_uis.last(), Some(&(slot, true)), "window open: {:?}", m.plugin_uis);
+
+    // Rebuild the chain (another plugin): the window comes back on the new
+    // instance, the old one is freed only after it let go.
+    m.plugin_uis.clear();
+    let eq = m.add_eq_plus_6(SYSTEM);
+    m.pump(4000);
+    assert!(m.plugin_errors.is_empty(), "{:?}", m.plugin_errors);
+    assert_eq!(m.plugin_uis.last(), Some(&(slot, true)), "reopened: {:?}", m.plugin_uis);
+    m.wait_level("audio keeps running", |m| m.system_peak(), |l| l > -40.0);
+
+    m.send(EngineCommand::RemovePlugin { strip: SYSTEM, slot: eq });
+    m.pump(1500);
+    m.plugin_uis.clear();
+    m.send(EngineCommand::RemovePlugin { strip: SYSTEM, slot });
+    m.pump(2000);
+    assert_eq!(m.plugin_uis.last(), Some(&(slot, false)), "closed with its plugin: {:?}", m.plugin_uis);
+    assert!(m.plugin_errors.is_empty(), "{:?}", m.plugin_errors);
+    m.stop();
+}
 
 const LSP_IR: &str = "http://lsp-plug.in/plugins/lv2/impulse_responses_stereo";
 

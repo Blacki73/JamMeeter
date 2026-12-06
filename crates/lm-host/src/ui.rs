@@ -3,13 +3,20 @@
 //! The UI runs on its own thread with its own X connection: we create a
 //! top-level window, hand it to the UI as `ui:parent`, and call the UI's idle
 //! interface ~30 times a second. The UI never touches the DSP instance (no
-//! `instance-access`): control inputs travel as symbols and floats, UI → host
+//! `instance-access`, unless the UI requires it, see below): control inputs travel as symbols and floats, UI → host
 //! through [`FromUi::Write`], host → UI through [`UiHandle::set`]. Atom
 //! messages (LSP: graphs, meters, file loading) and control outputs go
 //! straight between this thread and the instance through its
 //! [`UiLink`](crate::UiLink), lock-free; the URID map is the plugin's. Under
 //! Wayland the window goes through XWayland; embedding into the mixer window
 //! is not possible there, so it is always a window of its own.
+//!
+//! A UI that *requires* `instance-access`/`data-access` (DPF with direct
+//! access, e.g. Cardinal) gets them ([`crate::Direct`]): it calls into the
+//! running plugin from this thread. It holds the access until its cleanup;
+//! the plugin's drop waits for that, and a rebuilt instance means the engine
+//! closes and reopens the window (no relink). UIs that only list them as
+//! optional (LSP) stay separated.
 //!
 //! The UI's library runs in our process: a crash in it takes the mixer down.
 //! The library is never unloaded (several UI toolkits do not survive
@@ -37,6 +44,11 @@ use lm_i18n::tr;
 const UI: &str = "http://lv2plug.in/ns/extensions/ui#";
 const URID_MAP: &str = "http://lv2plug.in/ns/ext/urid#map";
 const URID_UNMAP: &str = "http://lv2plug.in/ns/ext/urid#unmap";
+const INSTANCE_ACCESS: &str = "http://lv2plug.in/ns/ext/instance-access";
+const DATA_ACCESS: &str = "http://lv2plug.in/ns/ext/data-access";
+const OPTIONS: &str = "http://lv2plug.in/ns/ext/options#options";
+const SAMPLE_RATE: &str = "http://lv2plug.in/ns/ext/parameters#sampleRate";
+const ATOM_FLOAT: &str = "http://lv2plug.in/ns/ext/atom#Float";
 /// How often the UI's idle interface runs.
 const IDLE: Duration = Duration::from_millis(33);
 
@@ -52,6 +64,10 @@ pub struct UiInfo {
     pub bundle: PathBuf,
     /// Control input ports: index → symbol.
     pub controls: Vec<(u32, String)>,
+    /// The UI requires `instance-access` or `data-access` ([`crate::Direct`]).
+    pub direct: bool,
+    /// Graph rate, for the UI's `options` (`param:sampleRate`); set by the caller.
+    pub sample_rate: f64,
 }
 
 impl Host {
@@ -68,7 +84,13 @@ impl Host {
             // LV2 wants the bundle path with its trailing slash.
             bundle = PathBuf::from(format!("{}/", bundle.display()));
         }
+        let required = self.world.raw().new_uri("http://lv2plug.in/ns/lv2core#requiredFeature");
+        let direct = self.world.raw().find_nodes(Some(&ui.uri()), &required, None).iter().any(|n| {
+            n.as_uri().is_some_and(|u| u == INSTANCE_ACCESS || u == DATA_ACCESS)
+        });
         Some(UiInfo {
+            direct,
+            sample_rate: 48_000.0,
             features: self.features.clone(),
             plugin_uri: uri.to_string(),
             ui_uri: ui.uri().as_uri()?.to_string(),
@@ -109,9 +131,16 @@ enum ToUi {
 pub struct UiHandle {
     tx: mpsc::Sender<ToUi>,
     rx: mpsc::Receiver<FromUi>,
+    direct: bool,
 }
 
 impl UiHandle {
+    /// The window works on the instance directly: after a rebuild it must be
+    /// reopened, [`UiHandle::relink`] does not reach it.
+    pub fn is_direct(&self) -> bool {
+        self.direct
+    }
+
     /// Show a control's new value in the window.
     pub fn set(&self, symbol: &str, value: f32) {
         let _ = self.tx.send(ToUi::Set(symbol.to_string(), value));
@@ -141,12 +170,31 @@ impl Drop for UiHandle {
 }
 
 /// Open the plugin's window with these control values (symbol → value),
-/// attached to the running instance's `link` if there is one.
-pub fn open(info: UiInfo, title: String, values: Vec<(String, f32)>, link: Option<Arc<UiLink>>) -> UiHandle {
+/// attached to the running instance's `link` if there is one. `direct`: the
+/// running instance's access, needed when `info.direct`.
+pub fn open(
+    info: UiInfo,
+    title: String,
+    values: Vec<(String, f32)>,
+    link: Option<Arc<UiLink>>,
+    direct: Option<Arc<crate::Direct>>,
+) -> UiHandle {
     let (tx, cmd_rx) = mpsc::channel();
     let (evt_tx, rx) = mpsc::channel();
+    let is_direct = info.direct;
     let spawned = std::thread::Builder::new().name("lm-plugin-ui".into()).spawn(move || {
-        let reason = run(&info, &title, &values, link, &cmd_rx, &evt_tx).err();
+        let direct = if info.direct { direct } else { None };
+        let reason = match &direct {
+            None if info.direct => Some(tr!("this window needs the running plugin: switch it on first").to_string()),
+            Some(d) if !d.acquire() => Some(tr!("the plugin is being rebuilt, try again").to_string()),
+            _ => {
+                let r = run(&info, &title, &values, link, direct.as_deref(), &cmd_rx, &evt_tx).err();
+                if let Some(d) = &direct {
+                    d.release();
+                }
+                r
+            }
+        };
         if let Some(r) = &reason {
             tracing::warn!("plugin UI {}: {r}", info.ui_uri);
         }
@@ -156,7 +204,24 @@ pub fn open(info: UiInfo, title: String, values: Vec<(String, f32)>, link: Optio
         // The sender died with the closure: `rx` reports Closed on first poll.
         tracing::warn!("plugin UI thread: {e}");
     }
-    UiHandle { tx, rx }
+    UiHandle { tx, rx, direct: is_direct }
+}
+
+/// `data-access`: LV2_Extension_Data_Feature.
+#[repr(C)]
+struct DataAccess {
+    data_access: Option<crate::ExtensionData>,
+}
+
+/// `options`: LV2_Options_Option (an array ends with a zeroed one).
+#[repr(C)]
+struct OptionsOption {
+    context: u32,
+    subject: u32,
+    key: u32,
+    size: u32,
+    kind: u32,
+    value: *const c_void,
 }
 
 // ---- LV2 UI ABI ---------------------------------------------------------------
@@ -317,6 +382,7 @@ fn run(
     title: &str,
     values: &[(String, f32)],
     link: Option<Arc<UiLink>>,
+    direct: Option<&crate::Direct>,
     cmd_rx: &mpsc::Receiver<ToUi>,
     evt_tx: &mpsc::Sender<FromUi>,
 ) -> Result<(), String> {
@@ -372,12 +438,36 @@ fn run(
     let uri_unmap = CString::new(URID_UNMAP).unwrap();
     let uri_parent = CString::new(format!("{UI}parent")).unwrap();
     let uri_resize = CString::new(format!("{UI}resize")).unwrap();
-    let features = [
+    let uri_idle = CString::new(format!("{UI}idleInterface")).unwrap();
+    let uri_options = CString::new(OPTIONS).unwrap();
+    let uri_instance = CString::new(INSTANCE_ACCESS).unwrap();
+    let uri_data = CString::new(DATA_ACCESS).unwrap();
+    let rate = info.sample_rate as f32;
+    let options = [
+        OptionsOption {
+            context: 0, // LV2_OPTIONS_INSTANCE
+            subject: 0,
+            key: info.features.urid(&CString::new(SAMPLE_RATE).unwrap()),
+            size: 4,
+            kind: info.features.urid(&CString::new(ATOM_FLOAT).unwrap()),
+            value: &rate as *const f32 as *const c_void,
+        },
+        OptionsOption { context: 0, subject: 0, key: 0, size: 0, kind: 0, value: std::ptr::null() },
+    ];
+    let data_access = Box::new(DataAccess { data_access: direct.and_then(|d| d.extension_data()) });
+    let mut features = vec![
         Feature { uri: uri_map.as_ptr(), data: &*map as *const UridMap as *mut c_void },
         Feature { uri: uri_unmap.as_ptr(), data: &*unmap as *const UridUnmap as *mut c_void },
         Feature { uri: uri_parent.as_ptr(), data: win as usize as *mut c_void },
         Feature { uri: uri_resize.as_ptr(), data: &*resize as *const UiResize as *mut c_void },
+        // The host calls the idle interface (data: none).
+        Feature { uri: uri_idle.as_ptr(), data: std::ptr::null_mut() },
+        Feature { uri: uri_options.as_ptr(), data: options.as_ptr() as *mut c_void },
     ];
+    if let Some(d) = direct {
+        features.push(Feature { uri: uri_instance.as_ptr(), data: d.handle() });
+        features.push(Feature { uri: uri_data.as_ptr(), data: &*data_access as *const DataAccess as *mut c_void });
+    }
     let feature_ptrs: Vec<*const Feature> = features.iter().map(|f| f as *const Feature).chain([std::ptr::null()]).collect();
 
     let controller = Box::new(Controller {
@@ -465,6 +555,9 @@ fn run(
                 Err(mpsc::TryRecvError::Empty) => break,
             }
         }
+        if direct.is_some_and(|d| d.is_revoked()) {
+            break; // the instance is going away
+        }
         if let (Some(pe), Some(link)) = (port_event, controller.link.borrow().clone()) {
             let bytes = unsafe { std::slice::from_raw_parts_mut(atom_buf.as_mut_ptr() as *mut u8, atom_buf.len() * 8) };
             while let Some((port, len)) = link.to_ui.read(bytes) {
@@ -505,6 +598,7 @@ fn run(
     let _ = conn.destroy_window(win);
     let _ = conn.flush();
     // Keep the features alive until after cleanup.
-    drop((controller, map, unmap, resize, resize_req));
+    drop((controller, map, unmap, resize, resize_req, data_access));
+    let _ = &options;
     Ok(())
 }
