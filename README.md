@@ -11,6 +11,8 @@ Discord, OBS, a browser or any recording program can select.
 
 ![JAMMeeter](docs/screenshot.png)
 
+![Plugins](docs/screenshot-compact-view2.png)
+
 > **Vibecoded – developed with AI:**
 >
 > - JAMMeeter is largely written in dialogue with an AI (Claude Code by Anthropic). The original
@@ -28,9 +30,9 @@ Discord, OBS, a browser or any recording program can select.
 ## Features
 
 - **Input channels**
-  - *Hardware*: real capture devices (microphone, line in, audio interface, including "Pro Audio"
+  - _Hardware_: real capture devices (microphone, line in, audio interface, including "Pro Audio"
     profiles).
-  - *Virtual*: appear in the system as output devices that applications play into. Out of the box
+  - _Virtual_: appear in the system as output devices that applications play into. Out of the box
     there are System, Music and Chat. Applications and individual streams (e.g. one browser tab) can
     be assigned to a channel by dragging; JAMMeeter remembers the assignment.
 - **Built-in effects per channel, no plugins needed:** gate (with range and hold), compressor with a
@@ -48,6 +50,8 @@ Discord, OBS, a browser or any recording program can select.
 
   ![Plugins](docs/screenshot-plugins.png)
 
+![Plugins](docs/screenshot-cardinal.png)
+
 - **Buses:**
   - A1, A2 … go to hardware outputs, B1, B2 … are virtual microphones.
   - Four buses out of the box, up to eight; every bus has a limiter.
@@ -57,6 +61,8 @@ Discord, OBS, a browser or any recording program can select.
   to a fixed format, with downmix and upmix (stereo → surround).
 - **Network audio (VBAN):** send buses to other computers (including Voicemeeter on Windows) and
   receive streams as input channels.
+  ![Plugins](docs/screenshot-vban.png)
+  ![Plugins](docs/screenshot-vban2.png)
 - **MIDI control:** link faders, knobs, buttons and pads of any MIDI controller in learn mode:
   click a control, move one on the device. Links belong to the profile; soft takeover keeps faders
   from jumping.
@@ -74,9 +80,10 @@ Discord, OBS, a browser or any recording program can select.
 - **Themes:** six built-in themes (including Light and High Contrast) and your own themes as TOML
   files, with colors and shapes down to faders, knobs, level meters and channel width. Examples are
   in [`Manual/themes/`](Manual/themes):
+  ![Plugins](docs/screenshot-themes.png)
 
-  | Voicemeeter Style (user theme) | Starship Console (built in) |
-  |---|---|
+  | Voicemeeter Style (user theme)                              | Starship Console (built in)                             |
+  | ----------------------------------------------------------- | ------------------------------------------------------- |
   | ![Voicemeeter Style](docs/screenshot-theme-voicemeeter.png) | ![Starship Console](docs/screenshot-theme-starship.png) |
 
 - **Clean:** all effects run in a single PipeWire node. No virtual device is left behind after
@@ -96,11 +103,11 @@ Ready-made packages are on the [releases page](https://github.com/Blacki73/JamMe
 (built on Ubuntu 24.04). You can also build them from source (`make release`, see
 [BUILD.md](BUILD.md), in German):
 
-| Package | For |
-|---|---|
-| `jammeeter_<version>_amd64.deb` | Ubuntu 24.04 LTS and newer: `sudo apt install ./jammeeter_*.deb` |
-| `JAMMeeter-<version>-x86_64.AppImage` | x86_64 distributions with glibc ≥ 2.39 |
-| [`packaging/PKGBUILD`](packaging/PKGBUILD) | Arch / Manjaro: `makepkg -si` in the `packaging/` folder |
+| Package                                    | For                                                              |
+| ------------------------------------------ | ---------------------------------------------------------------- |
+| `jammeeter_<version>_amd64.deb`            | Ubuntu 24.04 LTS and newer: `sudo apt install ./jammeeter_*.deb` |
+| `JAMMeeter-<version>-x86_64.AppImage`      | x86_64 distributions with glibc ≥ 2.39                           |
+| [`packaging/PKGBUILD`](packaging/PKGBUILD) | Arch / Manjaro: `makepkg -si` in the `packaging/` folder         |
 
 Without a package, straight from source:
 
@@ -145,13 +152,13 @@ make release      # .deb and AppImage into dist/
 
 Structure:
 
-| Crate | Purpose |
-|---|---|
-| `crates/lm-protocol` | Shared types between engine and GUI |
-| `crates/lm-engine` | All PipeWire code; also runs without the GUI (`make graph`) |
-| `crates/lm-dsp` | Built-in effects: gate, compressor, EQ, limiter, up/downmix |
-| `crates/lm-host` | LV2 host for your own plugins |
-| `crates/gui2` | The interface, built with [iced](https://iced.rs) |
+| Crate                | Purpose                                                     |
+| -------------------- | ----------------------------------------------------------- |
+| `crates/lm-protocol` | Shared types between engine and GUI                         |
+| `crates/lm-engine`   | All PipeWire code; also runs without the GUI (`make graph`) |
+| `crates/lm-dsp`      | Built-in effects: gate, compressor, EQ, limiter, up/downmix |
+| `crates/lm-host`     | LV2 host for your own plugins                               |
+| `crates/gui2`        | The interface, built with [iced](https://iced.rs)           |
 
 More details: [BUILD.md](BUILD.md) and [CLAUDE.md](CLAUDE.md) (architecture and conventions).
 

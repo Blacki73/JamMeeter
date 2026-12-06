@@ -11,6 +11,8 @@ die Discord, OBS, ein Browser oder jedes Aufnahmeprogramm auswählen kann.
 
 ![JAMMeeter](docs/screenshot.png)
 
+![Plugins](docs/screenshot-compact-view2.png)
+
 > **Vibecoded – mit KI entwickelt:**
 >
 > - JAMMeeter entsteht größtenteils im Dialog mit einer KI (Claude Code von Anthropic). Schon das
@@ -27,8 +29,8 @@ die Discord, OBS, ein Browser oder jedes Aufnahmeprogramm auswählen kann.
 ## Funktionen
 
 - **Eingangskanäle**
-  - *Hardware*: echte Aufnahmegeräte (Mikrofon, Line-In, Audio-Interface, auch „Pro Audio“-Profile).
-  - *Virtuell*: erscheinen im System als Ausgabegeräte, in die Programme spielen. Ab Werk gibt es
+  - _Hardware_: echte Aufnahmegeräte (Mikrofon, Line-In, Audio-Interface, auch „Pro Audio“-Profile).
+  - _Virtuell_: erscheinen im System als Ausgabegeräte, in die Programme spielen. Ab Werk gibt es
     System, Music und Chat. Programme und einzelne Streams (z. B. ein Browser-Tab) lassen sich per
     Ziehen einem Kanal zuweisen; JAMMeeter merkt sich die Zuordnung.
 - **Eingebaute Effekte pro Kanal, ohne Plugins:** Gate (mit Range und Hold), Kompressor mit
@@ -46,6 +48,8 @@ die Discord, OBS, ein Browser oder jedes Aufnahmeprogramm auswählen kann.
 
   ![Plugins](docs/screenshot-plugins.png)
 
+![Plugins](docs/screenshot-cardinal.png)
+
 - **Busse:**
   - A1, A2 … gehen auf Hardware-Ausgänge, B1, B2 … sind virtuelle Mikrofone.
   - Vier Busse ab Werk, bis zu acht; jeder Bus hat einen Limiter.
@@ -55,6 +59,10 @@ die Discord, OBS, ein Browser oder jedes Aufnahmeprogramm auswählen kann.
   eingestellt, mit Downmix und Upmix (Stereo → Surround).
 - **Netzwerk-Audio (VBAN):** Busse an andere Rechner senden (auch an Voicemeeter unter Windows) und
   Streams als Eingangskanal empfangen.
+  ![Plugins](docs/screenshot-vban.png)
+
+![Plugins](docs/screenshot-vban2.png)
+
 - **MIDI-Steuerung:** Fader, Regler, Tasten und Pads beliebiger MIDI-Controller im Lernmodus
   verknüpfen: Element anklicken, am Gerät eines bewegen. Die Verknüpfungen gehören zum Profil; Soft
   Takeover verhindert springende Fader.
@@ -73,9 +81,11 @@ die Discord, OBS, ein Browser oder jedes Aufnahmeprogramm auswählen kann.
   TOML-Datei, mit Farben und Formen bis hin zu Fader, Reglern, Pegelanzeige und Kanalbreite.
   Beispiele liegen in [`Manual/themes/`](Manual/themes):
 
-  | Voicemeeter Style (Benutzer-Theme) | Starship Console (eingebaut) |
-  |---|---|
-  | ![Voicemeeter Style](docs/screenshot-theme-voicemeeter.png) | ![Starship Console](docs/screenshot-theme-starship.png) |
+![Plugins](docs/screenshot-themes.png)
+
+| Voicemeeter Style (Benutzer-Theme)                          | Starship Console (eingebaut)                            |
+| ----------------------------------------------------------- | ------------------------------------------------------- |
+| ![Voicemeeter Style](docs/screenshot-theme-voicemeeter.png) | ![Starship Console](docs/screenshot-theme-starship.png) |
 
 - **Sauber:** Alle Effekte laufen in einem einzigen PipeWire-Knoten. Nach dem Beenden bleibt kein
   virtuelles Gerät zurück.
@@ -94,11 +104,11 @@ Fertige Pakete gibt es auf der [Release-Seite](https://github.com/Blacki73/JamMe
 (gebaut auf Ubuntu 24.04). Du kannst sie auch aus dem Quellcode bauen (`make release`, siehe
 [BUILD.md](BUILD.md)):
 
-| Paket | Für |
-|---|---|
-| `jammeeter_<version>_amd64.deb` | Ubuntu 24.04 LTS und neuer: `sudo apt install ./jammeeter_*.deb` |
-| `JAMMeeter-<version>-x86_64.AppImage` | x86_64-Distributionen mit glibc ≥ 2.39 |
-| [`packaging/PKGBUILD`](packaging/PKGBUILD) | Arch / Manjaro: `makepkg -si` im Ordner `packaging/` |
+| Paket                                      | Für                                                              |
+| ------------------------------------------ | ---------------------------------------------------------------- |
+| `jammeeter_<version>_amd64.deb`            | Ubuntu 24.04 LTS und neuer: `sudo apt install ./jammeeter_*.deb` |
+| `JAMMeeter-<version>-x86_64.AppImage`      | x86_64-Distributionen mit glibc ≥ 2.39                           |
+| [`packaging/PKGBUILD`](packaging/PKGBUILD) | Arch / Manjaro: `makepkg -si` im Ordner `packaging/`             |
 
 Ohne Paket, direkt aus dem Quellcode:
 
@@ -143,13 +153,13 @@ make release      # .deb und AppImage nach dist/
 
 Aufbau:
 
-| Crate | Aufgabe |
-|---|---|
-| `crates/lm-protocol` | Gemeinsame Typen zwischen Engine und GUI |
-| `crates/lm-engine` | Der gesamte PipeWire-Code, läuft auch ohne GUI (`make graph`) |
-| `crates/lm-dsp` | Eingebaute Effekte: Gate, Kompressor, EQ, Limiter, Up-/Downmix |
-| `crates/lm-host` | LV2-Host für eigene Plugins |
-| `crates/gui2` | Die Oberfläche mit [iced](https://iced.rs) |
+| Crate                | Aufgabe                                                        |
+| -------------------- | -------------------------------------------------------------- |
+| `crates/lm-protocol` | Gemeinsame Typen zwischen Engine und GUI                       |
+| `crates/lm-engine`   | Der gesamte PipeWire-Code, läuft auch ohne GUI (`make graph`)  |
+| `crates/lm-dsp`      | Eingebaute Effekte: Gate, Kompressor, EQ, Limiter, Up-/Downmix |
+| `crates/lm-host`     | LV2-Host für eigene Plugins                                    |
+| `crates/gui2`        | Die Oberfläche mit [iced](https://iced.rs)                     |
 
 Mehr Details: [BUILD.md](BUILD.md) und [CLAUDE.md](CLAUDE.md) (Architektur und Konventionen).
 
