@@ -119,6 +119,17 @@ The setting applies to the app, not per profile (`~/.config/jammeeter/window.jso
 The window starts 670 pixels high (400 in compact view). Dragged taller, only the faders get more
 room; the height is kept until you quit.
 
+## Window position
+
+The window remembers where it was: after quitting and after hiding it in the tray it opens at the
+same place again. If that place is no longer visible – a screen was unplugged or its resolution got
+smaller – the window comes to a comparable place on a screen that is there (e.g. top right stays top
+right) and lies completely on it. A window you left partly outside the screen on purpose stays that
+way as long as the screens are the same.
+
+This works on X11 and under XWayland. In a native Wayland session the desktop decides where windows
+open: Wayland does not let programs place their windows. Stored in `window.json` (`position`).
+
 ## Settings (⚙)
 
 ⚙ opens the settings: the pages on the left, the content on the right (scrollable if needed). Esc

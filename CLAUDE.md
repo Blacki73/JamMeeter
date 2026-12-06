@@ -440,6 +440,11 @@ at start; dragging the width while on switches it off: a `Resized` more than 2 p
 and dB readout; the rack is `strip_rack::COMPACT_HIDDEN_HEIGHT` 270 px lower, `min_window_size`
 too; toggling resizes the window by that amount). The start height is fixed
 (`strip_rack::WINDOW_HEIGHT` 566 + 104 = 670 px, compact 400).
+`position` (`services/window_position.rs`, X11/XWayland only — `supported()`): the last top-left
+corner from `window::Event::Moved` (logical, plus scale and the RandR monitor it was on, filled in
+`App::save_window_prefs`); `open_window` passes `place(..)` as `Position::Specific`: kept if fully on a
+monitor, or grabbable (title bar ≥ 96×32 px visible) while the old monitor still exists; otherwise the
+same relative spot on the monitor it overlaps most / the nearest, completely inside.
 Tray (⚙ page "Oberfläche", `components/ui_settings.rs`; `window.json` `tray`, `skip_taskbar`,
 `close_to_tray`, the latter two only with `tray`): `services/tray.rs` is a StatusNotifierItem
 (`ksni`, blocking, own thread; KDE, Cinnamon, GNOME with the AppIndicator extension), click =

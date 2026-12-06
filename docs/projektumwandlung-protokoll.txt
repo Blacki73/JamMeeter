@@ -4387,3 +4387,40 @@ Lösung:
   - ruhigere RMS-Anzeige.
 Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
 Tests: cargo test --workspace grün.
+
+---
+
+Datum: 2026-12-06 – Fensterposition merken
+Anlass (Nutzerwunsch): „Der Mixer soll sich seine Fenster Position merken und nach beenden oder
+verstecken wieder an der vorherigen position erscheinen. Ausnahme ist wenn er außerhalb des
+sichbaren bereichs ist, z.b. wenn ein bildschirm nicht mehr verfügbar ist, dann soll er auf dem
+sichtbaren bereich an einer vergleichbaren position erscheinen.“
+Lösung:
+- Neues Modul services/window_position.rs.
+  - Gemerkt werden die linke obere Ecke (window::Event::Moved, logisch), die Skalierung und der
+    RandR-Bildschirm, auf dem das Fenster lag (x11rb, Feature „randr“, keine neue Crate). Gespeichert
+    in window.json „position“.
+  - place() entscheidet beim Öffnen (Start und Wiederöffnen aus dem Infobereich):
+    - ganz auf einem Bildschirm → bleibt;
+    - Titelleiste greifbar (≥ 96×32 px sichtbar) und der alte Bildschirm noch da → bleibt
+      (absichtlich teilweise außerhalb);
+    - sonst: gleiche relative Lage wie auf dem alten Bildschirm, auf dem Bildschirm mit der größten
+      Überdeckung bzw. dem nächstgelegenen, ganz im Bild.
+- Nur X11/XWayland: Wayland erlaubt Programmen weder das Platzieren noch das Abfragen der
+  Position; dort entscheidet weiter der Compositor.
+- Handbuch EN/DE (Titelleiste: Fensterposition), CLAUDE.md.
+Betroffene Komponenten: crates/gui2/src/services/window_position.rs (neu), services/mod.rs,
+services/window_prefs.rs, app.rs (open_window, Moved, save_window_prefs), crates/gui2/Cargo.toml,
+Manual/TitleBar.md, Manual/de/Titelleiste.md, CLAUDE.md.
+Tests:
+- 7 Unit-Tests in window_position:
+  - sichtbar bleibt;
+  - verschwundener Bildschirm links/rechts, gleich und anders groß;
+  - kleinere Auflösung;
+  - Skalierung 2;
+  - Fenster größer als der Bildschirm.
+- Unter Xvfb (2100×1000):
+  - verschoben auf 400,250 → nach Neustart 400,250;
+  - gespeicherte Position auf einem nicht mehr vorhandenen rechten Bildschirm → 361,97 auf dem
+    vorhandenen.
+- Mit echtem Fenstermanager und mehreren Bildschirmen: unbestätigt.

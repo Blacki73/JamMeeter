@@ -123,6 +123,18 @@ Die Einstellung gilt für die App, nicht pro Profil (`~/.config/jammeeter/window
 Das Fenster startet 670 Pixel hoch (in der Kompaktansicht 400). Höher gezogen bekommen nur die Fader mehr Platz; die
 Höhe bleibt bis zum Beenden erhalten.
 
+## Fensterposition
+
+Das Fenster merkt sich, wo es war: Nach dem Beenden und nach dem Verstecken im Infobereich öffnet es
+wieder an derselben Stelle. Ist diese Stelle nicht mehr sichtbar – ein Bildschirm wurde abgesteckt
+oder seine Auflösung ist kleiner geworden –, erscheint das Fenster an einer vergleichbaren Stelle
+eines vorhandenen Bildschirms (z. B. bleibt oben rechts oben rechts) und liegt ganz darauf. Ein
+absichtlich teilweise außerhalb gelassenes Fenster bleibt so, solange die Bildschirme dieselben sind.
+
+Das geht unter X11 und unter XWayland. In einer reinen Wayland-Sitzung entscheidet der Desktop, wo
+Fenster aufgehen: Wayland lässt Programme ihre Fenster nicht selbst platzieren. Gespeichert in
+`window.json` (`position`).
+
 ## Einstellungen (⚙)
 
 ⚙ öffnet die Einstellungen: links die Seiten, rechts der Inhalt (bei Bedarf scrollbar). Esc oder **X**

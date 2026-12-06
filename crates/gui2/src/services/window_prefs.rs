@@ -29,6 +29,9 @@ pub struct WindowPrefs {
     /// Sprache der Oberfläche: "system" (Systemsprache, sonst Englisch) oder
     /// ein Sprachcode ("en", "de"; `lm_i18n::resolve`).
     pub language: String,
+    /// Zuletzt benutzte Fensterposition (nur X11/XWayland,
+    /// `services::window_position`).
+    pub position: Option<crate::services::window_position::SavedPosition>,
 }
 
 impl Default for WindowPrefs {
@@ -43,6 +46,7 @@ impl Default for WindowPrefs {
             close_to_tray: false,
             tray_icon: Default::default(),
             language: LANGUAGE_SYSTEM.to_string(),
+            position: None,
         }
     }
 }

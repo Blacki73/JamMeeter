@@ -180,6 +180,8 @@ pub struct App {
     pub window_prefs: crate::services::window_prefs::WindowPrefs,
     /// Feste Breite geändert, noch nicht gespeichert: seit wann (1 s Ruhe).
     pub window_prefs_dirty: Option<Instant>,
+    /// Skalierung des Fensters (für die gemerkte Position).
+    window_scale: f32,
     /// Rückmeldung im Reiter Themes (EXPORT, RELOAD, OPEN FOLDER).
     pub theme_note: Option<String>,
     /// Rückmeldung der Lizenzseite (geöffnete Datei oder Fehler).
@@ -269,8 +271,9 @@ pub static STARTUP_MIN_SIZE: std::sync::OnceLock<Size> = std::sync::OnceLock::ne
 pub static START_MINIMIZED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Fenster-Einstellungen (beim Start und beim Wiederöffnen aus dem Infobereich).
-pub fn window_settings(size: Size, min: Size) -> iced::window::Settings {
+pub fn window_settings(size: Size, min: Size, position: Option<iced::Point>) -> iced::window::Settings {
     iced::window::Settings {
+        position: position.map_or(iced::window::Position::Default, iced::window::Position::Specific),
         // Eigene Titelleiste via TopBar/window_controls (wie im Original).
         // Anders als im Tauri-Original (resizable=false) ist das Fenster
         // skalierbar (BUG-008): Startgröße = Inhaltsgröße, Mindestgröße fest,
@@ -521,6 +524,7 @@ impl App {
             top_bar: TopBarState { auto_width: prefs.auto_width, compact: prefs.compact, ..TopBarState::default() },
             window_prefs: prefs,
             window_prefs_dirty: None,
+            window_scale: 1.0,
             theme_note: None,
             about_note: None,
             strips: Vec::new(),
@@ -620,7 +624,14 @@ impl App {
         } else {
             strip_rack::min_window_size(self.window_prefs.compact, self.view_buses.len())
         };
-        let (id, task) = iced::window::open(window_settings(size, min));
+        // Gemerkte Position, falls noch sichtbar; sonst eine vergleichbare.
+        let position = if crate::services::window_position::supported() {
+            use crate::services::window_position as wp;
+            wp::place(self.window_prefs.position, size, &wp::monitors())
+        } else {
+            None
+        };
+        let (id, task) = iced::window::open(window_settings(size, min, position));
         self.window_id = Some(id);
         self.skip_taskbar_applied = false;
         task.map(Message::WindowOpened)
@@ -657,10 +668,20 @@ impl App {
         }
     }
 
+    /// `window.json` schreiben; zur Position den Bildschirm eintragen, auf dem
+    /// das Fenster liegt (Maßstab, falls er später fehlt).
+    fn save_window_prefs(&mut self) {
+        use crate::services::window_position as wp;
+        if let (Some(pos), Some(size)) = (self.window_prefs.position, self.window_size) {
+            self.window_prefs.position = Some(pos.with_screen(size, &wp::monitors()));
+        }
+        crate::services::window_prefs::save(&self.window_prefs);
+    }
+
     /// Programm beenden (main.rs fährt danach die Engine herunter).
     fn quit(&mut self) -> Task<Message> {
         if self.window_prefs_dirty.take().is_some() {
-            crate::services::window_prefs::save(&self.window_prefs);
+            self.save_window_prefs();
         }
         crate::services::tray::stop();
         iced::exit()
@@ -717,7 +738,7 @@ impl App {
                 self.rebuild_view_data();
             }
         }
-        crate::services::window_prefs::save(&self.window_prefs);
+        self.save_window_prefs();
         self.sync_skip_taskbar()
     }
 
@@ -1008,7 +1029,7 @@ impl App {
                         let id = crate::theme::select(&id);
                         if self.window_prefs.theme != id {
                             self.window_prefs.theme = id;
-                            crate::services::window_prefs::save(&self.window_prefs);
+                            self.save_window_prefs();
                         }
                     }
                     theme_settings::ThemeMsg::Reload => {
@@ -1356,7 +1377,7 @@ impl App {
             Message::Tick(now) => {
                 if self.window_prefs_dirty.is_some_and(|t| now.duration_since(t) > Duration::from_secs(1)) {
                     self.window_prefs_dirty = None;
-                    crate::services::window_prefs::save(&self.window_prefs);
+                    self.save_window_prefs();
                 }
                 // Analyse nur, solange ein EQ- oder DYN-Fenster offen ist.
                 let wanted = match &self.panel {
@@ -1432,8 +1453,19 @@ impl App {
                         self.window_id = None;
                         crate::services::tray::set_window_open(false);
                     }
+                    iced::window::Event::Moved(point) => {
+                        if crate::services::window_position::supported() {
+                            let scale = self.window_scale;
+                            let pos = crate::services::window_position::SavedPosition { x: point.x, y: point.y, scale, screen: None };
+                            if self.window_prefs.position.is_none_or(|p| (p.x, p.y, p.scale) != (pos.x, pos.y, pos.scale)) {
+                                self.window_prefs.position = Some(pos);
+                                self.window_prefs_dirty = Some(Instant::now());
+                            }
+                        }
+                    }
                     iced::window::Event::Rescaled(scale) => {
                         tracing::info!("window scale factor = {scale}");
+                        self.window_scale = scale;
                         self.auto_width_grace = Some(Instant::now() + AUTO_WIDTH_GRACE);
                     }
                     iced::window::Event::Resized(size) => {
@@ -1470,7 +1502,7 @@ impl App {
                 self.top_bar.auto_width = false;
                 self.window_prefs.width = Some(width);
                 self.auto_width_expect = None;
-                crate::services::window_prefs::save(&self.window_prefs);
+                self.save_window_prefs();
                 self.window_prefs_dirty = None;
                 Task::none()
             }
@@ -1761,7 +1793,7 @@ impl App {
                 let on = !self.window_prefs.compact;
                 self.window_prefs.compact = on;
                 self.top_bar.compact = on;
-                crate::services::window_prefs::save(&self.window_prefs);
+                self.save_window_prefs();
                 let target = strip_rack::window_size(&self.view_strips, &self.view_buses, on);
                 self.window_target = Some(target);
                 let Some(id) = self.window_id else { return Task::none() };
@@ -1785,7 +1817,7 @@ impl App {
                 if !on {
                     self.window_prefs.width = self.window_size.map(|s| s.width).or(self.window_prefs.width);
                 }
-                crate::services::window_prefs::save(&self.window_prefs);
+                self.save_window_prefs();
                 self.window_prefs_dirty = None;
                 if on {
                     // Sofort an den Inhalt anpassen, nicht erst beim nächsten Kanal.
