@@ -12,9 +12,12 @@ use super::*;
 /// dependency it lands in `build/lm-clap-testplug/<hash>/out/` or `deps/`).
 fn test_library() -> PathBuf {
     let exe = std::env::current_exe().unwrap();
+    // `<profile>/deps/<test>` or (newer cargo) `<profile>/build/<crate>/<hash>/out/<test>`;
+    // a fresh build has no `deps` folder at all.
     let profile = exe
         .ancestors()
-        .find(|d| d.join("build").is_dir() && d.join("deps").is_dir())
+        .find(|d| d.file_name().is_some_and(|n| n == "build" || n == "deps"))
+        .and_then(|d| d.parent())
         .expect("cargo's profile directory");
     let mut found: Vec<PathBuf> = vec![profile.join("liblm_clap_testplug.so")];
     for dir in [profile.join("deps"), profile.join("build/lm-clap-testplug")] {

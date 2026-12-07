@@ -2061,7 +2061,13 @@ const CLAP_GAIN: &str = "clap:org.jammeeter.test.gain";
 /// newest library cargo built for this profile).
 fn clap_dir() -> std::path::PathBuf {
     let exe = std::env::current_exe().unwrap();
-    let profile = exe.ancestors().find(|d| d.join("build").is_dir() && d.join("deps").is_dir()).expect("cargo's profile directory");
+    // `<profile>/deps/<test>` or (newer cargo) `<profile>/build/<crate>/<hash>/out/<test>`;
+    // a fresh build has no `deps` folder at all.
+    let profile = exe
+        .ancestors()
+        .find(|d| d.file_name().is_some_and(|n| n == "build" || n == "deps"))
+        .and_then(|d| d.parent())
+        .expect("cargo's profile directory");
     let mut found = vec![profile.join("liblm_clap_testplug.so")];
     for dir in [profile.join("deps"), profile.join("build/lm-clap-testplug")] {
         for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
