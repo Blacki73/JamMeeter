@@ -518,11 +518,13 @@ bleibt unverändert. **×** (oben rechts) oder **Esc** schließt das Fenster.
 
 ## FX-Fenster (eigene Plugins)
 
-Rechtsklick auf **FX** öffnet das Fenster. Hier hängt man installierte **LV2-Effekte** in den
-Kanal, z. B. Hall, Delay, Rauschunterdrückung oder einen weiteren EQ. Sie laufen **nach dem EQ
-und vor dem Lautstärkeregler**, die Pegelanzeige des Kanals zeigt also schon ihr Ergebnis.
-JAMMeeter bringt selbst keine solchen Plugins mit. Eine große Auswahl liefert z. B. das Paket
-`lsp-plugins-lv2`.
+Rechtsklick auf **FX** öffnet das Fenster. Hier hängt man installierte **LV2- oder
+CLAP-Effekte** in den Kanal, z. B. Hall, Delay, Rauschunterdrückung oder einen weiteren EQ. Sie
+laufen **nach dem EQ und vor dem Lautstärkeregler**, die Pegelanzeige des Kanals zeigt also schon
+ihr Ergebnis. JAMMeeter bringt selbst keine solchen Plugins mit. Eine große Auswahl liefert z. B.
+das Paket `lsp-plugins-lv2`. Beide Formate funktionieren im Kanal gleich; welche geladen werden,
+stellt man unter **⚙ → Plugins** ein (LV2 ist an, CLAP aus, bis man es dort einschaltet, siehe
+[Titelleiste](Titelleiste.md#plugins)).
 
 - **Links die Kette:** Die Plugins laufen von oben nach unten.
   - **ON/OFF** schaltet ein Plugin einzeln (weich überblendet, ohne Knacken).
@@ -533,6 +535,9 @@ JAMMeeter bringt selbst keine solchen Plugins mit. Eine große Auswahl liefert z
   - Das Suchfeld findet Plugins nach Name, Art (z. B. „Reverb“, „Delay“) oder Hersteller.
     Jedes eingegebene Wort muss vorkommen, „comp stereo“ findet also „LSP Compressor Stereo“.
   - Ein Klick fügt das Plugin am Ende der Kette ein.
+  - Sind mehrere Formate eingeschaltet, zeigt **ALLE · LV2 · CLAP** neben der Anzahl nur die
+    Plugins eines Formats, und jede Zeile nennt ihr Format. Der Filter bleibt, bis JAMMeeter
+    beendet wird.
   - Angeboten werden Stereo-Effekte (2 Ein-, 2 Ausgänge) und Mono-Effekte (1 Ein-, 1 Ausgang)
     ohne Sidechain. Instrumente, Plugins mit Sidechain-Eingängen und solche, die aus Mono
     Stereo machen (1 → 2), fehlen in der Liste.
@@ -540,7 +545,9 @@ JAMMeeter bringt selbst keine solchen Plugins mit. Eine große Auswahl liefert z
     links und einmal für rechts, mit denselben Einstellungen; die Seiten werden nicht gemischt.
     Das eigene Fenster eines Mono-Plugins zeigt Grafiken und Pegel des linken Kanals.
   - Direkt nach dem Programmstart dauert das Einlesen der Plugins ein paar Sekunden. Bis dahin
-    steht dort „Plugin-Liste wird geladen“.
+    steht dort „Plugin-Liste wird geladen“. Der erste CLAP-Scan lädt jedes CLAP-Plugin einmal
+    und kann länger dauern; danach merkt sich JAMMeeter das Ergebnis und lädt nur neue oder
+    geänderte Dateien.
 - **Rechts die Regler** des gewählten Plugins: Schieberegler für Zahlenwerte, **ON/OFF** für
   Schalter, Auswahllisten für Betriebsarten.
   - Das Suchfeld filtert die Regler; große Plugins haben über hundert.
@@ -553,15 +560,19 @@ JAMMeeter bringt selbst keine solchen Plugins mit. Eine große Auswahl liefert z
     Plugins laufen live mit; bei LSP-EQs ist die Spektrumanalyse ab Werk aus (im Plugin-Fenster
     unter „FFT“ oder in der Reglerliste unter „FFT analysis“ einschalten). LSP zeigt nach jedem
     Versionswechsel einmal einen Begrüßungsdialog; den schließt man mit „Close“.
-    Manche Oberflächen arbeiten direkt mit dem laufenden Plugin (z. B. Cardinal FX). Sie öffnen
-    sich nur, solange das Plugin eingeschaltet ist. Wird die Kette neu aufgebaut (anderes Plugin
-    eingefügt oder entfernt, Abtastrate geändert), schließt sich so ein Fenster kurz und öffnet
-    sich wieder.
+    Manche Oberflächen arbeiten direkt mit dem laufenden Plugin (z. B. Cardinal FX), ebenso jedes
+    Fenster eines CLAP-Plugins. Sie öffnen sich nur, solange das Plugin läuft. Wird die Kette neu
+    aufgebaut (anderes Plugin eingefügt oder entfernt, Abtastrate geändert), schließt sich so ein
+    Fenster kurz und öffnet sich wieder.
+    Unter Wayland läuft das Fenster wie bei LV2 über XWayland; CLAP-Plugins ohne X11-Oberfläche
+    haben keinen Knopf **OBERFLÄCHE**.
 - **AKTIV/BYPASS** (oben rechts) überbrückt die ganze Kette, wie ein Linksklick auf **FX**.
 - **×** oder **Esc** schließt das Fenster.
 
 Kette und Reglerwerte werden im Profil gespeichert. Fehlt ein Plugin beim nächsten Start (z. B.
 deinstalliert), steht es grau mit „(fehlt)“ in der Kette und lässt den Ton unverändert durch.
+Genauso geht es Plugins eines ausgeschalteten Formats; sie sind mit „(CLAP aus)“ bzw.
+„(LV2 aus)“ markiert und laufen wieder, sobald das Format eingeschaltet ist.
 Liefert ein Plugin ungültige Werte, schaltet JAMMeeter es aus und zeigt oben im Fenster einen
 Hinweis.
 
@@ -585,7 +596,8 @@ z. B. die im Plugin-Fenster geladene Datei einer Faltung (LSP Impulse Responses)
 liest ihn alle paar Sekunden aus dem laufenden Plugin und beim Speichern; nach einem Neustart
 oder Profilwechsel lädt das Plugin die Datei wieder. Gespeichert wird nur der **Pfad**:
 Wird die Datei verschoben oder gelöscht, fehlt sie dem Plugin beim nächsten Start.
-**RESET** setzt nur die Regler zurück, eine geladene Datei bleibt.
+**RESET** setzt nur die Regler zurück, eine geladene Datei bleibt. CLAP-Plugins behalten ihren
+Zustand genauso; was er enthält, bestimmt das Plugin.
 
 ## Ausgänge (Busse)
 

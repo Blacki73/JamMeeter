@@ -10,7 +10,7 @@ run gate → comp → EQ, feed a routing matrix, and land on buses: A1, A2 … �
 B1, B2 … → virtual microphones (four by default, `AddBus`/`RemoveBus`, at most
 `lm_protocol::MAX_BUSES` = 8; `BusId` is kind + number, serialized "A3"). Everything runs in one PipeWire `pw_filter` node
 (`lm.engine`); the effects are built-in Rust (`crates/lm-dsp`), no plugins needed.
-Optionally each strip carries user LV2 plugins (FX, after the EQ, before the fader).
+Optionally each strip carries user LV2 or CLAP plugins (FX, after the EQ, before the fader).
 The former Tauri/Svelte frontend (`src/`, `src-tauri/`, `mockup/`) was removed on
 2026-12-04 and lives only in git history.
 
@@ -323,6 +323,47 @@ fader. Pieces:
   LSP's window announces itself once (`<plugin>/ui_connect`, lsp:UINotification) and the
   plugin streams only after that.
 
+### CLAP plugins (`crates/lm-host/src/clap/`, `docs/PlanClapPlugins.md`)
+
+Same slots, chain, panel and profile format as LV2; to the user there is no difference.
+
+- **Formats:** `PluginFormat` (`Lv2`, `Clap`; VST3 would be the next variant). The plugin key is
+  the LV2 URI or `clap:<id>` (`PluginFormat::of_uri`); a CLAP parameter's symbol is its numeric id
+  as text; CLAP state is base64 in `PluginSlot.state`. The switches are global (`config.toml`
+  `plugin_formats`, default `[lv2]`, `AppState.plugin_formats`); a host is only scanned/loaded when
+  its format is on (`start_scan` in `run()` and on `SetPluginFormat`). Off: its slots are `missing`
+  (pass audio, gui2 shows "(CLAP off)"); a loaded host stays in memory. `RescanPlugins` rescans
+  (CLAP: from scratch); a replaced LV2 `Host` goes to `retired_hosts`. `catalog` = merge of the
+  formats that are on (`merge_catalog`), sorted by name.
+- **lm-host `clap`** (clack-host 0.2): `scan` loads every `*.clap` below `CLAP_PATH`, `~/.clap`,
+  `/usr/lib/clap`, `/usr/local/lib/clap` on the thread `lm-clap-scan`, instantiates each plugin once
+  (audio ports, params, gui) and caches per file (path, size, mtime) in
+  `<config>/plugin-cache/clap.json`. The marker `clap-scanning` holds the file being loaded; found at
+  the next scan, that file goes to `clap-blocked.json` (`AppState.plugin_blocked`) until it changes
+  or a rescan. Compatibility rules are LV2's (`catalog::incompatibility`); hidden, read-only and
+  bypass params are not shown.
+- **Runtime:** `ClapHost` lives on the engine thread (= CLAP main thread) and owns the instances;
+  `ClapPlugin` (the activated processors, an `Insert`) goes into the chain. Mono = dual mono (two
+  instances). The state is loaded *before* the values are read and before activation. Values cross
+  as f64 atomics (`ClapParams`) → `ParamValue` events per run; the plugin's own changes come back
+  as output events → `take_plugin_writes` → `EngineEvent::PluginParam` (`clap_tick`). A slot that
+  is fully off gets `Insert::idle` (flush, stops processing); a replaced chain gets `Insert::stop`
+  on the RT thread (`Mailbox::install_with`); `ClapHost::collect` (30 Hz) destroys instances whose
+  chain is gone (`Arc<()>` liveness). `request_restart`, latency change and param/port rescans
+  rebuild the strip's chain (`take_restarts`).
+- **Main thread service:** a 10 ms engine timer calls `ClapHost::pump` while `wants_pump`
+  (`on_main_thread`, timers, posix fds via `poll`, windows).
+- **Window:** X11 only, on the engine thread, one shared X connection (`clap/gui.rs`): embedded
+  into our top-level, else floating. Bound to its instance: `build_inserts` closes and reopens it
+  on the new one (like direct-access LV2 UIs).
+- **Tests:** `crates/lm-clap-testplug` (not shipped, cdylib + rlib: stereo and mono gain, enum,
+  hidden/bypass params, "Nudge" = plugin-side change, 64-sample latency, state). lm-host's tests and
+  the audio test `mixer_clap_plugin_works_like_an_lv2_one` copy the library cargo built
+  (`build/lm-clap-testplug/*/out/`) into a temp folder as `test.clap` (`CLAP_PATH`).
+- gui2: ⚙ page Plugins (`components/plugin_settings.rs`: switches, counts, RESCAN, skipped files);
+  FX browser filter ALL/LV2/CLAP + format column when more than one format is on (`App::fx_filter`,
+  kept for the session; `fxpanel::matching(.., filter)`, `format_off`).
+
 ### MIDI control (`crates/lm-engine/src/midi/`, `docs/PlanMidiLearn.md`)
 
 Branch `feature/midi-learn`, phases 0–4 done except the test on real hardware. Manual:
@@ -423,7 +464,7 @@ node name/description; a format change gives the stream a new local port, so `Mo
 reloads its module (`Guards::take_changed` in the 30 Hz tick). Works around vban-recv keeping a
 session's first format (noise after a sender format change).
 gui2: the ⚙ dialog is `components/settings_dialog.rs` (tabs on the left, `SettingsTab`
-Audio | Network | Themes | About | Licenses ("Lizenzen": `components/about_settings.rs`, embeds
+Audio | Ui | Network | Midi | Plugins | Themes | About | Licenses ("Lizenzen": `components/about_settings.rs`, embeds
 `assets/licenses/crates.tsv` + `THIRD-PARTY-LICENSES.txt` from `scripts/licenses.py` = `make licenses`;
 rerun after every Cargo.lock change, tests check the list against Cargo.lock and GPL-3 compatibility), the page scrolls on the right; pages draw only their content); the network page is
 `components/network_settings.rs` (text

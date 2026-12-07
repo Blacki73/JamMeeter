@@ -19,6 +19,7 @@ pub mod midi_settings;
 pub mod resize_frame;
 pub mod mute_solo_buttons;
 pub mod network_settings;
+pub mod plugin_settings;
 pub mod settings_dialog;
 pub mod theme_settings;
 pub mod profile_menu;

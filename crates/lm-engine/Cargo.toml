@@ -24,3 +24,5 @@ pipewire = []
 
 [dev-dependencies]
 tracing-subscriber.workspace = true
+# The CLAP test plugins, built as a library the audio test scans (CLAP_PATH).
+lm-clap-testplug = { path = "../lm-clap-testplug" }

@@ -508,10 +508,13 @@ unchanged. **×** (top right) or **Esc** closes the window.
 
 ## FX window (own plugins)
 
-A right click on **FX** opens the window. Here you insert installed **LV2 effects** into the
-channel, e.g. reverb, delay, noise suppression or another EQ. They run **after the EQ and before
+A right click on **FX** opens the window. Here you insert installed **LV2 or CLAP effects** into
+the channel, e.g. reverb, delay, noise suppression or another EQ. They run **after the EQ and before
 the fader**, so the channel's level meter already shows their result. JAMMeeter does not ship any
 such plugins itself. A large selection comes, for example, with the package `lsp-plugins-lv2`.
+Both formats work the same way in the channel; which formats are loaded is set under
+**⚙ → Plugins** (LV2 is on, CLAP is off until you switch it on there, see
+[Title bar](TitleBar.md#plugins)).
 
 - **On the left the chain:** the plugins run from top to bottom.
   - **ON/OFF** switches a single plugin (smoothly crossfaded, without clicks).
@@ -522,6 +525,9 @@ such plugins itself. A large selection comes, for example, with the package `lsp
   - The search field finds plugins by name, type (e.g. "Reverb", "Delay") or maker. Every word
     entered must occur, so "comp stereo" finds "LSP Compressor Stereo".
   - A click adds the plugin at the end of the chain.
+  - With more than one format switched on, **ALL · LV2 · CLAP** next to the count shows only the
+    plugins of one format, and every row names its format. The filter is kept until JAMMeeter is
+    closed.
   - Offered are stereo effects (2 inputs, 2 outputs) and mono effects (1 input, 1 output) without
     sidechain. Instruments, plugins with sidechain inputs and those that turn mono into stereo
     (1 → 2) are missing from the list.
@@ -529,7 +535,8 @@ such plugins itself. A large selection comes, for example, with the package `lsp
     right, with the same settings; the sides are not mixed. The own window of a mono plugin shows
     graphs and levels of the left channel.
   - Right after the program starts, reading in the plugins takes a few seconds. Until then it says
-    "Loading the plugin list …".
+    "Loading the plugin list …". The first CLAP scan loads every CLAP plugin once and can take
+    longer; after that JAMMeeter remembers the result and loads only new or changed files.
 - **On the right the controls** of the selected plugin: sliders for numeric values, **ON/OFF** for
   switches, lists for operating modes.
   - The search field filters the controls; large plugins have over a hundred.
@@ -542,16 +549,20 @@ such plugins itself. A large selection comes, for example, with the package `lsp
     the spectrum analysis is off by default (switch it on in the plugin window under "FFT" or in the
     control list under "FFT analysis"). After every version change, LSP shows a welcome dialog once;
     close it with "Close".
-    Some interfaces work directly on the running plugin (e.g. Cardinal FX). They open only while
-    the plugin is switched on. If the chain is rebuilt (another plugin inserted or removed, sample
-    rate changed), such a window closes briefly and opens again.
+    Some interfaces work directly on the running plugin (e.g. Cardinal FX), and so does every
+    CLAP plugin window. They open only while the plugin is running. If the chain is rebuilt
+    (another plugin inserted or removed, sample rate changed), such a window closes briefly and
+    opens again.
+    Under Wayland the window runs through XWayland, like LV2 windows; CLAP plugins without an X11
+    interface have no **PLUGIN WINDOW** button.
 - **ACTIVE/BYPASS** (top right) bypasses the whole chain, like a left click on
   **FX**.
 - **×** or **Esc** closes the window.
 
 The chain and the control values are stored in the profile. If a plugin is missing at the next
 start (e.g. uninstalled), it stays in the chain grayed out with "(missing)" and lets the
-sound through unchanged. If a plugin delivers invalid values, JAMMeeter switches it off and shows a
+sound through unchanged. The same happens to plugins of a format that is switched off; they are
+marked "(CLAP off)" or "(LV2 off)" and run again as soon as the format is switched back on. If a plugin delivers invalid values, JAMMeeter switches it off and shows a
 note at the top of the window.
 
 **Protection against faulty plugins:**
@@ -575,7 +586,8 @@ The **internal state** of a plugin beyond its controls is stored in the profile 
 of a convolution loaded in the plugin window (LSP Impulse Responses). JAMMeeter reads it from the
 running plugin every few seconds and when saving; after a restart or a profile switch, the plugin
 loads the file again. Only the **path** is stored: if the file is moved or deleted, the plugin
-misses it at the next start. **RESET** resets only the controls; a loaded file stays.
+misses it at the next start. **RESET** resets only the controls; a loaded file stays. CLAP plugins
+keep their state the same way; what it contains is up to the plugin.
 
 ## Outputs (buses)
 

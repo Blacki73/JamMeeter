@@ -11,7 +11,7 @@ Discord, OBS, a browser or any recording program can select.
 
 ![JAMMeeter](docs/screenshot.png)
 
-![Plugins](docs/screenshot-compact-view2.png)
+![Comactview](docs/screenshot-compact-view2.png)
 
 > **Vibecoded – developed with AI:**
 >
@@ -42,15 +42,15 @@ Discord, OBS, a browser or any recording program can select.
 
   ![Dynamics](docs/screenshot-dyn.png)
 
-- **Your own LV2 plugins per channel (FX):**
-  - Installed LV2 effects (e.g. LSP, Calf) can be inserted after the EQ, reordered and bypassed
-    individually.
+- **Your own LV2 and CLAP plugins per channel (FX):**
+  - Installed LV2 effects (e.g. LSP, Calf) and CLAP effects can be inserted after the EQ,
+    reordered and bypassed individually; both formats work the same way, CLAP is switched on
+    under ⚙ → Plugins.
   - A plugin's own window can be opened; its latency is compensated.
   - After a crash, JAMMeeter starts with plugins switched off.
+    ![Plugins](docs/screenshot-plugins.png)
 
-  ![Plugins](docs/screenshot-plugins.png)
-
-![Plugins](docs/screenshot-cardinal.png)
+![Plugins2](docs/screenshot-cardinal.png)
 
 - **Buses:**
   - A1, A2 … go to hardware outputs, B1, B2 … are virtual microphones.
@@ -61,13 +61,16 @@ Discord, OBS, a browser or any recording program can select.
   to a fixed format, with downmix and upmix (stereo → surround).
 - **Network audio (VBAN):** send buses to other computers (including Voicemeeter on Windows) and
   receive streams as input channels.
-  ![Plugins](docs/screenshot-vban.png)
-  ![Plugins](docs/screenshot-vban2.png)
+
+  ![VBAN](docs/screenshot-vban.png)
+  ![VBAN Settings](docs/screenshot-vban2.png)
+
 - **MIDI control:** link faders, knobs, buttons and pads of any MIDI controller in learn mode:
   click a control, move one on the device. Links belong to the profile; soft takeover keeps faders
   from jumping.
-
   ![MIDI learn mode](docs/screenshot-midi-learn.png)
+
+![MIDI settings](docs/screenshot-midi-settings.png)
 
 - **Take over the default output:** one click (DEFAULT OUT) makes the System channel the default
   output, so all desktop sound runs through the mixer.
@@ -77,10 +80,13 @@ Discord, OBS, a browser or any recording program can select.
   extension); closing the window can hide it there while the audio keeps running.
 - **Profiles:** everything is stored as TOML under `~/.config/jammeeter/` and restored at start.
   Profiles can be created, copied and switched at runtime.
+
+  ![Profiles](docs/screenshot-profiles.png)
+
 - **Themes:** six built-in themes (including Light and High Contrast) and your own themes as TOML
   files, with colors and shapes down to faders, knobs, level meters and channel width. Examples are
   in [`Manual/themes/`](Manual/themes):
-  ![Plugins](docs/screenshot-themes.png)
+  ![Themes](docs/screenshot-themes.png)
 
   | Voicemeeter Style (user theme)                              | Starship Console (built in)                             |
   | ----------------------------------------------------------- | ------------------------------------------------------- |
@@ -94,7 +100,7 @@ Discord, OBS, a browser or any recording program can select.
 - Linux with **PipeWire ≥ 1.0** and **WirePlumber**. `pipewire-pulse` is recommended so that
   PulseAudio applications can play into the channels too.
 - **liblilv** (host for your own LV2 plugins).
-- Optional: `lsp-plugins-lv2` or other LV2 effects for the FX button.
+- Optional: `lsp-plugins-lv2` or other LV2 effects, or CLAP effects, for the FX button.
 - The reference platform is **Ubuntu 26.04 LTS** (PipeWire 1.6, WirePlumber 0.5).
 
 ## Installation
@@ -157,7 +163,7 @@ Structure:
 | `crates/lm-protocol` | Shared types between engine and GUI                         |
 | `crates/lm-engine`   | All PipeWire code; also runs without the GUI (`make graph`) |
 | `crates/lm-dsp`      | Built-in effects: gate, compressor, EQ, limiter, up/downmix |
-| `crates/lm-host`     | LV2 host for your own plugins                               |
+| `crates/lm-host`     | LV2 and CLAP host for your own plugins                      |
 | `crates/gui2`        | The interface, built with [iced](https://iced.rs)           |
 
 More details: [BUILD.md](BUILD.md) and [CLAUDE.md](CLAUDE.md) (architecture and conventions).

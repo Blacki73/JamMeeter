@@ -2052,3 +2052,108 @@ fn mixer_midi_bindings_survive_a_restart_and_replugging() {
     assert!(state.midi_enabled, "switched on stays on (config.toml)");
     m.stop();
 }
+
+// ---- CLAP plugins (docs/PlanClapPlugins.md) ---------------------------------
+
+const CLAP_GAIN: &str = "clap:org.jammeeter.test.gain";
+
+/// A folder with the test plugins of `lm-clap-testplug` as `test.clap` (the
+/// newest library cargo built for this profile).
+fn clap_dir() -> std::path::PathBuf {
+    let exe = std::env::current_exe().unwrap();
+    let profile = exe.ancestors().find(|d| d.join("build").is_dir() && d.join("deps").is_dir()).expect("cargo's profile directory");
+    let mut found = vec![profile.join("liblm_clap_testplug.so")];
+    for dir in [profile.join("deps"), profile.join("build/lm-clap-testplug")] {
+        for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            found.push(e.path().join("out/liblm_clap_testplug.so"));
+            found.push(e.path());
+        }
+    }
+    let lib = found
+        .into_iter()
+        .filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("liblm_clap_testplug") && n.to_string_lossy().ends_with(".so")))
+        .filter_map(|p| Some((std::fs::metadata(&p).ok()?.modified().ok()?, p)))
+        .max()
+        .map(|(_, p)| p)
+        .expect("liblm_clap_testplug.so built by cargo");
+    let dir = std::env::temp_dir().join(format!("lm-audio-clap-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::copy(lib, dir.join("test.clap")).unwrap();
+    dir
+}
+
+impl MixerRig {
+    /// Wait for a catalog that lists `uri`.
+    fn wait_for_plugin(&mut self, uri: &str) -> lm_protocol::PluginInfo {
+        for _ in 0..200 {
+            if let Some(p) = self.catalog.as_ref().and_then(|c| c.iter().find(|p| p.uri == uri)) {
+                return p.clone();
+            }
+            self.pump(50);
+        }
+        panic!("{uri} not in the plugin catalog after 10 s");
+    }
+
+    fn strip_state(&self, strip: u32) -> lm_protocol::StripState {
+        self.state.as_ref().expect("state").strips.iter().find(|s| s.id == strip).cloned().expect("strip")
+    }
+}
+
+/// A CLAP plugin works like an LV2 one: switched on in the settings, found
+/// in CLAP_PATH, inserted, its parameters move the level, a change it makes
+/// itself comes back, its latency counts for SYNC, it survives a restart,
+/// and with CLAP switched off it stays in the profile and passes the sound.
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn mixer_clap_plugin_works_like_an_lv2_one() {
+    use lm_protocol::PluginFormat;
+    std::env::set_var("CLAP_PATH", clap_dir());
+    let mut m = MixerRig::new();
+    m.wait_catalog();
+    assert!(m.state.as_ref().unwrap().plugin_formats == [PluginFormat::Lv2], "CLAP is off by default");
+    assert!(m.catalog.as_ref().unwrap().iter().all(|p| p.format == PluginFormat::Lv2));
+
+    m.send(EngineCommand::SetPluginFormat { format: PluginFormat::Clap, on: true });
+    let info = m.wait_for_plugin(CLAP_GAIN);
+    assert!(info.compatible && info.format == PluginFormat::Clap, "{info:?}");
+    assert!(m.catalog.as_ref().unwrap().iter().any(|p| p.uri == LSP_EQ), "LV2 stays in the catalog");
+
+    m.play_into_system();
+    m.send(EngineCommand::AddPlugin { strip: SYSTEM, uri: CLAP_GAIN.into(), index: None });
+    m.pump(300);
+    let slot = m.strip_plugins(SYSTEM).last().expect("slot added").slot_id;
+    m.send(EngineCommand::SetPluginParam { strip: SYSTEM, slot, symbol: "1".into(), value: -12.0 });
+    m.wait_level("CLAP gain −12 dB", MixerRig::system_peak, |l| (l - -18.06).abs() < 0.3);
+
+    // Nudge: the plugin sets its gain to −6 dB itself; the engine takes it.
+    m.send(EngineCommand::SetPluginParam { strip: SYSTEM, slot, symbol: "5".into(), value: 1.0 });
+    m.wait_level("the plugin's own change", MixerRig::system_peak, |l| (l - -12.04).abs() < 0.3);
+    m.send(EngineCommand::SetPluginEnabled { strip: SYSTEM, slot, enabled: true }); // any State
+    m.pump(200);
+    let p = &m.strip_plugins(SYSTEM)[0];
+    assert_eq!(p.params.get("1"), Some(&-6.0), "{p:?}");
+    let latency = m.strip_state(SYSTEM).plugin_latency_ms;
+    assert!((latency - 64.0 / 48.0).abs() < 0.05, "64 samples reported: {latency:.3} ms");
+
+    m.send(EngineCommand::SetPluginEnabled { strip: SYSTEM, slot, enabled: false });
+    m.wait_level("CLAP plugin off", MixerRig::system_peak, |l| (l - -6.02).abs() < 0.3);
+    m.send(EngineCommand::SetPluginEnabled { strip: SYSTEM, slot, enabled: true });
+    m.wait_level("on again", MixerRig::system_peak, |l| (l - -12.04).abs() < 0.3);
+
+    // Restart: format, slot, values and the plugin's state come back.
+    m.restart();
+    m.wait_for_plugin(CLAP_GAIN);
+    m.wait_level("after a restart", MixerRig::system_peak, |l| (l - -12.04).abs() < 0.3);
+    let saved = lm_engine::persist::load_profile("Default").unwrap();
+    let st = saved.strips.iter().find(|s| s.id == SYSTEM).unwrap().plugins[0].state.clone().unwrap_or_default();
+    assert!(!st.is_empty(), "the plugin's state is kept in the profile");
+
+    // Switched off: it stays, marked missing, and passes the sound.
+    m.send(EngineCommand::SetPluginFormat { format: PluginFormat::Clap, on: false });
+    m.wait_level("CLAP switched off", MixerRig::system_peak, |l| (l - -6.02).abs() < 0.3);
+    let p = &m.strip_plugins(SYSTEM)[0];
+    assert!(p.missing && p.uri == CLAP_GAIN, "{p:?}");
+    assert!(m.catalog.as_ref().unwrap().iter().all(|p| p.format == PluginFormat::Lv2));
+    assert!(m.plugin_errors.is_empty(), "{:?}", m.plugin_errors);
+    m.stop();
+}

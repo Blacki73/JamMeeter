@@ -34,11 +34,33 @@ pub const OVERLOAD: f32 = 0.5;
 pub trait Insert {
     /// Process `n ≤ MAX_BLOCK` samples from `input` into `output`.
     fn run(&mut self, input: [&[f32]; 2], output: [&mut [f32]; 2], n: usize);
+
+    /// RT, every cycle the slot is fully off (not run): a CLAP plugin takes
+    /// parameter changes and stops processing here.
+    fn idle(&mut self) {}
+
+    /// RT, when the chain is taken out (CLAP: `stop_processing` belongs to
+    /// the audio thread).
+    fn stop(&mut self) {}
 }
 
 impl Insert for lm_host::Plugin {
     fn run(&mut self, input: [&[f32]; 2], output: [&mut [f32]; 2], n: usize) {
         lm_host::Plugin::run(self, input, output, n);
+    }
+}
+
+impl Insert for lm_host::clap::ClapPlugin {
+    fn run(&mut self, input: [&[f32]; 2], output: [&mut [f32]; 2], n: usize) {
+        lm_host::clap::ClapPlugin::run(self, input, output, n);
+    }
+
+    fn idle(&mut self) {
+        lm_host::clap::ClapPlugin::idle(self);
+    }
+
+    fn stop(&mut self) {
+        lm_host::clap::ClapPlugin::stop(self);
     }
 }
 
@@ -114,6 +136,13 @@ impl InsertChain {
         self.rate
     }
 
+    /// RT: the chain is being replaced; its plugins stop processing.
+    pub fn stop(&mut self) {
+        for slot in &mut self.slots {
+            slot.insert.stop();
+        }
+    }
+
     pub fn len(&self) -> usize {
         self.slots.len()
     }
@@ -130,6 +159,7 @@ impl InsertChain {
         for slot in &mut self.slots {
             let target = if !bypass && slot.flags.enabled.load(Ordering::Relaxed) { 1.0 } else { 0.0 };
             if slot.mix == 0.0 && target == 0.0 {
+                slot.insert.idle();
                 continue; // fully off: the plugin does not run
             }
             let [dl, dr] = &mut self.dry;
@@ -239,6 +269,11 @@ impl<T> Mailbox<T> {
     /// RT side: swap in a pending value, if any and if `retired` is free.
     /// Never allocates or frees.
     pub fn install(&self, current: &mut Option<Box<T>>) {
+        self.install_with(current, |_| {});
+    }
+
+    /// [`Self::install`], calling `retire` (RT) on the value it replaces.
+    pub fn install_with(&self, current: &mut Option<Box<T>>, retire: impl FnOnce(&mut T)) {
         if !self.retired.load(Ordering::Acquire).is_null() {
             return; // the engine has not collected the previous one yet
         }
@@ -248,7 +283,8 @@ impl<T> Mailbox<T> {
         }
         // SAFETY: see `collect`.
         let new = unsafe { Box::from_raw(ptr) };
-        if let Some(old) = current.replace(new) {
+        if let Some(mut old) = current.replace(new) {
+            retire(&mut old);
             self.retired.store(Box::into_raw(old), Ordering::Release);
         }
     }

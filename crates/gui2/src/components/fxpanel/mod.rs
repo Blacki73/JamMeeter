@@ -10,7 +10,7 @@ use crate::theme::t;
 use iced::widget::{button, column, container, mouse_area, pick_list, row, scrollable, slider, space, text_input};
 use iced::{Alignment, Background, Border, Element, Length, Padding, Theme};
 
-use lm_protocol::{ParamInfo, ParamKind, PluginInfo, PluginSlot};
+use lm_protocol::{ParamInfo, ParamKind, PluginFormat, PluginInfo, PluginSlot};
 use crate::theme::{label, text};
 use lm_i18n::tr;
 
@@ -35,6 +35,8 @@ pub enum FxPanelMsg {
     /// Plugin-Auswahl öffnen/schließen.
     Browse,
     Search(String),
+    /// Nur Plugins eines Formats zeigen (None = alle).
+    Filter(Option<PluginFormat>),
     Add(String),
     ParamSearch(String),
     SetParam(u32, String, f32),
@@ -53,6 +55,10 @@ pub struct FxView<'a> {
     pub selected: Option<u32>,
     pub browsing: bool,
     pub search: &'a str,
+    /// Formatfilter der Auswahl (None = alle).
+    pub filter: Option<PluginFormat>,
+    /// Eingeschaltete Plugin-Formate (⚙ Plugins).
+    pub formats: &'a [PluginFormat],
     pub param_search: &'a str,
     pub error: Option<&'a str>,
     /// Slots, deren eigenes Fenster offen ist.
@@ -187,13 +193,15 @@ pub fn format_value(p: &ParamInfo, v: f32) -> String {
     }
 }
 
-/// Plugins, die in einen Kanal passen und zur Suche passen: jedes Wort der
-/// Suche kommt in Name, Klasse oder Hersteller vor (Groß/klein egal).
-pub fn matching<'a>(catalog: &'a [PluginInfo], search: &str) -> Vec<&'a PluginInfo> {
+/// Plugins, die in einen Kanal passen, zum Formatfilter und zur Suche
+/// passen: jedes Wort der Suche kommt in Name, Klasse oder Hersteller vor
+/// (Groß/klein egal).
+pub fn matching<'a>(catalog: &'a [PluginInfo], search: &str, filter: Option<PluginFormat>) -> Vec<&'a PluginInfo> {
     let words: Vec<String> = search.split_whitespace().map(str::to_lowercase).collect();
     catalog
         .iter()
         .filter(|p| p.compatible)
+        .filter(|p| filter.is_none_or(|f| p.format == f))
         .filter(|p| {
             let hay = format!("{} {} {}", p.name, p.class, p.author.as_deref().unwrap_or("")).to_lowercase();
             words.iter().all(|w| hay.contains(w.as_str()))
@@ -240,11 +248,12 @@ pub fn view<'a>(v: FxView<'a>) -> Element<'a, FxPanelMsg> {
     }
 
     let right: Element<'a, FxPanelMsg> = if v.browsing {
-        browser(v.catalog, v.search)
+        browser(v.catalog, v.search, v.filter, v.formats)
     } else {
         match v.selected.and_then(|id| v.slots.iter().find(|s| s.slot_id == id)) {
             Some(slot) => params_view(
                 slot,
+                v.formats,
                 v.catalog.iter().find(|p| p.uri == slot.uri),
                 v.param_search,
                 v.ui_open.contains(&slot.slot_id),
@@ -288,7 +297,11 @@ fn chain<'a>(v: &FxView<'a>) -> Element<'a, FxPanelMsg> {
         } else {
             t().panel_text_1
         };
-        let label = if slot.missing { tr!("{name} (missing)", name = slot.name) } else { slot.name.clone() };
+        let label = match format_off(slot, v.formats) {
+            Some(f) => tr!("{name} ({format} off)", name = slot.name, format = f.label()),
+            None if slot.missing => tr!("{name} (missing)", name = slot.name),
+            None => slot.name.clone(),
+        };
         let small = |s: &'static str, msg: Option<FxPanelMsg>| {
             let b = button(text(s).size(10).center()).width(Length::Fixed(20.0)).padding(Padding::from([2, 0])).style(crate::theme::style::filled(enbtn(false)));
             match msg {
@@ -344,17 +357,44 @@ fn chain<'a>(v: &FxView<'a>) -> Element<'a, FxPanelMsg> {
     .into()
 }
 
-fn browser<'a>(catalog: &'a [PluginInfo], search: &'a str) -> Element<'a, FxPanelMsg> {
+/// Das Format eines Slots, wenn es in den Einstellungen aus ist.
+pub fn format_off(slot: &PluginSlot, formats: &[PluginFormat]) -> Option<PluginFormat> {
+    let f = PluginFormat::of_uri(&slot.uri);
+    (!formats.contains(&f)).then_some(f)
+}
+
+fn browser<'a>(catalog: &'a [PluginInfo], search: &'a str, filter: Option<PluginFormat>, formats: &'a [PluginFormat]) -> Element<'a, FxPanelMsg> {
     let search_box = text_input(tr!("Search plugin (name, type, maker) …"), search).font(crate::theme::font_or_default())
         .id(SEARCH_ID)
         .on_input(FxPanelMsg::Search)
         .size(11)
         .padding(6);
+    if formats.is_empty() {
+        return column![search_box, placeholder(tr!("No plugin format is switched on (⚙ Plugins)."))].spacing(8).into();
+    }
     if catalog.is_empty() {
         return column![search_box, placeholder(tr!("Loading the plugin list …"))].spacing(8).into();
     }
-    let found = matching(catalog, search);
+    // Mehrere Formate an: Filter und Formatkennung je Zeile.
+    let several = formats.len() > 1;
+    let filter = filter.filter(|f| formats.contains(f));
+    let found = matching(catalog, search, filter);
     let count = text(tr!("{count} plugins", count = found.len())).size(9).color(t().panel_text_3);
+    let head: Element<'a, FxPanelMsg> = if several {
+        let chip = |name: &'static str, f: Option<PluginFormat>| {
+            button(label(name).size(9))
+                .padding(Padding::from([2, 8]))
+                .style(crate::theme::style::filled(enbtn(filter == f)))
+                .on_press(FxPanelMsg::Filter(f))
+        };
+        let mut chips = row![chip(tr!("ALL"), None)].spacing(4).align_y(Alignment::Center);
+        for f in formats {
+            chips = chips.push(chip(f.label(), Some(*f)));
+        }
+        row![count, space().width(Length::Fill), chips].align_y(Alignment::Center).into()
+    } else {
+        count.into()
+    };
     let mut list = column![].spacing(2);
     for p in found {
         let mut sub = match &p.author {
@@ -364,15 +404,17 @@ fn browser<'a>(catalog: &'a [PluginInfo], search: &'a str) -> Element<'a, FxPane
         if p.mono {
             sub = format!("Mono · {sub}");
         }
+        let mut line = row![
+            text(p.name.clone()).size(11).color(t().panel_text_1).width(Length::Fill),
+            text(sub).size(9).color(t().panel_text_3),
+        ]
+        .spacing(8)
+        .align_y(Alignment::Center);
+        if several {
+            line = line.push(text(p.format.label()).size(8).color(t().panel_text_2).width(Length::Fixed(28.0)).align_x(iced::alignment::Horizontal::Right));
+        }
         list = list.push(
-            button(
-                row![
-                    text(p.name.clone()).size(11).color(t().panel_text_1).width(Length::Fill),
-                    text(sub).size(9).color(t().panel_text_3),
-                ]
-                .spacing(8)
-                .align_y(Alignment::Center),
-            )
+            button(line)
             .width(Length::Fill)
             .padding(Padding::from([4, 6]))
             .style(row_button(false))
@@ -380,11 +422,12 @@ fn browser<'a>(catalog: &'a [PluginInfo], search: &'a str) -> Element<'a, FxPane
         );
     }
     let list = list.padding(Padding { right: 12.0, ..Padding::ZERO });
-    column![search_box, count, scrollable(list).height(Length::Fill)].spacing(6).into()
+    column![search_box, head, scrollable(list).height(Length::Fill)].spacing(6).into()
 }
 
 fn params_view<'a>(
     slot: &'a PluginSlot,
+    formats: &'a [PluginFormat],
     info: Option<&'a PluginInfo>,
     search: &'a str,
     ui_open: bool,
@@ -412,6 +455,14 @@ fn params_view<'a>(
     let title = title.push(
         button(label("RESET").size(10)).padding(Padding::from([3, 10])).style(crate::theme::style::filled(enbtn(false))).on_press(FxPanelMsg::ResetPlugin(id)),
     );
+    if let Some(f) = format_off(slot, formats) {
+        return column![title, placeholder(match f {
+            PluginFormat::Lv2 => tr!("LV2 plugins are switched off (⚙ Plugins). This one stays in the chain and passes the sound through unchanged."),
+            PluginFormat::Clap => tr!("CLAP plugins are switched off (⚙ Plugins). This one stays in the chain and passes the sound through unchanged."),
+        })]
+        .spacing(8)
+        .into();
+    }
     let Some(info) = info else {
         return column![title, placeholder(tr!("This plugin is not installed. It stays in the chain and passes the sound through unchanged."))]
             .spacing(8)
@@ -672,13 +723,49 @@ mod tests {
             reports_latency: false,
             ui: false,
             mono: false,
+            format: lm_protocol::PluginFormat::Lv2,
         };
         let cat = vec![mk("Gate Stereo", "Gate Plugin", true), mk("Room", "Reverb Plugin", true), mk("SC Gate", "Gate Plugin", false)];
-        assert_eq!(matching(&cat, "").len(), 2);
-        assert_eq!(matching(&cat, "reverb")[0].name, "Room");
-        assert_eq!(matching(&cat, "GATE").len(), 1, "incompatible variant hidden");
-        assert_eq!(matching(&cat, "lsp").len(), 2, "author matches");
-        assert_eq!(matching(&cat, "  gate   st ")[0].name, "Gate Stereo", "every word, in any field");
-        assert!(matching(&cat, "gate reverb").is_empty());
+        assert_eq!(matching(&cat, "", None).len(), 2);
+        assert_eq!(matching(&cat, "reverb", None)[0].name, "Room");
+        assert_eq!(matching(&cat, "GATE", None).len(), 1, "incompatible variant hidden");
+        assert_eq!(matching(&cat, "lsp", None).len(), 2, "author matches");
+        assert_eq!(matching(&cat, "  gate   st ", None)[0].name, "Gate Stereo", "every word, in any field");
+        assert!(matching(&cat, "gate reverb", None).is_empty());
+    }
+
+    #[test]
+    fn browser_filters_by_format() {
+        let mk = |name: &str, format: PluginFormat| PluginInfo {
+            uri: match format {
+                PluginFormat::Lv2 => format!("urn:{name}"),
+                PluginFormat::Clap => format!("clap:{name}"),
+            },
+            name: name.into(),
+            author: None,
+            class: "Plugin".into(),
+            compatible: true,
+            reason: None,
+            params: Vec::new(),
+            reports_latency: false,
+            ui: false,
+            mono: false,
+            format,
+        };
+        let cat = vec![mk("Comp", PluginFormat::Lv2), mk("Verb", PluginFormat::Clap), mk("Clip", PluginFormat::Clap)];
+        assert_eq!(matching(&cat, "", None).len(), 3);
+        assert_eq!(matching(&cat, "", Some(PluginFormat::Lv2)).iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["Comp"]);
+        assert_eq!(matching(&cat, "c", Some(PluginFormat::Clap)).iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["Clip"]);
+        let slot = |uri: &str| PluginSlot {
+            slot_id: 1,
+            uri: uri.into(),
+            name: "X".into(),
+            enabled: true,
+            params: Default::default(),
+            missing: true,
+            state: None,
+        };
+        assert_eq!(format_off(&slot("clap:x"), &[PluginFormat::Lv2]), Some(PluginFormat::Clap));
+        assert_eq!(format_off(&slot("urn:x"), &[PluginFormat::Lv2]), None);
     }
 }

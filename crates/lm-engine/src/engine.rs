@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use lm_protocol::{
     AppState, BusId, BusKind, BusState, ChannelLayout, CompParams, DeviceInfo, EngineCommand, EngineEvent, EqParams,
-    GateParams, LimiterParams, PluginInfo, AppStream, StripApp, StripId, StripKind, StripState, Target,
+    GateParams, LimiterParams, PluginFormat, PluginInfo, AppStream, StripApp, StripId, StripKind, StripState, Target,
 };
 use pipewire::context::ContextRc;
 use pipewire::core::CoreRc;
@@ -118,8 +118,19 @@ struct Engine {
     /// ~2 s) so nothing waits for it.
     host: Option<lm_host::Host>,
     host_rx: Option<mpsc::Receiver<(lm_host::Host, Vec<PluginInfo>)>>,
-    /// Plugin catalog of `host` (empty until it is loaded).
+    /// Hosts replaced by a new scan: kept (their plugins may still run in a
+    /// chain that is being replaced, and the LV2 worker belongs to the host).
+    retired_hosts: Vec<lm_host::Host>,
+    /// CLAP host (docs/PlanClapPlugins.md), loaded when CLAP is switched on.
+    clap: Option<lm_host::clap::ClapHost>,
+    clap_rx: Option<mpsc::Receiver<lm_host::clap::ScanResult>>,
+    /// Catalog per format; `catalog` is the merge of the switched-on ones.
+    lv2_catalog: Vec<PluginInfo>,
+    clap_catalog: Vec<PluginInfo>,
+    /// Every plugin the GUI can see (empty until a scan is done).
     catalog: Vec<PluginInfo>,
+    /// Open CLAP plugin windows, by (strip, slot).
+    clap_uis: HashMap<(StripId, u32), lm_host::clap::ClapKey>,
     /// Instantiated user plugins per strip, in chain order (missing slots
     /// left out): their parameter handles and on/off/fault flags.
     live_inserts: HashMap<StripId, Vec<LiveSlot>>,
@@ -152,11 +163,43 @@ struct Engine {
 /// One instantiated user plugin, engine side.
 struct LiveSlot {
     slot_id: u32,
-    params: lm_host::Params,
-    /// Reads the plugin's LV2 state while it runs (`capture_plugin_states`).
-    state: lm_host::StateTap,
+    params: SlotParams,
+    /// Reads the plugin's state while it runs (`capture_plugin_states`).
+    state: SlotState,
     flags: Arc<SlotFlags>,
     load: LoadWatch,
+}
+
+/// A running plugin's parameters, per format.
+enum SlotParams {
+    Lv2(lm_host::Params),
+    Clap(lm_host::clap::ClapParams),
+}
+
+impl SlotParams {
+    fn set(&self, symbol: &str, value: f32) {
+        match self {
+            SlotParams::Lv2(p) => {
+                p.set(symbol, value);
+            }
+            SlotParams::Clap(p) => {
+                p.set(symbol, value);
+            }
+        }
+    }
+
+    fn latency_samples(&self) -> Option<f32> {
+        match self {
+            SlotParams::Lv2(p) => p.latency_samples(),
+            SlotParams::Clap(p) => p.latency_samples(),
+        }
+    }
+}
+
+/// Where a running plugin's state is read from, per format.
+enum SlotState {
+    Lv2(lm_host::StateTap),
+    Clap(lm_host::clap::ClapKey),
 }
 
 /// The plugins' LV2 state is read every this many 30 Hz ticks (~2 s).
@@ -537,6 +580,7 @@ impl Engine {
             last_profile: self.app.profile_name.clone(),
             network_enabled: self.app.network_enabled,
             midi_enabled: self.app.midi_enabled,
+            plugin_formats: self.app.plugin_formats.clone(),
         });
         self.dirty = false;
     }
@@ -2004,7 +2048,7 @@ impl Engine {
                 self.meters_on = on;
             }
             EngineCommand::ListPlugins => {
-                if self.host.is_some() {
+                if self.host.is_some() || self.clap.is_some() {
                     let _ = self.evt_tx.send(EngineEvent::PluginCatalog(self.catalog.clone()));
                 }
             }
@@ -2012,7 +2056,7 @@ impl Engine {
             EngineCommand::RemovePlugin { strip, slot } => {
                 if let Some(s) = self.app.strips.iter_mut().find(|s| s.id == strip) {
                     if crate::plugins::remove(&mut s.plugins, slot) {
-                        if self.uis.remove(&(strip, slot)).is_some() {
+                        if self.close_plugin_ui(strip, slot) {
                             let _ = self.evt_tx.send(EngineEvent::PluginUi { strip, slot, open: false });
                         }
                         self.build_inserts(strip);
@@ -2054,6 +2098,13 @@ impl Engine {
             | EngineCommand::AddVbanReceiver
             | EngineCommand::UpdateVbanReceiver { .. }
             | EngineCommand::RemoveVbanReceiver { .. } => self.cmd_network(&cmd),
+            EngineCommand::SetPluginFormat { format, on } => self.set_plugin_format(format, on),
+            EngineCommand::RescanPlugins { format } => {
+                if self.app.plugin_formats.contains(&format) {
+                    self.start_scan(format, true);
+                    self.publish_state();
+                }
+            }
             EngineCommand::DismissPluginsSafeMode => {
                 if self.app.plugins_safe_mode {
                     self.app.plugins_safe_mode = false;
@@ -2110,7 +2161,7 @@ impl Engine {
             }
             EngineCommand::OpenPluginUi { strip, slot } => self.open_plugin_ui(strip, slot),
             EngineCommand::ClosePluginUi { strip, slot } => {
-                if self.uis.remove(&(strip, slot)).is_some() {
+                if self.close_plugin_ui(strip, slot) {
                     let _ = self.evt_tx.send(EngineEvent::PluginUi { strip, slot, open: false });
                 }
             }
@@ -2219,12 +2270,30 @@ impl Engine {
     /// `OpenPluginUi`: the plugin's own X11 window, with the current values.
     /// A second open of the same slot keeps the window that is there.
     fn open_plugin_ui(&mut self, strip: StripId, slot: u32) {
-        if self.uis.contains_key(&(strip, slot)) {
+        if self.uis.contains_key(&(strip, slot)) || self.clap_uis.contains_key(&(strip, slot)) {
+            return;
+        }
+        let Some(s) = self.app.strips.iter().find(|s| s.id == strip) else { return };
+        let Some(p) = s.plugins.iter().find(|p| p.slot_id == slot) else { return };
+        let title = format!("{} – {}", p.name, s.label);
+        if PluginFormat::of_uri(&p.uri) == PluginFormat::Clap {
+            let name = p.name.clone();
+            let key = match self.live_slot(strip, slot).map(|l| &l.state) {
+                Some(SlotState::Clap(key)) => *key,
+                _ => return self.plugin_error(strip, Some(slot), tr!("{name} is not running.", name = name)),
+            };
+            let Some(clap) = self.clap.as_mut() else { return };
+            tracing::info!("strip {strip}: open CLAP window of slot {slot}");
+            match clap.open_window(key, &title) {
+                Ok(()) => {
+                    self.clap_uis.insert((strip, slot), key);
+                    let _ = self.evt_tx.send(EngineEvent::PluginUi { strip, slot, open: true });
+                }
+                Err(e) => self.plugin_error(strip, Some(slot), tr!("Plugin window: {reason}", reason = e)),
+            }
             return;
         }
         let Some(host) = &self.host else { return };
-        let Some(s) = self.app.strips.iter().find(|s| s.id == strip) else { return };
-        let Some(p) = s.plugins.iter().find(|p| p.slot_id == slot) else { return };
         let Some(mut ui) = host.ui_info(&p.uri) else {
             return self.plugin_error(strip, Some(slot), tr!("{name} has no window of its own.", name = p.name));
         };
@@ -2232,14 +2301,27 @@ impl Engine {
         let values: Vec<(String, f32)> = info
             .map(|i| i.params.iter().map(|q| (q.symbol.clone(), p.params.get(&q.symbol).copied().unwrap_or(q.default))).collect())
             .unwrap_or_default();
-        let title = format!("{} – {}", p.name, s.label);
         tracing::info!("strip {strip}: open UI of slot {slot} ({})", ui.ui_uri);
         ui.sample_rate = f64::from(self.graph_rate());
-        let live = self.live_slot(strip, slot);
-        let link = live.map(|l| l.params.ui_link());
-        let direct = live.map(|l| l.params.direct());
+        let lv2 = match self.live_slot(strip, slot).map(|l| &l.params) {
+            Some(SlotParams::Lv2(p)) => Some(p),
+            _ => None,
+        };
+        let link = lv2.map(|p| p.ui_link());
+        let direct = lv2.map(|p| p.direct());
         self.uis.insert((strip, slot), lm_host::ui::open(ui, title, values, link, direct));
         let _ = self.evt_tx.send(EngineEvent::PluginUi { strip, slot, open: true });
+    }
+
+    /// Close a slot's window, whatever format; true if one was open.
+    fn close_plugin_ui(&mut self, strip: StripId, slot: u32) -> bool {
+        if let Some(key) = self.clap_uis.remove(&(strip, slot)) {
+            if let Some(clap) = self.clap.as_mut() {
+                clap.close_window(key);
+            }
+            return true;
+        }
+        self.uis.remove(&(strip, slot)).is_some()
     }
 
     /// 30 Hz: values the user moved in plugin windows, closed windows.
@@ -2257,6 +2339,19 @@ impl Engine {
                 }
             }
         }
+        self.apply_plugin_writes(writes);
+        for (strip, slot, reason) in closed {
+            self.uis.remove(&(strip, slot));
+            if let Some(r) = reason {
+                self.plugin_error(strip, Some(slot), tr!("Plugin window: {reason}", reason = r));
+            }
+            let _ = self.evt_tx.send(EngineEvent::PluginUi { strip, slot, open: false });
+        }
+    }
+
+    /// Values a plugin or its window changed: into the slot (saved), to the
+    /// running instance (LV2 windows write through us) and to the GUI.
+    fn apply_plugin_writes(&mut self, writes: Vec<(StripId, u32, String, f32)>) {
         for (strip, slot, symbol, value) in writes {
             let Some(s) = self.app.strips.iter_mut().find(|s| s.id == strip) else { continue };
             let Some(p) = crate::plugins::find_mut(&mut s.plugins, slot) else { continue };
@@ -2270,8 +2365,16 @@ impl Engine {
             self.dirty = true;
             let _ = self.evt_tx.send(EngineEvent::PluginParam { strip, slot, symbol, value });
         }
-        for (strip, slot, reason) in closed {
-            self.uis.remove(&(strip, slot));
+    }
+
+    /// ~100 Hz while a CLAP plugin needs it: its main-thread callbacks,
+    /// timers, file descriptors and window.
+    fn clap_pump(&mut self) {
+        let Some(clap) = self.clap.as_mut() else { return };
+        for ev in clap.pump() {
+            let lm_host::clap::ClapEvent::WindowClosed(key, reason) = ev;
+            let Some(&(strip, slot)) = self.clap_uis.iter().find(|(_, k)| **k == key).map(|(id, _)| id) else { continue };
+            self.clap_uis.remove(&(strip, slot));
             if let Some(r) = reason {
                 self.plugin_error(strip, Some(slot), tr!("Plugin window: {reason}", reason = r));
             }
@@ -2279,9 +2382,194 @@ impl Engine {
         }
     }
 
+    /// Whether the pump timer should run.
+    fn clap_wants_pump(&self) -> bool {
+        self.clap.as_ref().is_some_and(|c| c.wants_pump())
+    }
+
+    /// 30 Hz: CLAP plugins' own parameter changes, restart requests, freeing
+    /// instances whose chain is gone.
+    fn clap_tick(&mut self) {
+        let Some(clap) = self.clap.as_mut() else { return };
+        clap.collect();
+        let restarts = clap.take_restarts();
+        let mut writes = Vec::new();
+        let mut rebuild = Vec::new();
+        for (&strip, slots) in &self.live_inserts {
+            for l in slots {
+                if let SlotParams::Clap(p) = &l.params {
+                    writes.extend(p.take_plugin_writes().into_iter().map(|(sym, v)| (strip, l.slot_id, sym, v)));
+                }
+                if let SlotState::Clap(key) = &l.state {
+                    if restarts.contains(key) && !rebuild.contains(&strip) {
+                        rebuild.push(strip);
+                    }
+                }
+            }
+        }
+        self.apply_plugin_writes(writes);
+        for strip in rebuild {
+            tracing::info!("strip {strip}: a CLAP plugin asked for a restart");
+            if self.build_inserts(strip) {
+                self.send_state();
+            }
+        }
+    }
+
+    /// Start the plugin scan of `format` on a background thread (unless one
+    /// runs). `fresh`: forget what the last scans remembered (CLAP cache and
+    /// blocked list).
+    fn start_scan(&mut self, format: PluginFormat, fresh: bool) {
+        if self.app.plugin_scanning.contains(&format) {
+            return;
+        }
+        match format {
+            PluginFormat::Lv2 => {
+                let (tx, rx) = mpsc::channel();
+                let spawned = std::thread::Builder::new().name("lm-lv2-scan".into()).spawn(move || {
+                    let t = std::time::Instant::now();
+                    let host = lm_host::Host::full_scan();
+                    // The catalog reads every port of every plugin: here, not on
+                    // the engine thread, whose 30 Hz tick must not stall.
+                    let catalog = host.catalog();
+                    tracing::info!("LV2 scan done in {:.1} s", t.elapsed().as_secs_f32());
+                    let _ = tx.send((host, catalog));
+                });
+                if spawned.is_err() {
+                    return;
+                }
+                self.host_rx = Some(rx);
+            }
+            PluginFormat::Clap => {
+                let (tx, rx) = mpsc::channel();
+                let cache = lm_host::clap::Cache::new(crate::persist::config_dir().join("plugin-cache"));
+                let spawned = std::thread::Builder::new().name("lm-clap-scan".into()).spawn(move || {
+                    let t = std::time::Instant::now();
+                    if fresh {
+                        cache.clear();
+                    }
+                    let result = lm_host::clap::scan::scan(&lm_host::clap::scan::default_dirs(), &cache);
+                    tracing::info!("CLAP scan done in {:.1} s", t.elapsed().as_secs_f32());
+                    let _ = tx.send(result);
+                });
+                if spawned.is_err() {
+                    return;
+                }
+                self.clap_rx = Some(rx);
+            }
+        }
+        self.app.plugin_scanning.push(format);
+    }
+
+    /// 30 Hz: pick up finished scans.
+    fn scan_tick(&mut self) {
+        let mut done = false;
+        if let Some((host, catalog)) = self.host_rx.as_ref().and_then(|rx| rx.try_recv().ok()) {
+            self.host_rx = None;
+            self.app.plugin_scanning.retain(|f| *f != PluginFormat::Lv2);
+            tracing::info!(
+                target: crate::STATUS,
+                "Plugins: {} LV2-Plugins gefunden, {} in Kanälen nutzbar",
+                catalog.len(),
+                catalog.iter().filter(|p| p.compatible).count()
+            );
+            if let Some(old) = self.host.replace(host) {
+                self.retired_hosts.push(old);
+            }
+            self.lv2_catalog = catalog;
+            done = true;
+        }
+        if let Some(result) = self.clap_rx.as_ref().and_then(|rx| rx.try_recv().ok()) {
+            self.clap_rx = None;
+            self.app.plugin_scanning.retain(|f| *f != PluginFormat::Clap);
+            tracing::info!(
+                target: crate::STATUS,
+                "Plugins: {} CLAP-Plugins gefunden, {} in Kanälen nutzbar",
+                result.plugins.len(),
+                result.plugins.iter().filter(|p| p.compatible).count()
+            );
+            for b in &result.blocked {
+                tracing::warn!(target: crate::STATUS, "CLAP: {} übersprungen (Absturz beim letzten Scan)", b.display());
+            }
+            match self.clap.as_mut() {
+                Some(c) => c.update(&result),
+                None => self.clap = Some(lm_host::clap::ClapHost::new(&result)),
+            }
+            self.app.plugin_blocked = result.blocked.iter().map(|p| p.display().to_string()).collect();
+            self.clap_catalog = result.plugins;
+            done = true;
+        }
+        if done {
+            self.merge_catalog();
+            let _ = self.evt_tx.send(EngineEvent::PluginCatalog(self.catalog.clone()));
+            self.rebuild_all_inserts();
+            self.publish_state(); // `missing` flags are known now
+        }
+    }
+
+    /// `catalog` = the catalogs of the formats switched on, by name.
+    fn merge_catalog(&mut self) {
+        let formats = &self.app.plugin_formats;
+        let mut all: Vec<PluginInfo> = Vec::new();
+        if formats.contains(&PluginFormat::Lv2) {
+            all.extend(self.lv2_catalog.iter().cloned());
+        }
+        if formats.contains(&PluginFormat::Clap) {
+            all.extend(self.clap_catalog.iter().cloned());
+        }
+        all.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()).then_with(|| a.uri.cmp(&b.uri)));
+        self.catalog = all;
+    }
+
+    /// `SetPluginFormat`: switch a plugin format (its host) on or off.
+    /// Switched off, its plugins leave the chains (they stay in the profile
+    /// and pass audio); a loaded host stays in memory until the program ends.
+    fn set_plugin_format(&mut self, format: PluginFormat, on: bool) {
+        if self.app.plugin_formats.contains(&format) == on {
+            return;
+        }
+        tracing::info!(target: crate::STATUS, "Plugins: {} {}", format.label(), if on { "an" } else { "aus" });
+        if on {
+            self.app.plugin_formats.push(format);
+            self.app.plugin_formats.sort();
+            let loaded = match format {
+                PluginFormat::Lv2 => self.host.is_some(),
+                PluginFormat::Clap => self.clap.is_some(),
+            };
+            if !loaded {
+                self.start_scan(format, false);
+            }
+        } else {
+            self.app.plugin_formats.retain(|f| *f != format);
+            let open: Vec<(StripId, u32)> = self
+                .app
+                .strips
+                .iter()
+                .flat_map(|s| s.plugins.iter().map(move |p| (s.id, p)))
+                .filter(|(_, p)| PluginFormat::of_uri(&p.uri) == format)
+                .map(|(id, p)| (id, p.slot_id))
+                .collect();
+            for (strip, slot) in open {
+                if self.close_plugin_ui(strip, slot) {
+                    let _ = self.evt_tx.send(EngineEvent::PluginUi { strip, slot, open: false });
+                }
+            }
+        }
+        self.merge_catalog();
+        let _ = self.evt_tx.send(EngineEvent::PluginCatalog(self.catalog.clone()));
+        self.rebuild_all_inserts();
+        self.dirty = true;
+        self.send_state();
+    }
+
     /// `AddPlugin`: only compatible plugins from the catalog.
     fn add_plugin(&mut self, strip: StripId, uri: &str, index: Option<usize>) {
-        if self.host.is_none() {
+        let format = PluginFormat::of_uri(uri);
+        let ready = match format {
+            PluginFormat::Lv2 => self.host.is_some(),
+            PluginFormat::Clap => self.clap.is_some(),
+        };
+        if !ready || !self.app.plugin_formats.contains(&format) {
             return self.plugin_error(strip, None, tr!("The plugin list is still loading.").into());
         }
         let Some(info) = self.catalog.iter().find(|i| i.uri == uri) else {
@@ -2318,33 +2606,58 @@ impl Engine {
 
     /// Instantiate strip `id`'s plugins and offer the chain to its mailbox.
     /// Other strips are not touched. Slots whose plugin is not installed or
-    /// fails are left out (they pass audio) and marked `missing`; before the
-    /// LV2 scan is done nothing is built. Returns whether a `missing` flag
-    /// changed.
+    /// fails, or whose format is switched off, are left out (they pass audio)
+    /// and marked `missing`; slots whose format is still being scanned are
+    /// left out as they are. Returns whether a `missing` flag changed.
     fn build_inserts(&mut self, id: StripId) -> bool {
         let Some(idx) = self.app.strips.iter().position(|s| s.id == id) else { return false };
         let Some(m) = &self.mixer else { return false };
-        let Some(host) = &self.host else { return false };
+        if self.host.is_none() && self.clap.is_none() && self.host_rx.is_some() {
+            return false; // nothing loaded yet: built when the first scan is done
+        }
         if self.app.strips[idx].plugins.is_empty() && !self.live_inserts.contains_key(&id) {
             return false; // nothing there, nothing to clear
         }
         let rate = self.graph_rate();
         let skip_off = self.safe_start;
-        // Before the first plugin code runs (instantiate can crash, too).
-        if !self.marker_set && self.app.strips[idx].plugins.iter().any(|p| p.enabled || !skip_off) {
-            crate::persist::set_plugins_marker(true);
-            self.marker_set = true;
-        }
+        let formats = self.app.plugin_formats.clone();
+        let lv2 = self.host.as_ref().filter(|_| formats.contains(&PluginFormat::Lv2));
+        let mut clap = self.clap.as_mut().filter(|_| formats.contains(&PluginFormat::Clap));
         let mut parts: Vec<(Box<dyn Insert>, Arc<SlotFlags>)> = Vec::new();
         let mut live = Vec::new();
         let mut errors = Vec::new();
         let mut changed = false;
+        let mut marker_set = self.marker_set;
+        let label = self.app.strips[idx].label.clone();
         for slot in self.app.strips[idx].plugins.iter_mut() {
             if skip_off && !slot.enabled {
                 continue; // safe start: loaded when switched on
             }
-            let missing = match host.instantiate(&slot.uri, rate as f64) {
-                Ok((mut plugin, params)) => {
+            let format = PluginFormat::of_uri(&slot.uri);
+            let on = formats.contains(&format);
+            let loaded = match format {
+                PluginFormat::Lv2 => lv2.is_some(),
+                PluginFormat::Clap => clap.is_some(),
+            };
+            if on && !loaded {
+                continue; // its scan is still running
+            }
+            if on && !marker_set {
+                // Before the first plugin code runs (instantiate can crash, too).
+                crate::persist::set_plugins_marker(true);
+                marker_set = true;
+            }
+            let built: Result<(Box<dyn Insert>, SlotParams, SlotState), lm_host::HostError> = if !on {
+                Err(lm_host::HostError::NotFound(slot.uri.clone()))
+            } else if let (PluginFormat::Clap, Some(clap)) = (format, clap.as_deref_mut()) {
+                clap.instantiate(&slot.uri, &format!("{} – {label}", slot.name), rate as f64, slot.state.as_deref()).map(|(plugin, params, key)| {
+                    for (k, v) in &slot.params {
+                        params.set(k, *v);
+                    }
+                    (Box::new(plugin) as Box<dyn Insert>, SlotParams::Clap(params), SlotState::Clap(key))
+                })
+            } else if let Some(host) = lv2 {
+                host.instantiate(&slot.uri, rate as f64).map(|(mut plugin, params)| {
                     if let Some(st) = &slot.state {
                         // Kept in the slot even when it fails: a newer plugin
                         // version may read it again.
@@ -2355,17 +2668,25 @@ impl Engine {
                     for (k, v) in &slot.params {
                         params.set(k, *v);
                     }
+                    let state = plugin.state_tap();
+                    (Box::new(plugin) as Box<dyn Insert>, SlotParams::Lv2(params), SlotState::Lv2(state))
+                })
+            } else {
+                continue;
+            };
+            let missing = match built {
+                Ok((mut plugin, params, state)) => {
                     let silence = [0.0f32; PROBE_LEN];
                     let (mut l, mut r) = ([0.0f32; PROBE_LEN], [0.0f32; PROBE_LEN]);
                     plugin.run([&silence, &silence], [&mut l, &mut r], PROBE_LEN);
                     if l.iter().chain(&r).all(|x| x.is_finite()) {
                         let flags = Arc::new(SlotFlags::default());
                         flags.enabled.store(slot.enabled, std::sync::atomic::Ordering::Relaxed);
-                        let state = plugin.state_tap();
-                        parts.push((Box::new(plugin), flags.clone()));
+                        parts.push((plugin, flags.clone()));
                         live.push(LiveSlot { slot_id: slot.slot_id, params, state, flags, load: LoadWatch::default() });
                         false
                     } else {
+                        plugin.stop();
                         errors.push((slot.slot_id, tr!("{name} delivers invalid values and stays off.", name = slot.name)));
                         true
                     }
@@ -2379,6 +2700,7 @@ impl Engine {
             changed |= slot.missing != missing;
             slot.missing = missing;
         }
+        self.marker_set = marker_set;
         let chain = Box::new(InsertChain::new(rate, parts));
         let mailbox = &m.controls.strips[idx].inserts;
         // A pending older offer is replaced: the queue keeps only the newest.
@@ -2393,9 +2715,9 @@ impl Engine {
             self.live_inserts.insert(id, live);
         }
         // Open windows of this strip talk to the new instances from now on.
-        // A window with direct access works on the old instance itself: it is
-        // closed (the old plugin's drop waits for that) and reopened on the
-        // new one, or stays closed if the plugin no longer runs.
+        // A window with direct access (and every CLAP window, which belongs
+        // to its instance) works on the old instance itself: it is closed and
+        // reopened on the new one, or stays closed if the plugin no longer runs.
         let mut reopen = Vec::new();
         for (&(strip, slot), ui) in &self.uis {
             if strip != id {
@@ -2404,11 +2726,21 @@ impl Engine {
             if ui.is_direct() {
                 reopen.push(slot);
             } else {
-                ui.relink(self.live_slot(strip, slot).map(|l| l.params.ui_link()));
+                let link = match self.live_slot(strip, slot).map(|l| &l.params) {
+                    Some(SlotParams::Lv2(p)) => Some(p.ui_link()),
+                    _ => None,
+                };
+                ui.relink(link);
+            }
+        }
+        for (&(strip, slot), &key) in &self.clap_uis {
+            let current = matches!(self.live_slot(strip, slot).map(|l| &l.state), Some(SlotState::Clap(k)) if *k == key);
+            if strip == id && !current {
+                reopen.push(slot);
             }
         }
         for slot in reopen {
-            self.uis.remove(&(id, slot));
+            self.close_plugin_ui(id, slot);
             if self.live_slot(id, slot).is_some() {
                 self.open_plugin_ui(id, slot);
             } else {
@@ -2428,15 +2760,18 @@ impl Engine {
     /// thread, while the plugins run). Slots that are not running (missing,
     /// off in safe mode) keep the state they have. True when one changed.
     fn capture_plugin_states(&mut self) -> bool {
-        let Some(host) = &self.host else { return false };
         let mut changed = false;
         for strip in &mut self.app.strips {
             let Some(live) = self.live_inserts.get(&strip.id) else { continue };
             for l in live {
-                let Some(state) = host.save_state(&l.state) else { continue };
+                let state = match &l.state {
+                    SlotState::Lv2(tap) => self.host.as_ref().and_then(|h| h.save_state(tap)),
+                    SlotState::Clap(key) => self.clap.as_mut().and_then(|c| c.save_state(*key)),
+                };
+                let Some(state) = state else { continue };
                 if let Some(slot) = strip.plugins.iter_mut().find(|p| p.slot_id == l.slot_id) {
                     if slot.state.as_deref() != Some(state.as_str()) {
-                        tracing::debug!(target: "lm_diag", "strip {} slot {}: LV2 state changed", strip.id, l.slot_id);
+                        tracing::debug!(target: "lm_diag", "strip {} slot {}: plugin state changed", strip.id, l.slot_id);
                         slot.state = Some(state);
                         changed = true;
                     }
@@ -2450,22 +2785,8 @@ impl Engine {
         if !self.uis.is_empty() {
             self.ui_tick();
         }
-        if let Some(rx) = &self.host_rx {
-            if let Ok((host, catalog)) = rx.try_recv() {
-                self.host_rx = None;
-                self.catalog = catalog;
-                tracing::info!(
-                    target: crate::STATUS,
-                    "Plugins: {} LV2-Plugins gefunden, {} in Kanälen nutzbar",
-                    self.catalog.len(),
-                    self.catalog.iter().filter(|p| p.compatible).count()
-                );
-                self.host = Some(host);
-                let _ = self.evt_tx.send(EngineEvent::PluginCatalog(self.catalog.clone()));
-                self.rebuild_all_inserts();
-                self.publish_state(); // `missing` flags are known now
-            }
-        }
+        self.scan_tick();
+        self.clap_tick();
         // Internal state changes without any command (a file loaded in the
         // plugin's own window): look every ~2 s, save when it moved.
         self.state_ticks += 1;
@@ -2477,6 +2798,8 @@ impl Engine {
         }
         let Some(m) = &self.mixer else { return };
         for (idx, ctl) in m.controls.strips.iter().enumerate() {
+            // Engine thread: a retired chain's plugins are freed here (CLAP
+            // instances with the next `clap_tick`).
             drop(ctl.inserts.collect());
             let Some(id) = self.app.strips.get(idx).map(|s| s.id) else { continue };
             if let Some(chain) = self.insert_queue.remove(&id) {
@@ -2568,7 +2891,7 @@ impl Engine {
             tracing::info!("graph rate {} → {rate} Hz: rebuilding user plugins", self.inserts_rate);
             self.rebuild_all_inserts();
         }
-        if self.inserts_rate == 0 && self.host.is_some() {
+        if self.inserts_rate == 0 && (self.host.is_some() || self.clap.is_some()) {
             self.inserts_rate = rate;
         }
     }
@@ -2930,7 +3253,13 @@ fn run(
         fresh_streams: HashMap::new(),
         host: None,
         host_rx: None,
+        retired_hosts: Vec::new(),
+        clap: None,
+        clap_rx: None,
+        lv2_catalog: Vec::new(),
+        clap_catalog: Vec::new(),
         catalog: Vec::new(),
+        clap_uis: HashMap::new(),
         live_inserts: HashMap::new(),
         insert_queue: HashMap::new(),
         inserts_rate: 0,
@@ -2947,20 +3276,12 @@ fn run(
     }));
     tracing::info!("single-node engine ({ENGINE_NODE})");
     {
-        let (tx, rx) = mpsc::channel();
-        std::thread::Builder::new()
-            .name("lm-lv2-scan".into())
-            .spawn(move || {
-                let t = std::time::Instant::now();
-                let host = lm_host::Host::full_scan();
-                // The catalog reads every port of every plugin: here, not on
-                // the engine thread, whose 30 Hz tick must not stall.
-                let catalog = host.catalog();
-                tracing::info!("LV2 scan done in {:.1} s", t.elapsed().as_secs_f32());
-                let _ = tx.send((host, catalog));
-            })
-            .expect("spawn LV2 scan");
-        engine.borrow_mut().host_rx = Some(rx);
+        // Plugin hosts: only the formats switched on are loaded.
+        let mut e = engine.borrow_mut();
+        e.app.plugin_formats = crate::persist::load_config().plugin_formats;
+        for f in e.app.plugin_formats.clone() {
+            e.start_scan(f, false);
+        }
     }
 
     // --- registry events -> model + binding + reconcile ---
@@ -3139,6 +3460,10 @@ fn run(
                 let mut e = engine.borrow_mut();
                 e.save_now();
                 e.uis.clear();
+                e.clap_uis.clear();
+                if let Some(c) = e.clap.as_mut() {
+                    c.close_all_windows();
+                }
                 e.net_modules.clear();
                 e.net_guards.clear();
                 // Tear the graph down while the core is still connected, so
@@ -3149,6 +3474,12 @@ fn run(
                 // from here on a crash is not theirs.
                 e.live_inserts.clear();
                 e.insert_queue.clear();
+                // CLAP instances live in their host: freed now that no chain
+                // holds them.
+                if let Some(c) = e.clap.as_mut() {
+                    c.collect();
+                }
+                e.clap = None;
                 if e.marker_set {
                     crate::persist::set_plugins_marker(false);
                 }
@@ -3159,6 +3490,21 @@ fn run(
             engine.borrow_mut().handle(cmd);
         })
     };
+
+    // --- ~100 Hz CLAP main-thread service (timers, fds, windows of CLAP
+    // plugins); does nothing unless a CLAP plugin needs it ---
+    let pump_timer = {
+        let engine = engine.clone();
+        mainloop.loop_().add_timer(move |_| {
+            let mut e = engine.borrow_mut();
+            if e.clap_wants_pump() {
+                e.clap_pump();
+            }
+        })
+    };
+    pump_timer
+        .update_timer(Some(Duration::from_millis(10)), Some(Duration::from_millis(10)))
+        .into_result()?;
 
     // --- 30 Hz meter drain ---
     let timer = {

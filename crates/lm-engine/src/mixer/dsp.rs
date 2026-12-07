@@ -560,7 +560,7 @@ impl MixCore {
             // User plugins: after the EQ, before the fader, on the front
             // pair only (other channels stay dry). A chain built for another
             // rate waits (dry) until the engine rebuilds it.
-            ctl.inserts.install(&mut self.strip_inserts[s]);
+            ctl.inserts.install_with(&mut self.strip_inserts[s], InsertChain::stop);
             if let Some(chain) = self.strip_inserts[s].as_deref_mut() {
                 if chain.rate() == self.fx_rate && !chain.is_empty() {
                     let bypass = ctl.fx_bypass.load(Ordering::Relaxed);

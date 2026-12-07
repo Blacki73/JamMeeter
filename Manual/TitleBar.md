@@ -141,6 +141,7 @@ or **X** closes them.
 | **User interface** | Language, tray icon, window list, closing, see below |
 | **Network (VBAN)** | Network audio, see [Network](Network.md) |
 | **MIDI** | MIDI controllers, see [MIDI control](Midi.md) |
+| **Plugins** | Which plugin formats (LV2, CLAP) are loaded, see below |
 | **Themes** | Color scheme and shapes, see below and [Themes](Themes.md) |
 | **About** | Version, project page, origin, license |
 | **Licenses** | Licenses of all included parts |
@@ -166,6 +167,28 @@ or **X** closes them.
   points this out). With fractional scaling (e.g. 125 %) the window may look slightly blurry under
   XWayland.
 - These settings are stored per user (`~/.config/jammeeter/window.json`), not in the profile.
+
+### Plugins
+
+One switch per plugin format. Effects of every format that is on appear together in the FX
+window of a channel ([Channels](Channels.md#fx-window-own-plugins)); in use there is no
+difference between them.
+
+| Format | Default | Where JAMMeeter looks |
+|---|---|---|
+| **LV2** | on | the usual LV2 folders (`LV2_PATH`, `~/.lv2`, `/usr/lib/lv2` …) |
+| **CLAP** | off | `CLAP_PATH`, `~/.clap`, `/usr/lib/clap`, `/usr/local/lib/clap` (with subfolders) |
+
+- A format that is off is **not loaded** at all. Its plugins stay in the profiles, marked
+  "(CLAP off)" or "(LV2 off)", and pass the sound through unchanged until it is switched on again.
+- Below a format that is on, it says how many plugins were found and how many of them fit into a
+  channel. **RESCAN** reads the format's folders again, e.g. after installing a plugin.
+- CLAP plugins tell what they can do only once they are loaded, so the first CLAP scan loads each
+  of them once. JAMMeeter remembers the result (`~/.config/jammeeter/plugin-cache/`) and from then
+  on loads only new or changed files. If a plugin crashes JAMMeeter during the scan, it is skipped
+  from the next start on and listed here; **RESCAN** tries it again (as does a newer version of
+  the file).
+- The switches are stored per user (`~/.config/jammeeter/config.toml`), not in the profile.
 
 ### Audio
 

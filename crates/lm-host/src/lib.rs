@@ -16,6 +16,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Arc;
 
 pub mod catalog;
+pub mod clap;
 pub mod ring;
 pub mod ui;
 

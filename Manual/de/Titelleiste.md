@@ -146,6 +146,7 @@ schließt sie.
 | **Oberfläche** | Sprache, Symbol im Infobereich, Fensterliste, Schließen, siehe unten |
 | **Netzwerk (VBAN)** | Netzwerk-Audio, siehe [Netzwerk](Netzwerk.md) |
 | **MIDI** | MIDI-Controller, siehe [MIDI-Steuerung](Midi.md) |
+| **Plugins** | Welche Plugin-Formate (LV2, CLAP) geladen werden, siehe unten |
 | **Themes** | Farbschema und Formen, siehe unten und [Themes](Themes.md) |
 | **Über** | Version, Projektseite, Herkunft, Lizenz |
 | **Lizenzen** | Lizenzen aller enthaltenen Teile |
@@ -172,6 +173,30 @@ schließt sie.
   darauf hin). Bei gebrochener Skalierung (z. B. 125 %) kann das Fenster unter XWayland etwas
   unscharf sein.
 - Gespeichert wird das für den Benutzer (`~/.config/jammeeter/window.json`), nicht im Profil.
+
+### Plugins
+
+Ein Schalter je Plugin-Format. Effekte aller eingeschalteten Formate erscheinen gemeinsam im
+FX-Fenster eines Kanals ([Kanalbedienung](Kanalbedienung.md#fx-fenster-eigene-plugins)); in der
+Bedienung gibt es keinen Unterschied zwischen ihnen.
+
+| Format | Ab Werk | Wo JAMMeeter sucht |
+|---|---|---|
+| **LV2** | an | in den üblichen LV2-Ordnern (`LV2_PATH`, `~/.lv2`, `/usr/lib/lv2` …) |
+| **CLAP** | aus | `CLAP_PATH`, `~/.clap`, `/usr/lib/clap`, `/usr/local/lib/clap` (mit Unterordnern) |
+
+- Ein ausgeschaltetes Format wird **gar nicht geladen**. Seine Plugins bleiben in den Profilen,
+  markiert mit „(CLAP aus)“ bzw. „(LV2 aus)“, und leiten den Ton unverändert durch, bis es wieder
+  eingeschaltet ist.
+- Unter einem eingeschalteten Format steht, wie viele Plugins gefunden wurden und wie viele davon
+  in einen Kanal passen. **NEU SCANNEN** liest die Ordner des Formats erneut ein, z. B. nach dem
+  Installieren eines Plugins.
+- CLAP-Plugins verraten erst nach dem Laden, was sie können; der erste CLAP-Scan lädt darum jedes
+  einmal. JAMMeeter merkt sich das Ergebnis (`~/.config/jammeeter/plugin-cache/`) und lädt danach
+  nur neue oder geänderte Dateien. Stürzt JAMMeeter beim Scan an einem Plugin ab, wird es ab dem
+  nächsten Start übersprungen und hier aufgeführt; **NEU SCANNEN** versucht es erneut (ebenso eine
+  neuere Version der Datei).
+- Die Schalter gelten je Benutzer (`~/.config/jammeeter/config.toml`), nicht je Profil.
 
 ### Audio
 

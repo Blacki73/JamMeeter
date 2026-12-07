@@ -707,6 +707,23 @@ pub struct AppState {
     /// name as bindings keep it. Runtime, from the engine.
     #[serde(default)]
     pub midi_devices: Vec<String>,
+    /// Plugin formats whose host is switched on (global, `config.toml`;
+    /// default LV2 only). Slots of other formats stay in the profile but do
+    /// not run.
+    #[serde(default = "default_plugin_formats")]
+    pub plugin_formats: Vec<PluginFormat>,
+    /// Formats whose plugin scan is still running (runtime).
+    #[serde(default)]
+    pub plugin_scanning: Vec<PluginFormat>,
+    /// Plugin files that crashed JAMMeeter while being scanned; skipped
+    /// until they change or [`EngineCommand::RescanPlugins`] (runtime).
+    #[serde(default)]
+    pub plugin_blocked: Vec<String>,
+}
+
+/// LV2 on, everything else off.
+pub fn default_plugin_formats() -> Vec<PluginFormat> {
+    vec![PluginFormat::Lv2]
 }
 
 /// Runtime state of network audio.
@@ -958,7 +975,8 @@ pub struct ParamChoice {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ParamInfo {
-    /// LV2 port symbol: the parameter's stable identity in profiles.
+    /// The parameter's stable identity in profiles: the LV2 port symbol, or
+    /// a CLAP parameter's numeric id as text.
     pub symbol: String,
     pub name: String,
     pub min: f32,
@@ -973,10 +991,43 @@ pub struct ParamInfo {
     pub unit: Option<String>,
 }
 
-/// One installed LV2 plugin as the catalog lists it.
+/// Plugin format of a user plugin. Each format has its own host, switched
+/// on in the settings (`AppState::plugin_formats`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PluginFormat {
+    #[default]
+    Lv2,
+    Clap,
+}
+
+impl PluginFormat {
+    /// Every format, in the order the GUI lists them.
+    pub const ALL: [PluginFormat; 2] = [PluginFormat::Lv2, PluginFormat::Clap];
+
+    /// Prefix of a CLAP plugin's key (`clap:<plugin id>`).
+    pub const CLAP_PREFIX: &'static str = "clap:";
+
+    /// The format of a plugin key (`PluginInfo::uri`, `PluginSlot::uri`):
+    /// `clap:<id>` is CLAP, anything else an LV2 URI.
+    pub fn of_uri(uri: &str) -> Self {
+        if uri.starts_with(Self::CLAP_PREFIX) { PluginFormat::Clap } else { PluginFormat::Lv2 }
+    }
+
+    /// Short name shown in the GUI.
+    pub fn label(self) -> &'static str {
+        match self {
+            PluginFormat::Lv2 => "LV2",
+            PluginFormat::Clap => "CLAP",
+        }
+    }
+}
+
+/// One installed plugin as the catalog lists it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PluginInfo {
+    /// Stable key: the LV2 URI, or `clap:<plugin id>`.
     pub uri: String,
     pub name: String,
     #[serde(default)]
@@ -999,6 +1050,8 @@ pub struct PluginInfo {
     /// Mono plugin (1 → 1): runs as two instances in a strip, one per channel.
     #[serde(default)]
     pub mono: bool,
+    #[serde(default)]
+    pub format: PluginFormat,
 }
 
 /// One batched meter update, ~30/s. Channel layout: [peakL, peakR, rmsL, rmsR]
@@ -1118,6 +1171,13 @@ pub enum EngineCommand {
     OpenPluginUi { strip: StripId, slot: u32 },
     /// The user read the safe-mode notice (`AppState::plugins_safe_mode`).
     DismissPluginsSafeMode,
+    /// Switch a plugin format's host on or off (global, saved in
+    /// `config.toml`). Answered with `State` and, once its scan is done,
+    /// `PluginCatalog`.
+    SetPluginFormat { format: PluginFormat, on: bool },
+    /// Scan a format's plugins again from scratch (CLAP: forget the cache
+    /// and the blocked files).
+    RescanPlugins { format: PluginFormat },
     /// Switch to a saved profile. The current one is saved first.
     SwitchProfile { name: String },
     /// Create a profile from the factory configuration (as on first start)
@@ -1163,6 +1223,9 @@ pub enum EngineCommand {
 }
 
 /// Events out of the engine thread.
+// `State` is large, but events cross a channel a few dozen times a second,
+// moved, never stored in bulk: boxing it would only add an allocation.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum EngineEvent {
     /// Full snapshot; sent on startup and after any state-affecting change.
@@ -1346,8 +1409,14 @@ mod tests {
             midi_enabled: true,
             midi: MidiConfig::default(),
             midi_devices: vec!["Oxygen Pro 49: USB MIDI".into()],
+            plugin_formats: vec![PluginFormat::Lv2, PluginFormat::Clap],
+            plugin_scanning: vec![PluginFormat::Clap],
+            plugin_blocked: vec!["/usr/lib/clap/broken.clap".into()],
         })
         .expect("serialize");
+        assert_eq!(json["pluginFormats"][1], "clap");
+        assert_eq!(json["pluginScanning"][0], "clap");
+        assert_eq!(json["pluginBlocked"][0], "/usr/lib/clap/broken.clap");
 
         assert_eq!(json["midiEnabled"], true);
         assert_eq!(json["midi"]["softTakeover"], true);
@@ -1578,12 +1647,30 @@ mod tests {
             reports_latency: true,
             ui: true,
             mono: true,
+            format: PluginFormat::Clap,
         };
         let v = serde_json::to_value(&p).unwrap();
         assert_eq!(v["reportsLatency"], true);
+        assert_eq!(v["format"], "clap");
         assert_eq!(v["params"][0]["kind"], "enum");
         assert_eq!(v["params"][0]["choices"][0]["label"], "B");
         assert_eq!(serde_json::from_value::<PluginInfo>(v).unwrap(), p);
+    }
+
+    /// Catalogs and states from before CLAP: every plugin is LV2, only LV2
+    /// is switched on. A CLAP key carries its format.
+    #[test]
+    fn plugin_format_defaults_and_keys() {
+        let old = r#"{"uri":"urn:x","name":"X","class":"Plugin","compatible":true,"params":[]}"#;
+        assert_eq!(serde_json::from_str::<PluginInfo>(old).unwrap().format, PluginFormat::Lv2);
+        let state: AppState = serde_json::from_str(r#"{"strips":[],"buses":[],"devices":[],"profileName":"D","takeDefaultOutput":false}"#).unwrap();
+        assert_eq!(state.plugin_formats, vec![PluginFormat::Lv2]);
+        assert!(state.plugin_scanning.is_empty() && state.plugin_blocked.is_empty());
+        assert_eq!(PluginFormat::of_uri("clap:org.example.gain"), PluginFormat::Clap);
+        assert_eq!(PluginFormat::of_uri("http://lsp-plug.in/plugins/lv2/gate_stereo"), PluginFormat::Lv2);
+        let c = EngineCommand::SetPluginFormat { format: PluginFormat::Clap, on: true };
+        let v = serde_json::to_value(&c).unwrap();
+        assert_eq!(serde_json::from_value::<EngineCommand>(v).unwrap(), c);
     }
 
     #[test]

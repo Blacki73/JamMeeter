@@ -15,6 +15,7 @@ use lm_protocol::{
 use crate::components::audio_settings::{self, AudioEnv, AudioServicesStatus, AudioSettings};
 use crate::components::midi_settings;
 use crate::components::network_settings;
+use crate::components::plugin_settings;
 use crate::components::ui_settings;
 use crate::components::about_settings;
 use crate::components::settings_dialog::{self, SettingsTab};
@@ -61,6 +62,9 @@ pub enum Panel {
     Settings,
 }
 
+// `Engine(EngineEvent::State)` is large; messages are moved one at a time,
+// boxing would only add an allocation per engine event.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone)]
 pub enum Message {
     /// Ziehen eines Programms: Maus bewegt / losgelassen (nur während des Ziehens abonniert).
@@ -106,6 +110,7 @@ pub enum Message {
     ProfileMenu(ProfileMenuMsg),
     /// Seite „MIDI“ der Einstellungen.
     Midi(midi_settings::MidiMsg),
+    Plugins(plugin_settings::PluginMsg),
 }
 
 pub struct App {
@@ -201,6 +206,12 @@ pub struct App {
     pub plugin_latency: HashMap<(u32, u32), f32>,
     /// Installierte LV2-Plugins (leer, bis der Scan der Engine fertig ist).
     pub plugin_catalog: Vec<lm_protocol::PluginInfo>,
+    /// Eingeschaltete Plugin-Formate, laufende Scans, übersprungene CLAP-Dateien (Engine-State).
+    pub plugin_formats: Vec<lm_protocol::PluginFormat>,
+    pub plugin_scanning: Vec<lm_protocol::PluginFormat>,
+    pub plugin_blocked: Vec<String>,
+    /// Formatfilter der Plugin-Auswahl (für die Sitzung gemerkt).
+    pub fx_filter: Option<lm_protocol::PluginFormat>,
     /// Letzte Plugin-Fehlermeldung der Engine (im FX-Fenster angezeigt).
     pub plugin_error: Option<String>,
     /// Last refused network command or VBAN load failure (shown in the
@@ -557,6 +568,10 @@ impl App {
             auto_width_grace: None,
             can_edit_strips: false,
             plugins_safe_mode: false,
+            plugin_formats: lm_protocol::default_plugin_formats(),
+            plugin_scanning: Vec::new(),
+            plugin_blocked: Vec::new(),
+            fx_filter: None,
             plugin_load: HashMap::new(),
             plugin_latency: HashMap::new(),
             profiles: Vec::new(),
@@ -1188,6 +1203,10 @@ impl App {
                 Task::none()
             }
 
+            Message::Plugins(message) => {
+                engine::send(plugin_settings::command(&message));
+                Task::none()
+            }
             Message::Midi(message) => {
                 if let Some(cmd) = midi_settings::command(&self.midi, &message) {
                     engine::send(cmd);
@@ -1230,6 +1249,9 @@ impl App {
                         self.top_bar.take_default_output = state.take_default_output;
                         self.can_edit_strips = state.can_edit_strips;
                         self.plugins_safe_mode = state.plugins_safe_mode;
+                        self.plugin_formats = state.plugin_formats;
+                        self.plugin_scanning = state.plugin_scanning;
+                        self.plugin_blocked = state.plugin_blocked;
                         self.network_enabled = state.network_enabled;
                         self.network = state.network;
                         self.network_status = state.network_status;
@@ -1616,6 +1638,8 @@ impl App {
                             selected: self.fx_selected,
                             browsing: self.fx_browsing,
                             search: &self.fx_search,
+                            filter: self.fx_filter,
+                            formats: &self.plugin_formats,
                             param_search: &self.fx_param_search,
                             error: self.plugin_error.as_deref(),
                             ui_open: self
@@ -1688,6 +1712,13 @@ impl App {
                         clear_armed: self.midi_clear_armed,
                     })
                     .map(Message::Midi),
+                    SettingsTab::Plugins => plugin_settings::view(plugin_settings::PluginView {
+                        formats: &self.plugin_formats,
+                        scanning: &self.plugin_scanning,
+                        catalog: &self.plugin_catalog,
+                        blocked: &self.plugin_blocked,
+                    })
+                    .map(Message::Plugins),
                     SettingsTab::Themes => theme_settings::view(
                         &crate::theme::current_id(),
                         crate::theme::user_themes(),
@@ -2680,6 +2711,7 @@ impl App {
                 }
             }
             FxPanelMsg::Search(q) => self.fx_search = q,
+            FxPanelMsg::Filter(f) => self.fx_filter = f,
             FxPanelMsg::ParamSearch(q) => self.fx_param_search = q,
             FxPanelMsg::Add(uri) => {
                 // Die Engine vergibt die Slot-ID; das State-Echo bringt sie.

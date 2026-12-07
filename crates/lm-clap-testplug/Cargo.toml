@@ -1,0 +1,16 @@
+[package]
+name = "lm-clap-testplug"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "CLAP test plugins for JAMMeeter's tests (not shipped)."
+
+[lib]
+# cdylib: the .clap file the tests load; rlib: lets other crates' tests
+# depend on it, so cargo builds it before they run.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+clack-plugin = "0.2"
+clack-extensions = { version = "0.2", features = ["clack-plugin", "audio-ports", "params", "state", "latency"] }

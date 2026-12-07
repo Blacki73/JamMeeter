@@ -154,6 +154,7 @@ impl Host {
                     reports_latency: raw.latency_port_index().is_some(),
                     ui: self.has_x11_ui(raw),
                     mono: (counts.audio_inputs, counts.audio_outputs) == (1, 1),
+                    format: lm_protocol::PluginFormat::Lv2,
                 }
             })
             .collect();

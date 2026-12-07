@@ -49,11 +49,20 @@ pub struct Config {
     /// node and no links to controllers until the user switches it on.
     #[serde(default)]
     pub midi_enabled: bool,
+    /// Plugin formats whose host is loaded (docs/PlanClapPlugins.md). LV2
+    /// only by default; CLAP (and later VST3) when the user switches it on.
+    #[serde(default = "lm_protocol::default_plugin_formats")]
+    pub plugin_formats: Vec<lm_protocol::PluginFormat>,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Self { last_profile: "Default".into(), network_enabled: false, midi_enabled: false }
+        Self {
+            last_profile: "Default".into(),
+            network_enabled: false,
+            midi_enabled: false,
+            plugin_formats: lm_protocol::default_plugin_formats(),
+        }
     }
 }
 
@@ -611,13 +620,26 @@ releaseMs = 50.0
         // A config.toml from before network audio: switched off.
         let old: Config = toml::from_str("last_profile = \"Studio\"\n").unwrap();
         assert_eq!((old.last_profile.as_str(), old.network_enabled), ("Studio", false));
-        let back: Config = toml::from_str(&toml::to_string(&Config { last_profile: "X".into(), network_enabled: true, midi_enabled: true }).unwrap()).unwrap();
+        let back: Config = toml::from_str(
+            &toml::to_string(&Config {
+                last_profile: "X".into(),
+                network_enabled: true,
+                midi_enabled: true,
+                plugin_formats: vec![lm_protocol::PluginFormat::Lv2, lm_protocol::PluginFormat::Clap],
+            })
+            .unwrap(),
+        )
+        .unwrap();
         assert!(back.network_enabled);
         // MIDI is off by default, also for a config.toml from before MIDI;
         // switched on it stays on.
         assert!(!Config::default().midi_enabled);
         assert!(!old.midi_enabled);
         assert!(back.midi_enabled);
+        // Plugin hosts: LV2 only, also for an older config.toml; CLAP once on.
+        assert_eq!(Config::default().plugin_formats, vec![lm_protocol::PluginFormat::Lv2]);
+        assert_eq!(old.plugin_formats, vec![lm_protocol::PluginFormat::Lv2]);
+        assert!(back.plugin_formats.contains(&lm_protocol::PluginFormat::Clap));
     }
 
     /// MIDI bindings survive the TOML file (flat keys, see lm_protocol::midi)

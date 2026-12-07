@@ -23,17 +23,20 @@ pub enum SettingsTab {
     Network,
     /// MIDI-Steuerung (docs/PlanMidiLearn.md).
     Midi,
+    /// Plugin-Formate (docs/PlanClapPlugins.md).
+    Plugins,
     Themes,
     About,
     Licenses,
 }
 
 impl SettingsTab {
-    pub const ALL: [SettingsTab; 7] = [
+    pub const ALL: [SettingsTab; 8] = [
         SettingsTab::Audio,
         SettingsTab::Ui,
         SettingsTab::Network,
         SettingsTab::Midi,
+        SettingsTab::Plugins,
         SettingsTab::Themes,
         SettingsTab::About,
         SettingsTab::Licenses,
@@ -45,6 +48,7 @@ impl SettingsTab {
             SettingsTab::Ui => tr!("User interface"),
             SettingsTab::Network => tr!("Network (VBAN)"),
             SettingsTab::Midi => "MIDI",
+            SettingsTab::Plugins => "Plugins",
             SettingsTab::Themes => tr!("Themes"),
             SettingsTab::About => tr!("About"),
             SettingsTab::Licenses => tr!("Licenses"),

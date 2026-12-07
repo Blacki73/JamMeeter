@@ -40,9 +40,10 @@ die Discord, OBS, ein Browser oder jedes Aufnahmeprogramm auswählen kann.
 
   ![Dynamik](docs/screenshot-dyn.png)
 
-- **Eigene LV2-Plugins pro Kanal (FX):**
-  - Installierte LV2-Effekte (z. B. LSP, Calf) lassen sich nach dem EQ einhängen, umsortieren und
-    einzeln umgehen.
+- **Eigene LV2- und CLAP-Plugins pro Kanal (FX):**
+  - Installierte LV2-Effekte (z. B. LSP, Calf) und CLAP-Effekte lassen sich nach dem EQ
+    einhängen, umsortieren und einzeln umgehen; beide Formate funktionieren gleich, CLAP wird
+    unter ⚙ → Plugins eingeschaltet.
   - Das Originalfenster eines Plugins lässt sich öffnen; seine Latenz wird ausgeglichen.
   - Nach einem Absturz startet JAMMeeter mit ausgeschalteten Plugins.
 
@@ -95,7 +96,7 @@ die Discord, OBS, ein Browser oder jedes Aufnahmeprogramm auswählen kann.
 - Linux mit **PipeWire ≥ 1.0** und **WirePlumber**. `pipewire-pulse` wird empfohlen, damit auch
   PulseAudio-Programme in die Kanäle spielen.
 - **liblilv** (Host für die eigenen LV2-Plugins).
-- Optional: `lsp-plugins-lv2` oder andere LV2-Effekte für den FX-Knopf.
+- Optional: `lsp-plugins-lv2` oder andere LV2-Effekte bzw. CLAP-Effekte für den FX-Knopf.
 - Referenzplattform ist **Ubuntu 26.04 LTS** (PipeWire 1.6, WirePlumber 0.5).
 
 ## Installation
@@ -158,7 +159,7 @@ Aufbau:
 | `crates/lm-protocol` | Gemeinsame Typen zwischen Engine und GUI                       |
 | `crates/lm-engine`   | Der gesamte PipeWire-Code, läuft auch ohne GUI (`make graph`)  |
 | `crates/lm-dsp`      | Eingebaute Effekte: Gate, Kompressor, EQ, Limiter, Up-/Downmix |
-| `crates/lm-host`     | LV2-Host für eigene Plugins                                    |
+| `crates/lm-host`     | LV2- und CLAP-Host für eigene Plugins                          |
 | `crates/gui2`        | Die Oberfläche mit [iced](https://iced.rs)                     |
 
 Mehr Details: [BUILD.md](BUILD.md) und [CLAUDE.md](CLAUDE.md) (Architektur und Konventionen).
