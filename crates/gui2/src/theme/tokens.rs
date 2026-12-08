@@ -92,6 +92,8 @@ tokens! {
     alert,
     /// Positiv / in Ordnung (Zusatz-Verzögerung > 0).
     ok,
+    /// Logo und Schriftzug (Titelleiste, About); Markenfarbe Orange.
+    logo,
 
     // ---- Bedienelemente -----------------------------------------------
     /// Reglerkörper.
@@ -203,6 +205,7 @@ pub const DARK_AMBER: Tokens = Tokens {
     control_glow: hex(0x253448),
     alert: hex(0xF07070),
     ok: hex(0x5CC87A),
+    logo: hex(0xFB6125),
 
     knob_body: hex(0x2A2A30),
     knob_track: hex(0x414149),

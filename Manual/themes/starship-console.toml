@@ -27,6 +27,7 @@ control        = "#99CCFF"  # Akzent der Bedienung: Routing A1…B2, Regler, Col
 control_glow   = "#2A3440"  # Gedämpfter Grund eines aktiven Control-Knopfs.
 alert          = "#FF6666"  # Warnung im Kanal (kein Link, Entfernen bestätigen).
 ok             = "#99CC99"  # Positiv / in Ordnung (Zusatz-Verzögerung > 0).
+logo           = "#FB6125"  # Logo und Schriftzug (Titelleiste, About); Markenfarbe Orange.
 knob_body      = "#333333"  # Reglerkörper.
 knob_track     = "#474747"  # Reglerbahn und -rand.
 knob_accent    = "#FF9900"  # Reglerbogen (aktiv).

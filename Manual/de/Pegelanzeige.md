@@ -1,3 +1,5 @@
+<img src="../../Assets/Logo.svg" alt="JAM|Meeter" height="40">
+
 # Pegelanzeige (Meter)
 
 [English](../Meters.md) | **Deutsch**
@@ -132,7 +134,7 @@ Grenzen −18 und −6 dBFS bleiben immer gleich.
 |---|---|
 | Aktualisierung | 30-mal pro Sekunde |
 | Spitze (Peak) | steigt sofort, fällt mit 40 dB/s |
-| Durchschnitt (RMS) | Leistung über etwa 250 ms gemittelt (wie ein RMS-/VU-Meter), fällt nach Stille mit etwa 17 dB/s |
+| Durchschnitt (RMS) | Leistung über etwa 120 ms gemittelt, fällt nach Stille mit etwa 36 dB/s |
 | Peak-Hold | 1,5 s halten, danach Abfall mit 12 dB/s |
 | Clip-Schwelle | −0,3 dBFS, bleibt bis zum Zurücksetzen |
 | Anzeigebereich | −60 bis 0 dBFS |

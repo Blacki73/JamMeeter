@@ -1,3 +1,5 @@
+<img src="../Assets/Logo.svg" alt="JAM|Meeter" height="40">
+
 # Themes (color schemes)
 
 **English** | [Deutsch](de/Themes.md)
@@ -192,6 +194,7 @@ all roles with their current values.
 - `control_glow` – muted background of an active control button.
 - `alert` – warning in the channel (no link, confirm removal).
 - `ok` – positive / fine (additional delay > 0).
+- `logo` – logo and lettering (title bar, About); brand color orange.
 
 **Controls**
 

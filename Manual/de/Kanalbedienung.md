@@ -1,3 +1,5 @@
+<img src="../../Assets/Logo.svg" alt="JAM|Meeter" height="40">
+
 # Kanalbedienung
 
 [English](../Channels.md) | **Deutsch**

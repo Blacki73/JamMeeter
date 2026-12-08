@@ -10,6 +10,11 @@ use crate::components::window_controls::{
 use crate::theme::{label, text};
 use lm_i18n::tr;
 
+/// Höhe des Logos: wie die Knöpfe der Leiste.
+const LOGO_HEIGHT: f32 = 24.0;
+/// Schriftgröße von „Meeter“ neben dem Logo.
+const MEETER_SIZE: f32 = 19.0;
+
 /// Zustand, den die TopBar zum Rendern benötigt.
 #[derive(Debug, Clone)]
 pub struct TopBarState {
@@ -85,24 +90,12 @@ pub fn view<'a>(
     state: &'a TopBarState,
     vban: Option<VbanBadge>,
 ) -> Element<'a, TopBarMessage> {
-    // Wortmarke links
+    // Wortmarke links: Logo „jam|“ (so hoch wie die Knöpfe) plus „Meeter“.
     let wordmark = row![
-        container(space().width(8).height(8))
-            .style(|_theme: &Theme| {
-                container::Style {
-                    background: Some(Background::Color(t().control)),
-                    border: Border {
-                        radius: 1.0.into(),
-                        ..Border::default()
-                    },
-                    ..container::Style::default()
-                }
-            }),
-        label("JAMMEETER")
-            .size(11)
-            .color(t().text_2),
+        crate::brand::titlebar_logo(LOGO_HEIGHT),
+        text("Meeter").size(MEETER_SIZE).color(t().logo),
     ]
-    .spacing(8)
+    .spacing(0)
     .align_y(iced::Alignment::Center);
 
     // Profil-Button

@@ -54,6 +54,8 @@ build() {
   cd "$pkgname"
   export RUSTUP_TOOLCHAIN=stable
   cargo build --frozen --release -p gui2
+  # Program icons from Assets/Icon.svg (packaging/icons/*.png, like `make icons`).
+  cargo run --frozen --release -q -p gui2 --example render-icons -- Assets/Icon.svg packaging/icons
 }
 
 check() {

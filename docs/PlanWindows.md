@@ -4,6 +4,9 @@
 > Treiberfrage (siehe Abschnitt „Eigener Treiber — offene Entscheidung“) wird geklärt, wenn der
 > Nutzer das Thema wieder anspricht.
 
+> **Status 2026-12-08: Abgelehnt.** Der Windows-Build wird nicht umgesetzt. Die
+> Treiberfrage (siehe Abschnitt „Eigener Treiber — unzurreichende Bedingungen“)
+
 ## Kontext
 
 JAMMeeter ist heute reines Linux: Die ganze Audio-Engine (`crates/lm-engine`) baut auf PipeWire auf
@@ -15,7 +18,8 @@ Installation, kein Treiber, Einstellungen neben der exe), die dieselbe GUI, dies
 dieselben Profile nutzt.
 
 Entscheidungen (mit dir geklärt):
-- **Kein Treiber.** Virtuelle Eingangsstreifen über WASAPI *Process Loopback* (Ton einzelner Apps
+
+- **Kein Treiber.** Virtuelle Eingangsstreifen über WASAPI _Process Loopback_ (Ton einzelner Apps
   abgreifen, ab Win10 2004 / Build 19041). B-Busse spielen auf ein vom Nutzer installiertes
   virtuelles Kabel (VB-CABLE u. ä.), sonst sind sie ausgeblendet mit Hinweis.
 - **Plugins:** in Windows v1 weg (lm-host per Feature aus), aber hinter einer Grenze, an die später
@@ -138,6 +142,7 @@ Uhr (auch zwei Geräte „mit 48 kHz“ driften um 10–200 ppm).
 
 Crates `wasapi` (HEnquist; Shared/Event-Modus, Application-Loopback) + `windows`
 (`IMMDeviceEnumerator`, `IMMNotificationClient`, MMCSS, Audio-Sessions).
+
 - Geräteliste → `DeviceInfo`; stabile Identität = Endpoint-ID-String (Rolle von `node.name`);
   Layout aus `KSAUDIO_CHANNEL_CONFIG`/Kanalzahl → `ChannelLayout::from_channels`.
 - Hardware-Strip = Capture-Endpoint, A-Bus = Render-Endpoint, beide als `DevicePort`
@@ -149,6 +154,7 @@ Crates `wasapi` (HEnquist; Shared/Event-Modus, Application-Loopback) + `windows`
 
 **Spike zuerst (1–2 Tage, wegwerfbares Beispiel in `examples/`)**, klärt zwei Annahmen, von
 denen das Design abhängt:
+
 1. Wird der Process-Loopback-Mitschnitt von Lautstärke/Stummschaltung der App-Session
    (`ISimpleAudioVolume`) beeinflusst?
 2. Latenz und Paketverhalten, wenn die App still ist (kommen keine Pakete → als Stille behandeln).
@@ -161,6 +167,7 @@ gleichem exe-Namen, Loopback auf dessen PID mit `PROCESS_LOOPBACK_MODE_INCLUDE_T
 Eigene PID, Systemklänge und `audiodg` nie listen.
 
 **Zuordnung** (`capabilities.app_capture = Process`):
+
 - `StripApp.streams` = PIDs (transient wie heute die Global-IDs), `details` = eine Zeile pro
   Session — Tabs einzeln gibt es unter Windows nicht (im Manual erwähnt).
 - Unter Linux tauchen Apps auf dem Strip auf, auf dem sie spielen. Unter Windows spielen nicht
@@ -175,7 +182,8 @@ Eigene PID, Systemklänge und `audiodg` nie listen.
 - Windows < 19041: virtuelle Strips gesperrt mit Hinweis.
 
 **Doppelt hören** (die App spielt weiter auf ihr eigenes Gerät) — Lösung je nach Spike:
-- Wenn der Loopback *vor* der Session-Lautstärke abgreift: Session stummschalten, solange sie
+
+- Wenn der Loopback _vor_ der Session-Lautstärke abgreift: Session stummschalten, solange sie
   einem Strip zugeordnet ist (beim Entfernen/Beenden zurücksetzen; vorherigen Zustand im Profil
   merken, damit ein Absturz ihn nicht verliert). App-Lautstärke regeln wir dann im Strip.
 - Sonst: App-Ausgang umleiten über `IAudioPolicyConfigFactory` (undokumentiert, wie EarTrumpet;
@@ -204,6 +212,7 @@ Capture-Endpoint auch Quelle für einen Strip. Ohne Kabel: B-Busse ausgegraut + 
 ## Phase 4 — gui2-Plattformintegration
 
 `crates/gui2/src/services/` per `cfg` getrennt, gleiche Schnittstellen:
+
 - **Tray** (`tray.rs`): `tray-icon` + `muda` unter Windows, gleiche `TrayEvent`s/`status()`,
   Icons aus `assets/tray/*.rgba`.
 - **Skip Taskbar** (`x11_taskbar.rs`): iceds `PlatformSpecific::skip_taskbar`; der
@@ -263,18 +272,50 @@ lizenzrechtlich unproblematisch.
 Mitliefern nur nach Absprache/Rechnung mit VB-Audio → besser verlinken und automatisch erkennen.
 
 **Zur Wahl (nächstes Mal entscheiden)**:
+
 1. Eigener SysVAD-Kabeltreiber (benannte Kabelpaare pro virtuellem Strip/B-Bus per IOCTL, stabile
    Slot-IDs, damit Discord & Co. das Gerät behalten), Entwicklung in Test-VM, Release nach
-   geklärter Signierung; bis dahin Process Loopback + VB-CABLE-Erkennung. *(bisherige Empfehlung)*
+   geklärter Signierung; bis dahin Process Loopback + VB-CABLE-Erkennung. _(bisherige Empfehlung)_
 2. Nur fremde Kabel (VB-CABLE, VoiceMeeter-Kabel, Virtual Audio Cable) erkennen und nutzen.
 3. Mit VirtualDrivers zusammenarbeiten (Kabelpaare upstream beisteuern, deren signiertes Paket
    mitliefern).
-Außerdem offen: Verteilung (Treiber im App-ZIP mit UAC-Knopf vs. eigener Download).
+   Außerdem offen: Verteilung (Treiber im App-ZIP mit UAC-Knopf vs. eigener Download).
 
 Quellen: github.com/VirtualDrivers/Virtual-Audio-Driver, github.com/abutbul/VirtualCable,
 github.com/KDrop25/OpenPotato, github.com/Nactro-Development/DeckX-Virtual-Audio-Driver,
 github.com/Nopitch/hostmic, learn.microsoft.com/windows-hardware/drivers/dashboard/code-signing-reqs,
 vb-audio.com/Services/licensing.htm.
+
+## Eigener Treiber — unzurreichende Bedingungen
+
+Derzeitige verfügbare Varianten:
+
+- USB/IP Lösung
+
+  Zu hohe Latenz. Hohe CPU last. (unbestätigt)
+
+- Synchronous Audio Router
+
+  keine signierten Treiber, secureboot Problematic.
+
+- VB-CABLE
+
+  Commerziell, nur ein Kanal pro Kabel.
+
+- Virtual Audio Cable (Muzychenko)
+  Potenziell interessant aber in der Freien Version auf 1 Kable, 2 Channels und Maximum 16 bits per sample beschränkt. Volle version $30 Home Lizenz.
+- VoiceMeeter
+
+  Irrelevant, wollen wir ja ersetzen.
+
+- Microsoft SysVAD
+  Beispiel implementierung von MS, ebenfals irrelevant da eigener Treiber selbst signiert wenden muss und zusätzlichen Pflegeaufwand bedarf.
+
+- JACK
+  Theoretisch möglich, mit anwendungsgesteuertem JACK Dienst. Bedingt aber installation von JACK.
+
+Alles in allem wiederspricht das einer einfachen all-in-one Lösung.
+Eine Umsetzung für Windows wäre nur eine Kompromisslösung um einen Windows Build anzubieten.
 
 ## Später (eigener Plan)
 

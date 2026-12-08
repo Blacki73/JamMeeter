@@ -1,3 +1,5 @@
+<img src="../../Assets/Logo.svg" alt="JAM|Meeter" height="40">
+
 # Themes (Farbschemata)
 
 [English](../Themes.md) | **Deutsch**
@@ -193,6 +195,7 @@ Datei enthält alle Rollen mit ihren aktuellen Werten.
 - `control_glow` – Gedämpfter Grund eines aktiven Control-Knopfs.
 - `alert` – Warnung im Kanal (kein Link, Entfernen bestätigen).
 - `ok` – Positiv / in Ordnung (Zusatz-Verzögerung > 0).
+- `logo` – Logo und Schriftzug (Titelleiste, About); Markenfarbe Orange.
 
 **Bedienelemente**
 

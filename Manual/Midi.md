@@ -1,3 +1,5 @@
+<img src="../Assets/Logo.svg" alt="JAM|Meeter" height="40">
+
 # MIDI control
 
 **English** | [Deutsch](de/Midi.md)

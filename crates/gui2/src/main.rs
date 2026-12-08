@@ -1,4 +1,5 @@
 mod app;
+mod brand;
 mod diag;
 mod components;
 mod engine;

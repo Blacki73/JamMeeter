@@ -1,10 +1,12 @@
-# JAMMeeter – Handbuch
+<img src="../../Assets/TitlebarLogoText.svg" alt="JAM|Meeter" height="64">
+
+# Handbuch
 
 [English](../README.md) | **Deutsch**
 
 Bedienungsanleitung für den Mixer. Die Kapitel beschreiben jeweils einen Teil der Oberfläche.
 
-JAMMeeter zeigt seine Oberfläche auf Englisch, Deutsch oder Französisch: Es folgt der Systemsprache, ohne
+JAMMeeter zeigt seine Oberfläche auf Englisch, Deutsch, Französisch, Spanisch, Italienisch oder Dänisch: Es folgt der Systemsprache, ohne
 Übersetzung dafür gilt Englisch. Die Sprache lässt sich auch von Hand wählen (⚙ → **Oberfläche** →
 **Sprache**, siehe [Titelleiste](Titelleiste.md)). Dieses Handbuch zitiert die deutschen
 Beschriftungen.
@@ -27,11 +29,11 @@ Audio-Takt, Plugins, Netzwerk) sowie Warnungen und Fehler. `jammeeter --verbose`
 `jammeeter --debug` noch mehr; das hilft bei Fehlerberichten. `jammeeter --help` listet die
 Optionen.
 
-| Kapitel | Inhalt |
-|---|---|
-| [Titelleiste](Titelleiste.md) | Profile (umschalten, neu, kopieren, umbenennen, löschen), DEFAULT OUT, AUTOSTART, MIDI-Lernmodus, VBAN-Symbol, Kompaktansicht, Fensterbreite und -höhe, Einstellungen (Audio, Oberfläche mit Sprache und Symbol im Infobereich, MIDI, Themes, About, Lizenzen) |
-| [Kanalbedienung](Kanalbedienung.md) | Eingangskanäle und Ausgänge: Kanäle und Busse hinzufügen/entfernen, Programme und einzelne Tabs Kanälen zuweisen, Fader, A1… B1…, M/S, EQ, DYN, GATE/COMP, Color-Pad, EQ- und DYN-Fenster, LIM, Kanalformat und Surround, Upmix |
-| [Netzwerk](Netzwerk.md) | Netzwerk-Audio (VBAN): Busse an andere Rechner senden, Streams empfangen und als Kanal nutzen, NET-Knopf, Firewall, Voicemeeter |
-| [MIDI-Steuerung](Midi.md) | Fader, Regler und Pads eines MIDI-Controllers verknüpfen (Lernmodus), Arten, Soft Takeover, Einstellungsseite MIDI, Geräte |
-| [Themes](Themes.md) | Farbschemata wählen, eigene Themes als Datei anlegen: Farben, Formen (Fader, Regler, Pegelanzeige, Kanalbreite), Beispiele, Fehler, alle Farbrollen |
-| [Pegelanzeige](Pegelanzeige.md) | Was der Meter neben jedem Fader anzeigt, wie man ihn abliest, Darstellungsstile |
+| Kapitel                             | Inhalt                                                                                                                                                                                                                                                         |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Titelleiste](Titelleiste.md)       | Profile (umschalten, neu, kopieren, umbenennen, löschen), DEFAULT OUT, AUTOSTART, MIDI-Lernmodus, VBAN-Symbol, Kompaktansicht, Fensterbreite und -höhe, Einstellungen (Audio, Oberfläche mit Sprache und Symbol im Infobereich, MIDI, Themes, About, Lizenzen) |
+| [Kanalbedienung](Kanalbedienung.md) | Eingangskanäle und Ausgänge: Kanäle und Busse hinzufügen/entfernen, Programme und einzelne Tabs Kanälen zuweisen, Fader, A1… B1…, M/S, EQ, DYN, GATE/COMP, Color-Pad, EQ- und DYN-Fenster, LIM, Kanalformat und Surround, Upmix                                |
+| [Netzwerk](Netzwerk.md)             | Netzwerk-Audio (VBAN): Busse an andere Rechner senden, Streams empfangen und als Kanal nutzen, NET-Knopf, Firewall, Voicemeeter                                                                                                                                |
+| [MIDI-Steuerung](Midi.md)           | Fader, Regler und Pads eines MIDI-Controllers verknüpfen (Lernmodus), Arten, Soft Takeover, Einstellungsseite MIDI, Geräte                                                                                                                                     |
+| [Themes](Themes.md)                 | Farbschemata wählen, eigene Themes als Datei anlegen: Farben, Formen (Fader, Regler, Pegelanzeige, Kanalbreite), Beispiele, Fehler, alle Farbrollen                                                                                                            |
+| [Pegelanzeige](Pegelanzeige.md)     | Was der Meter neben jedem Fader anzeigt, wie man ihn abliest, Darstellungsstile                                                                                                                                                                                |

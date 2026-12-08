@@ -23,16 +23,17 @@ make app          # native GUI (crates/gui2, debug) against the live PipeWire gr
 make test         # cargo test --workspace (no audio system; lm-host's tests need lsp-plugins-lv2)
 make test-audio   # integration tests against a private throwaway PipeWire daemon
 make check        # cargo check --workspace --all-targets
-make build        # release binary -> target/release/gui2
+make build        # program icons (make icons) + release binary -> target/release/gui2
 make install-app  # build + install as `jammeeter` with desktop entry/icons (PREFIX=~/.local)
 make release      # build + all packages into dist/: .deb and AppImage (packaging/README.md)
 make graph        # headless engine REPL — `state`, `route 1 a1 0`, `gain 1 -6`, `meters 1`, `q`
 ```
 
-Also available: `test-all`, `clippy`, `licenses` (regenerate third-party license list/texts), `fmt`, `fmt-check`, `run` (already-built release
+Also available: `icons`, `test-all`, `clippy`, `licenses` (regenerate third-party license list/texts), `fmt`, `fmt-check`, `run` (already-built release
 binary), `uninstall-app`, `clean`. Environment variables pass through from the command line:
-`make app LM_DIAG=1`. The app icons (`install-app`, .deb, AppImage) are in
-`packaging/icons/`.
+`make app LM_DIAG=1`. The app icons (`install-app`, .deb, AppImage) are rendered from
+`Assets/Icon.svg` into `packaging/icons/*.png` by `make icons` (`gui2` example `render-icons`; part of
+`make build`, the PKGBUILD runs it too; the PNGs are not in git).
 
 `LM_DIAG=1` (gui2) additionally writes `jammeeter-diag-<UTC>.log` into the current
 directory: engine logs at debug (target `lm_diag`: `default.*` metadata, new streams,
@@ -494,9 +495,9 @@ same relative spot on the monitor it overlaps most / the nearest, completely ins
 Tray (⚙ page "Oberfläche", `components/ui_settings.rs`; `window.json` `tray`, `skip_taskbar`,
 `close_to_tray`, the latter two only with `tray`): `services/tray.rs` is a StatusNotifierItem
 (`ksni`, blocking, own thread; KDE, Cinnamon, GNOME with the AppIndicator extension), click =
-`TrayEvent::Toggle`, menu show/hide + "Beenden"; `tray_icon` (`tray::IconStyle`: `color` = the
-program icon from `assets/tray/*.rgba`, `mono_light`/`mono_dark` = its shapes drawn in code,
-`mono_inside`, one color, 16–128 px, `tray::set_style` swaps it live); its state is polled (`tray::status()` in the 33 ms
+`TrayEvent::Toggle`, menu show/hide + "Beenden"; `tray_icon` (`tray::IconStyle`: `color` =
+`Assets/Taskicon.svg` in its orange, `mono_light`/`mono_dark` = the same SVG with the fill replaced,
+rendered with resvg once per style, 16–128 px, `tray::set_style` swaps it live); its state is polled (`tray::status()` in the 33 ms
 tick) so no result is lost. gui2 runs as `iced::daemon`: hiding closes the window
 (`App::hide_window`, Wayland cannot hide), showing opens a new one (`open_window`,
 `window_settings`); `exit_on_close_request: false`, `request_close` decides quit vs. hide, `quit`
@@ -514,19 +515,19 @@ manages the window) and sent with `.check()` (without the round trip it was some
   one language goes into both. Each manual quotes the GUI labels of its own language verbatim.
   `Manual/themes/` is shared.
 
-- The GUI is multilingual: English, German, French (`crates/lm-i18n`, no third-party dependency): source strings are English,
+- The GUI is multilingual: English, German, French, Spanish, Italian, Danish (`crates/lm-i18n`, no third-party dependency): source strings are English,
   `tr!("Text")` returns the translation as `&'static str`, `tr!("… {name} …", name = x)` a `String`
-  with named placeholders; `locales/de.toml` and `locales/fr.toml` map English → German/French
+  with named placeholders; `locales/<code>.toml` (`de`, `fr`, `es`, `it`, `da`) map English → that language
   (same keys and section order), a missing entry falls back to English. The language is a process-wide atomic (like the theme), so engine and lm-host messages
   that reach the user (`ProfileError`, `NetworkError`, `PluginError`, plugin incompatibility,
   `VBAN: … from …`) use `tr!` too and are translated when they are produced. gui2 sets it in
   `main` before the engine starts: `window.json` `language` = `system` (default: `LANGUAGE`,
-  `LC_ALL`, `LC_MESSAGES`, `LANG`; `de*` → German, `fr*` → French, else English) | `en` | `de` | `fr`, chosen on the ⚙
+  `LC_ALL`, `LC_MESSAGES`, `LANG`; `de*` → German, `fr*` → French … per `Lang::code`, else English) | a `Lang::code`, chosen on the ⚙
   "User interface" page (`ui_settings::LangChoice`; switching is live: tray texts refresh,
-  `theme::invalidate_caches`). `lm_i18n::decimal` gives the decimal comma in German and French. The test
+  `theme::invalidate_caches`). `lm_i18n::decimal` gives the decimal comma in every language but English. The test
   `every_text_in_the_code_is_translated` scans gui2, lm-engine and lm-host for `tr!` literals:
   each needs an entry in every locale file with the same placeholders, at least one language must
-  differ from English (else drop `tr!`; "Themes"/"Hardware" are wrapped only for French), and
+  differ from English (else drop `tr!`; "Themes"/"Hardware" are wrapped because other languages translate them), and
   unused entries fail too. Unit tests run
   in English (the default). Log messages, `diag.rs` and `--help` are not translated; labels that are
   the same in every language (EQ, DYN, RESET, GATE …) stay plain literals. A new language is a
@@ -586,6 +587,11 @@ manages the window) and sent with `.check()` (without the round trip it was some
   Canvases that rarely change (scale, dialog frame, fader, knob) draw through
   `components::cached::Cached` (redraw only when their key, `theme::generation()` or the size
   changes); meters redraw every tick.
+- Branding: `Assets/` holds the vector originals, all one fill (`#fb6125`, `brand::SVG_ORANGE`):
+  `TitlebarLogo.svg` (instrument + "jam|"; the title bar adds "Meeter" as text, 24 px = button
+  height), `Logo.svg` (About page, READMEs, manuals), `Icon.svg` (program icon;
+  `make icons` renders `packaging/icons/*.png` from it), `Taskicon.svg` (tray). gui2 embeds them
+  (`crate::brand`) and tints them with the theme role `logo` (brand orange in every built-in theme).
 - The window self-sizes its width to the strip/bus population
   (`strip_rack::window_size`, `App::resize_window`) unless ↔ is off; it is resizable with
   a minimum size (BUG-008).

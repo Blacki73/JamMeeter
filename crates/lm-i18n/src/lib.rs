@@ -1,4 +1,5 @@
-//! Sprachen der Oberfläche (Englisch als Quelle und Rückfall, Deutsch, Französisch).
+//! Sprachen der Oberfläche (Englisch als Quelle und Rückfall, Deutsch, Französisch,
+//! Spanisch, Italienisch, Dänisch).
 //!
 //! Im Code steht der englische Text: `tr!("No playback")`, mit Platzhaltern
 //! `tr!("Bus {bus} does not exist.", bus = id)`. Die Übersetzungen stehen in
@@ -19,18 +20,24 @@ pub enum Lang {
     En,
     De,
     Fr,
+    Es,
+    It,
+    Da,
 }
 
 impl Lang {
     /// Alle Sprachen, in der Reihenfolge der Auswahl.
-    pub const ALL: [Lang; 3] = [Lang::En, Lang::De, Lang::Fr];
+    pub const ALL: [Lang; 6] = [Lang::En, Lang::De, Lang::Fr, Lang::Es, Lang::It, Lang::Da];
 
-    /// Kurzkennung (window.json, Umgebungsvariablen): "en", "de", "fr".
+    /// Kurzkennung (window.json, Umgebungsvariablen): "en", "de", "fr", "es", "it", "da".
     pub fn code(self) -> &'static str {
         match self {
             Lang::En => "en",
             Lang::De => "de",
             Lang::Fr => "fr",
+            Lang::Es => "es",
+            Lang::It => "it",
+            Lang::Da => "da",
         }
     }
 
@@ -40,6 +47,9 @@ impl Lang {
             Lang::En => "English",
             Lang::De => "Deutsch",
             Lang::Fr => "Français",
+            Lang::Es => "Español",
+            Lang::It => "Italiano",
+            Lang::Da => "Dansk",
         }
     }
 
@@ -61,6 +71,9 @@ pub fn current() -> Lang {
     match CURRENT.load(Ordering::Relaxed) {
         1 => Lang::De,
         2 => Lang::Fr,
+        3 => Lang::Es,
+        4 => Lang::It,
+        5 => Lang::Da,
         _ => Lang::En,
     }
 }
@@ -106,7 +119,7 @@ fn from_locale_vars(
     Lang::En
 }
 
-/// Einstellung "system" | "en" | "de" | "fr" (window.json) → Sprache.
+/// Einstellung "system" oder ein `code()` (window.json) → Sprache.
 pub fn resolve(setting: &str) -> Lang {
     Lang::from_code(setting).unwrap_or_else(system)
 }
@@ -114,10 +127,16 @@ pub fn resolve(setting: &str) -> Lang {
 fn table(lang: Lang) -> Option<&'static HashMap<&'static str, &'static str>> {
     static DE: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
     static FR: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
+    static ES: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
+    static IT: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
+    static DA: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
     match lang {
         Lang::En => None,
         Lang::De => Some(DE.get_or_init(|| parse(include_str!("../locales/de.toml")))),
         Lang::Fr => Some(FR.get_or_init(|| parse(include_str!("../locales/fr.toml")))),
+        Lang::Es => Some(ES.get_or_init(|| parse(include_str!("../locales/es.toml")))),
+        Lang::It => Some(IT.get_or_init(|| parse(include_str!("../locales/it.toml")))),
+        Lang::Da => Some(DA.get_or_init(|| parse(include_str!("../locales/da.toml")))),
     }
 }
 
@@ -153,10 +172,10 @@ pub fn trf(en: &'static str, args: &[(&str, &dyn Display)]) -> String {
 }
 
 /// Dezimalzeichen der aktiven Sprache in einer formatierten Zahl: „20.1 ms“
-/// bleibt im Englischen, wird im Deutschen und Französischen „20,1 ms“.
+/// bleibt im Englischen, wird in allen anderen Sprachen „20,1 ms“.
 pub fn decimal(formatted: String) -> String {
     match current() {
-        Lang::De | Lang::Fr => formatted.replace('.', ","),
+        Lang::De | Lang::Fr | Lang::Es | Lang::It | Lang::Da => formatted.replace('.', ","),
         Lang::En => formatted,
     }
 }

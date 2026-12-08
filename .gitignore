@@ -4,3 +4,6 @@
 
 # Diagnose-Logs (LM_DIAG=1)
 jammeeter-diag-*.log
+
+# Program icons, rendered from Assets/Icon.svg by `make icons`
+/packaging/icons/*.png

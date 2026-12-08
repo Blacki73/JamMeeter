@@ -120,8 +120,16 @@ pub fn about_view() -> Element<'static, AboutMsg> {
     let crate_count = crates().len();
     column![
         label(tr!("ABOUT")).size(12),
-        text("JAMMeeter").size(20),
-        text(format!("Version {version}")).size(12).color(t().panel_text_2),
+        row![
+            crate::brand::logo(48.0),
+            column![
+                text("JAMMeeter").size(20),
+                text(format!("Version {version}")).size(12).color(t().panel_text_2),
+            ]
+            .spacing(2),
+        ]
+        .spacing(14)
+        .align_y(Alignment::Center),
         text(tr!("Virtual audio mixer for Linux in the style of VoiceMeeter: input channels with gate, \
          compressor and EQ, routing to hardware and virtual outputs, your own LV2 effects per \
          channel and network audio (VBAN). Runs as one PipeWire node."))
@@ -297,7 +305,7 @@ mod tests {
     fn every_crate_license_is_gpl3_compatible() {
         const OK: &[&str] = &[
             "MIT", "Apache-2.0", "LLVM-exception", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib",
-            "Unlicense", "CC0-1.0", "Unicode-3.0", "BSL-1.0",
+            "Unlicense", "CC0-1.0", "Unicode-3.0", "BSL-1.0", "0BSD",
         ];
         for c in crates() {
             let ids: Vec<&str> = c

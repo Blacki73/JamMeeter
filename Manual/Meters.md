@@ -1,3 +1,5 @@
+<img src="../Assets/Logo.svg" alt="JAM|Meeter" height="40">
+
 # Level meters
 
 **English** | [Deutsch](de/Pegelanzeige.md)
@@ -129,7 +131,7 @@ boundaries −18 and −6 dBFS always stay the same.
 |---|---|
 | Update | 30 times per second |
 | Peak | rises immediately, falls at 40 dB/s |
-| Average (RMS) | power averaged over about 250 ms (like an RMS/VU meter), falls at about 17 dB/s after silence |
+| Average (RMS) | power averaged over about 120 ms, falls at about 36 dB/s after silence |
 | Peak hold | held for 1.5 s, then falls at 12 dB/s |
 | Clip threshold | −0.3 dBFS, stays until reset |
 | Display range | −60 to 0 dBFS |

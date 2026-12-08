@@ -28,6 +28,10 @@ icons="$top/packaging/icons"
 dest="$root$prefix"
 
 [ -x "$bin" ] || { echo "stage.sh: $bin not built (make build)" >&2; exit 1; }
+# Rendered from Assets/Icon.svg by `make icons` (part of `make build`), not in git.
+for f in icon.png 128x128.png 32x32.png; do
+    [ -f "$icons/$f" ] || { echo "stage.sh: $icons/$f missing (make icons)" >&2; exit 1; }
+done
 
 install -Dm755 "$bin" "$dest/bin/jammeeter"
 install -Dm644 "$here/jammeeter.desktop" "$dest/share/applications/jammeeter.desktop"

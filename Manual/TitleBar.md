@@ -1,8 +1,10 @@
+<img src="../Assets/Logo.svg" alt="JAM|Meeter" height="40">
+
 # Title bar
 
 **English** | [Deutsch](de/Titelleiste.md)
 
-From left to right: name, **profile**, **DEFAULT OUT**, **AUTOSTART**, on the right **MIDI**
+From left to right: the logo (**JAM|Meeter**, in the theme's `logo` color), **profile**, **DEFAULT OUT**, **AUTOSTART**, on the right **MIDI**
 (only while MIDI is on), **⇄ VBAN** (only while network audio is on), **↕** (compact view), **↔** (window width), **⚙** (settings, see
 [below](#settings-)) and the window buttons.
 
@@ -150,9 +152,9 @@ or **X** closes them.
 
 | Setting | Meaning |
 |---|---|
-| Language | **System language** (default; the list shows which one that is), **English**, **Deutsch** or **Français**. The system language comes from `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` or `LANG`; without a translation for it, JAMMeeter is shown in English. Takes effect at once, also in the tray menu; stored in `window.json`. Messages that are already shown keep their language. |
+| Language | **System language** (default; the list shows which one that is), **English**, **Deutsch**, **Français**, **Español**, **Italiano** or **Dansk**. The system language comes from `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` or `LANG`; without a translation for it, JAMMeeter is shown in English. Takes effect at once, also in the tray menu; stored in `window.json`. Messages that are already shown keep their language. |
 | Show tray icon | JAMMeeter icon in the panel's system tray. **Click** shows or hides the window, **right click** opens a menu with "Show window"/"Hide window" and **Quit**. |
-| Icon | Look of the icon: **Colored** (the program icon), **Monochrome light (for dark panels)** or **Monochrome dark (for light panels)**. The monochrome variants show the shapes of the program icon without a background, like the other icons in the tray. Takes effect at once. |
+| Icon | Look of the icon: **Colored** (the instrument icon in orange), **Monochrome light (for dark panels)** or **Monochrome dark (for light panels)**. The monochrome variants show the same icon in one light or dark color, like the other icons in the tray. Takes effect at once. |
 | Hide from the window list (taskbar) | The open window does not appear in the taskbar or in Alt+Tab; you reach it through the tray icon. Only available with the tray icon. |
 | Closing hides the window in the tray instead of quitting | X, Alt+F4 and "Close" from the taskbar only hide the window; sound and routing keep running. Quit through the tray icon's menu. Only available with the tray icon. |
 

@@ -2,7 +2,8 @@
 
 All packages contain the native Rust GUI (`crates/gui2`, built as
 `target/release/gui2`) installed as `jammeeter`, plus desktop entry, icons
-and the license. The binary embeds the Antonio font (SIL Open Font License,
+and the license. The icons (`packaging/icons/*.png`, not in git) are rendered from
+`Assets/Icon.svg` by `make icons`, which `make build` and the PKGBUILD run first. The binary embeds the Antonio font (SIL Open Font License,
 `crates/gui2/assets/fonts/`); its license is installed as
 `share/doc/jammeeter/fonts/Antonio-OFL.txt`. The licenses of every Rust crate in the binary and
 of the C libraries the AppImage bundles (lilv stack) are in

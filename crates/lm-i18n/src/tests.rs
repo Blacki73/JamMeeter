@@ -18,12 +18,24 @@ fn locale_variables_pick_the_language_like_gettext() {
         Lang::Fr
     );
     assert_eq!(
+        from_locale_vars(None, None, None, s("es_MX.UTF-8")),
+        Lang::Es
+    );
+    assert_eq!(
+        from_locale_vars(None, None, None, s("it_IT.UTF-8")),
+        Lang::It
+    );
+    assert_eq!(
+        from_locale_vars(None, None, None, s("da_DK.UTF-8")),
+        Lang::Da
+    );
+    assert_eq!(
         from_locale_vars(None, None, None, s("fr_CA.UTF-8")),
         Lang::Fr,
         "every French locale"
     );
     assert_eq!(
-        from_locale_vars(None, None, None, s("es_ES.UTF-8")),
+        from_locale_vars(None, None, None, s("pt_BR.UTF-8")),
         Lang::En,
         "unsupported → English"
     );
@@ -39,7 +51,7 @@ fn locale_variables_pick_the_language_like_gettext() {
         "LC_MESSAGES before LANG"
     );
     assert_eq!(
-        from_locale_vars(s("es:de:en"), None, None, s("en_US.UTF-8")),
+        from_locale_vars(s("pt:de:en"), None, None, s("en_US.UTF-8")),
         Lang::De,
         "first supported of LANGUAGE"
     );
@@ -55,6 +67,9 @@ fn settings_resolve_to_a_language() {
     assert_eq!(resolve("en"), Lang::En);
     assert_eq!(resolve("de"), Lang::De);
     assert_eq!(resolve("fr"), Lang::Fr);
+    assert_eq!(resolve("es"), Lang::Es);
+    assert_eq!(resolve("it"), Lang::It);
+    assert_eq!(resolve("da"), Lang::Da);
     assert_eq!(resolve("system"), system());
     for l in Lang::ALL {
         assert_eq!(Lang::from_code(l.code()), Some(l));
@@ -83,6 +98,14 @@ fn translation_falls_back_to_english_and_fills_placeholders() {
         assert_eq!(tr(en), *fr);
     }
     assert_eq!(decimal("20.1 ms".into()), "20,1 ms", "French decimal comma");
+    for l in [Lang::Es, Lang::It, Lang::Da] {
+        set(l);
+        assert_eq!(current(), l);
+        if let Some((en, t)) = table(l).and_then(|t| t.iter().next()) {
+            assert_eq!(tr(en), *t);
+        }
+        assert_eq!(decimal("20.1 ms".into()), "20,1 ms", "{l:?} decimal comma");
+    }
     set(Lang::En);
     assert_eq!(decimal("20.1 ms".into()), "20.1 ms");
 }
@@ -180,6 +203,9 @@ fn locale_files() -> Vec<(&'static str, HashMap<&'static str, &'static str>)> {
     vec![
         ("de.toml", parse(include_str!("../locales/de.toml"))),
         ("fr.toml", parse(include_str!("../locales/fr.toml"))),
+        ("es.toml", parse(include_str!("../locales/es.toml"))),
+        ("it.toml", parse(include_str!("../locales/it.toml"))),
+        ("da.toml", parse(include_str!("../locales/da.toml"))),
     ]
 }
 

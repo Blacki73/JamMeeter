@@ -13,9 +13,10 @@ const PEAK_FALL_DB_PER_SEC: f32 = 40.0;
 const RMS_SMOOTHING: f32 = 12.0;
 /// Zeitkonstante der RMS-Mittelung (s). Die Engine liefert je Frame (30 Hz)
 /// den RMS-Wert eines 33-ms-Fensters; bei Musik springt er von Frame zu
-/// Frame. Gemittelt wird die Leistung (wie ein RMS-/VU-Meter mit ~250 ms),
-/// danach erst in dB umgerechnet. Abfall nach Stille damit ≈ 17 dB/s.
-const RMS_AVERAGE_SECS: f32 = 0.25;
+/// Frame. Gemittelt wird die Leistung, danach erst in dB umgerechnet.
+/// 0,12 s: etwa viermal ruhiger als ungemittelt, Abfall nach Stille ≈ 36 dB/s
+/// (mit 0,25 s waren es 17 dB/s, das fiel zu träge).
+const RMS_AVERAGE_SECS: f32 = 0.12;
 /// Abstand zweier Engine-Frames (s).
 const FRAME_SECS: f32 = 1.0 / 30.0;
 const HOLD_TIME_MS: u64 = 1_500;
@@ -400,7 +401,7 @@ mod tests {
         assert!((-14.5..-11.5).contains(&lo), "around the mean power: {lo:.1}");
     }
 
-    /// Rauf schnell genug, nach Stille dunkel in wenigen Sekunden.
+    /// Rauf schnell genug, nach Stille in weniger als zwei Sekunden dunkel.
     #[test]
     fn rms_rises_within_half_a_second_and_falls_to_dark() {
         let mut m = MeterManager::new();
@@ -408,7 +409,8 @@ mod tests {
         let up = run(&mut m, start, 0, std::iter::repeat_n(-12.0, 15));
         assert!(*up.last().unwrap() > -14.0, "after 0.5 s: {:.1}", up.last().unwrap());
         let down = run(&mut m, start, 15, std::iter::repeat_n(SILENT, 150));
-        assert!(down[30] > -40.0, "falls gradually, not at once: {:.1}", down[30]);
-        assert!(*down.last().unwrap() < -60.0, "dark after 5 s: {:.1}", down.last().unwrap());
+        assert!(down[4] > -30.0, "falls gradually, not at once: {:.1}", down[4]);
+        assert!(down[30] < -30.0, "below −30 dB after 1 s: {:.1}", down[30]);
+        assert!(down[55] < -60.0, "dark after 1.9 s: {:.1}", down[55]);
     }
 }

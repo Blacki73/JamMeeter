@@ -27,7 +27,7 @@ PACKAGES ?= all
 .DEFAULT_GOAL := help
 
 .PHONY: help app run graph test test-audio test-all check clippy licenses fmt fmt-check \
-        build release deb appimage install-app uninstall-app clean
+        icons build release deb appimage install-app uninstall-app clean
 
 help: ## List targets
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -76,7 +76,10 @@ fmt-check: ## Verify Rust formatting without writing
 
 # ---- building --------------------------------------------------------------
 
-build: ## Release binary at target/release/gui2
+icons: ## Render the program icons (packaging/icons/*.png) from Assets/Icon.svg
+	$(CARGO) run --release -q -p gui2 --example render-icons -- Assets/Icon.svg packaging/icons
+
+build: icons ## Release binary at target/release/gui2 (+ program icons)
 	$(CARGO) build --release -p gui2
 
 release: build ## Release build + packages in dist/ (PACKAGES=all | deb | appimage), see packaging/README.md

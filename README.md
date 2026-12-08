@@ -1,9 +1,10 @@
-# JAMMeeter
+<img src="Assets/TitlebarLogoText.svg" alt="JAM|Meeter" height="64">
+
+# Just Another (vibecoded) Mixer | Meeter
 
 **English** | [Deutsch](README.de.md)
 
-**J**ust **A**nother (vibecoded) **M**ixer **Meeter**: a VoiceMeeter-style virtual audio mixer for
-Linux, written entirely in Rust, running directly on **PipeWire**.
+A VoiceMeeter-style virtual audio mixer for Linux, written entirely in Rust, running directly on **PipeWire**.
 
 Microphones, line inputs and any application run through channels with gate, compressor and EQ and
 end up on outputs: on real hardware (speakers, headphones) or as **virtual microphones** that
@@ -74,7 +75,7 @@ Discord, OBS, a browser or any recording program can select.
 
 - **Take over the default output:** one click (DEFAULT OUT) makes the System channel the default
   output, so all desktop sound runs through the mixer.
-- **English, German and French:** the interface follows the system language (English when there
+- **Six languages:** English, German, French, Spanish, Italian and Danish; the interface follows the system language (English when there
   is no translation for it) and can be switched by hand under ⚙ → User interface.
 - **Tray icon:** optionally an icon in the system tray (KDE, Cinnamon, GNOME with the AppIndicator
   extension); closing the window can hide it there while the audio keeps running.
