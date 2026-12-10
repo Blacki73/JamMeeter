@@ -18,6 +18,7 @@ einem Neustart erhalten (`~/.config/jammeeter/window.json`, Feld `theme`).
 | Light | `light` | hell, für helle Umgebungen |
 | High Contrast | `high-contrast` | Schwarz/Weiß mit kräftigen Rändern, für schlechte Sicht |
 | Starship Console | `starship-console` | Raumschiff-Konsole: dunkelgrauer Grund, farbige Rahmenbalken um Kanäle und Dialoge, Pillenknöpfe, Regler als Balken, Pegel als Blockkette, Reiter der Einstellungen als Farbblöcke, schmale Schrift in Großbuchstaben |
+| Studio | `studio` | helles Studiopult: cremefarbene Flächen, plastische Kuppel-Regler, Fader-Kappen mit Griffrillen, leuchtende Pillenknöpfe (Routing grün, Akzent orange), Pegel in dunkler Rinne |
 
 Starship Console ändert neben den Farben auch die Formen: Der Kanalname steht im oberen
 Rahmenbalken (Eingangskanäle orange, Busse lavendel), Knöpfe sind farbige Pillen mit dunkler
@@ -27,6 +28,13 @@ der Füllung ist der Knopf. Die Pegel sind eine Kette großer Blöcke mit schmal
 abgeschlossen, in Lavendel, Orange und Rot. In den Einstellungen sind die Reiter links
 Farbblöcke mit dunkler Schrift (Lavendel, der gewählte rosa). Größen und Anordnung bleiben die des Standard-Themes;
 Bedienung (Ziehen, Mausrad, Doppelklick) ist dieselbe.
+
+Studio zeigt die plastischen Stile: Regler sind cremefarbene Kuppeln mit Licht von oben links und
+einer Kerbe als Zeiger (orange, grau bei ausgeschalteter Funktion), der Fader ist eine schmale
+dunkle Rinne mit plastischer Kappe und Griffrillen, Knöpfe sind weiße Pillen, die eingeschaltet in
+ihrer Farbe leuchten (Routing grün, M rot, S gelb, Dialogknöpfe orange). Dieselben Stile gehen in
+jedem Theme über `[shape]` (`knob = "dome"`, `fader_cap = "grip"`, `button = "glow"`), auch in
+dunklen.
 
 Alle eingebauten Themes halten feste Kontrastregeln ein (Werte mindestens 7:1 zum Grund,
 Beschriftungen 4,5:1).
@@ -116,10 +124,10 @@ border = 0
 | `radius_large` | Kanal- und Buskasten, Profilmenü (px, 0–40) |
 | `radius_dialog` | Dialoge (px, 0–40) |
 | `border` | Randstärke (px, 0–4) |
-| `button` | "outline" (Rand) oder "filled" (Farbfläche, Randfarbe wird Füllung) |
+| `button` | "outline" (Rand), "filled" (Farbfläche, Randfarbe wird Füllung) oder "glow" (plastisch: Verlauf von hell nach dunkel und kleiner Schatten; eingeschaltet in seiner Farbe gefüllt und farbig leuchtend) |
 | `pill` | Knöpfe voll gerundet (true/false) |
-| `knob` | Regler: "arc" (Bogen), "bar" (Balken) oder "ring" (voller Ring mit Punkt; farbig, sobald verstellt) |
-| `fader_cap` | Fader: "classic", "pill", "round" (breite Bahn, runder Knopf mit dB-Wert) oder "track" (breite Bahn, oben und unten rund, von unten bis zum Wert in `control` gefüllt; die obere Rundung der Füllung ist der Knopf) |
+| `knob` | Regler: "arc" (Bogen), "bar" (Balken), "ring" (voller Ring mit Punkt; farbig, sobald verstellt) oder "dome" (plastische Kuppel in `knob_body` mit Kerbe in `knob_accent`) |
+| `fader_cap` | Fader: "classic", "pill", "round" (breite Bahn, runder Knopf mit dB-Wert) oder "track" (breite Bahn, oben und unten rund, von unten bis zum Wert in `control` gefüllt; die obere Rundung der Füllung ist der Knopf) oder "grip" (schmale Rinne in `fader_slot`, plastische Kappe in `fader_cap` mit Griffrillen) |
 | `meter_style` | Pegelanzeige: "bar" (durchgehender Balken; Hardware-Eingänge zeigen trotzdem LEDs), "led" (LED-Kette, Standard), "led_framed" (größere LEDs in dunklem, gerundetem Rahmen), "led_round" (LEDs mit runden Ecken), "gradient" (Balken mit weichem Farbverlauf), "line" (nur eine leuchtende Linie am Pegel), "blocks" (große Blöcke mit schmalen Fugen, Kette oben und unten rund, ohne Wanne). Das ältere Feld `meter_segmented` (true = "led", false = "bar") wird weiter gelesen |
 | `meter_width` | Breite einer Stereo-Pegelanzeige (px, 6–30, Standard 10) |
 | `header` | Dialogtitel: "line" (Text) oder "bar" (Farbbalken) |
@@ -147,6 +155,11 @@ Hinweise zum Zusammenspiel mit den Farben:
   also in `border` (Hauptfenster), `panel_border` (Dialoge) und `button_border` (M/S), aktive in
   `control` bzw. `accent`. Die Schrift wählt JAMMeeter selbst: `text_on_color` oder `text_1`,
   je nachdem, was besser lesbar ist.
+- **`button = "glow"`:** Ein Knopf gilt als eingeschaltet, wenn seine Randfarbe bunt ist
+  (`control`, `accent`, `mute`, `solo` …); dann wird er in dieser Farbe gefüllt und leuchtet, die
+  Schrift wählt JAMMeeter wie bei "filled". Graue Ränder bleiben unbeleuchtete Knöpfe auf ihrem
+  eigenen Grund. Licht und Schatten entstehen durch Mischen der Theme-Farben mit Weiß und
+  Schwarz, passen also zu hellen und dunklen Themes.
 - **`frame = "elbow"`:** Die Rahmen nehmen `frame_input`, `frame_bus` und `frame_dialog`. Der
   Kanalname im Balken steht in `text_on_color`; die Farben sollten also dazu passen (dunkler
   Text auf hellen Balken oder umgekehrt).
@@ -201,7 +214,7 @@ Datei enthält alle Rollen mit ihren aktuellen Werten.
 
 - `knob_body` – Reglerkörper.
 - `knob_track` – Reglerbahn und -rand.
-- `knob_accent` – Reglerbogen (aktiv).
+- `knob_accent` – Reglerbogen (aktiv); bei `knob = "dome"` die Kerbe.
 - `knob_label` – Reglerbeschriftung, Skalenbeschriftung, Bogen bei Bypass.
 - `knob_hover` – Hover-Grund der Reglerbeschriftung.
 - `fader_slot` – Fader-Schlitz (bei `fader_cap = "track"` die ungefüllte Bahn).

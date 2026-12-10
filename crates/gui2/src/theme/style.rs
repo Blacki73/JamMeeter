@@ -34,6 +34,9 @@ fn apply(mut style: button::Style, status: button::Status, shapes: &Shapes, t: &
     if shapes.button == ButtonStyle::Outline {
         return style;
     }
+    if shapes.button == ButtonStyle::Glow {
+        return glow(style, status, t);
+    }
     let background = match style.background {
         Some(Background::Color(c)) => c,
         _ => Color::TRANSPARENT,
@@ -51,6 +54,71 @@ fn apply(mut style: button::Style, status: button::Status, shapes: &Shapes, t: &
     style.background = Some(Background::Color(fill));
     style.text_color = text;
     style.border.width = 0.0;
+    style
+}
+
+/// Ab dieser Buntheit (größter minus kleinster Kanal) gilt die Randfarbe
+/// eines Outline-Stils als „eingeschaltet“ (Routing, M, S, Akzent); graue
+/// Ränder gehören zu ausgeschalteten Knöpfen.
+const LIT_CHROMA: f32 = 0.2;
+
+fn chroma(c: Color) -> f32 {
+    c.r.max(c.g).max(c.b) - c.r.min(c.g).min(c.b)
+}
+
+/// Senkrechter Verlauf (oben → unten) für einen Knopf.
+fn vertical(colors: &[Color]) -> Background {
+    let n = (colors.len().max(2) - 1) as f32;
+    let mut g = iced::gradient::Linear::new(iced::Degrees(180.0));
+    for (i, c) in colors.iter().enumerate() {
+        g = g.add_stop(i as f32 / n, *c);
+    }
+    Background::Gradient(g.into())
+}
+
+/// `ButtonStyle::Glow`: plastischer Knopf. Ausgeschaltet bleibt der Grund
+/// des Outline-Stils, mit Verlauf, dunklerem Rand und kleinem Schatten;
+/// eingeschaltet (bunte Randfarbe) wird er in dieser Farbe gefüllt und
+/// bekommt einen farbigen Schein. Text wie bei `Filled` passend zur Füllung.
+fn glow(mut style: button::Style, status: button::Status, t: &Tokens) -> button::Style {
+    let white = Color::WHITE;
+    let black = Color::BLACK;
+    let background = match style.background {
+        Some(Background::Color(c)) => c,
+        _ => Color::TRANSPARENT,
+    };
+    let lit = style.border.color.a > 0.0 && chroma(style.border.color) >= LIT_CHROMA;
+    let mut base = if lit { style.border.color } else if background.a > 0.0 { background } else { t.surface };
+    let disabled = matches!(status, button::Status::Disabled);
+    match status {
+        button::Status::Hovered => base = mix(base, white, 0.1),
+        button::Status::Pressed => base = mix(base, black, 0.12),
+        _ => {}
+    }
+    let pressed = matches!(status, button::Status::Pressed);
+    let (top, bottom) = if pressed { (mix(base, black, 0.08), mix(base, white, 0.1)) } else { (mix(base, white, 0.3), mix(base, black, 0.1)) };
+    style.background = Some(vertical(&[top, base, bottom]));
+    style.border.color = mix(base, black, 0.3);
+    style.border.width = style.border.width.max(1.0);
+    style.shadow = if pressed || disabled {
+        iced::Shadow::default()
+    } else if lit {
+        iced::Shadow { color: super::alpha(base, 0.6), offset: iced::Vector::new(0.0, 0.0), blur_radius: 7.0 }
+    } else {
+        iced::Shadow { color: super::alpha(black, 0.25), offset: iced::Vector::new(0.0, 1.0), blur_radius: 2.0 }
+    };
+    if lit {
+        let (dark, light) = (t.text_on_color, t.text_1);
+        let mut text = if contrast(dark, base) >= contrast(light, base) { dark } else { light };
+        text.a = style.text_color.a;
+        style.text_color = text;
+    }
+    if disabled {
+        style.text_color.a *= 0.6;
+        if let Some(Background::Gradient(_)) = style.background {
+            style.background = Some(Background::Color(super::alpha(base, 0.4)));
+        }
+    }
     style
 }
 
@@ -109,6 +177,20 @@ mod tests {
                 assert_eq!(apply(outline(active), status, &SHAPES_DEFAULT, &DARK_AMBER, true), outline(active));
             }
         }
+    }
+
+    #[test]
+    fn glow_fills_only_lit_buttons_and_lets_them_shine() {
+        let shapes = Shapes { button: ButtonStyle::Glow, ..SHAPES_DEFAULT };
+        let on = apply(outline(true), button::Status::Active, &shapes, &DARK_AMBER, true);
+        assert!(matches!(on.background, Some(Background::Gradient(_))));
+        assert!(on.shadow.blur_radius > 4.0 && on.shadow.color.b > on.shadow.color.r, "a blue glow: {:?}", on.shadow);
+        assert_eq!(on.text_color, DARK_AMBER.text_on_color, "dark text on the light blue");
+        let off = apply(outline(false), button::Status::Active, &shapes, &DARK_AMBER, true);
+        assert_eq!(off.text_color, DARK_AMBER.text_3, "an unlit button keeps its text");
+        assert!(off.shadow.offset.y > 0.0 && off.shadow.color.r == 0.0, "a dark drop shadow: {:?}", off.shadow);
+        let pressed = apply(outline(true), button::Status::Pressed, &shapes, &DARK_AMBER, true);
+        assert_eq!(pressed.shadow, iced::Shadow::default());
     }
 
     #[test]

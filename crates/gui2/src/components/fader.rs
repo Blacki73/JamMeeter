@@ -293,11 +293,57 @@ fn draw_track(frame: &mut Frame, size: Size, value: f32) {
     frame.fill(&filled, t.control);
 }
 
+/// `CapStyle::Grip`: schmale vertiefte Rinne in `fader_slot`, darauf eine
+/// plastische Kappe in `fader_cap` (Verlauf, Rand in `fader_border`,
+/// Schatten) mit Griffrillen und einer dunklen Mittellinie. Die Mitte der
+/// Kappe steht auf dem Wert, wie bei den anderen Formen.
+fn draw_grip(frame: &mut Frame, size: Size, value: f32) {
+    use super::plastic::{linear, shade};
+    use iced::Color;
+    let t = t();
+    // Rinne: dunkel, links/oben ein Schatten, rechts ein Lichtrand.
+    let slot_w = (size.width * 0.18).round().clamp(4.0, 6.0);
+    let sx = ((size.width - slot_w) / 2.0).round();
+    let slot = Path::rounded_rectangle(Point::new(sx, 0.0), Size::new(slot_w, size.height), (slot_w / 2.0).into());
+    frame.fill(&slot, linear(Point::new(sx, 0.0), Point::new(sx + slot_w, 0.0), &[shade(t.fader_slot, -0.35), t.fader_slot, shade(t.fader_slot, 0.15)]));
+    // Unity-Markierung wie Classic.
+    let unity_y = (1.0 - db_to_pos(0.0)) * size.height;
+    frame.stroke(
+        &Path::line(Point::new(sx - 4.0, unity_y), Point::new(sx + slot_w + 4.0, unity_y)),
+        Stroke::default().with_color(t.scale_tick).with_width(1.0),
+    );
+
+    // Kappe: höher als die klassische, gleiche Wertzuordnung (Mitte).
+    const H: f32 = 26.0;
+    let w = (size.width - 2.0).min(30.0);
+    let x = ((size.width - w) / 2.0).round();
+    let cy = ((1.0 - db_to_pos(value)) * size.height).clamp(H / 2.0, (size.height - H / 2.0).max(H / 2.0));
+    let top = (cy - H / 2.0).round();
+    let radius: iced::border::Radius = 3.0.into();
+    let shadow = Path::rounded_rectangle(Point::new(x + 0.5, top + 1.5), Size::new(w, H), radius);
+    frame.fill(&shadow, crate::theme::alpha(Color::BLACK, 0.28));
+    let cap = Path::rounded_rectangle(Point::new(x, top), Size::new(w, H), radius);
+    let c = t.fader_cap;
+    frame.fill(&cap, linear(Point::new(x, top), Point::new(x, top + H), &[shade(c, 0.45), c, shade(c, -0.12), shade(c, -0.28)]));
+    frame.stroke(&cap, Stroke::default().with_color(t.fader_border).with_width(1.0));
+    // Griffrillen: je eine dunkle Linie mit hellem Saum darunter.
+    let (x0, x1) = (x + 4.0, x + w - 4.0);
+    for dy in [-8.0_f32, -5.0, 5.0, 8.0] {
+        let y = (cy + dy).round() + 0.5;
+        frame.stroke(&Path::line(Point::new(x0, y), Point::new(x1, y)), Stroke::default().with_color(shade(c, -0.32)).with_width(1.0));
+        frame.stroke(&Path::line(Point::new(x0, y + 1.0), Point::new(x1, y + 1.0)), Stroke::default().with_color(shade(c, 0.5)).with_width(1.0));
+    }
+    // Mittellinie: zeigt den Wert.
+    let y = cy.round() + 0.5;
+    frame.stroke(&Path::line(Point::new(x + 2.0, y), Point::new(x + w - 2.0, y)), Stroke::default().with_color(t.text_1).with_width(2.0));
+}
+
 fn draw_fader(frame: &mut Frame, size: Size, value: f32) {
     let t = t();
     match crate::theme::s().fader_cap {
         crate::theme::CapStyle::Round => return draw_round(frame, size, value),
         crate::theme::CapStyle::Track => return draw_track(frame, size, value),
+        crate::theme::CapStyle::Grip => return draw_grip(frame, size, value),
         _ => {}
     }
     let bg_0 = t.fader_slot;

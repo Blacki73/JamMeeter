@@ -18,6 +18,7 @@ restart (`~/.config/jammeeter/window.json`, field `theme`).
 | Light | `light` | bright, for bright surroundings |
 | High Contrast | `high-contrast` | black/white with strong borders, for poor visibility |
 | Starship Console | `starship-console` | starship console: dark gray background, colored frame bars around channels and dialogs, pill buttons, knobs as bars, level meters as a chain of blocks, settings tabs as color blocks, condensed font in capitals |
+| Studio | `studio` | bright studio desk: cream surfaces, raised dome knobs, fader caps with grip ridges, glowing pill buttons (routing green, accent orange), level meters in a dark trough |
 
 Besides the colors, Starship Console also changes the shapes: the channel name is in the top frame
 bar (input channels orange, buses lavender), buttons are colored pills with dark text (active light
@@ -28,6 +29,12 @@ chain of large blocks with narrow gaps, rounded at the top and bottom, in lavend
 red. In the settings the tabs on the left are color blocks with dark text (lavender, the selected
 one pink). Sizes and layout stay those of the default theme; operation (drag, mouse wheel,
 double-click) is the same.
+
+Studio shows the raised styles: knobs are cream domes lit from the top left with a notch as
+pointer (orange, gray when the function is off), the fader is a narrow dark groove with a raised
+cap with grip ridges, buttons are white pills that glow in their color when switched on (routing
+green, M red, S yellow, dialog buttons orange). The same styles work in any theme via `[shape]`
+(`knob = "dome"`, `fader_cap = "grip"`, `button = "glow"`), dark ones too.
 
 All built-in themes meet fixed contrast rules (values at least 7:1 against the background, labels
 4.5:1).
@@ -116,10 +123,10 @@ border = 0
 | `radius_large` | channel and bus box, profile menu (px, 0–40) |
 | `radius_dialog` | dialogs (px, 0–40) |
 | `border` | border width (px, 0–4) |
-| `button` | "outline" (border) or "filled" (colored area, the border color becomes the fill) |
+| `button` | "outline" (border), "filled" (colored area, the border color becomes the fill) or "glow" (raised: light-to-dark gradient and a small shadow; switched on, filled in its color with a colored glow) |
 | `pill` | buttons fully rounded (true/false) |
-| `knob` | knobs: "arc", "bar" or "ring" (full ring with a dot; colored as soon as it is turned) |
-| `fader_cap` | fader: "classic", "pill", "round" (wide track, round knob with the dB value) or "track" (wide track rounded at top and bottom, filled in `control` from the bottom up to the value; the top rounding of the fill is the knob) |
+| `knob` | knobs: "arc", "bar", "ring" (full ring with a dot; colored as soon as it is turned) or "dome" (raised dome in `knob_body` with a notch in `knob_accent`) |
+| `fader_cap` | fader: "classic", "pill", "round" (wide track, round knob with the dB value) or "track" (wide track rounded at top and bottom, filled in `control` from the bottom up to the value; the top rounding of the fill is the knob) or "grip" (narrow groove in `fader_slot`, raised cap in `fader_cap` with grip ridges) |
 | `meter_style` | level meter: "bar" (continuous bar; hardware inputs still show LEDs), "led" (LED chain, default), "led_framed" (larger LEDs in a dark, rounded frame), "led_round" (LEDs with round corners), "gradient" (bar with a smooth color gradient), "line" (only a bright line at the level), "blocks" (large blocks with narrow gaps, the chain rounded at top and bottom, no trough). The older field `meter_segmented` (true = "led", false = "bar") is still read |
 | `meter_width` | width of a stereo level meter (px, 6–30, default 10) |
 | `header` | dialog title: "line" (text) or "bar" (color bar) |
@@ -147,6 +154,11 @@ Notes on how shapes and colors work together:
   `border` (main window), `panel_border` (dialogs) and `button_border` (M/S), active ones `control`
   or `accent`. JAMMeeter picks the text color itself: `text_on_color` or `text_1`, whichever is more
   readable.
+- **`button = "glow"`:** a button counts as switched on when its border color is colorful
+  (`control`, `accent`, `mute`, `solo` …); it is then filled in that color and glows, with the
+  text chosen like for "filled". Gray borders stay unlit buttons on their own background. The
+  shading comes from mixing the theme colors with white and black, so it fits light and dark
+  themes.
 - **`frame = "elbow"`:** the frames use `frame_input`, `frame_bus` and `frame_dialog`. The channel
   name in the bar is drawn in `text_on_color`; the colors should match it (dark text on light bars
   or vice versa).
@@ -200,7 +212,7 @@ all roles with their current values.
 
 - `knob_body` – knob body.
 - `knob_track` – knob track and rim.
-- `knob_accent` – knob arc (active).
+- `knob_accent` – knob arc (active); with `knob = "dome"` the notch.
 - `knob_label` – knob label, scale label, arc when bypassed.
 - `knob_hover` – hover background of the knob label.
 - `fader_slot` – fader slot (with `fader_cap = "track"` the unfilled track).

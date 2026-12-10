@@ -30,6 +30,7 @@ pub const BUILTIN: &[Builtin] = &[
     Builtin { id: "light", name: "Light", tokens: &LIGHT, shapes: &SHAPES_DEFAULT },
     Builtin { id: "high-contrast", name: "High Contrast", tokens: &HIGH_CONTRAST, shapes: &SHAPES_DEFAULT },
     Builtin { id: "starship-console", name: "Starship Console", tokens: &STARSHIP_CONSOLE, shapes: &STARSHIP_SHAPES },
+    Builtin { id: "studio", name: "Studio", tokens: &STUDIO, shapes: &STUDIO_SHAPES },
 ];
 
 /// Eingebautes Theme nach Kennung.
@@ -422,6 +423,93 @@ pub const STARSHIP_SHAPES: Shapes = Shapes {
     tabs: TabStyle::Blocks,
 };
 
+/// Helles Studiopult: cremefarbene Flächen, plastische Regler und Kappen,
+/// leuchtende Knöpfe (Routing grün, Akzent orange), dunkle Meter-Rinne.
+pub const STUDIO: Tokens = Tokens {
+    rack_bg: hex(0xD9D5CD),
+    strip_bg: hex(0xE7E4DD),
+    surface: hex(0xF2F0EB),
+    surface_hover: hex(0xE0DCD4),
+    border: hex(0xB5AFA4),
+    border_soft: hex(0xCCC7BE),
+    text_1: hex(0x1E1C19),
+    text_2: hex(0x46423C),
+    text_3: hex(0x6A655D),
+    text_dim: hex(0x736E66),
+    text_disabled: hex(0xA7A197),
+    field_off_bg: hex(0xD5D1C9),
+    field_off_text: hex(0x6A655D),
+    control: hex(0x35924D),
+    control_glow: hex(0xD7EAD9),
+    alert: hex(0xB8322A),
+    ok: hex(0x2F8346),
+    logo: hex(0xFB6125),
+    knob_body: hex(0xF3F0E9),
+    knob_track: hex(0xB5AFA4),
+    knob_accent: hex(0xC9521C),
+    knob_label: hex(0x5C574F),
+    knob_hover: hex(0xDDD9D1),
+    fader_slot: hex(0x2B2926),
+    fader_cap: hex(0xEFECE5),
+    fader_border: hex(0x8C857A),
+    scale_zero: hex(0x2A2723),
+    scale_tick: hex(0x9E978C),
+    pad_bg: hex(0xDCD8D0),
+    button_bg: hex(0xF2F0EB),
+    button_text: hex(0x46423C),
+    button_border: hex(0xB5AFA4),
+    mute: hex(0xE06A50),
+    solo: hex(0xE3A62F),
+    text_on_color: hex(0x141210),
+    panel_deep: hex(0x23211E),
+    panel_side: hex(0xDDD9D1),
+    panel_bg: hex(0xE7E4DD),
+    panel_surface: hex(0xF2F0EB),
+    panel_hover: hex(0xE0DCD4),
+    panel_border: hex(0xB5AFA4),
+    panel_text_1: hex(0x1E1C19),
+    panel_text_2: hex(0x46423C),
+    panel_text_3: hex(0x6A655D),
+    accent: hex(0xD2561E),
+    accent_glow: hexa(0xD2561E, 0.14),
+    error: hex(0xB8322A),
+    danger: hex(0xA83A14),
+    warn: hex(0x8F5A00),
+    scrim: hexa(0x1E1C19, 0.35),
+    frame_input: hex(0xD2561E),
+    frame_bus: hex(0x35924D),
+    frame_dialog: hex(0xD2561E),
+    tab_block: hex(0xE0A23A),
+    tab_block_active: hex(0x5DB874),
+    meter_low: hex(0x3FD06A),
+    meter_mid: hex(0xF2C230),
+    meter_high: hex(0xFF5A40),
+    meter_clip: hex(0xFF3B4E),
+    ink: hex(0x000000),
+    graph_ref: hex(0x6A655D),
+    base_bg: hex(0xF2F0EB),
+    base_text: hex(0x1E1C19),
+    base_success: hex(0x2F8346),
+    base_warning: hex(0x8F5A00),
+    base_danger: hex(0xB8322A),
+};
+
+/// Formen von Studio: leuchtende Pillen-Knöpfe, Kuppel-Regler, Griff-Kappe,
+/// etwas rundere Kästen; Pegel als LED-Kette in dunkler Rinne.
+pub const STUDIO_SHAPES: Shapes = Shapes {
+    radius_small: 3.0,
+    radius_mid: 4.0,
+    radius_large: 6.0,
+    radius_dialog: 8.0,
+    button: ButtonStyle::Glow,
+    pill: true,
+    knob: KnobStyle::Dome,
+    fader_cap: CapStyle::Grip,
+    meter: MeterStyle::LedFramed,
+    route_arrow: true,
+    ..SHAPES_DEFAULT
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -469,7 +557,7 @@ mod tests {
             if b.id == "high-contrast" {
                 extra.extend(HIGH_CONTRAST_RULES);
             }
-            if b.shapes.button == ButtonStyle::Filled || b.shapes.frame == FrameStyle::Elbow {
+            if b.shapes.button != ButtonStyle::Outline || b.shapes.frame == FrameStyle::Elbow {
                 extra.extend(FILLED_RULES);
             }
             if b.shapes.tabs == TabStyle::Blocks {
@@ -500,7 +588,7 @@ mod tests {
             let tokens = parsed.tokens.expect("colors");
             let sh = parsed.shapes;
             let mut extra: Vec<_> = Vec::new();
-            if sh.button == ButtonStyle::Filled || sh.frame == FrameStyle::Elbow {
+            if sh.button != ButtonStyle::Outline || sh.frame == FrameStyle::Elbow {
                 extra.extend(FILLED_RULES);
             }
             if sh.tabs == TabStyle::Blocks {
@@ -535,6 +623,7 @@ mod tests {
     #[test]
     fn classic_themes_keep_the_default_shapes() {
         assert_eq!(by_id("starship-console").unwrap().shapes.frame, FrameStyle::Elbow);
+        assert_eq!(by_id("studio").unwrap().shapes.knob, KnobStyle::Dome);
         for id in ["dark-amber", "dark-blue", "graphite-green", "light", "high-contrast"] {
             assert_eq!(*by_id(id).unwrap().shapes, SHAPES_DEFAULT, "{id}");
         }

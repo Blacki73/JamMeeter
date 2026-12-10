@@ -212,13 +212,29 @@ fn preview(k: &'static Tokens, sh: &'static Shapes) -> Element<'static, ThemeMsg
     // dunklem Text (wie `style::filled`: die Randfarbe wird zur Füllung).
     let pill = move |w: &'static str, fg: iced::Color, bg: iced::Color, solid: iced::Color| {
         let radius = if sh.pill { 1000.0 } else { sh.radius_small };
-        let (text_color, bg, border) = match sh.button {
-            ButtonStyle::Outline => (fg, bg, Border { color: fg, width: sh.border.max(1.0), radius: radius.into() }),
-            ButtonStyle::Filled => (k.text_on_color, solid, Border { radius: radius.into(), ..Border::default() }),
+        let (text_color, bg, border, shadow) = match sh.button {
+            ButtonStyle::Outline => {
+                (fg, Background::Color(bg), Border { color: fg, width: sh.border.max(1.0), radius: radius.into() }, iced::Shadow::default())
+            }
+            ButtonStyle::Filled => {
+                (k.text_on_color, Background::Color(solid), Border { radius: radius.into(), ..Border::default() }, iced::Shadow::default())
+            }
+            // Wie `style::glow` für einen eingeschalteten Knopf.
+            ButtonStyle::Glow => {
+                let top = crate::theme::tokens::mix(solid, iced::Color::WHITE, 0.3);
+                let g = iced::gradient::Linear::new(iced::Degrees(180.0)).add_stop(0.0, top).add_stop(1.0, solid);
+                (
+                    k.text_on_color,
+                    Background::Gradient(g.into()),
+                    Border { color: crate::theme::tokens::mix(solid, iced::Color::BLACK, 0.3), width: 1.0, radius: radius.into() },
+                    iced::Shadow { color: crate::theme::alpha(solid, 0.6), offset: iced::Vector::ZERO, blur_radius: 5.0 },
+                )
+            }
         };
         container(word(w, 9, text_color)).padding(Padding::from([1, 5])).style(move |_t: &Theme| container::Style {
-            background: Some(Background::Color(bg)),
+            background: Some(bg),
             border,
+            shadow,
             ..container::Style::default()
         })
     };

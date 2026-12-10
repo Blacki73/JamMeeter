@@ -5135,3 +5135,40 @@ annotiertes Tag v0.14.3 auf main (nicht gepusht). Inhalt seit 0.14.2: Release-Wo
 installiert die von flatpak-builder nur empfohlenen Werkzeuge (elfutils u. a.).
 Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
 Tests: cargo test --workspace grün.
+
+---
+
+Datum: 2026-12-10 – Plastische Bedienelemente für Themes (Weg 1) und Theme „Studio“
+Anlass (Nutzer): „können wir weiter komponentnen typen anlegen damit man in themes ein ähnliches
+erscheinungs bild erreicht wie in diesem bild für drehregler, schalter und fader? … vielleicht
+über grafiken?“ (Vorlage: Screenshot einer skinnten VoiceMeeter-Oberfläche) und „ja, fang mit
+Weg 1 an“ (Weg 1 = gezeichnete Stile aus Theme-Farben; Weg 2 = Grafiken aus dem Theme-Ordner,
+später). Grafiken oder Logos der Vorlage werden nicht übernommen, nur der Stil.
+
+Lösung:
+- Shapes: KnobStyle::Dome (Kuppel mit Schatten, Licht oben links, eingesetzte Kappe, Kerbe als
+  Zeiger in knob_accent / ausgeschaltet knob_label / bipolar negativ-positiv), CapStyle::Grip
+  (schmale vertiefte Rinne, 26 px hohe plastische Kappe mit Griffrillen und Mittellinie; Mitte =
+  Wert wie bei den anderen Kappen), ButtonStyle::Glow (style::glow: Verlauf, dunklerer Rand,
+  kleiner Schatten; ist die Randfarbe des Outline-Stils bunt – Buntheit ≥ LIT_CHROMA 0,2 –, gilt
+  der Knopf als eingeschaltet: Füllung in dieser Farbe, farbiger Schein als iced-Shadow, Schrift
+  wie bei Filled nach Kontrast). components/plastic.rs: shade (mit Weiß/Schwarz mischen), linear
+  (Canvas-Verlauf). iced 0.14 hat keine radialen Verläufe; die Kuppel nutzt lineare Verläufe
+  diagonal plus Schattenkreise.
+- Theme-Dateien: [shape] button = "glow", knob = "dome", fader_cap = "grip" (Parsing, Export,
+  Beschreibungen). Vorschau-Kachel der Theme-Auswahl kennt Glow.
+- Neues eingebautes Theme „Studio“ (studio): cremefarbene Flächen, Routing grün (35924D), Akzent
+  orange (D2561E), dunkle Meter-Rinne, STUDIO_SHAPES (Glow, Pillen, Dome, Grip, LedFramed,
+  Routing-Dreieck, etwas größere Radien). Farben gegen die Kontrastregeln gerechnet; die
+  FILLED_RULES (dunkle Schrift auf Füllfarben ≥ 4,5) gelten jetzt für alle Knopfstile außer Outline.
+- Handbuch EN/DE (Themes.md: Tabelle, Studio-Absatz, [shape]-Werte, Hinweis zu glow,
+  knob_accent), CLAUDE.md.
+
+Betroffene Komponenten: crates/gui2/src/theme/{shapes,style,presets,user}.rs,
+components/{knob,fader,plastic,mod,theme_settings}.rs, Manual/Themes.md, Manual/de/Themes.md,
+CLAUDE.md.
+
+Tests: style glow_fills_only_lit_buttons_and_lets_them_shine, plastic shade, user
+raised_styles_parse_and_export, Kontrasttest mit Studio. Bildschirmtests unter Xvfb gegen den
+Test-Daemon: Studio (Mixer, vergrößerte Regler/Kappe/Knöpfe, Einstellungen, Theme-Kachel) und ein
+eigenes Theme auf Dark-Amber-Basis mit glow/dome/grip (M rot, S gelb, Routing blau leuchtend).

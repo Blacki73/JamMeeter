@@ -408,6 +408,45 @@ impl<Message> KnobCanvas<Message> {
 }
 
 impl<Message> KnobCanvas<Message> {
+    /// `KnobStyle::Dome`: plastische Kuppel in `knob_body` mit Schatten,
+    /// Rand, Licht von oben links und einer eingesetzten Kappe; die Kerbe
+    /// zeigt die Stellung (gleiche Winkel wie `Arc`). Kerbe in der
+    /// Akzentfarbe (bipolar: negativ/positiv), ausgeschaltet in `bypassed`.
+    fn draw_dome(&self, frame: &mut Frame, center: Point) {
+        use super::plastic::{linear, shade};
+        let body = self.colors.body;
+        let r = ARC_RADIUS;
+        // Schatten: zwei weiche Kreise nach unten rechts.
+        frame.fill(&Path::circle(Point::new(center.x + 0.6, center.y + 1.4), r + 0.6), crate::theme::alpha(Color::BLACK, 0.16));
+        frame.fill(&Path::circle(Point::new(center.x + 0.3, center.y + 0.8), r), crate::theme::alpha(Color::BLACK, 0.22));
+        // Kuppel: Licht von oben links.
+        let dome = Path::circle(center, r);
+        let tl = Point::new(center.x - r, center.y - r);
+        let br = Point::new(center.x + r, center.y + r);
+        frame.fill(&dome, linear(tl, br, &[shade(body, 0.55), body, shade(body, -0.22)]));
+        frame.stroke(&dome, Stroke::default().with_color(shade(body, -0.38)).with_width(1.0));
+        // Eingesetzte Kappe: Verlauf umgekehrt, wirkt leicht vertieft.
+        let cap_r = r * 0.68;
+        let cap = Path::circle(center, cap_r);
+        let ctl = Point::new(center.x - cap_r, center.y - cap_r);
+        let cbr = Point::new(center.x + cap_r, center.y + cap_r);
+        frame.fill(&cap, linear(ctl, cbr, &[shade(body, -0.06), shade(body, 0.32)]));
+        frame.stroke(&cap, Stroke::default().with_color(crate::theme::alpha(Color::WHITE, 0.35)).with_width(0.8));
+
+        let t = self.t.clamp(0.0, 1.0);
+        let color = if self.bypassed {
+            self.colors.bypassed
+        } else {
+            match self.bipolar {
+                Some((negative, positive)) if (t - 0.5).abs() > 0.004 => if t < 0.5 { negative } else { positive },
+                _ => self.colors.accent,
+            }
+        };
+        let angle = START_ANGLE + SWEEP_ANGLE * t;
+        let notch = Path::line(polar(center, r * 0.42, angle), polar(center, r - 1.6, angle));
+        frame.stroke(&notch, Stroke::default().with_color(color).with_width(2.4).with_line_cap(canvas_mod::LineCap::Round));
+    }
+
     /// Regler und Beschriftung in `frame` (über `KnobState::cache`).
     fn paint(&self, frame: &mut Frame, state: &KnobState, size: Size) {
         // Regler oben im Canvas, darunter die Beschriftungszeile.
@@ -415,6 +454,12 @@ impl<Message> KnobCanvas<Message> {
 
         if crate::theme::s().knob == crate::theme::KnobStyle::Ring {
             self.draw_ring(frame, center);
+            self.draw_label(frame, state, size);
+            return;
+        }
+
+        if crate::theme::s().knob == crate::theme::KnobStyle::Dome {
+            self.draw_dome(frame, center);
             self.draw_label(frame, state, size);
             return;
         }

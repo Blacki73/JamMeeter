@@ -642,8 +642,8 @@ manages the window) and sent with `.check()` (without the round trip it was some
   `control` blue) and dialogs (`panel_*`, accent `accent` amber). Never put a color literal into
   a component; a new role needs a value in every theme (`docs/PlanThemes.md`). `DARK_AMBER` is the
   default and the former look; the other built-in themes are in `theme/presets.rs` (`BUILTIN`,
-  ids `dark-amber`, `dark-blue`, `graphite-green`, `light`, `high-contrast`, `starship-console` —
-  the only one with its own `Shapes`, `STARSHIP_SHAPES`), each held to WCAG
+  ids `dark-amber`, `dark-blue`, `graphite-green`, `light`, `high-contrast`, `starship-console`,
+  `studio` — the only two with their own `Shapes`, `STARSHIP_SHAPES` and `STUDIO_SHAPES`), each held to WCAG
   contrast rules by its tests. The choice is the ⚙ dialog's Themes tab
   (`components/theme_settings.rs`, tiles drawn in each theme's own tokens), saved globally as
   `window.json` `theme`, set before the first frame (`theme::apply_startup`; unknown id → Dark
@@ -672,7 +672,11 @@ manages the window) and sent with `.check()` (without the round trip it was some
   embedded (`theme::FONT_BYTES`); `packaging/stage.sh` installs its license.
   Control variants (`theme/style.rs`): control buttons wrap their style in
   `theme::style::filled(..)` (`filled_block` for tall tiles) — unchanged for `ButtonStyle::Outline`,
-  for `Filled` the outline's border color becomes the fill; `pill` rounds them. Dialog titles use
+  for `Filled` the outline's border color becomes the fill; `pill` rounds them.
+  `ButtonStyle::Glow` (`style::glow`): raised gradient + drop shadow; a button whose outline
+  border is colorful (chroma ≥ `LIT_CHROMA`) counts as on, is filled in that color and glows
+  (colored `Shadow`). Raised canvas styles `KnobStyle::Dome`, `CapStyle::Grip` shade theme colors
+  with white/black (`components/plastic.rs`: `shade`, `linear`). Dialog titles use
   `theme::style::title(..)` (`HeaderStyle`); `Shapes::knob` (`Arc`/`Bar`/`Ring`, `knob.rs::draw_bar`/`draw_ring`),
   `fader_cap` (`Classic`/`Pill`/`Round`: wide track, round knob with the dB value/`Track`: wide track filled in `control` up to the value, the fill's top rounding is the knob, `fader.rs::draw_track`), `meter` (`MeterStyle`: `Bar`/`Led`/`LedFramed`/`LedRound`/`Gradient`/`Line`/`Blocks` (`Leds::BLOCKS`, rounded end caps, no trough, no tick lines); TOML `meter_style`,
   the old `meter_segmented` is still read) switch the canvas drawings; `route_arrow` puts ▶ before A1 … B2; `tabs` (`TabStyle::List`/`Blocks`: settings tabs as flush color blocks in `tab_block`/`tab_block_active`, text `text_on_color`; `settings_dialog::tab_block`); `fader_readout = false` blanks the dB line under the fader (height kept); `fader_scale = false`

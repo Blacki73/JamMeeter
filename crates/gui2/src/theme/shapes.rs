@@ -72,6 +72,10 @@ pub enum ButtonStyle {
     /// Füllung, der Text nimmt die kontrastreichere von `text_on_color` und
     /// `text_1`.
     Filled,
+    /// Plastisch: Verlauf von hell (oben) nach unten, dunklerer Rand, kleiner
+    /// Schatten. Ein eingeschalteter Knopf (farbiger Rand im Outline-Stil)
+    /// wird in seiner Farbe gefüllt und leuchtet (farbiger Schein).
+    Glow,
 }
 
 /// Form der Drehregler (gleiche Fläche und Bedienung).
@@ -84,6 +88,10 @@ pub enum KnobStyle {
     /// Voller Ring mit Punkt als Zeiger; der Ring nimmt die Akzentfarbe an,
     /// sobald der Regler aus der Ruhestellung bewegt ist.
     Ring,
+    /// Plastische Kuppel in `knob_body` (Licht von oben links, Schatten,
+    /// Rand) mit Zeigerkerbe; kein Bogen. Die Kerbe ist in `knob_accent`,
+    /// ausgeschaltet in `knob_label`.
+    Dome,
 }
 
 /// Form der Fader-Kappe.
@@ -100,6 +108,9 @@ pub enum CapStyle {
     /// Bedienfarbe gefüllt; die obere Rundung der Füllung ist der Knopf
     /// (so breit wie die Bahn).
     Track,
+    /// Schmale, vertiefte Rinne und eine plastische Kappe in `fader_cap`
+    /// (Verlauf, Rand, Schatten) mit Griffrillen und einer Mittellinie.
+    Grip,
 }
 
 /// Stil der Pegelanzeigen.

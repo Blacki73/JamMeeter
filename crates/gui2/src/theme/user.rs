@@ -216,10 +216,10 @@ pub const SHAPE_FIELDS: &[(&str, &str)] = &[
     ("radius_large", "Kanal- und Buskasten, Profilmenü (px, 0–40)"),
     ("radius_dialog", "Dialoge (px, 0–40)"),
     ("border", "Randstärke (px, 0–4)"),
-    ("button", "\"outline\" (Rand) oder \"filled\" (Farbfläche, Randfarbe wird Füllung)"),
+    ("button", "\"outline\" (Rand), \"filled\" (Farbfläche, Randfarbe wird Füllung) oder \"glow\" (plastisch, eingeschaltet farbig leuchtend)"),
     ("pill", "Knöpfe voll gerundet (true/false)"),
-    ("knob", "Regler: \"arc\" (Bogen), \"bar\" (Balken) oder \"ring\" (voller Ring mit Punkt)"),
-    ("fader_cap", "Fader: \"classic\", \"pill\", \"round\" (breite Bahn, runder Knopf mit dB-Wert) oder \"track\" (breite Bahn bis zum Wert gefüllt, Knopf = obere Rundung)"),
+    ("knob", "Regler: \"arc\" (Bogen), \"bar\" (Balken), \"ring\" (voller Ring mit Punkt) oder \"dome\" (plastische Kuppel mit Zeigerkerbe)"),
+    ("fader_cap", "Fader: \"classic\", \"pill\", \"round\" (breite Bahn, runder Knopf mit dB-Wert) \"track\" (breite Bahn bis zum Wert gefüllt, Knopf = obere Rundung) oder \"grip\" (vertiefte Rinne, plastische Kappe mit Griffrillen)"),
     ("meter_style", "Pegelanzeige: \"bar\" (Balken), \"led\" (LED-Kette), \"led_framed\" (LEDs im Rahmen), \"led_round\" (runde LEDs), \"gradient\" (Farbverlauf), \"line\" (nur Linie), \"blocks\" (große Blöcke, Enden rund)"),
     ("meter_width", "Breite einer Stereo-Pegelanzeige (px, 6–30)"),
     ("header", "Dialogtitel: \"line\" (Text) oder \"bar\" (Farbbalken)"),
@@ -297,10 +297,17 @@ fn set_shape(sh: &mut Shapes, field: &str, value: &toml::Value) -> Result<(), St
     Ok(())
 }
 
-const BUTTONS: &[(&str, ButtonStyle)] = &[("outline", ButtonStyle::Outline), ("filled", ButtonStyle::Filled)];
-const KNOBS: &[(&str, KnobStyle)] = &[("arc", KnobStyle::Arc), ("bar", KnobStyle::Bar), ("ring", KnobStyle::Ring)];
-const CAPS: &[(&str, CapStyle)] =
-    &[("classic", CapStyle::Classic), ("pill", CapStyle::Pill), ("round", CapStyle::Round), ("track", CapStyle::Track)];
+const BUTTONS: &[(&str, ButtonStyle)] =
+    &[("outline", ButtonStyle::Outline), ("filled", ButtonStyle::Filled), ("glow", ButtonStyle::Glow)];
+const KNOBS: &[(&str, KnobStyle)] =
+    &[("arc", KnobStyle::Arc), ("bar", KnobStyle::Bar), ("ring", KnobStyle::Ring), ("dome", KnobStyle::Dome)];
+const CAPS: &[(&str, CapStyle)] = &[
+    ("classic", CapStyle::Classic),
+    ("pill", CapStyle::Pill),
+    ("round", CapStyle::Round),
+    ("track", CapStyle::Track),
+    ("grip", CapStyle::Grip),
+];
 const HEADERS: &[(&str, HeaderStyle)] = &[("line", HeaderStyle::Line), ("bar", HeaderStyle::Bar)];
 const FRAMES: &[(&str, FrameStyle)] = &[("box", FrameStyle::Box), ("elbow", FrameStyle::Elbow)];
 const METERS: &[(&str, MeterStyle)] = &[
@@ -567,6 +574,20 @@ mod tests {
         for (field, _) in SHAPE_FIELDS {
             assert!(text.contains(&format!("\n{field} ")), "{field}");
             assert!(!shape_value(&SHAPES_DEFAULT, field).is_empty(), "{field}");
+        }
+    }
+
+    /// Die plastischen Stile lassen sich in jedem Theme wählen und werden
+    /// beim Export wieder so geschrieben.
+    #[test]
+    fn raised_styles_parse_and_export() {
+        let p = parse("base = \"dark-amber\"\n[shape]\nbutton = \"glow\"\nknob = \"dome\"\nfader_cap = \"grip\"\n");
+        assert!(p.errors.is_empty(), "{:?}", p.errors);
+        assert_eq!(p.shapes.button, crate::theme::ButtonStyle::Glow);
+        assert_eq!(p.shapes.knob, crate::theme::KnobStyle::Dome);
+        assert_eq!(p.shapes.fader_cap, crate::theme::CapStyle::Grip);
+        for (field, want) in [("button", "glow"), ("knob", "dome"), ("fader_cap", "grip")] {
+            assert_eq!(shape_value(&p.shapes, field).trim_matches('"'), want, "{field}");
         }
     }
 
