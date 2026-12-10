@@ -4566,3 +4566,64 @@ Tests:
 - Speicher auf dem System des Nutzers mit echten CLAP-Plugins: unbestätigt.
 - AppImage (make appimage, --appimage-extract-and-run): Der Hilfsprozess startet auch daraus. Der
   Absturzfall wurde abgefangen, LV2 (134) und CLAP (2) wurden gefunden.
+
+---
+
+Datum: 2026-12-10 – Send/Return über andere Programme (externer Insert, Aux)
+Anlass (Nutzer): „können wir zusätzlich zu den beiden plugin hosts auch eine send/return option
+anbieten die die plugins nicht direkt im mixer lädt sondern in einem externen plugin host?“
+Danach: „ja committe und setze dann beide arten um.“
+Entscheidungen des Nutzers:
+- Aux über Programme in der Geräteauswahl;
+- Insert-Ports nur bei Bedarf;
+- die sortierbare FX-Kette danach umsetzen.
+Branch: feature/send-return. Plan: docs/PlanSendReturn.md.
+
+Lösung:
+- Programme (JACK-Clients, Nicht-Hardware-Geräte anderer Programme, nicht lm.*):
+  - Sie stehen in den Gerätelisten (DeviceInfo.program), je Richtung einmal; gui2 zeigt
+    „Programm: …“.
+  - Ein A-Bus kann in ein Programm spielen, ein Hardware-Kanal von einem Programm kommen (Aux).
+- Externer Insert als Slot der FX-Kette:
+  - PluginSlot mit EXTERNAL_INSERT_URI und ExternalInsert (Ziel, Rückweg, Latenz).
+  - Ports lm.engine:insert.<id>.send.FL/FR, nur für Kanäle mit Insert (Knoten wird neu erzeugt).
+  - Ohne Rückweg wird durchgeleitet.
+  - MESSEN schickt einen Klick und misst die Rundreise; der Wert zählt für SYNC.
+  - Befehle AddExternalInsert, SetExternalInsert, SetExternalLatency, MeasureExternalLatency;
+    Ereignis ExternalLatency.
+- Messung: Die Rundreise dauert genau ein Quantum (1024 Samples = 21,33 ms bei 48 kHz).
+- Fund beim Testen mit pw-loopback:
+  - Ein Rückweg direkt in lm.engine hielt den ganzen Graphen an (Engine-Callback lief nicht mehr),
+    weil PipeWire die Schleife durch ein Programm mit getrennten Ein-/Ausgangsknoten nicht sieht.
+  - Lösung: neuer Knoten lm.return. Alle Eingänge aus Programmen (Insert-Rückwege und Kanäle mit
+    Programm als Quelle) landen dort und gehen über einen Ringpuffer (ReturnRing, ein Schreiber,
+    ein Leser, ohne Allokation) einen Takt später an die Engine.
+  - Für Kanäle mit Programm als Quelle kostet das immer einen Takt, auch ohne Schleife.
+- Übersetzungen: alle 6 Sprachen. Handbuch EN/DE: Kanalbedienung „Gerät“ und neuer Abschnitt
+  „Effekte in einem anderen Programm“. CLAUDE.md.
+
+Betroffene Komponenten:
+- crates/lm-protocol/src/lib.rs;
+- crates/lm-engine/src/{engine.rs, registry.rs, midi/sources.rs (Test), plugins.rs (Test),
+  persist.rs (Test)};
+- crates/lm-engine/src/mixer/{dsp.rs, inserts.rs, node.rs};
+- crates/lm-engine/tests/audio.rs;
+- crates/gui2/src/{app.rs, components/fxpanel/mod.rs};
+- crates/lm-i18n/locales/*.toml;
+- Manual/Channels.md, Manual/de/Kanalbedienung.md, CLAUDE.md, docs/PlanSendReturn.md.
+
+Tests:
+- cargo test --workspace grün. Neu:
+  - ReturnRing (Reihenfolge, Rückstau, Umlauf);
+  - externer Insert: Senden, Rückweg, Durchleiten;
+  - Klick-Messung mit 300 Samples Verzögerung.
+- Audio-Tests: alle 41 grün. Neu:
+  - mixer_external_insert_sends_and_returns: Test-Host −6 dB, Messung 21,33 ms, SYNC folgt,
+    pw-loopback mit Messung, ohne Stillstand.
+  - mixer_program_as_bus_target_and_strip_source: A2 → Host → Hardware-Kanal −12,04 dB; mit
+    pw-loopback läuft das Mischpult weiter.
+  - Angepasst: mixer_surround_bus_reaches_every_channel_of_a_51_device. Die 5.1-Testsenke heißt
+    nicht alsa_* und gilt darum als Programm; ihr Prüfkanal hängt jetzt an lm.return.
+- GUI unter Xvfb: externer Insert mit pw-loopback als „Carla“ verbunden, „Rückweg verbunden“,
+  MESSEN = 21,33 ms, Latenz im Kopf des FX-Fensters.
+- Unbestätigt: echtes Carla/Ardour über pipewire-jack (im Container kein JACK).

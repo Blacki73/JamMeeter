@@ -384,6 +384,7 @@ mod tests {
                 state: (id == 4).then(|| {
                     "<urn:linuxmeeter:plugin-state>\n\ta pset:Preset ;\n\tstate:state [\n\t\t<urn:a/ports#ifn0> \"/home/x/IR \\\"Hall\\\".wav\"\n\t] .\n".to_string()
                 }),
+                external: None,
             });
         }
         let mut p = profile(vec![s, strip(2, StripKind::Virtual)]);

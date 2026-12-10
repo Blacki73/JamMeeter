@@ -375,6 +375,43 @@ Same slots, chain, panel and profile format as LV2; to the user there is no diff
   FX browser filter ALL/LV2/CLAP + format column when more than one format is on (`App::fx_filter`,
   kept for the session; `fxpanel::matching(.., filter)`, `format_off`).
 
+### Send/return to other programs (`docs/PlanSendReturn.md`)
+
+Plugins in a separate host (Carla …) instead of in-process.
+
+- **Programs:** `refresh_devices` also lists other programs (`is_program`: JACK clients via
+  `NodeInfo::jack` = `client.api` jack, or non-hardware `Audio/Sink|Source|Source/Virtual|Duplex`
+  nodes, not `lm.*`) as `DeviceInfo { program: true }`, once per direction (`Audio/Sink` = its
+  inputs, `Audio/Source` = its outputs; ports arrive late → `programs_dirty`, next tick). gui2
+  labels them "Program: …" in the strip/bus device lists.
+- **`lm.return` (`RETURN_NODE`, `mixer/node.rs::ReturnNode`):** every input from a program lands
+  there, never in `lm.engine`: a program with separate input and output nodes (pw-loopback,
+  filter-chain) hides the loop `lm.engine → program → lm.engine` from PipeWire and the whole graph
+  stopped (measured; a one-node JACK client is fine, PipeWire delays the feedback link one cycle).
+  `lm.return` is a dead end; each group of its ports writes a `mixer::inserts::ReturnRing` (SPSC,
+  any channel count) that the engine reads one cycle later. Created with `lm.engine` only while
+  needed.
+- **Aux:** an A bus may target a program; a hardware strip whose `hw_key` is a program
+  (`strip_returned`, `is_program_key` = not `alsa_`/`bluez_`/`vban:`) has its inputs
+  `strip.<id>.<pos>` on `lm.return` (`strip_input`; `StripControls.returned`). Changing the device
+  to/from a program recreates the node (`node_ports_sync`).
+- **External insert:** a `PluginSlot` with `uri` `EXTERNAL_INSERT_URI` and `external:
+  ExternalInsert` (`send_to`, `return_from` = node names or `None` = patched by hand, `latency_ms`,
+  runtime `connected`). One per strip (`AddExternalInsert`; adding/removing recreates the node:
+  `StripControls.external`, ports `lm.engine:insert.<id>.send.FL/FR` and
+  `lm.return:insert.<id>.return.FL/FR`). In the chain it is `SlotKind::External`
+  (`mixer/inserts.rs::External`, `ExtIo` per chunk via `MixCore::process_ext`): input → send;
+  the return (ring) → output while `ExternalCtl.connected` (links into its return ports,
+  `external_tick` 30 Hz) and the ring has the cycle, else the input passes. `SlotParams::External`
+  reports `latency_ms` as the slot's latency (SYNC). `MeasureExternalLatency`: 0.25 s silence, a
+  click, 1 s listening for the return's peak (dry meanwhile) → `EngineEvent::ExternalLatency` and
+  `latency_ms`; measured round trip = one quantum (21.33 ms at 1024/48 kHz) for both host kinds.
+  gui2: "+ External insert" in the FX panel, `fxpanel::external_view` (pick lists of programs,
+  status, latency field + MEASURE).
+- **Tests:** `mixer::node::TestHost` (one-node `Audio/Duplex` host, input × gain);
+  `mixer_external_insert_sends_and_returns` and `mixer_program_as_bus_target_and_strip_source`
+  also run through `pw-loopback`.
+
 ### MIDI control (`crates/lm-engine/src/midi/`, `docs/PlanMidiLearn.md`)
 
 Branch `feature/midi-learn`, phases 0–4 done except the test on real hardware. Manual:

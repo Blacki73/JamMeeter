@@ -28,7 +28,7 @@ use lm_dsp::downmix;
 use lm_protocol::{ChannelLayout, MAX_CHANNELS};
 
 use super::fx::{BusFx, ParamBank, StripFx, StripFxControls, LIMITER_N, UPMIX_N};
-use super::inserts::{InsertChain, Mailbox};
+use super::inserts::{ExtIo, InsertChain, Mailbox};
 use crate::meter::MeterAccum;
 
 /// Largest cycle the core handles in one pass. PipeWire's quantum ceiling is
@@ -90,6 +90,12 @@ pub struct StripControls {
     /// Extra delay (samples) of the channels beyond the front pair: the
     /// latency of the user plugins, which run on FL/FR only.
     pub side_delay: AtomicU32,
+    /// The node has external insert ports for this strip
+    /// (`insert.<id>.send/return.FL/FR`; fixed per node).
+    pub external: bool,
+    /// The strip's source is another program: its inputs are on `lm.return`
+    /// and arrive through a ring, one cycle late (fixed per node).
+    pub returned: bool,
 }
 
 pub struct BusControls {
@@ -260,6 +266,8 @@ impl MixControls {
                     fx_bypass: AtomicBool::new(false),
                     layout,
                     side_delay: AtomicU32::new(0),
+                    external: false,
+                    returned: false,
                 })
                 .collect(),
             buses: buses
@@ -276,6 +284,24 @@ impl MixControls {
             stats: RtStats::default(),
             analyzer: Analyzer::default(),
         }
+    }
+}
+
+impl MixControls {
+    /// Mark the strips that get external insert ports (by index).
+    pub fn with_external(mut self, external: &[bool]) -> Self {
+        for (c, &e) in self.strips.iter_mut().zip(external) {
+            c.external = e;
+        }
+        self
+    }
+
+    /// Mark the strips whose source is another program (by index).
+    pub fn with_returned(mut self, returned: &[bool]) -> Self {
+        for (c, &r) in self.strips.iter_mut().zip(returned) {
+            c.returned = r;
+        }
+        self
     }
 }
 
@@ -464,6 +490,24 @@ impl MixCore {
     /// Process one cycle of `n` samples at `rate` Hz. `inputs.len()` must equal
     /// the strip count, `outputs.len()` the bus count.
     pub fn process(&mut self, rate: u32, n: usize, inputs: &[StripIn<'_>], outputs: &mut [BusOut<'_>]) {
+        self.process_ext(rate, n, inputs, outputs, &mut []);
+    }
+
+    /// [`Self::process`] with the external insert ports, one entry per strip
+    /// (default = none), whole cycle. Sends nobody writes stay silent.
+    pub fn process_ext(
+        &mut self,
+        rate: u32,
+        n: usize,
+        inputs: &[StripIn<'_>],
+        outputs: &mut [BusOut<'_>],
+        ext: &mut [ExtIo<'_>],
+    ) {
+        for e in ext.iter_mut() {
+            for send in e.send.iter_mut().flatten() {
+                send.fill(0.0);
+            }
+        }
         self.controls.rate.store(rate, Ordering::Relaxed);
         if rate != self.fx_rate && rate > 0 {
             self.fx_rate = rate;
@@ -478,7 +522,7 @@ impl MixCore {
         let mut done = 0;
         while done < n {
             let len = (n - done).min(MAX_BLOCK);
-            self.process_chunk(ramp_len, done, len, inputs, outputs);
+            self.process_chunk(ramp_len, done, len, inputs, outputs, ext);
             done += len;
         }
     }
@@ -490,6 +534,7 @@ impl MixCore {
         n: usize,
         inputs: &[StripIn<'_>],
         outputs: &mut [BusOut<'_>],
+        ext: &mut [ExtIo<'_>],
     ) {
         let controls = Arc::clone(&self.controls);
         for (b, ctl) in controls.buses.iter().enumerate() {
@@ -564,14 +609,22 @@ impl MixCore {
             if let Some(chain) = self.strip_inserts[s].as_deref_mut() {
                 if chain.rate() == self.fx_rate && !chain.is_empty() {
                     let bypass = ctl.fx_bypass.load(Ordering::Relaxed);
+                    // This chunk's part of the external insert ports.
+                    let mut io = match ext.get_mut(s) {
+                        Some(e) => ExtIo {
+                            send: e.send.each_mut().map(|b| b.as_deref_mut().map(|b| &mut b[off..off + n])),
+                            ret: e.ret.map(|b| b.map(|b| &b[off..off + n])),
+                        },
+                        None => ExtIo::default(),
+                    };
                     if nch >= 2 {
                         let (l, r) = ch.split_at_mut(1);
-                        chain.process(l[0], r[0], bypass);
+                        chain.process_io(l[0], r[0], bypass, &mut io);
                     } else {
                         // Mono: the plugin gets the channel twice, its left output is kept.
                         let tmp = &mut self.send_buf[..n];
                         tmp.copy_from_slice(ch[0]);
-                        chain.process(ch[0], tmp, bypass);
+                        chain.process_io(ch[0], tmp, bypass, &mut io);
                     }
                 }
             }

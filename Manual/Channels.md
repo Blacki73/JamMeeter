@@ -270,6 +270,9 @@ but they are always operated the same way:
   assignment stays: when the device is back, JAMMeeter plays on it again. The same applies to the
   output devices of A1 and A2. The name is stored in the profile; for that, the device must have
   been connected once while JAMMeeter was running.
+- **Other programs** appear in the list after the devices as "Program: …", e.g. a plugin host such
+  as Carla. A hardware channel can take its sound from one, and an A bus can play into one. See
+  "[Effects in another program](#effects-in-another-program-send-and-return)".
 
 ## Channel format and surround
 
@@ -590,6 +593,42 @@ running plugin every few seconds and when saving; after a restart or a profile s
 loads the file again. Only the **path** is stored: if the file is moved or deleted, the plugin
 misses it at the next start. **RESET** resets only the controls; a loaded file stays. CLAP plugins
 keep their state the same way; what it contains is up to the plugin.
+
+## Effects in another program (send and return)
+
+Plugins can also run in a separate program instead of inside JAMMeeter, e.g. in **Carla**. Carla
+can host VST2/VST3 and LADSPA plugins as well, and Windows plugins through yabridge. If a plugin
+crashes there, only that program goes down; the mixer keeps playing. The plugins' memory is then
+used by that program, not by JAMMeeter.
+
+There are two ways:
+
+**External insert (in series, inside one channel).** In the FX window, **+ External insert** adds
+an entry "⇄ External insert" to the chain. It can be switched on and off and moved like a plugin;
+a channel has at most one.
+
+- **Send to:** the program whose inputs get the channel's sound at this point of the chain.
+- **Return from:** the program whose outputs come back into the chain.
+- **By hand (patchbay)** leaves the connections to you, e.g. in Carla's patchbay or in qpwgraph.
+  The ports are `lm.engine:insert.<channel>.send.FL/FR` and `lm.return:insert.<channel>.return.FL/FR`.
+- If nothing is connected to the return, the sound passes the insert **unchanged**, no silence.
+  "Return connected" shows when something is connected.
+- **Round trip:** the way out and back takes at least **one audio cycle** (the PipeWire quantum,
+  e.g. 21.3 ms at 1024 samples and 48 kHz), plus whatever the program itself adds. **MEASURE**
+  sends a click through the program and times its return; for about a second you hear the channel
+  without the insert. You can also type the value in (Enter). SYNC uses this value like the
+  latency of a plugin.
+- When an external insert is added or removed, the mixer rebuilds its engine: the sound drops out
+  briefly and your own plugins are loaded again.
+
+**Aux send and return (in parallel, e.g. one reverb for several channels).** Choose the program as
+the device of an **A bus** (it gets the mix of every channel routed to that bus) and as the device
+of a **hardware channel** (its output comes back there and can be routed on with A1 …, like any
+channel). Do not route that channel to the same A bus, or the sound runs in a circle.
+
+A channel whose sound comes from another program reaches the mixer through the node `lm.return`,
+one audio cycle late. That is deliberate: when a program has separate nodes for its input and
+output, PipeWire cannot see the loop through the mixer, and the whole audio graph would stop.
 
 ## Outputs (buses)
 

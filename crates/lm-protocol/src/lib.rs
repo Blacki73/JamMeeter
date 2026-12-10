@@ -564,6 +564,57 @@ pub struct PluginSlot {
     /// running plugin, restored when it is instantiated.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub state: Option<String>,
+    /// Set for an external insert ([`EXTERNAL_INSERT_URI`]): the slot sends
+    /// to another program (a plugin host) and takes its return.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub external: Option<ExternalInsert>,
+}
+
+/// `PluginSlot::uri` of an external insert (docs/PlanSendReturn.md): no
+/// plugin of ours, the slot's audio leaves the mixer on the engine ports
+/// `insert.<strip>.send.*` and comes back on `insert.<strip>.return.*`.
+pub const EXTERNAL_INSERT_URI: &str = "jammeeter:external-insert";
+
+impl PluginSlot {
+    /// An external insert (send/return to another program).
+    pub fn is_external(&self) -> bool {
+        self.uri == EXTERNAL_INSERT_URI
+    }
+
+    /// A new external insert slot.
+    pub fn external(slot_id: u32, name: &str) -> Self {
+        Self {
+            slot_id,
+            uri: EXTERNAL_INSERT_URI.to_string(),
+            name: name.to_string(),
+            enabled: true,
+            params: BTreeMap::new(),
+            missing: false,
+            state: None,
+            external: Some(ExternalInsert::default()),
+        }
+    }
+}
+
+/// Where an external insert sends to and returns from.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExternalInsert {
+    /// Node whose inputs get the send (a `DeviceInfo::program` with class
+    /// `Audio/Sink`); `None` = connected by hand (patchbay).
+    #[serde(default)]
+    pub send_to: Option<String>,
+    /// Node whose outputs come back; `None` = connected by hand.
+    #[serde(default)]
+    pub return_from: Option<String>,
+    /// Round trip (ms), measured or entered: counts as the slot's latency
+    /// for SYNC.
+    #[serde(default)]
+    pub latency_ms: f32,
+    /// Runtime: something is linked to the return ports. Without, the slot
+    /// passes its input on (no silence).
+    #[serde(default, skip_serializing)]
+    pub connected: bool,
 }
 
 /// One application playing into a virtual strip.
@@ -661,6 +712,11 @@ pub struct DeviceInfo {
     /// Layout of the device from its ports (`ChannelLayout::from_channels`).
     #[serde(default)]
     pub layout: Option<ChannelLayout>,
+    /// Another program (a plugin host such as Carla, a JACK client, a
+    /// virtual device of another program), no hardware. Listed once per
+    /// direction: `Audio/Sink` for its inputs, `Audio/Source` for its outputs.
+    #[serde(default)]
+    pub program: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -1167,6 +1223,16 @@ pub enum EngineCommand {
     ResetPlugin { strip: StripId, slot: u32 },
     /// Bypass a strip's whole user plugin chain.
     SetFxBypass { strip: StripId, bypass: bool },
+    /// Insert an external insert (send/return to another program) at
+    /// `index` (`None`: append). One per strip; recreates the engine node.
+    AddExternalInsert { strip: StripId, index: Option<usize> },
+    /// Where an external insert sends to and returns from (`None` = by hand).
+    SetExternalInsert { strip: StripId, slot: u32, send_to: Option<String>, return_from: Option<String> },
+    /// The external insert's round trip for SYNC, entered by hand.
+    SetExternalLatency { strip: StripId, slot: u32, latency_ms: f32 },
+    /// Send a click through the external insert and time its return
+    /// (answered with `EngineEvent::ExternalLatency`).
+    MeasureExternalLatency { strip: StripId, slot: u32 },
     /// Show / close the plugin's own window (`PluginInfo::ui`).
     OpenPluginUi { strip: StripId, slot: u32 },
     /// The user read the safe-mode notice (`AppState::plugins_safe_mode`).
@@ -1241,6 +1307,9 @@ pub enum EngineEvent {
     PluginCatalog(Vec<PluginInfo>),
     /// A plugin could not be inserted or was switched off by the engine.
     PluginError { strip: StripId, slot: Option<u32>, message: String },
+    /// Result of `MeasureExternalLatency`: the round trip in ms, `None` when
+    /// no click came back (not connected, switched off, silent host).
+    ExternalLatency { strip: StripId, slot: u32, latency_ms: Option<f32> },
     /// A control was moved in the plugin's own window (already applied and
     /// stored; the FX panel follows).
     PluginParam { strip: StripId, slot: u32, symbol: String, value: f32 },
@@ -1397,6 +1466,7 @@ mod tests {
                 serial: 42,
                 channels: 2,
                 layout: None,
+                program: false,
             }],
             profile_name: "Default".into(),
             take_default_output: true,

@@ -17,7 +17,7 @@
 //! at 30 Hz and switches off a plugin that keeps overrunning
 //! ([`OVERLOAD`]).
 
-use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicPtr, AtomicU32, AtomicUsize, Ordering};
 use std::time::Instant;
 use std::sync::Arc;
 
@@ -94,8 +94,227 @@ impl SlotFlags {
     }
 }
 
+/// One strip's external insert ports for the current chunk (see
+/// [`External`]). Empty when the strip has none.
+#[derive(Default)]
+pub struct ExtIo<'a> {
+    /// `insert.<id>.send.FL/FR`, this chunk's part.
+    pub send: [Option<&'a mut [f32]>; 2],
+    /// `insert.<id>.return.FL/FR`, this chunk's part.
+    pub ret: [Option<&'a [f32]>; 2],
+}
+
+/// Shared between the engine and an external insert slot.
+pub struct ExternalCtl {
+    /// Engine: something is linked to the return ports. Without, the slot
+    /// passes its input on instead of the (silent) return.
+    pub connected: AtomicBool,
+    /// Engine: the round trip in samples (for SYNC, read by the engine).
+    pub latency: AtomicU32,
+    /// Engine sets it to ask for a measurement, RT takes it.
+    pub ping: AtomicBool,
+    /// RT: result of the last measurement: [`PING_NONE`], [`PING_FAILED`]
+    /// or the round trip in samples.
+    pub result: AtomicI32,
+}
+
+pub const PING_NONE: i32 = -1;
+pub const PING_FAILED: i32 = -2;
+
+impl Default for ExternalCtl {
+    fn default() -> Self {
+        Self {
+            connected: AtomicBool::new(false),
+            latency: AtomicU32::new(0),
+            ping: AtomicBool::new(false),
+            result: AtomicI32::new(PING_NONE),
+        }
+    }
+}
+
+/// Samples per channel a [`ReturnRing`] holds (power of two, ≥ 2 × the
+/// largest quantum PipeWire uses, 8192).
+pub const RING_LEN: usize = 32_768;
+
+/// The return of an external insert on its way from the return node
+/// `lm.return` to the engine (docs/PlanSendReturn.md).
+///
+/// The return does not come straight back into `lm.engine`: a program made of
+/// two nodes (a sink and a source, e.g. pw-loopback, filter-chain) hides the
+/// loop from PipeWire, and the graph stopped dead when it closed (measured
+/// 2026-12-10). The return node is a dead end instead; it writes here, the
+/// engine reads one cycle later. One writer, one reader, no locks, no
+/// allocation after `new`.
+pub struct ReturnRing {
+    buf: Vec<Box<[AtomicU32]>>,
+    /// Samples written / read so far (wrapping counters).
+    write: AtomicUsize,
+    read: AtomicUsize,
+}
+
+impl Default for ReturnRing {
+    /// Stereo.
+    fn default() -> Self {
+        Self::new(2)
+    }
+}
+
+impl ReturnRing {
+    pub fn new(channels: usize) -> Self {
+        let ch = || (0..RING_LEN).map(|_| AtomicU32::new(0)).collect::<Box<[_]>>();
+        Self { buf: (0..channels).map(|_| ch()).collect(), write: AtomicUsize::new(0), read: AtomicUsize::new(0) }
+    }
+
+    pub fn channels(&self) -> usize {
+        self.buf.len()
+    }
+
+    /// Return node (RT): append one cycle, one slice per channel (missing
+    /// channels stay silent). Dropped when the reader fell too far behind
+    /// (it is not running).
+    pub fn push(&self, input: &[&[f32]]) {
+        let Some(n) = input.iter().map(|c| c.len()).min() else { return };
+        let w = self.write.load(Ordering::Relaxed);
+        let r = self.read.load(Ordering::Acquire);
+        if w.wrapping_sub(r) + n > RING_LEN {
+            return;
+        }
+        for (c, buf) in self.buf.iter().enumerate() {
+            match input.get(c) {
+                Some(inp) => {
+                    for (i, &x) in inp[..n].iter().enumerate() {
+                        buf[(w + i) % RING_LEN].store(x.to_bits(), Ordering::Relaxed);
+                    }
+                }
+                None => {
+                    for i in 0..n {
+                        buf[(w + i) % RING_LEN].store(0, Ordering::Relaxed);
+                    }
+                }
+            }
+        }
+        self.write.store(w.wrapping_add(n), Ordering::Release);
+    }
+
+    /// Engine (RT): take `out[c].len()` samples. False (and nothing taken)
+    /// while fewer are there; a backlog of more than two cycles is skipped
+    /// (the two nodes ran under different clocks for a while).
+    pub fn pop(&self, out: &mut [&mut [f32]]) -> bool {
+        let Some(n) = out.iter().map(|c| c.len()).min() else { return false };
+        let w = self.write.load(Ordering::Acquire);
+        let mut r = self.read.load(Ordering::Relaxed);
+        let avail = w.wrapping_sub(r);
+        if avail < n {
+            return false;
+        }
+        if avail > 3 * n {
+            r = w.wrapping_sub(n);
+        }
+        for (o, buf) in out.iter_mut().zip(&self.buf) {
+            for (i, x) in o[..n].iter_mut().enumerate() {
+                *x = f32::from_bits(buf[(r + i) % RING_LEN].load(Ordering::Relaxed));
+            }
+        }
+        self.read.store(r.wrapping_add(n), Ordering::Release);
+        true
+    }
+}
+
+/// Silence before the measuring click (s): what the host still returns of
+/// the program material dies away first.
+const PING_QUIET_S: f32 = 0.25;
+/// How long the return is watched after the click (s).
+const PING_LISTEN_S: f32 = 1.0;
+/// Below this the return counts as silent (no host behind the ports).
+const PING_MIN_PEAK: f32 = 1e-3;
+
+/// A measurement in progress: `pos` counts samples from its start.
+struct Ping {
+    pos: u32,
+    click_at: u32,
+    end: u32,
+    peak: f32,
+    peak_at: u32,
+}
+
+/// The external insert (docs/PlanSendReturn.md): sends the slot's input to
+/// another program and plays what comes back. The return arrives at least
+/// one cycle late (PipeWire breaks the loop through the program there).
+pub struct External {
+    ctl: Arc<ExternalCtl>,
+    rate: u32,
+    ping: Option<Ping>,
+}
+
+impl External {
+    pub fn new(ctl: Arc<ExternalCtl>, rate: u32) -> Self {
+        Self { ctl, rate: rate.max(1), ping: None }
+    }
+
+    /// RT: `input` → send, return (or `input`) → `output`.
+    fn run(&mut self, io: &mut ExtIo<'_>, input: [&[f32]; 2], output: [&mut [f32]; 2], n: usize) {
+        if self.ping.is_none() && self.ctl.ping.swap(false, Ordering::Relaxed) {
+            let quiet = (PING_QUIET_S * self.rate as f32) as u32;
+            self.ping = Some(Ping { pos: 0, click_at: quiet, end: quiet + (PING_LISTEN_S * self.rate as f32) as u32, peak: 0.0, peak_at: 0 });
+        }
+        let [ol, or] = output;
+        if let Some(p) = &mut self.ping {
+            // Measuring: the click goes out, the dry input is heard.
+            for send in io.send.iter_mut().flatten() {
+                for (i, x) in send[..n].iter_mut().enumerate() {
+                    *x = if p.pos + i as u32 == p.click_at { 1.0 } else { 0.0 };
+                }
+            }
+            for i in 0..n {
+                let at = p.pos + i as u32;
+                if at < p.click_at {
+                    continue;
+                }
+                let v = io.ret.iter().flatten().map(|r| r[i].abs()).fold(0.0f32, f32::max);
+                if v > p.peak {
+                    p.peak = v;
+                    p.peak_at = at - p.click_at;
+                }
+            }
+            p.pos += n as u32;
+            if p.pos >= p.end {
+                let result = if p.peak >= PING_MIN_PEAK { p.peak_at as i32 } else { PING_FAILED };
+                self.ctl.result.store(result, Ordering::Relaxed);
+                self.ping = None;
+            }
+            ol[..n].copy_from_slice(&input[0][..n]);
+            or[..n].copy_from_slice(&input[1][..n]);
+            return;
+        }
+        for (c, send) in io.send.iter_mut().enumerate() {
+            if let Some(send) = send {
+                send[..n].copy_from_slice(&input[c][..n]);
+            }
+        }
+        let back = self.ctl.connected.load(Ordering::Relaxed);
+        for (c, out) in [ol, or].into_iter().enumerate() {
+            match io.ret[c] {
+                Some(r) if back => out[..n].copy_from_slice(&r[..n]),
+                _ => out[..n].copy_from_slice(&input[c][..n]),
+            }
+        }
+    }
+}
+
+/// What a slot runs.
+pub enum SlotKind {
+    Plugin(Box<dyn Insert>),
+    External(External),
+}
+
+impl From<Box<dyn Insert>> for SlotKind {
+    fn from(insert: Box<dyn Insert>) -> Self {
+        SlotKind::Plugin(insert)
+    }
+}
+
 struct Slot {
-    insert: Box<dyn Insert>,
+    insert: SlotKind,
     flags: Arc<SlotFlags>,
     /// Current wet share, 0 = dry (off) … 1 = wet (on).
     mix: f32,
@@ -115,12 +334,12 @@ impl InsertChain {
     /// Engine thread: allocates the work buffers. Slots start at their
     /// current `enabled` without a fade (a new chain replaces the old one at
     /// once; the plugins themselves start from silence).
-    pub fn new(rate: u32, inserts: Vec<(Box<dyn Insert>, Arc<SlotFlags>)>) -> Self {
+    pub fn new<K: Into<SlotKind>>(rate: u32, inserts: Vec<(K, Arc<SlotFlags>)>) -> Self {
         let slots = inserts
             .into_iter()
             .map(|(insert, flags)| {
                 let mix = if flags.enabled.load(Ordering::Relaxed) { 1.0 } else { 0.0 };
-                Slot { insert, flags, mix }
+                Slot { insert: insert.into(), flags, mix }
             })
             .collect();
         Self {
@@ -139,7 +358,9 @@ impl InsertChain {
     /// RT: the chain is being replaced; its plugins stop processing.
     pub fn stop(&mut self) {
         for slot in &mut self.slots {
-            slot.insert.stop();
+            if let SlotKind::Plugin(p) = &mut slot.insert {
+                p.stop();
+            }
         }
     }
 
@@ -154,20 +375,30 @@ impl InsertChain {
     /// RT: run the chain in place over `l`/`r` (`len ≤ MAX_BLOCK`).
     /// `bypass` fades every slot to dry.
     pub fn process(&mut self, l: &mut [f32], r: &mut [f32], bypass: bool) {
+        self.process_io(l, r, bypass, &mut ExtIo::default());
+    }
+
+    /// [`Self::process`] with the strip's external insert ports.
+    pub fn process_io(&mut self, l: &mut [f32], r: &mut [f32], bypass: bool, io: &mut ExtIo<'_>) {
         let n = l.len().min(r.len()).min(MAX_BLOCK);
         let step = self.step;
         for slot in &mut self.slots {
             let target = if !bypass && slot.flags.enabled.load(Ordering::Relaxed) { 1.0 } else { 0.0 };
             if slot.mix == 0.0 && target == 0.0 {
-                slot.insert.idle();
-                continue; // fully off: the plugin does not run
+                if let SlotKind::Plugin(p) = &mut slot.insert {
+                    p.idle();
+                }
+                continue; // fully off: the plugin does not run (an external insert sends silence)
             }
             let [dl, dr] = &mut self.dry;
             dl[..n].copy_from_slice(&l[..n]);
             dr[..n].copy_from_slice(&r[..n]);
             let [wl, wr] = &mut self.wet;
             let t0 = Instant::now();
-            slot.insert.run([&dl[..n], &dr[..n]], [&mut wl[..n], &mut wr[..n]], n);
+            match &mut slot.insert {
+                SlotKind::Plugin(p) => p.run([&dl[..n], &dr[..n]], [&mut wl[..n], &mut wr[..n]], n),
+                SlotKind::External(e) => e.run(io, [&dl[..n], &dr[..n]], [&mut wl[..n], &mut wr[..n]], n),
+            }
             if n > 0 {
                 slot.flags.record(t0.elapsed().as_secs_f32() * self.rate as f32 / n as f32);
             }
@@ -353,6 +584,99 @@ pub(crate) mod tests {
             ol[..n].copy_from_slice(&input[0][..n]);
             or[..n].copy_from_slice(&input[1][..n]);
         }
+    }
+
+    /// External insert in a chain with a gain plugin after it.
+    fn external_chain() -> (InsertChain, Arc<ExternalCtl>) {
+        let ctl = Arc::new(ExternalCtl::default());
+        let c = InsertChain::new(
+            48_000,
+            vec![
+                (SlotKind::External(External::new(ctl.clone(), 48_000)), flags(true)),
+                (SlotKind::Plugin(Box::new(Gain(2.0))), flags(true)),
+            ],
+        );
+        (c, ctl)
+    }
+
+    #[test]
+    fn return_ring_hands_cycles_over_in_order() {
+        let ring = ReturnRing::default();
+        let (mut l, mut r) = (vec![0.0f32; 4], vec![0.0f32; 4]);
+        assert!(!ring.pop(&mut [&mut l, &mut r]), "empty");
+        ring.push(&[&[1.0, 2.0, 3.0, 4.0], &[5.0, 6.0, 7.0, 8.0]]);
+        assert!(ring.pop(&mut [&mut l, &mut r]));
+        assert_eq!((l.as_slice(), r.as_slice()), (&[1.0, 2.0, 3.0, 4.0][..], &[5.0, 6.0, 7.0, 8.0][..]));
+        assert!(!ring.pop(&mut [&mut l, &mut r]), "taken");
+        // A backlog of more than two cycles: only the newest is played.
+        for k in 0..5 {
+            let v = k as f32;
+            ring.push(&[&[v; 4], &[v; 4]]);
+        }
+        assert!(ring.pop(&mut [&mut l, &mut r]));
+        assert_eq!(l, [4.0; 4]);
+        // Across the wrap-around.
+        for k in 0..(RING_LEN / 4 + 3) {
+            let v = k as f32;
+            ring.push(&[&[v; 4], &[-v; 4]]);
+            assert!(ring.pop(&mut [&mut l, &mut r]));
+            assert_eq!((l[3], r[0]), (v, -v));
+        }
+    }
+
+    #[test]
+    fn external_insert_sends_its_input_and_plays_the_return() {
+        let (mut c, ctl) = external_chain();
+        let n = 64;
+        let ret = vec![0.25f32; n];
+        let (mut sl, mut sr) = (vec![0.0f32; n], vec![0.0f32; n]);
+        let go = |c: &mut InsertChain, sl: &mut [f32], sr: &mut [f32]| {
+            let (mut l, mut r) = (vec![0.5f32; n], vec![0.5f32; n]);
+            let mut io = ExtIo { send: [Some(sl), Some(sr)], ret: [Some(&ret), Some(&ret)] };
+            c.process_io(&mut l, &mut r, false, &mut io);
+            (l[n - 1], r[n - 1])
+        };
+        // Nothing linked to the return: passed on (then ×2 by the gain).
+        assert_eq!(go(&mut c, &mut sl, &mut sr), (1.0, 1.0));
+        assert_eq!((sl[0], sr[n - 1]), (0.5, 0.5), "the send carries the input");
+        ctl.connected.store(true, Ordering::Relaxed);
+        assert_eq!(go(&mut c, &mut sl, &mut sr), (0.5, 0.5), "the return replaces it");
+    }
+
+    #[test]
+    fn external_insert_times_the_click_on_its_return() {
+        let (mut c, ctl) = external_chain();
+        ctl.connected.store(true, Ordering::Relaxed);
+        ctl.ping.store(true, Ordering::Relaxed);
+        // A host 300 samples late: the return is the send delayed by 300.
+        let delay = 300;
+        let n = 256;
+        // FIFO of what the host plays back, `delay` samples long (> n).
+        let mut fifo = vec![0.0f32; delay];
+        let mut cycles = 0;
+        while ctl.result.load(Ordering::Relaxed) == PING_NONE {
+            cycles += 1;
+            assert!(cycles < 1000, "no result");
+            let ret: Vec<f32> = fifo.drain(..n).collect();
+            let (mut sl, mut sr) = (vec![0.0f32; n], vec![0.0f32; n]);
+            let (mut l, mut r) = (vec![0.1f32; n], vec![0.1f32; n]);
+            let mut io = ExtIo { send: [Some(&mut sl), Some(&mut sr)], ret: [Some(&ret), Some(&ret)] };
+            c.process_io(&mut l, &mut r, false, &mut io);
+            assert!((l[0] - 0.2).abs() < 1e-6, "measuring plays the dry input");
+            fifo.extend(sl);
+        }
+        assert_eq!(ctl.result.load(Ordering::Relaxed), delay as i32);
+
+        // Nothing comes back: failed.
+        ctl.result.store(PING_NONE, Ordering::Relaxed);
+        ctl.ping.store(true, Ordering::Relaxed);
+        let silent = vec![0.0f32; n];
+        while ctl.result.load(Ordering::Relaxed) == PING_NONE {
+            let (mut l, mut r) = (vec![0.1f32; n], vec![0.1f32; n]);
+            let mut io = ExtIo { send: [None, None], ret: [Some(&silent), Some(&silent)] };
+            c.process_io(&mut l, &mut r, false, &mut io);
+        }
+        assert_eq!(ctl.result.load(Ordering::Relaxed), PING_FAILED);
     }
 
     #[test]

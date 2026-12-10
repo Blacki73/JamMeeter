@@ -65,6 +65,7 @@ mod tests {
             media_class: class.into(),
             app_name: None,
             vban_key: None,
+            jack: false,
         }
     }
 

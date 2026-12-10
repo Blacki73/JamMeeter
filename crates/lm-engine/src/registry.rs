@@ -20,6 +20,9 @@ pub struct NodeInfo {
     /// this as `hw_key`, because the node name changes with every restart of
     /// the sender.
     pub vban_key: Option<String>,
+    /// A JACK client (`client.api` = `jack`, e.g. Carla or Ardour through
+    /// pipewire-jack): one node with the program's inputs and outputs.
+    pub jack: bool,
 }
 
 impl NodeInfo {
@@ -121,6 +124,7 @@ pub mod parse {
             description,
             media_class,
             app_name: props.get("application.name").map(str::to_string),
+            jack: props.get("client.api") == Some("jack"),
             name,
         })
     }

@@ -27,9 +27,10 @@ use pipewire::types::ObjectType;
 use crate::links::{Endpoint, LinkManager};
 use crate::mixer::dsp::{self, MixControls};
 use crate::mixer::fx;
-use crate::mixer::inserts::{Insert, InsertChain, LoadWatch, SlotFlags};
+use crate::mixer::inserts::{External, ExternalCtl, Insert, InsertChain, LoadWatch, SlotFlags, SlotKind, PING_FAILED, PING_NONE};
 use crate::mixer::node::{
-    bus_port_prefix, parse_latency_pod, strip_port_prefix, virtual_device, DeviceClass, LatencyInfo, MixerNode, ENGINE_NODE,
+    bus_port_prefix, insert_return_prefix, insert_send_prefix, parse_latency_pod, strip_port_prefix, virtual_device,
+    DeviceClass, LatencyInfo, MixerNode, ENGINE_NODE, RETURN_NODE,
 };
 use crate::registry::{parse, GraphModel, PortDirection};
 use lm_i18n::tr;
@@ -136,6 +137,10 @@ struct Engine {
     live_inserts: HashMap<StripId, Vec<LiveSlot>>,
     /// Chains whose offer found the strip's mailbox busy; retried each tick.
     insert_queue: HashMap<StripId, Box<InsertChain>>,
+    /// External insert measurements under way: (strip, slot) → ticks waited.
+    ext_measures: HashMap<(StripId, u32), u32>,
+    /// Ports of a program (`is_program`) arrived: list the devices again.
+    programs_dirty: bool,
     /// Sample rate the live chains were built for.
     inserts_rate: u32,
     /// Open plugin windows, by (strip, slot). Dropping one closes it.
@@ -174,6 +179,8 @@ struct LiveSlot {
 enum SlotParams {
     Lv2(lm_host::Params),
     Clap(lm_host::clap::ClapParams),
+    /// An external insert: no parameters, its latency is the round trip.
+    External(Arc<ExternalCtl>),
 }
 
 impl SlotParams {
@@ -185,6 +192,7 @@ impl SlotParams {
             SlotParams::Clap(p) => {
                 p.set(symbol, value);
             }
+            SlotParams::External(_) => {}
         }
     }
 
@@ -192,6 +200,7 @@ impl SlotParams {
         match self {
             SlotParams::Lv2(p) => p.latency_samples(),
             SlotParams::Clap(p) => p.latency_samples(),
+            SlotParams::External(c) => Some(c.latency.load(std::sync::atomic::Ordering::Relaxed) as f32),
         }
     }
 }
@@ -200,6 +209,8 @@ impl SlotParams {
 enum SlotState {
     Lv2(lm_host::StateTap),
     Clap(lm_host::clap::ClapKey),
+    /// An external insert keeps no state of ours.
+    None,
 }
 
 /// The plugins' LV2 state is read every this many 30 Hz ticks (~2 s).
@@ -254,6 +265,18 @@ fn device_channels(model: &GraphModel, node: &crate::registry::NodeInfo) -> u32 
     }
 }
 
+/// Another program a strip can take its input from or a bus / an external
+/// insert can play into (docs/PlanSendReturn.md): a JACK client (Carla,
+/// Ardour …) or an audio device no hardware stands behind (a virtual sink of
+/// another program). Not ours, no hardware, no ordinary app stream (those
+/// are `Stream/*` and belong to the strips' app lists).
+fn is_program(node: &crate::registry::NodeInfo) -> bool {
+    let hardware = node.name.starts_with("alsa_") || node.name.starts_with("bluez_") || node.vban_key.is_some();
+    let ours = node.name.starts_with("lm.");
+    let class = matches!(node.media_class.as_str(), "Audio/Sink" | "Audio/Source" | "Audio/Source/Virtual" | "Audio/Duplex");
+    !hardware && !ours && (node.jack || class)
+}
+
 /// Layout of a device from the `audio.channel` of its playback (sink) or
 /// capture (source) ports, or — for a sink used as a capture source — its
 /// monitor ports (`ChannelLayout::from_channels`).
@@ -285,6 +308,26 @@ fn bus_index(buses: &[BusState], id: BusId) -> Option<usize> {
 }
 
 /// Where a strip's audio comes from: its own virtual sink, or the hardware device.
+/// A hardware strip whose source is another program (docs/PlanSendReturn.md):
+/// its inputs sit on `lm.return`, not `lm.engine`. Fed by a bus of ours, the
+/// program closes a loop through the mixer; through a program made of two
+/// nodes PipeWire cannot see that loop and the graph stops. The ring of
+/// `lm.return` breaks it, for one cycle of latency.
+fn strip_returned(strip: &StripState) -> bool {
+    strip.kind == StripKind::Hardware && strip.hw_key.as_deref().is_some_and(is_program_key)
+}
+
+/// Device keys of hardware (and received VBAN) start like this; every other
+/// key a strip or bus keeps names a program (`DeviceInfo::program`).
+fn is_program_key(key: &str) -> bool {
+    !(key.starts_with("alsa_") || key.starts_with("bluez_") || key.starts_with("vban:"))
+}
+
+/// Where a strip's source is linked to.
+fn strip_input(strip: &StripState) -> Endpoint {
+    Endpoint::ports(if strip_returned(strip) { RETURN_NODE } else { ENGINE_NODE }, &strip_port_prefix(strip.id))
+}
+
 fn strip_source(strip: &StripState) -> Option<Endpoint> {
     match (&strip.kind, &strip.hw_key) {
         (StripKind::Hardware, Some(hw)) => Some(Endpoint::node(hw)),
@@ -605,9 +648,28 @@ impl Engine {
                 serial: n.serial,
                 channels: device_channels(&self.model, n),
                 layout: device_layout(&self.model, n),
+                program: false,
             })
             .collect();
-        devices.sort_by(|a, b| a.node_name.cmp(&b.node_name));
+        // Other programs (plugin hosts …): once per direction they have audio ports in.
+        for n in self.model.nodes.values().filter(|n| is_program(n)) {
+            for (dir, class) in [(PortDirection::In, "Audio/Sink"), (PortDirection::Out, "Audio/Source")] {
+                let ports = self.model.node_ports(n.id, dir).into_iter().filter(|p| !p.midi).count();
+                if ports == 0 {
+                    continue;
+                }
+                devices.push(DeviceInfo {
+                    node_name: n.name.clone(),
+                    description: n.description.clone(),
+                    media_class: class.to_string(),
+                    serial: n.serial,
+                    channels: ports as u32,
+                    layout: node_layout(&self.model, n, dir),
+                    program: true,
+                });
+            }
+        }
+        devices.sort_by(|a, b| (a.program, &a.node_name).cmp(&(b.program, &b.node_name)));
         if remember_device_labels(&mut self.app.strips, &mut self.app.buses, &devices) {
             self.dirty = true;
         }
@@ -830,7 +892,7 @@ impl Engine {
         }
         for s in &self.app.strips {
             if let Some(src) = strip_source(s) {
-                self.links.set_endpoint_route(src, Endpoint::ports(ENGINE_NODE, &strip_port_prefix(s.id)), true);
+                self.links.set_endpoint_route(src, strip_input(s), true);
             }
         }
         for b in &self.app.buses {
@@ -1046,7 +1108,10 @@ impl Engine {
         let bus_ids: Vec<BusId> = self.app.buses.iter().map(|b| b.id).collect();
         let strip_layouts: Vec<ChannelLayout> = self.app.strips.iter().map(|s| s.layout).collect();
         let bus_layouts: Vec<ChannelLayout> = self.app.buses.iter().map(|b| b.layout).collect();
-        let controls = Arc::new(MixControls::with_layouts(&strip_layouts, &bus_layouts));
+        let external: Vec<bool> = self.app.strips.iter().map(|s| s.plugins.iter().any(|p| p.is_external())).collect();
+        let returned: Vec<bool> = self.app.strips.iter().map(strip_returned).collect();
+        let controls =
+            Arc::new(MixControls::with_layouts(&strip_layouts, &bus_layouts).with_external(&external).with_returned(&returned));
         let node = match MixerNode::new(&self.core, &ids, &bus_ids, controls.clone()) {
             Ok(n) => Some(n),
             Err(e) => {
@@ -1070,7 +1135,9 @@ impl Engine {
         // The old node took its chains with it: build them for the new one.
         self.live_inserts.clear();
         self.insert_queue.clear();
+        self.ext_measures.clear();
         self.rebuild_all_inserts();
+        self.insert_routes_sync();
     }
 
     /// `AddStrip` (single-node engine).
@@ -1111,7 +1178,7 @@ impl Engine {
             }
         }
         if let Some(src) = strip_source(&strip) {
-            self.links.set_endpoint_route(src, Endpoint::ports(ENGINE_NODE, &strip_port_prefix(id)), true);
+            self.links.set_endpoint_route(src, strip_input(&strip), true);
         }
         self.app.strips.push(strip);
         self.mixer_install_node(devices);
@@ -1274,6 +1341,7 @@ impl Engine {
         self.app.midi.remove_strip(id);
         self.uis.retain(|(s, _), _| *s != id);
         self.links.clear_routes_into(&Endpoint::ports(ENGINE_NODE, &strip_port_prefix(id)));
+        self.links.clear_routes_into(&Endpoint::ports(RETURN_NODE, &strip_port_prefix(id)));
         let mut devices = self.mixer.as_mut().map(|m| std::mem::take(&mut m.devices)).unwrap_or_default();
         devices.remove(&strip.node_base()); // drops the virtual sink, if any
         self.mixer_install_node(devices);
@@ -1590,12 +1658,15 @@ impl Engine {
     /// Device change on the mixer is a relink, not a module reload.
     fn mixer_relink_strip(&mut self, id: StripId) {
         let Some(strip) = self.app.strips.iter().find(|s| s.id == id).cloned() else { return };
-        let input = Endpoint::ports(ENGINE_NODE, &strip_port_prefix(id));
-        self.links.clear_routes_into(&input);
+        self.links.clear_routes_into(&Endpoint::ports(ENGINE_NODE, &strip_port_prefix(id)));
+        self.links.clear_routes_into(&Endpoint::ports(RETURN_NODE, &strip_port_prefix(id)));
         if let Some(src) = strip_source(&strip) {
-            self.links.set_endpoint_route(src, input, true);
+            self.links.set_endpoint_route(src, strip_input(&strip), true);
         }
-        self.reconcile();
+        // To or from a program: the strip's inputs move between the nodes.
+        if !self.node_ports_sync() {
+            self.reconcile();
+        }
     }
 
     fn mixer_relink_bus(&mut self, id: BusId) {
@@ -2059,7 +2130,10 @@ impl Engine {
                         if self.close_plugin_ui(strip, slot) {
                             let _ = self.evt_tx.send(EngineEvent::PluginUi { strip, slot, open: false });
                         }
-                        self.build_inserts(strip);
+                        if !self.node_ports_sync() {
+                            self.build_inserts(strip);
+                            self.insert_routes_sync();
+                        }
                         self.send_state();
                     }
                 }
@@ -2159,6 +2233,12 @@ impl Engine {
                 self.mixer_sync();
                 self.send_state();
             }
+            EngineCommand::AddExternalInsert { strip, index } => self.add_external_insert(strip, index),
+            EngineCommand::SetExternalInsert { strip, slot, send_to, return_from } => {
+                self.set_external_insert(strip, slot, send_to, return_from)
+            }
+            EngineCommand::SetExternalLatency { strip, slot, latency_ms } => self.set_external_latency(strip, slot, latency_ms),
+            EngineCommand::MeasureExternalLatency { strip, slot } => self.measure_external_latency(strip, slot),
             EngineCommand::OpenPluginUi { strip, slot } => self.open_plugin_ui(strip, slot),
             EngineCommand::ClosePluginUi { strip, slot } => {
                 if self.close_plugin_ui(strip, slot) {
@@ -2620,11 +2700,188 @@ impl Engine {
             params: BTreeMap::new(),
             missing: false,
             state: None,
+            external: None,
         };
         tracing::info!("strip {strip}: add plugin {uri} as slot {}", slot.slot_id);
         crate::plugins::insert(&mut s.plugins, slot, index);
         self.build_inserts(strip);
         self.send_state();
+    }
+
+    /// `AddExternalInsert`: one per strip. The node gets the strip's
+    /// `insert.<id>.*` ports, so it is recreated.
+    fn add_external_insert(&mut self, strip: StripId, index: Option<usize>) {
+        let Some(s) = self.app.strips.iter_mut().find(|s| s.id == strip) else { return };
+        if s.plugins.iter().any(|p| p.is_external()) {
+            return self.plugin_error(strip, None, tr!("A channel has only one external insert.").into());
+        }
+        let slot = lm_protocol::PluginSlot::external(crate::plugins::next_slot_id(&s.plugins), tr!("External insert"));
+        tracing::info!("strip {strip}: add external insert as slot {}", slot.slot_id);
+        crate::plugins::insert(&mut s.plugins, slot, index);
+        self.node_ports_sync();
+        self.send_state();
+    }
+
+    /// Recreate the engine node when the strips with an external insert or
+    /// with a program as source changed (its ports are fixed); otherwise
+    /// nothing. True when it was recreated.
+    fn node_ports_sync(&mut self) -> bool {
+        let Some(m) = &self.mixer else { return false };
+        let differs = self.app.strips.iter().zip(&m.controls.strips).any(|(s, c)| {
+            c.external != s.plugins.iter().any(|p| p.is_external()) || c.returned != strip_returned(s)
+        });
+        if !differs {
+            return false;
+        }
+        tracing::info!("external inserts / program sources changed: recreating {ENGINE_NODE}");
+        let devices = self.mixer.as_mut().map(|m| std::mem::take(&mut m.devices)).unwrap_or_default();
+        self.mixer_install_node(devices);
+        self.reconcile();
+        true
+    }
+
+    /// Routes of every external insert: send → the chosen program's inputs,
+    /// its outputs → return. Slots without a choice are patched by hand.
+    fn insert_routes_sync(&mut self) {
+        let is_insert = |e: &Endpoint| (e.node == ENGINE_NODE || e.node == RETURN_NODE) && e.port_prefix.starts_with("insert.");
+        self.links.retain_routes(|(o, i)| !is_insert(o) && !is_insert(i));
+        let mut routes = Vec::new();
+        for s in &self.app.strips {
+            for e in s.plugins.iter().filter(|p| p.is_external()).filter_map(|p| p.external.as_ref()) {
+                if let Some(to) = &e.send_to {
+                    routes.push((Endpoint::ports(ENGINE_NODE, &insert_send_prefix(s.id)), Endpoint::node(to)));
+                }
+                if let Some(from) = &e.return_from {
+                    routes.push((Endpoint::node(from), Endpoint::ports(RETURN_NODE, &insert_return_prefix(s.id))));
+                }
+            }
+        }
+        for (o, i) in routes {
+            self.links.set_endpoint_route(o, i, true);
+        }
+        self.reconcile();
+    }
+
+    fn external_slot(&mut self, strip: StripId, slot: u32) -> Option<&mut lm_protocol::ExternalInsert> {
+        let s = self.app.strips.iter_mut().find(|s| s.id == strip)?;
+        let p = crate::plugins::find_mut(&mut s.plugins, slot).filter(|p| p.is_external())?;
+        Some(p.external.get_or_insert_with(Default::default))
+    }
+
+    fn external_ctl(&self, strip: StripId, slot: u32) -> Option<Arc<ExternalCtl>> {
+        match &self.live_slot(strip, slot)?.params {
+            SlotParams::External(c) => Some(c.clone()),
+            _ => None,
+        }
+    }
+
+    /// `SetExternalInsert`.
+    fn set_external_insert(&mut self, strip: StripId, slot: u32, send_to: Option<String>, return_from: Option<String>) {
+        let Some(e) = self.external_slot(strip, slot) else { return };
+        e.send_to = send_to.filter(|n| !n.is_empty());
+        e.return_from = return_from.filter(|n| !n.is_empty());
+        self.insert_routes_sync();
+        self.send_state();
+    }
+
+    /// `SetExternalLatency`: the round trip for SYNC (ms).
+    fn set_external_latency(&mut self, strip: StripId, slot: u32, ms: f32) {
+        let ms = if ms.is_finite() { ms.clamp(0.0, 1000.0) } else { 0.0 };
+        let Some(e) = self.external_slot(strip, slot) else { return };
+        e.latency_ms = ms;
+        let rate = self.graph_rate();
+        if let Some(ctl) = self.external_ctl(strip, slot) {
+            ctl.latency.store((ms * rate as f32 / 1000.0).round() as u32, std::sync::atomic::Ordering::Relaxed);
+        }
+        self.send_state(); // plugin_tick follows with SYNC
+    }
+
+    /// `MeasureExternalLatency`: the slot sends a click and times its return
+    /// (≈ 1.3 s); `external_tick` collects the result.
+    fn measure_external_latency(&mut self, strip: StripId, slot: u32) {
+        let Some(ctl) = self.external_ctl(strip, slot) else {
+            let _ = self.evt_tx.send(EngineEvent::ExternalLatency { strip, slot, latency_ms: None });
+            return;
+        };
+        ctl.result.store(PING_NONE, std::sync::atomic::Ordering::Relaxed);
+        ctl.ping.store(true, std::sync::atomic::Ordering::Relaxed);
+        self.ext_measures.insert((strip, slot), 0);
+    }
+
+    /// 30 Hz: whether something is linked to each external insert's return
+    /// (without, the slot passes its input on), and measurement results.
+    fn external_tick(&mut self) {
+        use std::sync::atomic::Ordering::Relaxed;
+        if std::mem::take(&mut self.programs_dirty) && self.built {
+            let before = self.app.devices.clone();
+            self.refresh_devices();
+            if before != self.app.devices {
+                self.publish_state();
+            }
+        }
+        let return_id = self.model.node_by_name(RETURN_NODE).map(|n| n.id);
+        let rate = self.graph_rate() as f32;
+        let mut changed = false;
+        let mut results = Vec::new();
+        for s in &mut self.app.strips {
+            let Some(live) = self.live_inserts.get(&s.id) else { continue };
+            let prefix = insert_return_prefix(s.id);
+            let connected = return_id.is_some_and(|id| {
+                self.model.links.values().any(|l| {
+                    l.input_node == id && self.model.ports.get(&l.input_port).is_some_and(|p| p.name.starts_with(&prefix))
+                })
+            });
+            for l in live {
+                let SlotParams::External(ctl) = &l.params else { continue };
+                ctl.connected.store(connected, Relaxed);
+                let Some(e) = crate::plugins::find_mut(&mut s.plugins, l.slot_id).and_then(|p| p.external.as_mut()) else {
+                    continue;
+                };
+                if e.connected != connected {
+                    tracing::info!("strip {} external insert: return {}", s.id, if connected { "linked" } else { "open" });
+                    e.connected = connected;
+                    changed = true;
+                }
+                let r = ctl.result.swap(PING_NONE, Relaxed);
+                if r == PING_NONE {
+                    continue;
+                }
+                self.ext_measures.remove(&(s.id, l.slot_id));
+                if r >= 0 {
+                    let ms = (r as f32 * 1000.0 / rate * 100.0).round() / 100.0;
+                    tracing::info!(target: crate::STATUS, "Kanal {}: externer Insert {r} Samples = {ms} ms", s.label);
+                    e.latency_ms = ms;
+                    ctl.latency.store(r as u32, Relaxed);
+                    changed = true;
+                    results.push((s.id, l.slot_id, Some(ms)));
+                } else {
+                    debug_assert_eq!(r, PING_FAILED);
+                    results.push((s.id, l.slot_id, None));
+                }
+            }
+        }
+        // A slot that is off (or gone) never answers.
+        self.ext_measures.retain(|&(strip, slot), ticks| {
+            *ticks += 1;
+            if *ticks < 90 {
+                return true;
+            }
+            results.push((strip, slot, None));
+            false
+        });
+        for (strip, slot, latency_ms) in results {
+            if latency_ms.is_none() {
+                self.plugin_error(
+                    strip,
+                    Some(slot),
+                    tr!("No click came back. Is the insert switched on, and does the program send its output back?").into(),
+                );
+            }
+            let _ = self.evt_tx.send(EngineEvent::ExternalLatency { strip, slot, latency_ms });
+        }
+        if changed {
+            self.send_state();
+        }
     }
 
     fn rebuild_all_inserts(&mut self) {
@@ -2643,7 +2900,11 @@ impl Engine {
     fn build_inserts(&mut self, id: StripId) -> bool {
         let Some(idx) = self.app.strips.iter().position(|s| s.id == id) else { return false };
         let Some(m) = &self.mixer else { return false };
-        if self.host.is_none() && self.clap.is_none() && self.host_rx.is_some() {
+        // The node has this strip's external insert ports (else it is about
+        // to be recreated with them, and the slot waits until then).
+        let ext_ports = m.controls.strips.get(idx).is_some_and(|c| c.external);
+        let has_external = self.app.strips[idx].plugins.iter().any(|p| p.is_external());
+        if self.host.is_none() && self.clap.is_none() && self.host_rx.is_some() && !has_external {
             return false; // nothing loaded yet: built when the first scan is done
         }
         if self.app.strips[idx].plugins.is_empty() && !self.live_inserts.contains_key(&id) {
@@ -2654,13 +2915,36 @@ impl Engine {
         let formats = self.app.plugin_formats.clone();
         let lv2 = self.host.as_ref().filter(|_| formats.contains(&PluginFormat::Lv2));
         let mut clap = self.clap.as_mut().filter(|_| formats.contains(&PluginFormat::Clap));
-        let mut parts: Vec<(Box<dyn Insert>, Arc<SlotFlags>)> = Vec::new();
+        let mut parts: Vec<(SlotKind, Arc<SlotFlags>)> = Vec::new();
         let mut live = Vec::new();
         let mut errors = Vec::new();
         let mut changed = false;
         let mut marker_set = self.marker_set;
         let label = self.app.strips[idx].label.clone();
         for slot in self.app.strips[idx].plugins.iter_mut() {
+            if slot.is_external() {
+                // No plugin code: never left out in safe mode, never missing.
+                changed |= slot.missing;
+                slot.missing = false;
+                if !ext_ports {
+                    continue;
+                }
+                let ext = slot.external.get_or_insert_with(Default::default);
+                let ctl = Arc::new(ExternalCtl::default());
+                ctl.latency.store((ext.latency_ms * rate as f32 / 1000.0).round() as u32, std::sync::atomic::Ordering::Relaxed);
+                ctl.connected.store(ext.connected, std::sync::atomic::Ordering::Relaxed);
+                let flags = Arc::new(SlotFlags::default());
+                flags.enabled.store(slot.enabled, std::sync::atomic::Ordering::Relaxed);
+                parts.push((SlotKind::External(External::new(ctl.clone(), rate)), flags.clone()));
+                live.push(LiveSlot {
+                    slot_id: slot.slot_id,
+                    params: SlotParams::External(ctl),
+                    state: SlotState::None,
+                    flags,
+                    load: LoadWatch::default(),
+                });
+                continue;
+            }
             if skip_off && !slot.enabled {
                 continue; // safe start: loaded when switched on
             }
@@ -2713,7 +2997,7 @@ impl Engine {
                     if l.iter().chain(&r).all(|x| x.is_finite()) {
                         let flags = Arc::new(SlotFlags::default());
                         flags.enabled.store(slot.enabled, std::sync::atomic::Ordering::Relaxed);
-                        parts.push((plugin, flags.clone()));
+                        parts.push((SlotKind::Plugin(plugin), flags.clone()));
                         live.push(LiveSlot { slot_id: slot.slot_id, params, state, flags, load: LoadWatch::default() });
                         false
                     } else {
@@ -2798,6 +3082,7 @@ impl Engine {
                 let state = match &l.state {
                     SlotState::Lv2(tap) => self.host.as_ref().and_then(|h| h.save_state(tap)),
                     SlotState::Clap(key) => self.clap.as_mut().and_then(|c| c.save_state(*key)),
+                    SlotState::None => None,
                 };
                 let Some(state) = state else { continue };
                 if let Some(slot) = strip.plugins.iter_mut().find(|p| p.slot_id == l.slot_id) {
@@ -2819,6 +3104,7 @@ impl Engine {
         self.scan_tick();
         self.clap_tick();
         self.release_idle_hosts();
+        self.external_tick();
         // Internal state changes without any command (a file loaded in the
         // plugin's own window): look every ~2 s, save when it moved.
         self.state_ticks += 1;
@@ -3294,6 +3580,8 @@ fn run(
         clap_uis: HashMap::new(),
         live_inserts: HashMap::new(),
         insert_queue: HashMap::new(),
+        ext_measures: HashMap::new(),
+        programs_dirty: false,
         inserts_rate: 0,
         uis: HashMap::new(),
         safe_start: false,
@@ -3378,6 +3666,11 @@ fn run(
                                 }
                             }
                             let midi = p.midi;
+                            // A program's ports arrive one by one after its
+                            // node: the device list follows in the next tick.
+                            if !midi && e.model.nodes.get(&p.node_id).is_some_and(is_program) {
+                                e.programs_dirty = true;
+                            }
                             e.model.ports.insert(global.id, p);
                             if e.built {
                                 if midi && e.midi_sync() {
@@ -3939,6 +4232,7 @@ mod apps_tests {
             media_class: class.into(),
             app_name: app.map(str::to_string),
             vban_key: None,
+            jack: false,
         }
     }
 
@@ -4001,6 +4295,7 @@ mod device_label_tests {
             serial: 1,
             channels: 2,
             layout: None,
+            program: false,
         }
     }
 
@@ -4071,7 +4366,7 @@ mod device_channel_tests {
     use crate::registry::{NodeInfo, PortInfo};
 
     fn node(id: u32, class: &str) -> NodeInfo {
-        NodeInfo { id, serial: id as u64, name: format!("alsa_{id}"), description: String::new(), media_class: class.into(), app_name: None, vban_key: None }
+        NodeInfo { id, serial: id as u64, name: format!("alsa_{id}"), description: String::new(), media_class: class.into(), app_name: None, vban_key: None, jack: false }
     }
 
     /// A 5.1 sink has six playback ports (plus six monitors, not counted);

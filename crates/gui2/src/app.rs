@@ -249,6 +249,10 @@ pub struct App {
     pub fx_param_search: String,
     /// Nach „Add“: beim nächsten State das letzte Plugin wählen.
     pub fx_pending_select: bool,
+    /// Externer Insert, dessen Latenzmessung läuft (Strip, Slot).
+    pub fx_ext_measuring: Option<(u32, u32)>,
+    /// Entwurf im Latenzfeld des externen Inserts.
+    pub fx_ext_latency_draft: Option<String>,
     /// Offene Plugin-Fenster (Strip, Slot).
     pub fx_ui_open: std::collections::HashSet<(u32, u32)>,
 
@@ -598,6 +602,8 @@ impl App {
             fx_search: String::new(),
             fx_param_search: String::new(),
             fx_pending_select: false,
+            fx_ext_measuring: None,
+            fx_ext_latency_draft: None,
             fx_ui_open: Default::default(),
             remove_armed: None,
             renaming: None,
@@ -1348,6 +1354,13 @@ impl App {
                         self.plugin_error = Some(message);
                         Task::none()
                     }
+                    EngineEvent::ExternalLatency { strip, slot, .. } => {
+                        // Der Wert kommt mit dem State; ein Fehler als PluginError.
+                        if self.fx_ext_measuring == Some((strip, slot)) {
+                            self.fx_ext_measuring = None;
+                        }
+                        Task::none()
+                    }
                     EngineEvent::NetworkError { message } => {
                         tracing::warn!("network: {message}");
                         self.network_error = Some(message);
@@ -1661,6 +1674,10 @@ impl App {
                                 .map(|((_, slot), l)| (*slot, *l))
                                 .collect(),
                             chain_latency_ms: strip.plugin_latency_ms,
+                            program_inputs: self.programs("Audio/Sink"),
+                            program_outputs: self.programs("Audio/Source"),
+                            measuring: self.fx_ext_measuring.is_some_and(|(s, slot)| s == strip.id && Some(slot) == self.fx_selected),
+                            latency_draft: self.fx_ext_latency_draft.as_deref(),
                         })
                         .map(Message::FxPanel),
                     )
@@ -1687,7 +1704,7 @@ impl App {
                         let device_count = self
                             .devices
                             .iter()
-                            .filter(|d| matches!(d.media_class.as_str(), "Audio/Source" | "Audio/Sink"))
+                            .filter(|d| !d.program && matches!(d.media_class.as_str(), "Audio/Source" | "Audio/Sink"))
                             .count();
                         self.audio_settings.view(device_count).map(Message::AudioSettings)
                     }
@@ -2676,6 +2693,7 @@ impl App {
         let Some(Panel::Fx(strip_id)) = self.panel.clone() else { return };
         let Some(strip) = self.strips.iter_mut().find(|s| s.id.to_string() == strip_id) else { return };
         let id = strip.id;
+        let ext_send = matches!(message, FxPanelMsg::ExtSend(..));
         match message {
             FxPanelMsg::Close => self.panel = None,
             FxPanelMsg::ToggleBypass => {
@@ -2734,6 +2752,41 @@ impl App {
                 engine::send(EngineCommand::ResetPlugin { strip: id, slot });
             }
             FxPanelMsg::DismissError => self.plugin_error = None,
+            FxPanelMsg::AddExternal => {
+                self.fx_selected = None;
+                self.fx_browsing = false;
+                self.fx_pending_select = true;
+                engine::send(EngineCommand::AddExternalInsert { strip: id, index: None });
+            }
+            FxPanelMsg::ExtSend(slot, node) | FxPanelMsg::ExtReturn(slot, node) => {
+                let send = ext_send;
+                let Some(e) = strip.plugins.iter_mut().find(|p| p.slot_id == slot).and_then(|p| p.external.as_mut()) else { return };
+                if send {
+                    e.send_to = node;
+                } else {
+                    e.return_from = node;
+                }
+                engine::send(EngineCommand::SetExternalInsert {
+                    strip: id,
+                    slot,
+                    send_to: e.send_to.clone(),
+                    return_from: e.return_from.clone(),
+                });
+            }
+            FxPanelMsg::ExtLatencyInput(s) => self.fx_ext_latency_draft = Some(s),
+            FxPanelMsg::ExtLatencySubmit(slot) => {
+                let Some(draft) = self.fx_ext_latency_draft.take() else { return };
+                let Ok(ms) = draft.trim().replace(',', ".").parse::<f32>() else { return };
+                if let Some(e) = strip.plugins.iter_mut().find(|p| p.slot_id == slot).and_then(|p| p.external.as_mut()) {
+                    e.latency_ms = ms.clamp(0.0, 1000.0);
+                }
+                engine::send(EngineCommand::SetExternalLatency { strip: id, slot, latency_ms: ms });
+            }
+            FxPanelMsg::ExtMeasure(slot) => {
+                self.fx_ext_latency_draft = None;
+                self.fx_ext_measuring = Some((id, slot));
+                engine::send(EngineCommand::MeasureExternalLatency { strip: id, slot });
+            }
             FxPanelMsg::ToggleUi(slot) => {
                 if self.fx_ui_open.contains(&(id, slot)) {
                     engine::send(EngineCommand::ClosePluginUi { strip: id, slot });
@@ -3204,9 +3257,23 @@ impl App {
             .iter()
             .map(|device| Device {
                 node_name: device.node_name.clone(),
-                description: device.description.clone(),
+                // Andere Programme (Plugin-Hosts …) stehen hinter der Hardware.
+                description: if device.program {
+                    tr!("Program: {name}", name = device.description)
+                } else {
+                    device.description.clone()
+                },
                 media_class: device.media_class.clone(),
             })
+            .collect()
+    }
+
+    /// Andere Programme mit Ports der Klasse `class` (`Audio/Sink`: Eingänge).
+    fn programs(&self, class: &str) -> Vec<fxpanel::Program> {
+        self.devices
+            .iter()
+            .filter(|d| d.program && d.media_class == class)
+            .map(|d| fxpanel::Program { node: d.node_name.clone(), label: d.description.clone() })
             .collect()
     }
 

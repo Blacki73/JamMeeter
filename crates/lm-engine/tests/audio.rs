@@ -319,6 +319,8 @@ struct MixerRig {
     plugin_uis: Vec<(u32, bool)>,
     /// Every format any `State` reported as scanning.
     scanning_seen: Vec<lm_protocol::PluginFormat>,
+    /// `ExternalLatency` results.
+    ext_latency: Vec<Option<f32>>,
 }
 
 impl MixerRig {
@@ -340,7 +342,7 @@ impl MixerRig {
         }
         assert_eq!(engine_nodes(&rig), Vec::<String>::new(), "graph not clean before the test");
         let engine = spawn();
-        let mut m = Self { rig, engine, stopped: false, bus_order: Vec::new(), state: None, spectra: Vec::new(), dynamics: Vec::new(), catalog: None, plugin_errors: Vec::new(), profile_errors: Vec::new(), network_errors: Vec::new(), midi_learned: Vec::new(), midi_controls: Vec::new(), midi_errors: Vec::new(), plugin_uis: Vec::new(), scanning_seen: Vec::new() };
+        let mut m = Self { rig, engine, stopped: false, bus_order: Vec::new(), state: None, spectra: Vec::new(), dynamics: Vec::new(), catalog: None, plugin_errors: Vec::new(), profile_errors: Vec::new(), network_errors: Vec::new(), midi_learned: Vec::new(), midi_controls: Vec::new(), midi_errors: Vec::new(), plugin_uis: Vec::new(), scanning_seen: Vec::new(), ext_latency: Vec::new() };
         m.pump(800);
         assert!(!m.bus_order.is_empty(), "engine never reported its state (graph not built?)");
         m
@@ -370,6 +372,7 @@ impl MixerRig {
                     EngineEvent::MidiControl { target, value } => self.midi_controls.push((target, value)),
                     EngineEvent::MidiError { message } => self.midi_errors.push(message),
                     EngineEvent::PluginUi { slot, open, .. } => self.plugin_uis.push((slot, open)),
+                    EngineEvent::ExternalLatency { latency_ms, .. } => self.ext_latency.push(latency_ms),
                     EngineEvent::PluginParam { .. } | EngineEvent::PluginLoad(_) => {}
                 }
             }
@@ -959,7 +962,10 @@ fn mixer_surround_bus_reaches_every_channel_of_a_51_device() {
     }
     m.pump(1500);
     assert_eq!(m.rig.link_count("lm.engine", SURROUND), 6, "all six channels linked");
-    assert_eq!(m.rig.link_count(SURROUND, "lm.engine"), 6, "the probe strip takes all six monitors");
+    // The test sink is no hardware (`alsa_…`): for the engine it is another
+    // program, so the probe strip's inputs sit on lm.return (one cycle late,
+    // which also carries the six channels through the return ring).
+    assert_eq!(m.rig.link_count(SURROUND, "lm.return"), 6, "the probe strip takes all six monitors");
 
     m.play_into_system();
     let idx = (probe - 1) as usize;
@@ -2198,5 +2204,160 @@ fn mixer_clap_plugin_works_like_an_lv2_one() {
     assert!(m.scanning_seen.contains(&PluginFormat::Clap), "the released host means a new scan");
     m.wait_level("CLAP on again", MixerRig::system_peak, |l| (l - -12.04).abs() < 0.3);
     assert!(m.plugin_errors.is_empty(), "{:?}", m.plugin_errors);
+    m.stop();
+}
+
+// ---- external insert (send/return, docs/PlanSendReturn.md) -----------------
+
+#[test]
+#[ignore]
+fn mixer_external_insert_sends_and_returns() {
+    use lm_engine::mixer::node::{TestHost, ENGINE_NODE, RETURN_NODE};
+    const HOST: &str = "fxhost.test";
+    let mut m = MixerRig::new();
+    m.play_into_system();
+    // The "plugin host": plays its input back at −6.02 dB.
+    let host = TestHost::new(&m.rig.core, HOST, 0.5).expect("test host");
+    m.pump(400);
+    let devices = m.state.as_ref().unwrap().devices.clone();
+    for class in ["Audio/Sink", "Audio/Source"] {
+        assert!(
+            devices.iter().any(|d| d.program && d.node_name == HOST && d.media_class == class),
+            "{HOST} listed as a program ({class}): {devices:?}"
+        );
+    }
+
+    m.send(EngineCommand::AddExternalInsert { strip: SYSTEM, index: None });
+    m.pump(600);
+    let slot = m.strip_plugins(SYSTEM).iter().find(|p| p.is_external()).expect("external slot").slot_id;
+    let outs = m.rig.port_names(ENGINE_NODE, PortDirection::Out);
+    let ins = m.rig.port_names(RETURN_NODE, PortDirection::In);
+    assert!(outs.iter().any(|p| p == "insert.1.send.FL") && ins.iter().any(|p| p == "insert.1.return.FR"), "{outs:?} {ins:?}");
+    m.wait_level("nothing linked: the insert passes its input", |m| m.strip_level(SYSTEM, 400)[0], |l| (l - -6.02).abs() < 0.3);
+
+    m.send(EngineCommand::SetExternalInsert { strip: SYSTEM, slot, send_to: Some(HOST.into()), return_from: Some(HOST.into()) });
+    m.wait_level("through the host at −6 dB", |m| m.strip_level(SYSTEM, 400)[0], |l| (l - -12.04).abs() < 0.3);
+    assert_eq!(m.rig.link_count(ENGINE_NODE, HOST), 2);
+    assert_eq!(m.rig.link_count(HOST, RETURN_NODE), 2);
+    assert!(m.strip_plugins(SYSTEM)[0].external.as_ref().unwrap().connected);
+
+    // The round trip: at least one cycle (PipeWire breaks the loop there).
+    m.send(EngineCommand::MeasureExternalLatency { strip: SYSTEM, slot });
+    for _ in 0..40 {
+        if !m.ext_latency.is_empty() {
+            break;
+        }
+        m.pump(100);
+    }
+    let ms = m.ext_latency.first().copied().flatten().expect("a measurement");
+    eprintln!("external insert round trip: {ms} ms");
+    assert!(ms > 0.5 && ms < 200.0, "{ms} ms");
+    m.pump(300);
+    let st = m.state.as_ref().unwrap();
+    let strip = st.strips.iter().find(|s| s.id == SYSTEM).unwrap();
+    assert_eq!(strip.plugins[0].external.as_ref().unwrap().latency_ms, ms);
+    assert!((strip.plugin_latency_ms - ms).abs() < 0.1, "SYNC follows: {} ms", strip.plugin_latency_ms);
+
+    // A program made of two nodes (sink + source, pw-loopback): PipeWire
+    // cannot see the loop through it. Returned straight into lm.engine this
+    // stopped the whole graph; through lm.return it keeps running.
+    let props = |class: &str, name: &str| {
+        format!("media.class={class} node.name={name} audio.position=[FL,FR] audio.format=F32 audio.rate=48000 audio.channels=2")
+    };
+    let mut lp = std::process::Command::new("pw-loopback")
+        .arg("-n")
+        .arg("fxloop.test")
+        .arg(format!("--capture-props={}", props("Audio/Sink", "fxloop.in")))
+        .arg(format!("--playback-props={}", props("Audio/Source", "fxloop.out")))
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .expect("pw-loopback");
+    m.pump(800);
+    m.send(EngineCommand::SetExternalInsert { strip: SYSTEM, slot, send_to: Some("fxloop.in".into()), return_from: Some("fxloop.out".into()) });
+    m.pump(800);
+    assert_eq!(m.rig.link_count("fxloop.out", RETURN_NODE), 2);
+    m.ext_latency.clear();
+    m.send(EngineCommand::MeasureExternalLatency { strip: SYSTEM, slot });
+    for _ in 0..40 {
+        if !m.ext_latency.is_empty() {
+            break;
+        }
+        m.pump(100);
+    }
+    let ms2 = m.ext_latency.first().copied().flatten().expect("a measurement through pw-loopback");
+    eprintln!("round trip through pw-loopback: {ms2} ms");
+    let level = m.strip_level(SYSTEM, 600)[0];
+    assert!((level - -6.02).abs() < 0.3, "the graph keeps running, unity loopback: {level:.2}");
+    let _ = lp.kill();
+    let _ = lp.wait();
+
+    // Return opened: passed on again (no silence).
+    m.send(EngineCommand::SetExternalInsert { strip: SYSTEM, slot, send_to: Some(HOST.into()), return_from: None });
+    m.wait_level("return open", |m| m.strip_level(SYSTEM, 400)[0], |l| (l - -6.02).abs() < 0.3);
+    assert!(!m.strip_plugins(SYSTEM)[0].external.as_ref().unwrap().connected);
+
+    m.send(EngineCommand::RemovePlugin { strip: SYSTEM, slot });
+    m.pump(600);
+    assert!(m.strip_plugins(SYSTEM).is_empty());
+    assert!(!m.rig.port_names(ENGINE_NODE, PortDirection::Out).iter().any(|p| p.starts_with("insert.")));
+    assert!(m.rig.node_names_starting_with(RETURN_NODE).is_empty(), "{RETURN_NODE} goes with the last insert");
+    m.wait_level("insert gone", |m| m.strip_level(SYSTEM, 400)[0], |l| (l - -6.02).abs() < 0.3);
+    assert!(m.plugin_errors.is_empty(), "{:?}", m.plugin_errors);
+    drop(host);
+    m.stop();
+}
+
+/// Aux send/return through another program: an A bus plays into it, a
+/// hardware strip takes its output (through lm.return, one cycle late).
+#[test]
+#[ignore]
+fn mixer_program_as_bus_target_and_strip_source() {
+    use lm_engine::mixer::node::{TestHost, RETURN_NODE};
+    const HOST: &str = "fxhost.test";
+    let mut m = MixerRig::new();
+    m.play_into_system();
+    let host = TestHost::new(&m.rig.core, HOST, 0.5).expect("test host");
+    m.pump(400);
+    m.send(EngineCommand::SetRoute { strip: SYSTEM, bus: BusId::A2, on: true });
+    m.send(EngineCommand::SetBusTarget { bus: BusId::A2, hw_key: HOST.into() });
+    m.send(EngineCommand::AddStrip { kind: StripKind::Hardware });
+    m.pump(800);
+    let ret = m.state.as_ref().unwrap().strips.last().unwrap().clone();
+    m.send(EngineCommand::SetStripDevice { strip: ret.id, hw_key: HOST.into() });
+    m.pump(800);
+    let ports = m.rig.port_names(RETURN_NODE, PortDirection::In);
+    assert!(ports.contains(&format!("strip.{}.FL", ret.id)), "the return strip's inputs are on {RETURN_NODE}: {ports:?}");
+    let level = m.wait_level("A2 → host (−6 dB) → return strip", |m| m.strip_level(ret.id, 400)[0], |l| (l - -12.04).abs() < 0.3);
+    assert!((level - -12.04).abs() < 0.3, "{level:.2}");
+
+    // A program made of two nodes, fed by A2 and feeding the strip: the
+    // graph keeps running (straight into lm.engine it stopped).
+    let props = |class: &str, name: &str| {
+        format!("media.class={class} node.name={name} audio.position=[FL,FR] audio.format=F32 audio.rate=48000 audio.channels=2")
+    };
+    let mut lp = std::process::Command::new("pw-loopback")
+        .arg("-n")
+        .arg("auxloop.test")
+        .arg(format!("--capture-props={}", props("Audio/Sink", "auxloop.in")))
+        .arg(format!("--playback-props={}", props("Audio/Source", "auxloop.out")))
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .expect("pw-loopback");
+    m.pump(800);
+    m.send(EngineCommand::SetBusTarget { bus: BusId::A2, hw_key: "auxloop.in".into() });
+    m.send(EngineCommand::SetStripDevice { strip: ret.id, hw_key: "auxloop.out".into() });
+    m.wait_level("A2 → pw-loopback → return strip", |m| m.strip_level(ret.id, 400)[0], |l| (l - -6.02).abs() < 0.3);
+    let sys = m.strip_level(SYSTEM, 400)[0];
+    assert!((sys - -6.02).abs() < 0.3, "the mixer keeps running: {sys:.2}");
+    let _ = lp.kill();
+    let _ = lp.wait();
+
+    // Back to hardware: the inputs move back to lm.engine, lm.return goes.
+    m.send(EngineCommand::SetStripDevice { strip: ret.id, hw_key: SINK.into() });
+    m.pump(800);
+    assert!(m.rig.node_names_starting_with(RETURN_NODE).is_empty(), "{RETURN_NODE} without program sources");
+    drop(host);
     m.stop();
 }

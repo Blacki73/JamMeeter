@@ -5,6 +5,9 @@
 //! Rechts entweder die Plugin-Auswahl (Suche über Name, Klasse, Hersteller;
 //! nur Plugins, die in einen Kanal passen) oder die Parameter des gewählten
 //! Plugins: Regler für Zahlen, Schalter, Auswahllisten.
+//!
+//! Ein externer Insert (docs/PlanSendReturn.md) steht als Slot in derselben
+//! Kette; rechts dann Ziel/Rückweg (andere Programme), Status und Latenz.
 
 use crate::theme::t;
 use iced::widget::{button, column, container, mouse_area, pick_list, row, scrollable, slider, space, text_input};
@@ -44,6 +47,24 @@ pub enum FxPanelMsg {
     /// Eigenes Fenster des Plugins öffnen/schließen.
     ToggleUi(u32),
     DismissError,
+    /// Externen Insert anhängen.
+    AddExternal,
+    /// Ziel des Sends (None = von Hand verbinden).
+    ExtSend(u32, Option<String>),
+    /// Quelle des Rückwegs (None = von Hand verbinden).
+    ExtReturn(u32, Option<String>),
+    /// Latenzfeld (Entwurf, gilt mit Enter).
+    ExtLatencyInput(String),
+    ExtLatencySubmit(u32),
+    /// Klick senden und die Rundreise messen.
+    ExtMeasure(u32),
+}
+
+/// Ein anderes Programm in einer Richtung (Knotenname, Anzeigename).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Program {
+    pub node: String,
+    pub label: String,
 }
 
 /// Was das Fenster zeigt (Zustand liegt in der App).
@@ -69,6 +90,19 @@ pub struct FxView<'a> {
     pub latency: Vec<(u32, f32)>,
     /// Latenz der ganzen Kette (eingeschaltete Plugins), ms; SYNC gleicht sie aus.
     pub chain_latency_ms: f32,
+    /// Programme mit Eingängen (Ziel eines externen Inserts) …
+    pub program_inputs: Vec<Program>,
+    /// … und mit Ausgängen (sein Rückweg).
+    pub program_outputs: Vec<Program>,
+    /// Die Messung des gewählten externen Inserts läuft.
+    pub measuring: bool,
+    /// Entwurf im Latenzfeld (None = Wert aus dem Slot).
+    pub latency_draft: Option<&'a str>,
+}
+
+/// Anzeigename eines externen Inserts in der Kette.
+pub fn external_name() -> String {
+    format!("⇄ {}", tr!("External insert"))
 }
 
 /// Latenz als Text: „20,1 ms“.
@@ -251,6 +285,7 @@ pub fn view<'a>(v: FxView<'a>) -> Element<'a, FxPanelMsg> {
         browser(v.catalog, v.search, v.filter, v.formats)
     } else {
         match v.selected.and_then(|id| v.slots.iter().find(|s| s.slot_id == id)) {
+            Some(slot) if slot.is_external() => external_view(slot, &v),
             Some(slot) => params_view(
                 slot,
                 v.formats,
@@ -298,6 +333,7 @@ fn chain<'a>(v: &FxView<'a>) -> Element<'a, FxPanelMsg> {
             t().panel_text_1
         };
         let label = match format_off(slot, v.formats) {
+            _ if slot.is_external() => external_name(),
             Some(f) => tr!("{name} ({format} off)", name = slot.name, format = f.label()),
             None if slot.missing => tr!("{name} (missing)", name = slot.name),
             None => slot.name.clone(),
@@ -326,7 +362,7 @@ fn chain<'a>(v: &FxView<'a>) -> Element<'a, FxPanelMsg> {
                     .style(row_button(selected))
                     .on_press(FxPanelMsg::Select(id)),
                 {
-                    let load = v.load.iter().find(|(s, _)| *s == id).map(|(_, l)| *l).filter(|_| slot.enabled && !slot.missing);
+                    let load = v.load.iter().find(|(s, _)| *s == id).map(|(_, l)| *l).filter(|_| slot.enabled && !slot.missing && !slot.is_external());
                     let color = if load.is_some_and(|l| l > LOAD_WARN) { t().danger } else { t().panel_text_3 };
                     text(load.map(load_label).unwrap_or_default())
                         .size(9)
@@ -348,10 +384,17 @@ fn chain<'a>(v: &FxView<'a>) -> Element<'a, FxPanelMsg> {
         .padding(Padding::from([5, 0]))
         .style(crate::theme::style::filled(enbtn(v.browsing)))
         .on_press(FxPanelMsg::Browse);
+    let has_external = v.slots.iter().any(|s| s.is_external());
+    let add_ext = button(text(tr!("+ External insert")).size(11).center().width(Length::Fill))
+        .width(Length::Fill)
+        .padding(Padding::from([5, 0]))
+        .style(crate::theme::style::filled(enbtn(false)))
+        .on_press_maybe((!has_external).then_some(FxPanelMsg::AddExternal));
     column![
         label(tr!("CHAIN (after the EQ, before the fader)")).size(9).color(t().panel_text_3),
         scrollable(list).height(Length::Fill),
         add,
+        add_ext,
     ]
     .spacing(8)
     .into()
@@ -359,6 +402,9 @@ fn chain<'a>(v: &FxView<'a>) -> Element<'a, FxPanelMsg> {
 
 /// Das Format eines Slots, wenn es in den Einstellungen aus ist.
 pub fn format_off(slot: &PluginSlot, formats: &[PluginFormat]) -> Option<PluginFormat> {
+    if slot.is_external() {
+        return None;
+    }
     let f = PluginFormat::of_uri(&slot.uri);
     (!formats.contains(&f)).then_some(f)
 }
@@ -541,6 +587,103 @@ fn params_view<'a>(
     column![title, search_box, count, scrollable(list.padding(Padding { right: 12.0, ..Padding::ZERO })).height(Length::Fill)]
         .spacing(6)
         .into()
+}
+
+/// Auswahl eines Programms für Send oder Rückweg: `None` = von Hand.
+#[derive(Debug, Clone, PartialEq)]
+struct ProgramChoice {
+    node: Option<String>,
+    label: String,
+}
+
+impl std::fmt::Display for ProgramChoice {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.label)
+    }
+}
+
+/// Einträge der Auswahl: „Von Hand“, die laufenden Programme und ein
+/// gewähltes, das gerade nicht läuft.
+fn program_choices(programs: &[Program], current: Option<&str>) -> (Vec<ProgramChoice>, ProgramChoice) {
+    let by_hand = ProgramChoice { node: None, label: tr!("By hand (patchbay)").into() };
+    let mut list = vec![by_hand.clone()];
+    list.extend(programs.iter().map(|p| ProgramChoice { node: Some(p.node.clone()), label: p.label.clone() }));
+    let selected = match current {
+        None => by_hand,
+        Some(node) => match list.iter().find(|c| c.node.as_deref() == Some(node)) {
+            Some(c) => c.clone(),
+            None => {
+                let gone = ProgramChoice { node: Some(node.to_string()), label: tr!("{name} (not running)", name = node) };
+                list.push(gone.clone());
+                gone
+            }
+        },
+    };
+    (list, selected)
+}
+
+/// Rechte Seite eines externen Inserts: wohin, woher, Status, Latenz.
+fn external_view<'a>(slot: &'a PluginSlot, v: &FxView<'a>) -> Element<'a, FxPanelMsg> {
+    let id = slot.slot_id;
+    let ext = slot.external.clone().unwrap_or_default();
+    let title = row![text(external_name()).size(12).color(t().panel_text_1)].spacing(6).align_y(Alignment::Center);
+    let intro = text(tr!(
+        "Sends the signal to another program (a plugin host such as Carla) and plays what comes back. \
+         Without a return the signal passes unchanged."
+    ))
+    .size(10)
+    .color(t().panel_text_2);
+
+    let pick = |programs: &[Program], current: Option<&str>, msg: fn(u32, Option<String>) -> FxPanelMsg| {
+        let (list, selected) = program_choices(programs, current);
+        pick_list(list, Some(selected), move |c: ProgramChoice| msg(id, c.node))
+            .font(crate::theme::font_or_default())
+            .text_size(10)
+            .padding([3, 6])
+            .width(Length::Fill)
+    };
+    let caption = |s: &'static str| text(s).size(10).color(t().panel_text_2).width(Length::Fixed(110.0));
+    let send = row![caption(tr!("Send to")), pick(&v.program_inputs, ext.send_to.as_deref(), FxPanelMsg::ExtSend)]
+        .spacing(8)
+        .align_y(Alignment::Center);
+    let ret = row![caption(tr!("Return from")), pick(&v.program_outputs, ext.return_from.as_deref(), FxPanelMsg::ExtReturn)]
+        .spacing(8)
+        .align_y(Alignment::Center);
+    let status = if ext.connected {
+        text(tr!("Return connected")).size(10).color(t().accent)
+    } else {
+        text(tr!("Return not connected – the signal passes unchanged")).size(10).color(t().panel_text_3)
+    };
+
+    let shown = match v.latency_draft {
+        Some(d) => d.to_string(),
+        None => lm_i18n::decimal(format!("{:.2}", ext.latency_ms)),
+    };
+    let latency = row![
+        caption(tr!("Round trip")),
+        text_input("0", &shown)
+            .font(crate::theme::font_or_default())
+            .on_input(FxPanelMsg::ExtLatencyInput)
+            .on_submit(FxPanelMsg::ExtLatencySubmit(id))
+            .size(11)
+            .padding(4)
+            .width(Length::Fixed(70.0)),
+        text("ms").size(10).color(t().panel_text_2),
+        button(label(if v.measuring { tr!("Measuring …") } else { tr!("MEASURE") }).size(10))
+            .padding(Padding::from([3, 10]))
+            .style(crate::theme::style::filled(enbtn(v.measuring)))
+            .on_press_maybe((!v.measuring).then_some(FxPanelMsg::ExtMeasure(id))),
+    ]
+    .spacing(8)
+    .align_y(Alignment::Center);
+    let note = text(tr!(
+        "The round trip lasts at least one audio cycle (PipeWire quantum). SYNC delays the other channels by it. \
+         MEASURE sends a click through the program and times its return."
+    ))
+    .size(9)
+    .color(t().panel_text_3);
+
+    column![title, intro, send, ret, status, latency, note].spacing(10).into()
 }
 
 /// Eintrag einer Auswahlliste.
@@ -764,6 +907,7 @@ mod tests {
             params: Default::default(),
             missing: true,
             state: None,
+            external: None,
         };
         assert_eq!(format_off(&slot("clap:x"), &[PluginFormat::Lv2]), Some(PluginFormat::Clap));
         assert_eq!(format_off(&slot("urn:x"), &[PluginFormat::Lv2]), None);

@@ -275,6 +275,9 @@ bedient werden sie immer gleich:
   verbunden“. Die Zuordnung bleibt: Ist das Gerät wieder da, spielt JAMMeeter wieder darauf.
   Gilt genauso für die Ausgabegeräte von A1 und A2. Der Name wird im Profil gespeichert. Dafür
   muss das Gerät einmal verbunden gewesen sein, während JAMMeeter lief.
+- **Andere Programme** stehen nach den Geräten als „Programm: …“ in der Liste, z. B. ein
+  Plugin-Host wie Carla. Ein Hardware-Kanal kann seinen Ton von dort holen, ein A-Bus dorthin
+  spielen. Siehe „[Effekte in einem anderen Programm](#effekte-in-einem-anderen-programm-senden-und-zurückholen)“.
 
 ## Kanalformat und Surround
 
@@ -600,6 +603,45 @@ oder Profilwechsel lädt das Plugin die Datei wieder. Gespeichert wird nur der *
 Wird die Datei verschoben oder gelöscht, fehlt sie dem Plugin beim nächsten Start.
 **RESET** setzt nur die Regler zurück, eine geladene Datei bleibt. CLAP-Plugins behalten ihren
 Zustand genauso; was er enthält, bestimmt das Plugin.
+
+## Effekte in einem anderen Programm (senden und zurückholen)
+
+Plugins können statt in JAMMeeter auch in einem eigenen Programm laufen, z. B. in **Carla**.
+Carla kann zusätzlich VST2/VST3- und LADSPA-Plugins laden, über yabridge auch Windows-Plugins.
+Stürzt dort ein Plugin ab, fällt nur dieses Programm aus; das Mischpult spielt weiter. Den
+Arbeitsspeicher der Plugins belegt dann jenes Programm, nicht JAMMeeter.
+
+Es gibt zwei Wege:
+
+**Externer Insert (in Reihe, innerhalb eines Kanals).** Im FX-Fenster fügt **+ Externer Insert**
+einen Eintrag „⇄ Externer Insert“ in die Kette ein. Er lässt sich wie ein Plugin ein- und
+ausschalten und verschieben; ein Kanal hat höchstens einen.
+
+- **Senden an:** das Programm, dessen Eingänge den Ton des Kanals an dieser Stelle der Kette
+  bekommen.
+- **Rückweg von:** das Programm, dessen Ausgänge in die Kette zurückkommen.
+- **Von Hand (Patchbay)** überlässt die Verbindungen dir, z. B. in Carlas Patchbay oder in
+  qpwgraph. Die Ports heißen `lm.engine:insert.<Kanal>.send.FL/FR` und
+  `lm.return:insert.<Kanal>.return.FL/FR`.
+- Ist am Rückweg nichts angeschlossen, geht der Ton **unverändert** durch den Insert, nicht
+  stumm. „Rückweg verbunden“ zeigt, wenn etwas angeschlossen ist.
+- **Rundreise:** Hin und zurück dauert mindestens **einen Audiotakt** (das PipeWire-Quantum,
+  z. B. 21,3 ms bei 1024 Samples und 48 kHz), dazu, was das Programm selbst braucht. **MESSEN**
+  schickt einen Klick durch das Programm und misst, wann er zurückkommt; etwa eine Sekunde lang
+  hört man den Kanal dabei ohne den Insert. Der Wert lässt sich auch eintippen (Enter). SYNC
+  rechnet mit ihm wie mit der Latenz eines Plugins.
+- Wird ein externer Insert hinzugefügt oder entfernt, baut das Mischpult seine Engine neu auf:
+  Der Ton setzt kurz aus, und die eigenen Plugins werden neu geladen.
+
+**Aux-Weg (parallel, z. B. ein Hall für mehrere Kanäle).** Das Programm als Gerät eines
+**A-Busses** wählen (es bekommt die Mischung aller Kanäle, die auf diesen Bus gehen) und als Gerät
+eines **Hardware-Kanals** (seine Ausgabe kommt dort zurück und lässt sich wie jeder Kanal mit
+A1 … weiterleiten). Diesen Kanal nicht auf denselben A-Bus schalten, sonst läuft der Ton im Kreis.
+
+Ein Kanal, dessen Ton aus einem anderen Programm kommt, erreicht das Mischpult über den Knoten
+`lm.return`, einen Audiotakt später. Das ist Absicht: Hat ein Programm getrennte Knoten für Ein-
+und Ausgang, sieht PipeWire die Schleife durch das Mischpult nicht, und der ganze Audiograph
+bliebe stehen.
 
 ## Ausgänge (Busse)
 
