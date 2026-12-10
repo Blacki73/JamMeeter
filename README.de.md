@@ -112,9 +112,18 @@ die Discord, OBS, ein Browser oder jedes Aufnahmeprogramm auswählen kann.
   lässt sich unter ⚙ → Oberfläche von Hand umstellen.
 - **Symbol im Infobereich:** wahlweise ein Symbol im Infobereich (KDE, Cinnamon, GNOME mit der
   AppIndicator-Erweiterung); Schließen kann das Fenster dorthin verstecken, der Ton läuft weiter.
+
+  **Hinweis zu „In der Fensterliste verstecken“ in einer Wayland-Sitzung:** Das Verstecken aus der
+  Fensterliste geht nur unter X11, mit dieser Option startet JAMMeeter deshalb über **XWayland**.
+  Das hat zwei Folgen: Das Ändern der Fenstergröße ist spürbar weniger flüssig als nativ unter
+  Wayland, dafür öffnet das Fenster zuverlässig wieder an seiner letzten Position. Ohne die Option
+  läuft JAMMeeter nativ unter Wayland (flüssiger); die Position stellt dann nur ein Desktop wieder
+  her, der Wayland-Fenstersitzungen kennt (`xdg-session-management`: KDE Plasma ab 6.7, unter
+  6.4–6.6 nur mit `KWIN_WAYLAND_SUPPORT_XX_SESSION_MANAGER=1`; GNOME je nach Mutter-Version), sonst
+  platziert der Desktop das Fenster selbst. Siehe [Titelleiste](Manual/de/Titelleiste.md#fensterposition).
 - **Profile:** Alles wird unter `~/.config/jammeeter/` als TOML gespeichert und beim Start
   wiederhergestellt. Profile lassen sich anlegen, kopieren und im Betrieb umschalten.
-- **Themes:** Sechs eingebaute Themes (u. a. Light und High Contrast) und eigene Themes als
+- **Themes:** Sieben eingebaute Themes (u. a. Light und High Contrast) und eigene Themes als
   TOML-Datei, mit Farben und Formen bis hin zu Fader, Reglern, Pegelanzeige und Kanalbreite.
   Beispiele liegen in [`Manual/themes/`](Manual/themes):
 

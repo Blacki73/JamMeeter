@@ -140,8 +140,10 @@ Das geht unter X11 und unter XWayland. Gespeichert in `window.json` (`position`)
 
 In einer reinen Wayland-Sitzung dürfen Programme ihre Fenster nicht selbst platzieren. Dort stellt
 der Desktop Lage und Größe wieder her, wenn er Wayland-Fenstersitzungen kennt
-(`xdg-session-management`): KDE Plasma ab 6.4 (6.4–6.6 mit der Vorabfassung des Protokolls), GNOME
-mit einem Mutter, der es anbietet. JAMMeeter speichert nur die Sitzungs-ID, die der Desktop vergibt
+(`xdg-session-management`): KDE Plasma ab 6.7; Plasma 6.4–6.6 nur mit der Vorabfassung des
+Protokolls, die KWin nur anbietet, wenn die Sitzung `KWIN_WAYLAND_SUPPORT_XX_SESSION_MANAGER=1`
+setzt (z. B. eine Datei `~/.config/plasma-workspace/env/xx-session.sh` mit `export …=1`, danach neu
+anmelden); GNOME mit einem Mutter, der es anbietet. JAMMeeter speichert nur die Sitzungs-ID, die der Desktop vergibt
 (`window.json`, `wayland_session`). Desktops ohne diese Unterstützung (ältere Plasma/GNOME …)
 platzieren das Fenster wie bisher selbst. Cinnamon läuft normalerweise unter X11, dort gilt die
 Position oben. Der allererste Start nach der Umstellung geht auf, wo der Desktop will;

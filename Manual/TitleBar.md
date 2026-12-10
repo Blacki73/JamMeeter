@@ -135,7 +135,9 @@ This works on X11 and under XWayland. Stored in `window.json` (`position`).
 
 In a native Wayland session programs may not place their windows themselves. There the desktop
 restores position and size, if it supports Wayland window sessions (`xdg-session-management`):
-KDE Plasma 6.4 and newer (6.4–6.6 with the preliminary version of the protocol), GNOME with a
+KDE Plasma 6.7 and newer; Plasma 6.4–6.6 only with the preliminary version of the protocol, which
+KWin offers only when the session sets `KWIN_WAYLAND_SUPPORT_XX_SESSION_MANAGER=1` (e.g. a file
+`~/.config/plasma-workspace/env/xx-session.sh` with `export …=1`, then log in again); GNOME with a
 Mutter that offers it. JAMMeeter only stores the session id the desktop gives it (`window.json`,
 `wayland_session`). Desktops without it (older Plasma/GNOME …) place the window themselves as
 before. Cinnamon normally runs on X11, where the position above applies. The very first

@@ -113,12 +113,21 @@ Discord, OBS, a browser or any recording program can select.
   is no translation for it) and can be switched by hand under ⚙ → User interface.
 - **Tray icon:** optionally an icon in the system tray (KDE, Cinnamon, GNOME with the AppIndicator
   extension); closing the window can hide it there while the audio keeps running.
+
+  **Note on "Hide from the taskbar" in a Wayland session:** hiding the window from the taskbar is
+  only possible under X11, so with this option JAMMeeter starts through **XWayland**. That has two
+  effects: resizing the window is noticeably less smooth than natively under Wayland, but the
+  window reliably opens at its last position again. Without the option JAMMeeter runs natively
+  under Wayland (smoother); the position is then restored by the desktop only if it supports
+  Wayland window sessions (`xdg-session-management`: KDE Plasma from 6.7, on 6.4–6.6 only with
+  `KWIN_WAYLAND_SUPPORT_XX_SESSION_MANAGER=1`; GNOME depending on the Mutter version), otherwise
+  the desktop places the window itself. See [Title bar](Manual/TitleBar.md#window-position).
 - **Profiles:** everything is stored as TOML under `~/.config/jammeeter/` and restored at start.
   Profiles can be created, copied and switched at runtime.
 
   ![Profiles](docs/screenshot-profiles.png)
 
-- **Themes:** six built-in themes (including Light and High Contrast) and your own themes as TOML
+- **Themes:** seven built-in themes (including Light and High Contrast) and your own themes as TOML
   files, with colors and shapes down to faders, knobs, level meters and channel width. Examples are
   in [`Manual/themes/`](Manual/themes):
   ![Themes](docs/screenshot-themes.png)

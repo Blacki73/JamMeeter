@@ -5354,3 +5354,23 @@ window/mod.rs, wayland/mod.rs, platform/wayland.rs); gui2 Cargo.toml (winit), ma
 services/wayland_session.rs, services/window_prefs.rs; Manual/TitleBar.md,
 Manual/de/Titelleiste.md, CLAUDE.md.
 Tests: cargo build, gui2 133 grün.
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-10
+Anlass: Test des Nutzers auf Plasma 6.6.6: „Wayland: kein Sitzungsprotokoll“, `wayland-info | grep
+-i session` leer. Dann: „ja committe den stand schon mal. mach noch einen vermerk ins readme dass
+das verstecken des icons in der fensterliste den beschriebenen effekt hat. also start über xwayland
+> darurch performance verlust > aber positionierbares fenster. dann setze eine neue version und
+committe“
+Ergebnis der Suche: KWin 6.4–6.6 bietet xx_session_manager_v1 nur mit
+KWIN_WAYLAND_SUPPORT_XX_SESSION_MANAGER=1 an (KDE-Discuss, KDE-Bug 15329); ab 6.7 ohne Schalter
+(xdg_session_manager_v1). Mit dem Schalter beim Nutzer noch nicht getestet.
+Lösung: Stand committet (a46dd93). README.md/README.de.md: Hinweis beim Infobereich-Symbol –
+„In der Fensterliste verstecken“ startet unter Wayland über XWayland: Größenänderung weniger
+flüssig, dafür Position zuverlässig; ohne die Option nativ (flüssiger), Position nur mit
+Sitzungsprotokoll des Desktops. Anzahl eingebauter Themes auf sieben korrigiert (Studio).
+Manual/TitleBar.md und Titelleiste.md: Plasma 6.4–6.6 nur mit dem Schalter. Version 0.14.8
+(Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock), Tag v0.14.8.
+Betroffene Komponenten: README.md, README.de.md, Manual/TitleBar.md, Manual/de/Titelleiste.md,
+Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
+Tests: cargo check; gui2-Tests vorher grün (133).
