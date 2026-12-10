@@ -5263,3 +5263,11 @@ Betroffene Komponenten: gui2 components/fader.rs, theme/shapes.rs, theme/user.rs
 Manual/Themes.md, Manual/de/Themes.md, CLAUDE.md.
 Tests: gui2 133 grün; Bildschirmtest mit eigenen Themes (dark-amber + classic 18 px, dark-blue +
 pill 20 px), Eingänge und Busse.
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-10
+Anlass: „ja, committe und mach 0.14.5“
+Lösung: Version 0.14.5 (Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock), Tag v0.14.5. Inhalt seit
+0.14.4: `fader_cap_width` auch für die Kappen classic und pill. v0.14.4 war schon gepusht.
+Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
+Tests: cargo check; gui2-Tests vorher grün (133).
