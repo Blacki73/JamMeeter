@@ -29,6 +29,27 @@ die Discord, OBS, ein Browser oder jedes Aufnahmeprogramm auswählen kann.
 
 ## Funktionen
 
+### Kurzübersicht
+
+- Erweiterbare Eingangskanäle: Hardware-Eingänge und virtuelle Kanäle.
+- Mehrkanal bis Surround 7.2, mit Upmix und Downmix.
+- Eingebaute Effekte je Kanal: Gate, Kompressor, 15-Band-EQ.
+- Plugins je Kanal, mit eingebauten Plugin-Hosts (einzeln einschaltbar):
+  - LV2
+  - CLAP, mit dem mitgelieferten Plugin JAM Voice Changer.
+- Senden und Zurückholen zu externen Plugin-Hosts (z. B. Carla).
+- FX-Presets: Plugin-Ketten speichern und in jeden Kanal laden.
+- Effekt-Umschalter als eigenes Fenster: die FX-Presets aller Kanäle mit einem Klick umschalten.
+- Erweiterbare Busse.
+- Netzwerk-Audio (VBAN).
+- MIDI-Steuerung mit Lernmodus.
+- Schnelle Übernahme des Standard-Ausgangs.
+- Mehrsprachig: Englisch, Deutsch, Französisch, Spanisch, Italienisch und Dänisch.
+- Mixer-Profile: verschiedene Einstellungen speichern.
+- Themes.
+
+### Details
+
 - **Eingangskanäle**
   - _Hardware_: echte Aufnahmegeräte (Mikrofon, Line-In, Audio-Interface, auch „Pro Audio“-Profile).
   - _Virtuell_: erscheinen im System als Ausgabegeräte, in die Programme spielen. Ab Werk gibt es

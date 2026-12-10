@@ -5026,3 +5026,16 @@ the_switcher_toggle_sends_at_once_and_keeps_a_running_input; lm-protocol camelCa
 Überschreiben und Umbenennen behalten es, wieder Einblenden). Bildschirmtest unter Xvfb:
 Schalter in der Preset-Liste (aus/an wie in den Dateien), ausgeblendetes Preset fehlt im
 Umschalter, Klick auf einen Schalter nimmt das Preset sofort aus dem Umschalter.
+
+---
+
+Datum: 2026-12-10 – README: Kurzübersicht korrigiert und übersetzt
+Anlass (Nutzer): „ja, korrigiere und übersetze die Übersicht und committe“ (die Kurzübersicht hatte
+der Nutzer selbst in README.md eingefügt).
+Lösung: README.md „Short overview“: Rechtschreibung und Großschreibung (Built-in, switchable,
+JAM Voice Changer, takeover …), einheitliche Aufzählungszeichen, zusammengehörige Punkte
+zusammengefasst (Eingangskanäle; Plugins mit LV2/CLAP), Senden/Zurückholen „to external plugin
+hosts“. README.de.md: neue „Kurzübersicht“ mit derselben Gliederung, darunter „Details“.
+Inhaltlich geprüft: Surround bis 7.2 (ChannelLayout::S7_2).
+Betroffene Komponenten: README.md, README.de.md.
+Tests: keine (nur Doku).
