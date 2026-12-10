@@ -1316,7 +1316,7 @@ dependencies = [
 
 [[package]]
 name = "gui2"
-version = "0.12.1"
+version = "0.13.0"
 dependencies = [
  "iced",
  "ksni",
@@ -1916,7 +1916,7 @@ dependencies = [
 
 [[package]]
 name = "lm-clap-testplug"
-version = "0.12.1"
+version = "0.13.0"
 dependencies = [
  "clack-extensions",
  "clack-plugin",
@@ -1924,14 +1924,14 @@ dependencies = [
 
 [[package]]
 name = "lm-dsp"
-version = "0.12.1"
+version = "0.13.0"
 dependencies = [
  "lm-protocol",
 ]
 
 [[package]]
 name = "lm-engine"
-version = "0.12.1"
+version = "0.13.0"
 dependencies = [
  "libspa",
  "lm-clap-testplug",
@@ -1949,7 +1949,7 @@ dependencies = [
 
 [[package]]
 name = "lm-host"
-version = "0.12.1"
+version = "0.13.0"
 dependencies = [
  "base64",
  "clack-extensions",
@@ -1971,14 +1971,14 @@ dependencies = [
 
 [[package]]
 name = "lm-i18n"
-version = "0.12.1"
+version = "0.13.0"
 dependencies = [
  "toml 0.9.12+spec-1.1.0",
 ]
 
 [[package]]
 name = "lm-protocol"
-version = "0.12.1"
+version = "0.13.0"
 dependencies = [
  "serde",
  "serde_json",

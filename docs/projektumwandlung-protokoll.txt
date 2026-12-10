@@ -4715,3 +4715,12 @@ Tests:
   unbekanntes Preset meldet Fehler, Löschen).
 - GUI unter Xvfb: externer Insert, PRESETS, „+ Kette als Preset speichern“, Name „Voice“, Datei
   geschrieben, Kopf zeigt „PRESET: Voice“, Klick auf Voice fragt „ersetzen?“.
+
+---
+
+Datum: 2026-12-10 – Version 0.13.0
+Anlass (Nutzer): „ja, committe, füge alles zum master branch hinzu und tagge es als version 0.13.0“
+Lösung: Version 0.12.1 → 0.13.0 (Cargo.toml Workspace, crates/gui2/Cargo.toml, Cargo.lock).
+feature/send-return und feature/fx-presets (externer Insert, Aux über Programme, sortierbare
+FX-Kette, FX-Presets) per Fast-Forward nach main, Tag v0.13.0. Nicht gepusht.
+Tests: cargo test --workspace grün, Audio-Tests 43/43 grün (vor dem Versionssprung).
