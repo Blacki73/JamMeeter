@@ -5288,3 +5288,12 @@ auf echter Hardware zu messen. Ob das Ruckeln beim Release auf dem Rechner des N
 Darstellung (vsync/Surface-Neukonfiguration, XWayland) kommt, ist unbestätigt.
 Betroffene Komponenten: Cargo.toml, vendor/iced_winit/src/lib.rs, CLAUDE.md.
 Tests: gui2 133 grün; Messläufe Debug vorher/nachher und Release.
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-10
+Anlass: „mach 0.14.6“
+Lösung: Version 0.14.6 (Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock), Tag v0.14.6. Inhalt seit
+0.14.5: fremde Crates im Dev-Profil optimiert (flüssigeres Fenster-Skalieren mit make app),
+Diagnose-Schalter LM_FRAME_TIMING.
+Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
+Tests: cargo check; gui2-Tests vorher grün (133).
