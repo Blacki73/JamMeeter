@@ -5050,3 +5050,51 @@ Voice Changer, Effekt-Umschalter mit Schalter je FX-Preset, Kurzübersicht im RE
 Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
 Tests: cargo test --workspace grün; make test-audio 44/44 (vor der Versionsänderung, mit dem
 Schalter je Preset).
+
+---
+
+Datum: 2026-12-10 – Flatpak als weiteres Release-Paket
+Anlass (Nutzer): „füge ein flatpak release mit in die releases ein“
+
+Lösung:
+- packaging/flatpak/io.github.Blacki73.JamMeeter.yml: App-ID io.github.Blacki73.JamMeeter,
+  Freedesktop-Runtime 26.08 (aktuell auf Flathub), SDK-Erweiterungen rust-stable und llvm22
+  (libclang für bindgen von pipewire-sys/libspa-sys; das SDK hat keins). Module lv2 1.18.10,
+  zix 0.8.2, serd 0.32.10, sord 0.16.22, sratom 0.6.22, lilv 0.26.4 (meson, --libdir=lib, sonst
+  landet zix in lib64 und sord findet es nicht), dann JAMMeeter selbst: `make build` +
+  `packaging/stage.sh "" /app` (eine Dateiliste für alle Pakete), Cargo mit Netz
+  (--share=network; für Flathub selbst wären Offline-Cargo-Quellen nötig). Desktop-Datei und
+  Icons per rename-* auf die App-ID; AppStream-Datei (metainfo.xml) bekommt Version und Datum
+  beim Bau.
+- Rechte: X11 + Wayland, ipc, dri, xdg-run/pipewire-0, Netz (VBAN),
+  org.kde.StatusNotifierWatcher, xdg-config/autostart:create, ~/.lv2 und ~/.clap lesend;
+  LV2_PATH/CLAP_PATH auf ~/.lv2 bzw. /app/extensions/Plugins. Erweiterungspunkt
+  org.freedesktop.LinuxAudio.Plugins (Flathubs Plugin-Pakete, z. B. .LSP//26.08).
+- Programm: services/flatpak.rs (FLATPAK_ID). Tray ohne eigenen Busnamen in der Sandbox
+  (ksni disable_dbus_name). Autostart als Flatpak: <Host-Konfig>/autostart/<id>.desktop mit
+  `flatpak run --command=jammeeter <id> --minimized` (HOST_XDG_CONFIG_HOME, sonst ~/.config);
+  eigener Dateiname, damit eine native Installation daneben nicht hin- und herrepariert.
+- Engine: Kernverbindung mit media.category=Manager. Gefunden im Test: PipeWire stuft den
+  Flatpak-Client als pipewire.access=flatpak ein, WirePlumber 0.5 (access-default.lua) gibt dann
+  nur „rx“ – außer media.category=Manager → „all“ (wie bei Patchbays). Ohne das sah das Flatpak
+  keine Knoten. Außerhalb einer Sandbox wirkungslos.
+- packaging/build-flatpak.sh + `make flatpak` → dist/JAMMeeter-<ver>-x86_64.flatpak
+  (build-bundle mit --runtime-repo Flathub). Release-Workflow: eigener Job „flatpak“
+  (ubuntu-24.04, flatpak-builder aus apt, AppArmor-Userns-Sperre aus, Cache für SDK/State) parallel
+  zum bisherigen Job; neuer Job „publish“ lädt beide Artefakte und legt das Release an.
+- Containerfile: flatpak + flatpak-builder. Doku: packaging/README.md (Abschnitt Flatpak),
+  BUILD.md, README.md/README.de.md (Tabelle + Hinweis), CLAUDE.md.
+
+Betroffene Komponenten: packaging/flatpak/*, packaging/build-flatpak.sh, Makefile,
+.github/workflows/release.yml, Containerfile, crates/gui2/src/services/{flatpak,autostart,tray,
+mod}.rs, crates/lm-engine/src/engine.rs, Doku.
+
+Tests: lokaler Bau mit flatpak-builder 1.4.4 (bookworm-backports; 1.2.3 ruft das nicht mehr
+vorhandene appstream-compose auf) gegen SDK 26.08 – in diesem Container nur über einen
+Test-Wrapper für bwrap (target/tmp, nicht im Projekt: /proc/sys schreibgeschützt, kein
+CAP_SYS_ADMIN). Bundle 6,4 MB, installiert; `flatpak run … --version` = 0.14.1; Umgebung in der
+Sandbox geprüft (PATH, LV2_PATH, CLAP_PATH, FLATPAK_ID). Funktionstest unter Xvfb gegen den
+Test-Daemon mit WirePlumber und der LSP-Erweiterung: Profil geladen, 3 Kanäle/4 Busse, Takt
+vom Test-Sink, 198 LV2-Plugins gefunden, 6 lm.*-Knoten, nach dem Beenden 0. Unit-Test für den
+Flatpak-Autostart-Eintrag. Nicht geprüft: der GitHub-Workflow selbst (läuft erst beim nächsten
+Tag/Handstart), Tray und Autostart auf einem echten Desktop, Wayland.

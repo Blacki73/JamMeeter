@@ -5,9 +5,12 @@ name: Release
 # local `podman build --build-arg UBUNTU=24.04`. The packages then run on Ubuntu 24.04
 # and newer; the .deb names noble's library packages, which 26.04 still has.
 #
+# The Flatpak bundle is built in a parallel job with flatpak-builder on the
+# Freedesktop SDK (packaging/build-flatpak.sh), not in that image.
+#
 # A tag `v<version>` (equal to the version in crates/gui2/Cargo.toml) publishes a
-# GitHub release with both packages. A manual run (Actions → Release → Run workflow)
-# only builds them and keeps them as a workflow artifact.
+# GitHub release with all three packages. A manual run (Actions → Release → Run
+# workflow) only builds them and keeps them as workflow artifacts.
 
 on:
   push:
@@ -58,10 +61,50 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+  flatpak:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install flatpak-builder
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder
+          # Ubuntu ≥ 23.10 restricts unprivileged user namespaces, which bwrap needs.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+
+      - name: Cache the SDK and the build state
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.local/share/flatpak
+            target/flatpak/state
+          key: flatpak-${{ hashFiles('packaging/flatpak/*.yml', 'Cargo.lock') }}
+          restore-keys: flatpak-
+
+      - name: Build the Flatpak bundle
+        run: ./packaging/build-flatpak.sh
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: jammeeter-flatpak
+          path: dist/*.flatpak
+          if-no-files-found: error
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [release, flatpak]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          path: dist
+          merge-multiple: true
+
       - name: Publish the GitHub release
-        if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/* \
+          ls -l dist/
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
             --title "JAMMeeter ${GITHUB_REF_NAME#v}" --generate-notes

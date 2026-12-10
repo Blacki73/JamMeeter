@@ -26,6 +26,7 @@ make check        # cargo check --workspace --all-targets
 make build        # program icons (make icons) + release binary -> target/release/gui2 (+ libjam_voice.so)
 make install-app  # build + install as `jammeeter` with desktop entry/icons (PREFIX=~/.local)
 make release      # build + all packages into dist/: .deb and AppImage (packaging/README.md)
+make flatpak      # Flatpak bundle into dist/ (flatpak-builder, Freedesktop SDK 26.08, own build)
 make graph        # headless engine REPL — `state`, `route 1 a1 0`, `gain 1 -6`, `meters 1`, `q`
 ```
 
@@ -706,7 +707,17 @@ manages the window) and sent with `.check()` (without the round trip it was some
   image with `--build-arg UBUNTU=24.04`, so they run on 24.04 and newer (the noble .deb's
   library names exist on 26.04 too). GitHub does it in `.github/workflows/release.yml`
   (tag `v<version>` = gui2's Cargo version → `make test`, `make release`, glibc ≤ 2.39 check,
-  GitHub release; manual run = artifact only). `rust.yml` stays the 26.04 CI.
+  GitHub release; manual run = artifact only). `rust.yml` stays the 26.04 CI. The Flatpak
+  (`packaging/flatpak/io.github.Blacki73.JamMeeter.yml`, `packaging/build-flatpak.sh`) is a parallel
+  job on the Freedesktop SDK 26.08 (lilv stack as modules, cargo with network), a `publish` job
+  releases all three. The engine's core connection carries `media.category = Manager`:
+  PipeWire marks a Flatpak client `pipewire.access = flatpak`, and WirePlumber
+  (`access-default.lua`) grants such clients only `rx` (no links, no metadata) unless they are a
+  manager. In the sandbox (`services::flatpak::app_id()` = `FLATPAK_ID`): the tray
+  spawns without its own bus name (`disable_dbus_name`), autostart writes
+  `<host config>/autostart/<id>.desktop` with `flatpak run` (`HOST_XDG_CONFIG_HOME`), plugins come
+  from `/app/extensions/Plugins` (Flathub's `org.freedesktop.LinuxAudio.Plugins.*`) plus `~/.lv2`/
+  `~/.clap`, the config is `~/.var/app/<id>/config/jammeeter`.
 - Without a session manager (`make test-audio`, `own_device_ports()`), PipeWire ≥ 1.4
   applies `adapter.auto-port-config` only to a fully fixed follower format: a null sink
   without `audio.format`/`audio.rate`/`audio.channels` silently stays in convert mode

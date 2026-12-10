@@ -29,7 +29,7 @@ PACKAGES ?= all
 .DEFAULT_GOAL := help
 
 .PHONY: help app run graph test test-audio test-all check clippy licenses fmt fmt-check \
-        icons build release deb appimage install-app uninstall-app clean
+        icons build release deb appimage flatpak install-app uninstall-app clean
 
 help: ## List targets
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -98,6 +98,9 @@ deb: build ## Release build + Debian/Ubuntu package in dist/
 
 appimage: build ## Release build + AppImage in dist/
 	BIN=$(BIN) ./packaging/build-packages.sh appimage
+
+flatpak: ## Flatpak bundle in dist/ (own build on the Freedesktop SDK; needs flatpak-builder), see packaging/README.md
+	./packaging/build-flatpak.sh
 
 install-app: build ## Install binary (as jammeeter) + desktop entry + icons into PREFIX (default ~/.local)
 	./packaging/stage.sh "$(DESTDIR)" "$(PREFIX)" $(BIN)

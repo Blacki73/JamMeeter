@@ -126,6 +126,7 @@ make release                    # Build + alle Pakete nach dist/
 make release PACKAGES=deb       # nur bestimmte Formate (deb, appimage)
 make deb                        # Kurzform
 make appimage                   # Kurzform
+make flatpak                    # Flatpak-Bundle (eigener Bau, siehe unten)
 make release VERSION=0.2.0 MAINTAINER="Name <mail@example.org>"
 ```
 
@@ -133,6 +134,7 @@ make release VERSION=0.2.0 MAINTAINER="Name <mail@example.org>"
 |---|---|
 | `dist/jammeeter_<ver>_amd64.deb` | Ubuntu 24.04 LTS und neuer: `sudo apt install ./dist/jammeeter_*.deb` |
 | `dist/JAMMeeter-<ver>-x86_64.AppImage` | x86_64-Distributionen mit glibc ≥ 2.39 |
+| `dist/JAMMeeter-<ver>-x86_64.flatpak` | jede Distribution mit Flatpak (Runtime von Flathub) |
 | `packaging/PKGBUILD` | Arch/Manjaro (`makepkg -si` im Verzeichnis `packaging/`) |
 
 Die glibc und die Bibliotheksnamen des Bausystems landen in den Paketen. Release-Pakete
@@ -150,7 +152,8 @@ GitHub baut die Release-Pakete genauso (`.github/workflows/release.yml`):
 
 - **Tag `v<version>`:** Die Version muss gleich der in `crates/gui2/Cargo.toml` sein. Der
   Workflow führt `make test` und `make release` im 24.04-Image aus, prüft, dass das Programm
-  höchstens glibc 2.39 braucht, und legt ein GitHub-Release mit .deb und AppImage an.
+  höchstens glibc 2.39 braucht, baut parallel das Flatpak und legt ein GitHub-Release mit
+  .deb, AppImage und Flatpak an.
 - **Von Hand** (Actions → Release → Run workflow): baut nur und hängt die Pakete als Artefakt
   an den Lauf.
 
@@ -158,6 +161,11 @@ Ohne die Variablen gilt:
 
 - **Version:** steht in `crates/gui2/Cargo.toml`.
 - **Maintainer im .deb:** Blacki73 mit der GitHub-No-Reply-Adresse.
+
+Das Flatpak baut `make flatpak` (`packaging/build-flatpak.sh`) mit `flatpak-builder` auf dem
+Freedesktop-SDK 26.08 aus dem Quellcode, nicht im Ubuntu-Image. Nötig sind nur `flatpak` und
+`flatpak-builder`; SDK und Erweiterungen (etwa 3 GB) kommen beim ersten Bau von Flathub. Details,
+Sandbox-Rechte und Unterschiede zu den nativen Paketen: `packaging/README.md`.
 
 Beim ersten AppImage-Bau werden `appimagetool` und die Runtime nach
 `~/.cache/jammeeter-packaging` geladen und per SHA-256 geprüft. Mehr dazu

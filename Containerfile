@@ -33,7 +33,8 @@ ENV DEBIAN_FRONTEND=noninteractive \
 #   openbox als Fenstermanager für Plugin-Fenster (verschieben, schließen per ×)
 #   (x11-utils), Software-Vulkan für wgpu, X11-Bibliotheken, die winit lädt.
 # - Paketbau (packaging/build-packages.sh): dpkg-deb/dpkg-shlibdeps (dpkg-dev) für
-#   das .deb, file für appimagetool.
+#   das .deb, file für appimagetool; flatpak + flatpak-builder für make flatpak
+#   (packaging/build-flatpak.sh; in einem Container braucht bwrap Namensräume).
 RUN apt-get update && apt-get install -y --no-install-recommends \
       build-essential pkg-config clang libclang-dev \
       libpipewire-0.3-dev libspa-0.2-dev libasound2-dev liblilv-dev \
@@ -44,7 +45,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       xvfb xdotool imagemagick x11-utils fonts-dejavu-core openbox \
       mesa-vulkan-drivers libvulkan1 libx11-xcb1 libxcursor1 libxi6 libxrandr2 \
       libxkbcommon-x11-0 \
-      dpkg-dev file \
+      dpkg-dev file flatpak flatpak-builder \
     && rm -rf /var/lib/apt/lists/*
 
 # Rust per rustup: die gepatchten winit/iced-Abhängigkeiten (vendor/) brauchen

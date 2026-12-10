@@ -22,6 +22,7 @@ make release                 # release build + every format into dist/
 make release PACKAGES=deb    # only selected formats (space-separated)
 make deb                     # shortcut: .deb
 make appimage                # shortcut: AppImage
+make flatpak                 # Flatpak bundle (own build, see "Flatpak" below)
 ```
 
 Output:
@@ -30,6 +31,7 @@ Output:
 |---|---|
 | `dist/jammeeter_<ver>_amd64.deb` | Ubuntu 24.04 LTS and newer (`sudo apt install ./jammeeter_*.deb`) |
 | `dist/JAMMeeter-<ver>-x86_64.AppImage` | any x86_64 distribution with glibc ≥ 2.39 |
+| `dist/JAMMeeter-<ver>-x86_64.flatpak` | any distribution with Flatpak (runtime from Flathub) |
 | `packaging/PKGBUILD` | Arch / Manjaro (AUR package `jammeeter-git`, builds from git) |
 
 The version comes from `crates/gui2/Cargo.toml`; override with
@@ -50,8 +52,8 @@ podman run --rm -v "$PWD":/workspace:Z jammeeter-release make release
 
 GitHub does the same in `.github/workflows/release.yml`. A tag `v<version>`
 (must equal `crates/gui2/Cargo.toml`) runs `make test` and `make release` in the
-24.04 image, checks that the binary needs at most glibc 2.39 and publishes a
-GitHub release with both packages. A manual run (workflow_dispatch) only builds and
+24.04 image, checks that the binary needs at most glibc 2.39, builds the Flatpak in a parallel
+job and publishes a GitHub release with all three packages. A manual run (workflow_dispatch) only builds and
 attaches them to the run as an artifact.
 
 Requirements on any other build host: the Rust build dependencies (see
@@ -102,3 +104,43 @@ the shared libraries `dpkg-shlibdeps` finds, liblilv among them),
 
 Candidates: `rpm` (Fedora/openSUSE, via `rpmbuild` with a generated spec;
 Fedora/openSUSE), Flatpak (needs PipeWire portal access).
+
+## Flatpak
+
+`make flatpak` (`build-flatpak.sh`) builds `dist/JAMMeeter-<ver>-x86_64.flatpak` with
+`flatpak-builder` from `flatpak/io.github.Blacki73.JamMeeter.yml`: app id
+`io.github.Blacki73.JamMeeter`, Freedesktop runtime 26.08, built from this source tree on the
+Freedesktop SDK (Rust and LLVM extensions; libclang for the PipeWire bindings), with lilv, serd,
+sord, sratom, zix and lv2 as modules. It does not use the release binary or the Ubuntu image.
+SDK and extensions come from Flathub into the user installation on the first run (about 3 GB);
+work files go to `target/flatpak`. Cargo fetches the crates during the build
+(`--share=network`): fine for the bundle on the release page, Flathub itself would need offline
+cargo sources (`flatpak-cargo-generator`). The AppStream file
+(`flatpak/*.metainfo.xml`) gets version and date at build time.
+
+Install and run:
+
+```sh
+flatpak install --user ./JAMMeeter-<ver>-x86_64.flatpak   # runtime comes from Flathub
+flatpak run io.github.Blacki73.JamMeeter
+```
+
+Sandbox permissions (`finish-args`): X11 and Wayland, GPU, the PipeWire socket
+(`xdg-run/pipewire-0`: the whole graph, as for any patchbay), network (VBAN), the tray watcher,
+`xdg-config/autostart` (the autostart entry `<id>.desktop` starts `flatpak run`), `~/.lv2` and
+`~/.clap` read-only. The engine connects as `media.category = Manager`: WirePlumber gives a
+Flatpak client otherwise only read access (no links, no default output), like any patchbay.
+Differences from the native packages:
+
+- **Plugins:** system plugins (`/usr/lib/lv2`, `/usr/lib/clap`) are not visible in the sandbox.
+  Installed plugins come as Flathub extensions, e.g.
+  `flatpak install flathub org.freedesktop.LinuxAudio.Plugins.LSP//26.08`
+  (`/app/extensions/Plugins`, `LV2_PATH`/`CLAP_PATH`); plugins in `~/.lv2`/`~/.clap` are seen,
+  but must not need libraries the runtime lacks. The JAM Voice Changer is in `/app/lib/clap`.
+- **Settings** live in `~/.var/app/io.github.Blacki73.JamMeeter/config/jammeeter`, separate from
+  a native installation (`~/.config/jammeeter`); copy profiles over by hand if needed.
+- **Diagnostics** (`LM_DIAG=1`): `pactl`, `pw-dump`, `pw-top`, `wpctl` and `journalctl` are not in
+  the sandbox; the log has the engine part only.
+
+The release workflow builds it in its own job (`flatpak`, Ubuntu 24.04 runner) parallel to the
+.deb/AppImage job; a third job (`publish`) puts all three on the release page.

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- @VERSION@ and @DATE@ are filled in by the Flatpak build (packaging/flatpak/*.yml). -->
+<component type="desktop-application">
+  <id>io.github.Blacki73.JamMeeter</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>JAMMeeter</name>
+  <summary>Virtual audio mixer for PipeWire</summary>
+  <description>
+    <p>
+      JAMMeeter is a virtual audio mixer in the style of VoiceMeeter for Linux and PipeWire.
+      Hardware inputs and virtual channels that programs play into run through gate, compressor
+      and a 15-band EQ, a routing matrix sends them to buses: hardware outputs and virtual
+      microphones that Discord, OBS or a browser can select.
+    </p>
+    <ul>
+      <li>Extendable input channels and buses, multichannel up to surround 7.2</li>
+      <li>LV2 and CLAP plugins per channel, FX presets and an effect switcher window</li>
+      <li>JAM Voice Changer included</li>
+      <li>Network audio (VBAN), MIDI control with MIDI learn</li>
+      <li>Mixer profiles, themes, six languages</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">io.github.Blacki73.JamMeeter.desktop</launchable>
+  <developer id="io.github.blacki73">
+    <name>Blacki73</name>
+  </developer>
+  <url type="homepage">https://github.com/Blacki73/JamMeeter</url>
+  <url type="bugtracker">https://github.com/Blacki73/JamMeeter/issues</url>
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/Blacki73/JamMeeter/main/docs/screenshot.png</image>
+    </screenshot>
+  </screenshots>
+  <categories>
+    <category>AudioVideo</category>
+    <category>Audio</category>
+    <category>Mixer</category>
+  </categories>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="@VERSION@" date="@DATE@"/>
+  </releases>
+</component>

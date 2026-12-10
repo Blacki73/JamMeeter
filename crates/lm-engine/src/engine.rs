@@ -3700,7 +3700,11 @@ fn run(
     pipewire::init();
     let mainloop = MainLoopRc::new(None)?;
     let context = ContextRc::new(&mainloop, None)?;
-    let core = context.connect_rc(None)?;
+    // As a Flatpak, PipeWire marks the client `pipewire.access = flatpak`;
+    // WirePlumber then grants only "rx" (no links, no metadata), except to
+    // clients that declare themselves a manager (access-default.lua), as
+    // patchbays do. Outside a sandbox the key changes nothing.
+    let core = context.connect_rc(Some(pipewire::properties::properties! { "media.category" => "Manager" }))?;
     let registry = core.get_registry_rc()?;
 
     let engine = Rc::new(RefCell::new(Engine {

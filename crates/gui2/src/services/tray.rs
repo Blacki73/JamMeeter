@@ -232,7 +232,11 @@ pub fn start(window_open: bool, style: IconStyle) {
             set_status(TrayStatus::Ready);
             return;
         }
-        match (JamTray { window_open, style }).spawn() {
+        // In der Flatpak-Sandbox darf das Programm keinen eigenen Busnamen
+        // (org.kde.StatusNotifierItem-<pid>-<n>) besitzen; die Anmeldung beim
+        // Watcher geht dann über den eindeutigen Verbindungsnamen.
+        let sandboxed = crate::services::flatpak::app_id().is_some();
+        match (JamTray { window_open, style }).disable_dbus_name(sandboxed).spawn() {
             Ok(handle) => {
                 if let Ok(mut h) = HANDLE.lock() {
                     *h = Some(handle);

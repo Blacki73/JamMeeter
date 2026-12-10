@@ -4,11 +4,38 @@
 //! (`/tmp/.mount_JAMMeeXXXX/usr/bin/jammeeter`), der nach dem Beenden
 //! verschwindet und bei jedem Start anders heißt. In den Eintrag gehört dann
 //! die AppImage-Datei selbst; ihre Laufzeit setzt dafür `APPIMAGE`.
+//!
+//! Als Flatpak zeigt `XDG_CONFIG_HOME` in die Sandbox
+//! (`~/.var/app/<id>/config`), die der Anmeldedienst nicht liest: Der Eintrag
+//! `<id>.desktop` liegt dann im Konfigurationsordner des Systems
+//! (Berechtigung `xdg-config/autostart:create`) und startet
+//! `flatpak run <id>`. Der eigene Dateiname trennt ihn vom Eintrag einer
+//! gleichzeitig installierten nativen Fassung.
 
 use std::path::{Path, PathBuf};
 
 pub fn path() -> PathBuf {
-    lm_engine::persist::config_home().join("autostart").join("jammeeter.desktop")
+    match super::flatpak::app_id() {
+        Some(id) => host_config_home().join("autostart").join(format!("{id}.desktop")),
+        None => lm_engine::persist::config_home().join("autostart").join("jammeeter.desktop"),
+    }
+}
+
+/// Konfigurationsordner außerhalb der Sandbox: Flatpak reicht ihn als
+/// `HOST_XDG_CONFIG_HOME` herein, sonst `~/.config`.
+fn host_config_home() -> PathBuf {
+    std::env::var_os("HOST_XDG_CONFIG_HOME")
+        .filter(|p| !p.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config"))
+}
+
+/// Eintrag für ein Flatpak: startet es über `flatpak run`.
+fn flatpak_entry(id: &str) -> String {
+    format!(
+        "[Desktop Entry]\nType=Application\nName=JAMMeeter\nExec=flatpak run --command=jammeeter {id} --minimized\nX-Flatpak={id}\nX-GNOME-Autostart-enabled=true\n",
+        id = exec_arg(id)
+    )
 }
 
 pub fn enabled() -> bool {
@@ -63,11 +90,17 @@ pub fn set(enabled: bool) {
         std::fs::remove_file(&path).ok();
         return;
     }
-    let Some(program) = current_program() else { return };
+    let content = match super::flatpak::app_id() {
+        Some(id) => flatpak_entry(&id),
+        None => {
+            let Some(program) = current_program() else { return };
+            entry(&program)
+        }
+    };
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).ok();
     }
-    if let Err(e) = std::fs::write(&path, entry(&program)) {
+    if let Err(e) = std::fs::write(&path, content) {
         tracing::warn!("autostart entry {}: {e}", path.display());
     }
 }
@@ -107,6 +140,13 @@ fn stale(program: &str) -> bool {
 pub fn repair() {
     let path = path();
     let Ok(content) = std::fs::read_to_string(&path) else { return };
+    if let Some(id) = super::flatpak::app_id() {
+        // Der Eintrag nennt keinen Pfad; nur ein fremder Inhalt wird ersetzt.
+        if content != flatpak_entry(&id) {
+            set(true);
+        }
+        return;
+    }
     let Some(old) = exec_program(&content) else { return };
     if !stale(&old) {
         return;
@@ -146,6 +186,13 @@ mod tests {
         assert!(line.contains(r#"Exec="/home/a b/Apps/JAM \"x\" \$1 100%%.AppImage" --minimized"#), "{line}");
         assert_eq!(exec_program(&line).as_deref(), Some(odd));
         assert_eq!(exec_program(&entry(Path::new("/usr/bin/jammeeter"))).as_deref(), Some("/usr/bin/jammeeter"));
+    }
+
+    #[test]
+    fn a_flatpak_starts_through_flatpak_run() {
+        let e = flatpak_entry("io.github.Blacki73.JamMeeter");
+        assert!(e.contains("Exec=flatpak run --command=jammeeter io.github.Blacki73.JamMeeter --minimized\n"), "{e}");
+        assert_eq!(exec_program(&e).as_deref(), Some("flatpak"));
     }
 
     #[test]

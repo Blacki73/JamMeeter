@@ -145,6 +145,7 @@ Fertige Pakete gibt es auf der [Release-Seite](https://github.com/Blacki73/JamMe
 | ------------------------------------------ | ---------------------------------------------------------------- |
 | `jammeeter_<version>_amd64.deb`            | Ubuntu 24.04 LTS und neuer: `sudo apt install ./jammeeter_*.deb` |
 | `JAMMeeter-<version>-x86_64.AppImage`      | x86_64-Distributionen mit glibc ≥ 2.39                           |
+| `JAMMeeter-<version>-x86_64.flatpak`       | jede Distribution mit Flatpak: `flatpak install --user ./JAMMeeter-*.flatpak` |
 | [`packaging/PKGBUILD`](packaging/PKGBUILD) | Arch / Manjaro: `makepkg -si` im Ordner `packaging/`             |
 
 Ohne Paket, direkt aus dem Quellcode:
@@ -159,6 +160,11 @@ jammeeter
 Die nötigen Build-Pakete (Rust, Clang, PipeWire-, lilv- und Wayland-Header) stehen in
 [BUILD.md](BUILD.md). Das [`Containerfile`](Containerfile) bringt eine fertige Ubuntu-26.04-Umgebung
 mit.
+
+**Flatpak:** Plugins des Systems sind in der Sandbox nicht sichtbar; sie kommen als
+Flathub-Erweiterungen, z. B. `flatpak install flathub org.freedesktop.LinuxAudio.Plugins.LSP//26.08`.
+Die Profile liegen in `~/.var/app/io.github.Blacki73.JamMeeter/config/jammeeter`, getrennt von
+einer nativen Installation. Mehr in [packaging/README.md](packaging/README.md#flatpak).
 
 **Von LinuxMeeter umsteigen:** Beim ersten Start übernimmt JAMMeeter `~/.config/linuxmeeter`
 (Profile, Themes, Fenster) und einen eingeschalteten Autostart-Eintrag.
