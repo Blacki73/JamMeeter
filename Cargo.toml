@@ -25,6 +25,13 @@ opt-level = 3
 [profile.dev.package.libspa]
 opt-level = 3
 
+# Third-party crates (iced, wgpu, lyon, cosmic-text, resvg …) optimized in dev
+# builds too: unoptimized, drawing one frame of the mixer took 10–15 ms instead
+# of ~1 ms and resizing the window lagged. Built once, cached like before;
+# our own crates stay quick to rebuild.
+[profile.dev.package."*"]
+opt-level = 2
+
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

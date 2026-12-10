@@ -787,6 +787,11 @@ async fn run_instance<P>(
                             continue;
                         }
 
+                        // JAMMeeter-Patch: Zeitmessung je Bild (`LM_FRAME_TIMING=1`,
+                        // Ausgabe auf stderr): Layout nach Größenänderung,
+                        // Aktualisierung (inkl. view), Zeichnen, Darstellen.
+                        let lm_t0 = Instant::now();
+                        let mut lm_relayout = std::time::Duration::ZERO;
                         // Window was resized between redraws
                         if window.surface_version
                             != window.state.surface_version()
@@ -796,10 +801,12 @@ async fn run_instance<P>(
                                 .expect("Remove user interface");
 
                             let layout_span = debug::layout(id);
+                            let lm_r = Instant::now();
                             let _ = user_interfaces.insert(
                                 id,
                                 ui.relayout(logical_size, &mut window.renderer),
                             );
+                            lm_relayout = lm_r.elapsed();
                             layout_span.finish();
 
                             current_compositor.configure_surface(
@@ -946,6 +953,7 @@ async fn run_instance<P>(
                             }
                         };
                         interact_span.finish();
+                        let lm_t1 = Instant::now();
 
                         let draw_span = debug::draw(id);
                         interface.draw(
@@ -978,6 +986,7 @@ async fn run_instance<P>(
 
                         window.draw_preedit();
 
+                        let lm_t2 = Instant::now();
                         let present_span = debug::present(id);
                         match current_compositor.present(
                             &mut window.renderer,
@@ -988,6 +997,17 @@ async fn run_instance<P>(
                         ) {
                             Ok(()) => {
                                 present_span.finish();
+                                static LM_TIMING: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+                                if *LM_TIMING.get_or_init(|| std::env::var_os("LM_FRAME_TIMING").is_some()) {
+                                    eprintln!(
+                                        "FRAME {:?} relayout {:.1} update {:.1} draw {:.1} present {:.1} ms",
+                                        logical_size,
+                                        lm_relayout.as_secs_f64() * 1e3,
+                                        (lm_t1 - lm_t0 - lm_relayout).as_secs_f64() * 1e3,
+                                        (lm_t2 - lm_t1).as_secs_f64() * 1e3,
+                                        lm_t2.elapsed().as_secs_f64() * 1e3,
+                                    );
+                                }
                             }
                             Err(error) => match error {
                                 compositor::SurfaceError::OutOfMemory => {

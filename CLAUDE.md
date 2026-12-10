@@ -712,7 +712,11 @@ manages the window) and sent with `.check()` (without the round trip it was some
   (`strip_rack::window_size`, `App::resize_window`) unless ↔ is off; it is resizable with
   a minimum size (BUG-008).
 - `lm-engine`, `lm-dsp`, `pipewire`, and `libspa` are built at `opt-level = 3` even in dev
-  profiles; the RT callback runs per-sample and debug builds starve audio otherwise.
+  profiles; the RT callback runs per-sample and debug builds starve audio otherwise. All other
+  third-party crates get `opt-level = 2` in dev (`[profile.dev.package."*"]`): unoptimized iced/
+  wgpu/lyon took 10–15 ms per frame instead of ~3 ms and window resizing lagged.
+- `LM_FRAME_TIMING=1` (patch in `vendor/iced_winit`) prints per frame to stderr: relayout after a
+  resize, update (incl. `view`), draw, present in ms.
 - Default-output takeover writes the `default.configured.audio.sink` metadata key. The
   metadata listener deliberately ignores values starting with `lm.` so the remembered
   hardware default (used for restore) survives while we are the default.

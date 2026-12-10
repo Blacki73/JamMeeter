@@ -5271,3 +5271,20 @@ Lösung: Version 0.14.5 (Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock), Tag v0
 0.14.4: `fader_cap_width` auch für die Kappen classic und pill. v0.14.4 war schon gepusht.
 Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
 Tests: cargo check; gui2-Tests vorher grün (133).
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-10
+Anlass: „wenn man die fendergröße ändert dauert es immer etwas bis die komponenten sich
+aktualisieren. Das wirkt laggy. kann man die performance da verbessern?“
+Messung: Zeitmessung je Bild im vendorten iced_winit (Layout nach Größenänderung, Aktualisierung
+inkl. view, Zeichnen, Darstellen), Fenster unter Xvfb mit xdotool in 31 Schritten vergrößert.
+Debug-Build (make app): Zeichnen 10–15 ms je Bild, weil iced/wgpu/lyon/cosmic-text unoptimiert
+gebaut werden; Release: Layout 0,2, Aktualisierung 1,7, Zeichnen 1,2 ms. Darstellen unter Xvfb
+24–26 ms (Software-Rendering, nicht übertragbar auf echte GPU).
+Lösung: Cargo.toml `[profile.dev.package."*"] opt-level = 2`: alle fremden Crates auch im
+Dev-Profil optimiert (einmal ~4 min länger bauen, danach gecacht); Debug-Zeichnen 2,9 ms statt
+10–15 ms. Diagnose-Schalter `LM_FRAME_TIMING=1` (Patch in vendor/iced_winit/src/lib.rs) bleibt, um
+auf echter Hardware zu messen. Ob das Ruckeln beim Release auf dem Rechner des Nutzers aus der
+Darstellung (vsync/Surface-Neukonfiguration, XWayland) kommt, ist unbestätigt.
+Betroffene Komponenten: Cargo.toml, vendor/iced_winit/src/lib.rs, CLAUDE.md.
+Tests: gui2 133 grün; Messläufe Debug vorher/nachher und Release.
