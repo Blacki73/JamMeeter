@@ -788,10 +788,12 @@ async fn run_instance<P>(
                         }
 
                         // JAMMeeter-Patch: Zeitmessung je Bild (`LM_FRAME_TIMING=1`,
-                        // Ausgabe auf stderr): Layout nach Größenänderung,
-                        // Aktualisierung (inkl. view), Zeichnen, Darstellen.
+                        // Ausgabe auf stderr): Layout und Surface nach einer
+                        // Größenänderung, Aktualisierung, Zeichnen, Darstellen;
+                        // dazu je Nachrichtenstapel update + Neuaufbau (MESSAGES).
                         let lm_t0 = Instant::now();
                         let mut lm_relayout = std::time::Duration::ZERO;
+                        let mut lm_surface = std::time::Duration::ZERO;
                         // Window was resized between redraws
                         if window.surface_version
                             != window.state.surface_version()
@@ -809,11 +811,13 @@ async fn run_instance<P>(
                             lm_relayout = lm_r.elapsed();
                             layout_span.finish();
 
+                            let lm_s = Instant::now();
                             current_compositor.configure_surface(
                                 &mut window.surface,
                                 physical_size.width,
                                 physical_size.height,
                             );
+                            lm_surface = lm_s.elapsed();
 
                             window.surface_version =
                                 window.state.surface_version();
@@ -1000,10 +1004,11 @@ async fn run_instance<P>(
                                 static LM_TIMING: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
                                 if *LM_TIMING.get_or_init(|| std::env::var_os("LM_FRAME_TIMING").is_some()) {
                                     eprintln!(
-                                        "FRAME {:?} relayout {:.1} update {:.1} draw {:.1} present {:.1} ms",
+                                        "FRAME {:?} relayout {:.1} surface {:.1} update {:.1} draw {:.1} present {:.1} ms",
                                         logical_size,
                                         lm_relayout.as_secs_f64() * 1e3,
-                                        (lm_t1 - lm_t0 - lm_relayout).as_secs_f64() * 1e3,
+                                        lm_surface.as_secs_f64() * 1e3,
+                                        (lm_t1 - lm_t0 - lm_relayout - lm_surface).as_secs_f64() * 1e3,
                                         (lm_t2 - lm_t1).as_secs_f64() * 1e3,
                                         lm_t2.elapsed().as_secs_f64() * 1e3,
                                     );
@@ -1239,11 +1244,14 @@ async fn run_instance<P>(
                                     .map(|(id, ui)| (id, ui.into_cache()))
                                     .collect();
 
+                            let lm_n = messages.len();
+                            let lm_u = Instant::now();
                             let actions = update(
                                 &mut program,
                                 &mut runtime,
                                 &mut messages,
                             );
+                            let lm_v = Instant::now();
 
                             user_interfaces =
                                 ManuallyDrop::new(build_user_interfaces(
@@ -1251,6 +1259,15 @@ async fn run_instance<P>(
                                     &mut window_manager,
                                     cached_interfaces,
                                 ));
+                            static LM_TIMING2: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+                            if *LM_TIMING2.get_or_init(|| std::env::var_os("LM_FRAME_TIMING").is_some()) {
+                                eprintln!(
+                                    "MESSAGES {} update {:.1} rebuild {:.1} ms",
+                                    lm_n,
+                                    (lm_v - lm_u).as_secs_f64() * 1e3,
+                                    lm_v.elapsed().as_secs_f64() * 1e3,
+                                );
+                            }
 
                             for action in actions {
                                 run_action(

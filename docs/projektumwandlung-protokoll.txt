@@ -5297,3 +5297,23 @@ Lösung: Version 0.14.6 (Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock), Tag v0
 Diagnose-Schalter LM_FRAME_TIMING.
 Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
 Tests: cargo check; gui2-Tests vorher grün (133).
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-10
+Anlass: Messwerte des Nutzers mit LM_FRAME_TIMING (AppImage, XWayland): je Größenschritt
+„update 5–10 ms, draw 4–5 ms, present 3–4 ms“; ICED_PRESENT_MODE=mailbox stürzt ab („Requested
+present mode Mailbox is not in the list of supported present modes: [Fifo, Immediate]“).
+Analyse: Die Messung „update“ enthielt `configure_surface` (Neuanlage der Swapchain nach jeder
+Größenänderung, Grafiktreiber); der Durchlauf durch die Oberfläche selbst kostet ~0,3 ms (Xvfb).
+Jede Nachricht an die App baut die ganze Oberfläche neu auf (~1 ms hier, beim Nutzer vermutlich
+mehr), und beim Ziehen kam je Schritt eine `Resized`-Nachricht (beim Verschieben je `Moved`).
+Lösung: gui2 nimmt `Resized`/`Moved` aus dem Nachrichtenstrom (`listen_with` statt
+`window::events`, `defer_window_event` in einer statischen Liste, je Fenster und Art nur das
+letzte) und verarbeitet sie im 33-ms-Takt; zwischen zwei Takten legt iced nur neu aus. Die
+Zeitmessung zeigt `surface` jetzt als eigene Spalte und je Nachrichtenstapel `MESSAGES` (update +
+Neuaufbau). Mailbox wird vom Treiber nicht angeboten; der Absturz tritt nur mit der
+Umgebungsvariable auf, nichts geändert. Ob der verbleibende Eindruck von XWayland kommt
+(„Fensterliste verstecken“ erzwingt XWayland), ist unbestätigt.
+Betroffene Komponenten: gui2 app.rs; vendor/iced_winit/src/lib.rs; CLAUDE.md.
+Tests: gui2 133 grün; Messläufe unter Xvfb (Debug mit optimierten Crates): relayout 0,3–0,7,
+surface 0,8–1,8, update 0,2–0,4, draw 2,5 ms je Größenschritt.

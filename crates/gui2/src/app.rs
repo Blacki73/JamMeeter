@@ -911,7 +911,18 @@ impl App {
     pub fn subscription(&self) -> Subscription<Message> {
         let mut subs = vec![
             iced::time::every(Duration::from_millis(33)).map(Message::Tick),
-            iced::window::events().map(|(id, event)| Message::WindowEvent(id, event)),
+            // Größe und Position kommen beim Ziehen in dichter Folge; jede
+            // Nachricht baut die ganze Oberfläche neu auf (5–10 ms je Schritt
+            // gemessen). Sie werden nur gemerkt und im Takt verarbeitet,
+            // dazwischen legt iced das Fenster nur neu aus.
+            iced::event::listen_with(|event, _status, id| match event {
+                iced::event::Event::Window(event @ (iced::window::Event::Resized(_) | iced::window::Event::Moved(_))) => {
+                    defer_window_event(id, event);
+                    None
+                }
+                iced::event::Event::Window(event) => Some(Message::WindowEvent(id, event)),
+                _ => None,
+            }),
             Subscription::run(tray_stream)
                 .filter_map(|event: Result<crate::services::tray::TrayEvent, tokio_stream::wrappers::errors::BroadcastStreamRecvError>| event.ok())
                 .map(Message::Tray),
@@ -1528,6 +1539,12 @@ impl App {
             }
 
             Message::Tick(now) => {
+                let deferred: Vec<Task<Message>> =
+                    take_deferred_window_events().into_iter().map(|(id, event)| self.update(Message::WindowEvent(id, event))).collect();
+                if !deferred.is_empty() {
+                    let tick = self.update(Message::Tick(now));
+                    return Task::batch(deferred.into_iter().chain(std::iter::once(tick)));
+                }
                 if self.window_prefs_dirty.is_some_and(|t| now.duration_since(t) > Duration::from_secs(1)) {
                     self.window_prefs_dirty = None;
                     self.save_window_prefs();
@@ -3552,6 +3569,20 @@ impl App {
         ])
     }
 
+}
+
+/// Größen- und Positionsereignisse, die auf den nächsten Takt warten (je
+/// Fenster und Art nur das letzte).
+static DEFERRED_WINDOW_EVENTS: std::sync::Mutex<Vec<(iced::window::Id, iced::window::Event)>> = std::sync::Mutex::new(Vec::new());
+
+fn defer_window_event(id: iced::window::Id, event: iced::window::Event) {
+    let mut list = DEFERRED_WINDOW_EVENTS.lock().unwrap_or_else(|e| e.into_inner());
+    list.retain(|(i, e)| !(*i == id && std::mem::discriminant(e) == std::mem::discriminant(&event)));
+    list.push((id, event));
+}
+
+fn take_deferred_window_events() -> Vec<(iced::window::Id, iced::window::Event)> {
+    std::mem::take(&mut *DEFERRED_WINDOW_EVENTS.lock().unwrap_or_else(|e| e.into_inner()))
 }
 
 /// So lange nach einer eigenen Größenanfrage (oder Öffnen, Skalenwechsel)

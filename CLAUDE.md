@@ -715,8 +715,11 @@ manages the window) and sent with `.check()` (without the round trip it was some
   profiles; the RT callback runs per-sample and debug builds starve audio otherwise. All other
   third-party crates get `opt-level = 2` in dev (`[profile.dev.package."*"]`): unoptimized iced/
   wgpu/lyon took 10–15 ms per frame instead of ~3 ms and window resizing lagged.
-- `LM_FRAME_TIMING=1` (patch in `vendor/iced_winit`) prints per frame to stderr: relayout after a
-  resize, update (incl. `view`), draw, present in ms.
+- `LM_FRAME_TIMING=1` (patch in `vendor/iced_winit`) prints per frame to stderr: relayout and
+  `configure_surface` after a resize, update, draw, present in ms, plus `MESSAGES` (app update +
+  rebuild of the UI per message batch). gui2 takes `Resized`/`Moved` out of the message stream
+  (`defer_window_event`, a static) and handles the latest of each in the 33 ms tick: every message
+  rebuilds the whole UI, a resize step alone only needs iced's relayout.
 - Default-output takeover writes the `default.configured.audio.sink` metadata key. The
   metadata listener deliberately ignores values starting with `lm.` so the remembered
   hardware default (used for restore) survives while we are the default.
