@@ -500,25 +500,31 @@ fn draw_fader_in(frame: &mut Frame, size: Size, value: f32) {
         - HANDLE_HEIGHT / 2.0)
         .clamp(0.0, (size.height - HANDLE_HEIGHT).max(0.0));
 
+    // Breite der Kappe (`fader_cap_width`), mittig; Standard: ganze Breite.
     if crate::theme::s().fader_cap == crate::theme::CapStyle::Pill {
         // Pille in der Bedienfarbe, Griffmarkierung in der Schrift auf Farbe.
+        let w = cap_width(size.width - 2.0, size.width);
+        let x = ((size.width - w) / 2.0).round();
         let pill = Path::rounded_rectangle(
-            Point::new(1.0, handle_top),
-            Size::new(size.width - 2.0, HANDLE_HEIGHT),
-            (HANDLE_HEIGHT / 2.0).into(),
+            Point::new(x, handle_top),
+            Size::new(w, HANDLE_HEIGHT),
+            (HANDLE_HEIGHT / 2.0).min(w / 2.0).into(),
         );
         frame.fill(&pill, t.control);
         let line_y = handle_top + HANDLE_HEIGHT / 2.0;
+        let inset = (HANDLE_HEIGHT / 2.0).min(w / 3.0);
         frame.stroke(
-            &Path::line(Point::new(HANDLE_HEIGHT / 2.0, line_y), Point::new(size.width - HANDLE_HEIGHT / 2.0, line_y)),
+            &Path::line(Point::new(x + inset, line_y), Point::new(x + w - inset, line_y)),
             Stroke::default().with_color(t.text_on_color).with_width(2.0),
         );
         return;
     }
 
+    let w = cap_width(size.width, size.width);
+    let x = ((size.width - w) / 2.0).round();
     let handle = Path::rectangle(
-        Point::new(0.0, handle_top),
-        Size::new(size.width, HANDLE_HEIGHT),
+        Point::new(x, handle_top),
+        Size::new(w, HANDLE_HEIGHT),
     );
 
     frame.fill(&handle, bg_3);
@@ -532,10 +538,11 @@ fn draw_fader_in(frame: &mut Frame, size: Size, value: f32) {
 
     // Griffmarkierung
     let line_y = handle_top + HANDLE_HEIGHT / 2.0;
+    let inset = 4.0_f32.min(w / 4.0);
 
     let line = Path::line(
-        Point::new(4.0, line_y),
-        Point::new(size.width - 4.0, line_y),
+        Point::new(x + inset, line_y),
+        Point::new(x + w - inset, line_y),
     );
 
     frame.stroke(

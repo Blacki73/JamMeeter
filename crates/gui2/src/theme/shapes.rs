@@ -57,8 +57,8 @@ pub struct Shapes {
     /// der Fader: die Fader-Fläche wächst mit, die Knöpfe daneben werden
     /// schmaler (`strip_width` gleicht das aus).
     pub fader_well_width: f32,
-    /// Breite der Fader-Kappe in px bei `grip` und Kappen-Grafik
-    /// (0 = Standard des Stils); höchstens so breit wie der Platz.
+    /// Breite der Fader-Kappe in px bei `classic`, `pill`, `grip` und
+    /// Kappen-Grafik (0 = Standard des Stils); höchstens so breit wie der Platz.
     pub fader_cap_width: f32,
     /// Reiter der Einstellungen (Audio, Oberfläche …).
     pub tabs: TabStyle,

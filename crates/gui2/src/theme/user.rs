@@ -282,7 +282,7 @@ pub const SHAPE_FIELDS: &[(&str, &str)] = &[
     ("fader_scale", "dB-Skala neben dem Fader (true/false; false: breiterer Fader statt Skala)"),
     ("fader_well", "versunkener Rahmen um den Fader (true/false)"),
     ("fader_well_width", "Breite des versunkenen Rahmens (px, 0 = wie der Eingangs-Fader, sonst 12–60)"),
-    ("fader_cap_width", "Breite der Fader-Kappe bei grip und Kappen-Grafik (px, 0 = Standard, sonst 6–60)"),
+    ("fader_cap_width", "Breite der Fader-Kappe bei classic, pill, grip und Kappen-Grafik (px, 0 = Standard, sonst 6–60)"),
     ("fader_readout", "dB-Wert unter dem Fader (true/false; false passt zu fader_cap = \"round\")"),
     ("tabs", "Reiter der Einstellungen: \"list\" (Liste) oder \"blocks\" (Farbblöcke, Farben tab_block/tab_block_active)"),
     ("strip_width", "Breite eines Eingangskanals (px, 100–200)"),

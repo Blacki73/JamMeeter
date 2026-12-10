@@ -142,7 +142,7 @@ border = 0
 | `fader_scale` | dB-Skala neben dem Fader (true/false). `false`: keine Skala, der Fader wird um ihre Breite breiter; die Kanalbreite bleibt |
 | `fader_well` | versunkener Rahmen um den Fader (true/false): eine Mulde über die ganze Faderbreite, dunkler als der Kanal, Schatten an Ober- und linker Kante, Lichtkante unten und rechts; der Fader liegt darin, die Skala rückt mit. Geht mit jedem `fader_cap` und mit einer Kappen-Grafik. Mit Mulde, `grip` oder Kappen-Grafik sind Bus-Fader so breit gezeichnet wie die der Eingangskanäle |
 | `fader_well_width` | Breite des versunkenen Rahmens in px: 0 = so breit wie der Fader der Eingangskanäle (24 px; Standard), sonst 12–60. Breiter als der Fader: Die Fader-Fläche wächst mit, die Knöpfe daneben werden schmaler (`strip_width` gleicht das aus) |
-| `fader_cap_width` | Breite der Fader-Kappe in px bei `grip` und Kappen-Grafik: 0 = Standard des Stils, sonst 6–60; nie breiter als der Platz (in der Mulde: deren Breite minus 8 px) |
+| `fader_cap_width` | Breite der Fader-Kappe in px bei `classic`, `pill`, `grip` und Kappen-Grafik: 0 = Standard des Stils, sonst 6–60; nie breiter als der Platz (in der Mulde: deren Breite minus 8 px) |
 | `fader_readout` | dB-Wert unter dem Fader (true/false). `false` lässt die Zeile leer, passend zu `fader_cap = "round"`, das den Wert im Knopf zeigt |
 | `strip_width` | Breite eines Eingangskanals (px, 100–200, Standard 120); das Fenster passt sich an |
 | `bus_width` | Breite eines Busses (px, 100–200, Standard 120) |

@@ -669,7 +669,7 @@ manages the window) and sent with `.check()` (without the round trip it was some
   cap image, bus faders draw at `fader::INPUT_WIDTH` (centered), so all faders look the same size.
   `fader_well_width` (0 = that width) sets the well's width and widens the fader widget if needed
   (`fader::widget_width`; buttons beside it shrink); `fader_cap_width` (0 = style default) sets the
-  `grip`/image cap width (`fader::cap_width`, clamped to the room).
+  `classic`/`pill`/`grip`/image cap width (`fader::cap_width`, clamped to the room).
   Text: never `iced::widget::text` — use `crate::theme::text` (theme font; pure symbols such as
   × + ⚙ stay in the system font) and `crate::theme::label` for fixed captions (upper case when
   `Shapes::uppercase`; names, paths, messages stay as they are). `pick_list`/`text_input`/

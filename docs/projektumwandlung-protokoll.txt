@@ -5251,3 +5251,15 @@ Lösung: Version 0.14.4 (Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock), Tag v0
 Fader-Breiten. v0.14.3 war schon gepusht, deshalb eine neue Version.
 Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
 Tests: cargo check; gui2-Tests vorher grün (133).
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-10
+Anlass: „mach die kappenbreite auch für classic und pill einstellbar“
+Lösung: `fader_cap_width` gilt jetzt auch für `classic` und `pill`: die Kappe wird in der
+eingestellten Breite mittig gezeichnet (Standard 0 = ganze Faderbreite wie bisher), Griffmarkierung
+und Pillenrundung passen sich an. Da die Breite fest ist, sind die Kappen in Eingängen und Bussen
+gleich breit.
+Betroffene Komponenten: gui2 components/fader.rs, theme/shapes.rs, theme/user.rs (Beschreibung);
+Manual/Themes.md, Manual/de/Themes.md, CLAUDE.md.
+Tests: gui2 133 grün; Bildschirmtest mit eigenen Themes (dark-amber + classic 18 px, dark-blue +
+pill 20 px), Eingänge und Busse.
