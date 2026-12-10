@@ -51,6 +51,10 @@ die Discord, OBS, ein Browser oder jedes Aufnahmeprogramm auswählen kann.
     jeden Kanal jedes Profils.
   - Das Originalfenster eines Plugins lässt sich öffnen; seine Latenz wird ausgeglichen.
   - Nach einem Absturz startet JAMMeeter mit ausgeschalteten Plugins.
+  - **JAM Voice Changer** (mitgeliefert, CLAP): verändert die Stimme im Mikrofonkanal, gewählt
+    aus einer Liste: Maus, Dunkler Lord, Höllenfürst, Cyborg, Schwamm, Kirmesansager,
+    Walkie-Talkie, Radio. Wird mit dem Profil und in FX-Presets gespeichert, siehe
+    [Plugins](Manual/de/Plugins.md#jam-voice-changer).
   - **Externe Plugin-Hosts:** Ein externer Insert schickt den Kanal an ein anderes Programm
     (z. B. Carla, für VST2/VST3-, LADSPA- oder Windows-Plugins) und spielt dessen Rückweg;
     MESSEN ermittelt die Rundreise. Andere Programme können auch Ziel eines A-Busses und Quelle

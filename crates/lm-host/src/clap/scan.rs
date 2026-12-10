@@ -33,11 +33,24 @@ pub const CACHE_FILE: &str = "clap.json";
 pub const BLOCKED_FILE: &str = "clap-blocked.json";
 pub const MARKER_FILE: &str = "clap-scanning";
 
-/// Where CLAP plugins live: `CLAP_PATH` first, then the standard places.
+/// Where CLAP plugins live, searched in this order:
+/// 1. [`program_plugins_dir`]: `plugins/` next to the program (portable),
+/// 2. `CLAP_PATH`,
+/// 3. [`bundled_dir`]: the plugins installed with JAMMeeter,
+/// 4. the standard places `~/.clap`, `/usr/lib/clap`, `/usr/local/lib/clap`.
+///
+/// A plugin found twice counts where it is found first (see [`scan`]).
 pub fn default_dirs() -> Vec<PathBuf> {
-    let mut v: Vec<PathBuf> = std::env::var_os("CLAP_PATH")
-        .map(|p| std::env::split_paths(&p).collect())
-        .unwrap_or_default();
+    let exe = std::env::current_exe().ok();
+    let appimage = std::env::var_os("APPIMAGE").map(PathBuf::from);
+    let mut v: Vec<PathBuf> = Vec::new();
+    v.extend(program_plugins_dir(exe.as_deref(), appimage.as_deref()));
+    v.extend(
+        std::env::var_os("CLAP_PATH")
+            .map(|p| std::env::split_paths(&p).collect::<Vec<_>>())
+            .unwrap_or_default(),
+    );
+    v.extend(exe.as_deref().and_then(bundled_dir));
     if let Some(home) = std::env::var_os("HOME") {
         v.push(Path::new(&home).join(".clap"));
     }
@@ -46,8 +59,30 @@ pub fn default_dirs() -> Vec<PathBuf> {
     v
 }
 
+/// `plugins/` in the program's folder, for a portable copy: next to the
+/// binary, or for an AppImage next to the `.AppImage` file (`APPIMAGE`; the
+/// binary itself lives in a read-only mount that changes on every start).
+/// `None` when the folder does not exist.
+pub fn program_plugins_dir(exe: Option<&Path>, appimage: Option<&Path>) -> Option<PathBuf> {
+    let base = match appimage {
+        Some(file) => file.parent()?,
+        None => exe?.parent()?,
+    };
+    let dir = base.join("plugins");
+    dir.is_dir().then_some(dir)
+}
+
+/// `<program>/../lib/clap`: the plugins installed with JAMMeeter (JAM Voice
+/// Changer). `/usr/lib/clap` for the .deb, `~/.local/lib/clap` for
+/// `make install-app`, inside the AppImage its own `usr/lib/clap`.
+pub fn bundled_dir(exe: &Path) -> Option<PathBuf> {
+    let dir = exe.parent()?.parent()?.join("lib/clap");
+    dir.is_dir().then_some(dir)
+}
+
 /// Every `*.clap` file below `dirs` (recursively; a `.clap` directory is a
-/// macOS bundle and not ours), each once, sorted.
+/// macOS bundle and not ours), each once: in the order of `dirs`, sorted
+/// within each.
 pub fn find_files(dirs: &[PathBuf]) -> Vec<PathBuf> {
     fn walk(dir: &Path, depth: u32, out: &mut Vec<PathBuf>) {
         let Ok(entries) = std::fs::read_dir(dir) else {
@@ -67,12 +102,17 @@ pub fn find_files(dirs: &[PathBuf]) -> Vec<PathBuf> {
             }
         }
     }
-    let mut out = Vec::new();
+    let mut out: Vec<PathBuf> = Vec::new();
     for d in dirs {
-        walk(d, 0, &mut out);
+        let mut found = Vec::new();
+        walk(d, 0, &mut found);
+        found.sort();
+        for f in found {
+            if !out.contains(&f) {
+                out.push(f);
+            }
+        }
     }
-    out.sort();
-    out.dedup();
     out
 }
 
@@ -227,10 +267,14 @@ pub fn scan(dirs: &[PathBuf], cache: &Cache) -> ScanResult {
                 CacheEntry { stamp, plugins }
             }
         };
+        // The same plugin in two places (the bundled one and an own copy in
+        // ~/.clap): the first directory wins, listed once.
         for p in &entry.plugins {
-            result.files.insert(p.uri.clone(), file.clone());
+            if !result.files.contains_key(&p.uri) {
+                result.files.insert(p.uri.clone(), file.clone());
+                result.plugins.push(p.clone());
+            }
         }
-        result.plugins.extend(entry.plugins.iter().cloned());
         entries.insert(file, entry);
     }
     cache.save_entries(&entries);
@@ -543,6 +587,35 @@ mod tests {
     }
 
     #[test]
+    fn the_plugins_folder_next_to_the_program_or_the_appimage() {
+        let dir = std::env::temp_dir().join(format!("lm-clap-portable-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("app/bin")).unwrap();
+        std::fs::create_dir_all(dir.join("app/lib/clap")).unwrap();
+        let exe = dir.join("app/bin/jammeeter");
+        assert_eq!(
+            program_plugins_dir(Some(&exe), None),
+            None,
+            "no folder, no entry"
+        );
+        std::fs::create_dir_all(dir.join("app/bin/plugins")).unwrap();
+        assert_eq!(
+            program_plugins_dir(Some(&exe), None),
+            Some(dir.join("app/bin/plugins"))
+        );
+        assert_eq!(bundled_dir(&exe), Some(dir.join("app/lib/clap")));
+        // AppImage: next to the .AppImage file, not in its mount.
+        let image = dir.join("JAMMeeter.AppImage");
+        assert_eq!(program_plugins_dir(Some(&exe), Some(&image)), None);
+        std::fs::create_dir_all(dir.join("plugins")).unwrap();
+        assert_eq!(
+            program_plugins_dir(Some(&exe), Some(&image)),
+            Some(dir.join("plugins"))
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn finds_clap_files_recursively_once() {
         let dir = std::env::temp_dir().join(format!("lm-clap-find-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -550,8 +623,12 @@ mod tests {
         std::fs::write(dir.join("a/b/x.clap"), b"").unwrap();
         std::fs::write(dir.join("y.clap"), b"").unwrap();
         std::fs::write(dir.join("z.so"), b"").unwrap();
-        let found = find_files(&[dir.clone(), dir.join("a")]);
+        let found = find_files(&[dir.join("a"), dir.clone()]);
         assert_eq!(found.len(), 2, "{found:?}");
+        assert!(
+            found[0].ends_with("a/b/x.clap"),
+            "the order of the directories: {found:?}"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

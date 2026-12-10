@@ -1,6 +1,8 @@
 #!/bin/sh
 # Lay out the installed files of jammeeter under ROOT/PREFIX:
-#   bin/jammeeter, share/applications/jammeeter.desktop,
+#   bin/jammeeter, lib/clap/jam-voice.clap (JAM Voice Changer, next to the
+#   binary as libjam_voice.so; JAMMeeter scans <bin>/../lib/clap),
+#   share/applications/jammeeter.desktop,
 #   share/icons/hicolor/{32x32,128x128,512x512}/apps/jammeeter.png,
 #   share/doc/jammeeter/copyright,
 #   share/doc/jammeeter/fonts/Antonio-OFL.txt (license of the built-in font),
@@ -12,7 +14,8 @@
 # usage: stage.sh ROOT PREFIX BINARY
 #   ROOT    staging root ("" or "/" for a real install, $pkgdir in a PKGBUILD)
 #   PREFIX  e.g. /usr or $HOME/.local
-#   BINARY  the built GUI, normally target/release/gui2
+#   BINARY  the built GUI, normally target/release/gui2 (libjam_voice.so
+#           must lie next to it: `cargo build --release -p gui2 -p jam-voice`)
 set -eu
 
 if [ $# -ne 3 ]; then
@@ -28,12 +31,16 @@ icons="$top/packaging/icons"
 dest="$root$prefix"
 
 [ -x "$bin" ] || { echo "stage.sh: $bin not built (make build)" >&2; exit 1; }
+voice="$(dirname "$bin")/libjam_voice.so"
+[ -f "$voice" ] || { echo "stage.sh: $voice not built (make build)" >&2; exit 1; }
 # Rendered from Assets/Icon.svg by `make icons` (part of `make build`), not in git.
 for f in icon.png 128x128.png 32x32.png; do
     [ -f "$icons/$f" ] || { echo "stage.sh: $icons/$f missing (make icons)" >&2; exit 1; }
 done
 
 install -Dm755 "$bin" "$dest/bin/jammeeter"
+# The voice changer: also found by other CLAP hosts in /usr/lib/clap (.deb).
+install -Dm755 "$voice" "$dest/lib/clap/jam-voice.clap"
 install -Dm644 "$here/jammeeter.desktop" "$dest/share/applications/jammeeter.desktop"
 install -Dm644 "$icons/icon.png" "$dest/share/icons/hicolor/512x512/apps/jammeeter.png"
 install -Dm644 "$icons/128x128.png" "$dest/share/icons/hicolor/128x128/apps/jammeeter.png"

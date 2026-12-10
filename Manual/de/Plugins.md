@@ -32,8 +32,21 @@ Unterschied. Die Einstellungsseite zeigt auch, wie viele Plugins gefunden wurden
 die beim Einlesen abgestürzt sind und übersprungen werden, und hat **NEU SCANNEN** für neu
 installierte Plugins. Einzelheiten: [Titelleiste → Plugins](Titelleiste.md#plugins).
 
-JAMMeeter bringt selbst keine Plugins mit. Eine große Auswahl liefert z. B. das Paket
-`lsp-plugins-lv2`.
+**Wo JAMMeeter CLAP-Plugins sucht**, in dieser Reihenfolge (ein Plugin, das an zwei Orten
+liegt, zählt dort, wo es zuerst gefunden wird):
+
+1. `plugins/` neben dem Programm, für eine tragbare Kopie: neben der Datei `jammeeter`, beim
+   AppImage neben der `.AppImage`-Datei;
+2. die Ordner in der Umgebungsvariablen `CLAP_PATH` (mehrere getrennt durch `:`);
+3. die mit JAMMeeter installierten Plugins (`lib/clap` neben dem `bin`-Ordner des Programms);
+4. die Standardorte `~/.clap`, `/usr/lib/clap`, `/usr/local/lib/clap`.
+
+Unterordner werden mit durchsucht. Nach dem Hineinkopieren eines Plugins **NEU SCANNEN**
+drücken. LV2-Plugins werden in den üblichen LV2-Ordnern gefunden (`~/.lv2`, `/usr/lib/lv2` …
+oder `LV2_PATH`).
+
+JAMMeeter bringt ein eigenes Plugin mit, den [JAM Voice Changer](#jam-voice-changer) (CLAP). Eine
+große Auswahl weiterer Effekte liefert z. B. das Paket `lsp-plugins-lv2`.
 
 ## FX-Fenster
 
@@ -153,6 +166,52 @@ gehören zu keinem Profil: Jeder Kanal jedes Profils kann sie laden.
   ist), bleiben wie in einem Profil als „fehlt“ in der Kette.
 - Die Presets sind Dateien in `~/.config/jammeeter/fx-presets/` (eine `.toml` je Preset); man
   kann sie auf einen anderen Rechner kopieren.
+
+## JAM Voice Changer
+
+Ein Stimmenverzerrer, der mit JAMMeeter kommt: auf den Mikrofonkanal gelegt, spricht man mit einer
+anderen Stimme, z. B. als Zeichentrick-Maus im Stream oder als Radiosprecher im Sprachchat. Er ist
+ein CLAP-Plugin; deshalb zuerst unter **⚙ → Plugins** **CLAP einschalten**. Danach steht er in der
+Auswahl des FX-Fensters als „JAM Voice Changer“ (Hersteller JAMMeeter, mit „Mono“ markiert).
+
+Die Regler und Stimmen tragen englische Namen, wie bei den meisten Plugins:
+
+| Regler | Was er tut |
+|---|---|
+| **Voice** (Stimme) | Die Stimme, eine Liste (siehe unten). Der Wechsel geht weich, ohne Knacken. |
+| **Amount** (Anteil) | 0 … 100 %: wie viel von der veränderten Stimme zu hören ist. 100 % = nur die veränderte Stimme, kleinere Werte mischen die eigene dazu. |
+| **Pitch** (Tonhöhe) | −12 … +12 Halbtöne zusätzlich zur Verschiebung der Stimme, z. B. eine noch höhere Maus oder ein weniger tiefer Lord. |
+| **Output** (Ausgang) | −24 … +12 dB. Jede Stimme ist etwa so laut eingestellt wie die eigene; ist eine zu laut oder zu leise, hier nachregeln. |
+
+| Stimme | Klang |
+|---|---|
+| **Mouse** (Maus) | Kleines Zeichentrick-Tier: viel höher (+8 Halbtöne), dünn, etwas nasal. |
+| **Dark Lord** (Dunkler Lord) | Großer Bösewicht hinter einer Maske: tiefer (−4), voll, Helmklang, etwas Raum. |
+| **Hell Lord** (Höllenfürst) | Dämon: tief (−6), dazu eine Oktave tiefer gemischt, Knurren, Verzerrung, großer Hall. |
+| **Cyborg** | Roboter: etwas tiefer, metallisch, ringmoduliert, gröber. |
+| **Sponge** (Schwamm) | Zeichentrick-Schwamm: höher (+5), nasal, wackelig. |
+| **Fairground Announcer** (Kirmesansager) | Trichterlautsprecher über dem Rummelplatz: nur Mitten, stark komprimiert, verzerrt, Echo. |
+| **Walkie-Talkie** | Schmal, verzerrt, grob, Rauschen beim Sprechen und ein kurzes Rauschen, wenn man aufhört. |
+| **Radio** | Altes Mittelwellenradio: nur Mitten, leicht verzerrt, leises Rauschen, Knistern und Brummen. |
+
+Gut zu wissen:
+
+- **Speichern und umschalten:** Die gewählte Stimme und die Regler werden wie jede
+  Plugin-Einstellung im Profil gespeichert. Speichert man die Kette je Stimme als
+  [FX-Preset](#fx-presets) (z. B. „Stimme Maus“, „Stimme Radio“), wechselt man mit zwei Klicks;
+  oder man legt je Stimme ein Profil an.
+- **Latenz:** Die Stimme kommt 27,6 ms später (bei 48 kHz), bei jeder Stimme gleich, auch bei
+  Amount 0; SYNC gleicht das aus. Wer sein eigenes Mikrofon mithört, hört sich leicht verzögert.
+- **Kein Stimmenklon:** Es ist klassische Effektbearbeitung (Tonhöhe, Filter, Verzerrung, Echo),
+  keine KI. Es klingt deutlich nach „Zeichentrick“, „Roboter“ oder „Radio“, aber nicht nach einer
+  bestimmten Person oder Figur.
+- **Platz in der Kette:** Am besten nach dem eingebauten GATE (das Gate hält Raumgeräusche aus dem
+  Walkie-Talkie-Rauschen heraus). Kompressor und EQ des Kanals können danach bleiben.
+- Ein Stereokanal führt das Plugin zweimal aus (links und rechts), wie jedes Mono-Plugin; bei
+  einem Mikrofon sind beide Seiten gleich.
+- Das Plugin funktioniert auch in anderen CLAP-Hosts (z. B. Bitwig, REAPER, Carla): Das .deb
+  installiert es als `/usr/lib/clap/jam-voice.clap`, `make install-app` als
+  `~/.local/lib/clap/jam-voice.clap`, das AppImage trägt es in sich.
 
 ## Profile, Presets und Einstellungen: was wo gespeichert wird
 

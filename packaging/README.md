@@ -1,7 +1,9 @@
 # Packaging
 
 All packages contain the native Rust GUI (`crates/gui2`, built as
-`target/release/gui2`) installed as `jammeeter`, plus desktop entry, icons
+`target/release/gui2`) installed as `jammeeter`, the JAM Voice Changer CLAP plugin
+(`crates/jam-voice`, built as `target/release/libjam_voice.so`) installed as
+`lib/clap/jam-voice.clap` (JAMMeeter scans `<bin>/../lib/clap`), plus desktop entry, icons
 and the license. The icons (`packaging/icons/*.png`, not in git) are rendered from
 `Assets/Icon.svg` by `make icons`, which `make build` and the PKGBUILD run first. The binary embeds the Antonio font (SIL Open Font License,
 `crates/gui2/assets/fonts/`); its license is installed as

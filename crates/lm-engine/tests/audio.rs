@@ -2066,9 +2066,8 @@ fn mixer_midi_bindings_survive_a_restart_and_replugging() {
 
 const CLAP_GAIN: &str = "clap:org.jammeeter.test.gain";
 
-/// A folder with the test plugins of `lm-clap-testplug` as `test.clap` (the
-/// newest library cargo built for this profile).
-fn clap_dir() -> std::path::PathBuf {
+/// The newest `lib<name>.so` cargo built for this profile.
+fn built_library(name: &str) -> std::path::PathBuf {
     let exe = std::env::current_exe().unwrap();
     // `<profile>/deps/<test>` or (newer cargo) `<profile>/build/<crate>/<hash>/out/<test>`;
     // a fresh build has no `deps` folder at all.
@@ -2077,23 +2076,31 @@ fn clap_dir() -> std::path::PathBuf {
         .find(|d| d.file_name().is_some_and(|n| n == "build" || n == "deps"))
         .and_then(|d| d.parent())
         .expect("cargo's profile directory");
-    let mut found = vec![profile.join("liblm_clap_testplug.so")];
-    for dir in [profile.join("deps"), profile.join("build/lm-clap-testplug")] {
+    let file = format!("lib{name}.so");
+    let mut found = vec![profile.join(&file)];
+    for dir in [profile.join("deps"), profile.join(format!("build/{}", name.replace('_', "-")))] {
         for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
-            found.push(e.path().join("out/liblm_clap_testplug.so"));
+            found.push(e.path().join("out").join(&file));
             found.push(e.path());
         }
     }
-    let lib = found
+    found
         .into_iter()
-        .filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("liblm_clap_testplug") && n.to_string_lossy().ends_with(".so")))
+        .filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with(&format!("lib{name}")) && n.to_string_lossy().ends_with(".so")))
         .filter_map(|p| Some((std::fs::metadata(&p).ok()?.modified().ok()?, p)))
         .max()
         .map(|(_, p)| p)
-        .expect("liblm_clap_testplug.so built by cargo");
+        .unwrap_or_else(|| panic!("{file} built by cargo"))
+}
+
+/// A folder with the test plugins of `lm-clap-testplug` as `test.clap` and
+/// the shipped voice changer as `jam-voice.clap` (the newest libraries cargo
+/// built for this profile).
+fn clap_dir() -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("lm-audio-clap-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    std::fs::copy(lib, dir.join("test.clap")).unwrap();
+    std::fs::copy(built_library("lm_clap_testplug"), dir.join("test.clap")).unwrap();
+    std::fs::copy(built_library("jam_voice"), dir.join("jam-voice.clap")).unwrap();
     dir
 }
 
@@ -2203,6 +2210,54 @@ fn mixer_clap_plugin_works_like_an_lv2_one() {
     m.wait_for_plugin(CLAP_GAIN);
     assert!(m.scanning_seen.contains(&PluginFormat::Clap), "the released host means a new scan");
     m.wait_level("CLAP on again", MixerRig::system_peak, |l| (l - -12.04).abs() < 0.3);
+    assert!(m.plugin_errors.is_empty(), "{:?}", m.plugin_errors);
+    m.stop();
+}
+
+/// The shipped voice changer (`crates/jam-voice`): found as a CLAP plugin,
+/// its voice is a choice list, a voice changes the sound, Amount 0 passes
+/// the input unchanged, its latency counts, and the chosen voice survives a
+/// restart in the profile.
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn mixer_voice_changer_plugin() {
+    use lm_protocol::{ParamKind, PluginFormat};
+    const VOICE: &str = "clap:org.jammeeter.voice-changer";
+    std::env::set_var("CLAP_PATH", clap_dir());
+    let mut m = MixerRig::new();
+    m.wait_catalog();
+    m.send(EngineCommand::SetPluginFormat { format: PluginFormat::Clap, on: true });
+    let info = m.wait_for_plugin(VOICE);
+    assert!(info.compatible && info.mono, "{info:?}");
+    assert_eq!(info.params[0].kind, ParamKind::Enum);
+    assert_eq!(info.params[0].choices.len(), jam_voice::voice::VOICES.len());
+
+    m.play_into_system();
+    m.send(EngineCommand::AddPlugin { strip: SYSTEM, uri: VOICE.into(), index: None });
+    m.pump(300);
+    let slot = m.strip_plugins(SYSTEM).last().expect("slot added").slot_id;
+    let set = |m: &mut MixerRig, symbol: &str, value: f32| {
+        m.send(EngineCommand::SetPluginParam { strip: SYSTEM, slot, symbol: symbol.into(), value })
+    };
+    // Amount 0: the dry path, delayed but unchanged.
+    set(&mut m, "2", 0.0);
+    m.wait_level("Amount 0 passes the tone", MixerRig::system_peak, |l| (l - -6.02).abs() < 0.3);
+    // Walkie-talkie (index 6) on a 0.5 sine: band, drive, compressor — a
+    // different level, but sound.
+    set(&mut m, "1", 6.0);
+    set(&mut m, "2", 100.0);
+    m.wait_level("walkie-talkie changes the sound", MixerRig::system_peak, |l| l > -30.0 && (l - -6.02).abs() > 1.0);
+    m.send(EngineCommand::SetPluginEnabled { strip: SYSTEM, slot, enabled: true }); // any State
+    m.pump(200);
+    let latency = m.strip_state(SYSTEM).plugin_latency_ms;
+    assert!((latency - 1326.0 / 48.0).abs() < 0.05, "1326 samples reported: {latency:.3} ms");
+
+    m.restart();
+    m.wait_for_plugin(VOICE);
+    m.pump(500);
+    let p = &m.strip_plugins(SYSTEM)[0];
+    assert_eq!(p.params.get("1"), Some(&6.0), "the voice is kept in the profile: {p:?}");
+    m.wait_level("after a restart", MixerRig::system_peak, |l| l > -30.0 && (l - -6.02).abs() > 1.0);
     assert!(m.plugin_errors.is_empty(), "{:?}", m.plugin_errors);
     m.stop();
 }

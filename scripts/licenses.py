@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Lizenzen der Drittanbieter-Bibliotheken für ⚙ → Lizenzen und die Pakete.
 
-Erzeugt aus `cargo metadata` (nur Linux x86_64, nur was in gui2 eingebaut
-wird: normale Abhängigkeiten, keine Build- und Test-Abhängigkeiten):
+Erzeugt aus `cargo metadata` (nur Linux x86_64, nur was ausgeliefert wird:
+gui2 und das Stimmen-Plugin jam-voice, normale Abhängigkeiten, keine Build-
+und Test-Abhängigkeiten):
 
   crates/gui2/assets/licenses/crates.tsv
       Name, Version, Lizenz (SPDX), Projektseite – die Liste im Dialog.
@@ -56,8 +57,9 @@ def linked_packages(m):
     nodes = {n["id"]: n for n in m["resolve"]["nodes"]}
     pkgs = {p["id"]: p for p in m["packages"]}
     ws = set(m["workspace_members"])
-    root = next(p["id"] for p in m["packages"] if p["name"] == "gui2")
-    seen, stack = set(), [root]
+    # Ausgeliefert: das Programm und das Stimmen-Plugin (lib/clap/jam-voice.clap).
+    roots = [p["id"] for p in m["packages"] if p["name"] in ("gui2", "jam-voice")]
+    seen, stack = set(), list(roots)
     while stack:
         i = stack.pop()
         if i in seen:

@@ -1,0 +1,15 @@
+[package]
+name = "jam-voice"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "JAM Voice Changer: a CLAP effect that changes a voice (mouse, dark lord, radio …), shipped with JAMMeeter."
+
+[lib]
+# cdylib: the .clap file; rlib: unit tests and other crates' tests.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+clack-plugin = "0.2"
+clack-extensions = { version = "0.2", features = ["clack-plugin", "audio-ports", "params", "state", "latency"] }

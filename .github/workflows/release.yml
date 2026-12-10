@@ -46,7 +46,7 @@ jobs:
 
       - name: Check the glibc floor
         run: |
-          need=$(objdump -T target/release/gui2 | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -Vu | tail -n1)
+          need=$(objdump -T target/release/gui2 target/release/libjam_voice.so | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -Vu | tail -n1)
           echo "binary needs glibc $need (allowed: $GLIBC_MAX)"
           [ "$(printf '%s\n%s\n' "$need" "$GLIBC_MAX" | sort -V | tail -n1)" = "$GLIBC_MAX" ] \
             || { echo "::error::binary needs glibc $need > $GLIBC_MAX"; exit 1; }

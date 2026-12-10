@@ -21,6 +21,8 @@ DESTDIR ?=
 
 # Built binary (installed as `jammeeter`).
 BIN ?= target/release/gui2
+# Cargo's output folder (CARGO_TARGET_DIR if set).
+TARGET_DIR ?= $(or $(CARGO_TARGET_DIR),target)
 # Package formats `make release` builds (see packaging/build-packages.sh).
 PACKAGES ?= all
 
@@ -35,7 +37,11 @@ help: ## List targets
 
 # ---- running ---------------------------------------------------------------
 
-app: ## Run the GUI (debug build) against the live PipeWire graph
+app: ## Run the GUI (debug build) against the live PipeWire graph (+ JAM Voice Changer in plugins/)
+	@# The voice changer is no dependency of gui2: build it and put it into
+	@# plugins/ next to the binary, the first place the CLAP scan looks.
+	$(CARGO) build -p jam-voice
+	install -Dm755 $(TARGET_DIR)/debug/libjam_voice.so $(TARGET_DIR)/debug/plugins/jam-voice.clap
 	$(if $(LOG),RUST_LOG=$(LOG)) $(CARGO) run -p gui2 -- $(ARGS)
 
 run: ## Run the already-built release binary (see `make build`)
@@ -79,8 +85,10 @@ fmt-check: ## Verify Rust formatting without writing
 icons: ## Render the program icons (packaging/icons/*.png) from Assets/Icon.svg
 	$(CARGO) run --release -q -p gui2 --example render-icons -- Assets/Icon.svg packaging/icons
 
-build: icons ## Release binary at target/release/gui2 (+ program icons)
-	$(CARGO) build --release -p gui2
+build: icons ## Release binary at target/release/gui2 (+ program icons, JAM Voice Changer .clap)
+	$(CARGO) build --release -p gui2 -p jam-voice
+	@# For `make run`: plugins/ next to the binary (the packages use lib/clap).
+	install -Dm755 $(TARGET_DIR)/release/libjam_voice.so $(TARGET_DIR)/release/plugins/jam-voice.clap
 
 release: build ## Release build + packages in dist/ (PACKAGES=all | deb | appimage), see packaging/README.md
 	BIN=$(BIN) ./packaging/build-packages.sh $(PACKAGES)
@@ -109,6 +117,7 @@ install-app: build ## Install binary (as jammeeter) + desktop entry + icons into
 
 uninstall-app: ## Remove what install-app placed under PREFIX
 	rm -f $(DESTDIR)$(PREFIX)/bin/jammeeter
+	rm -f $(DESTDIR)$(PREFIX)/lib/clap/jam-voice.clap
 	rm -rf $(DESTDIR)$(PREFIX)/share/doc/jammeeter
 	rm -f $(DESTDIR)$(PREFIX)/share/applications/jammeeter.desktop
 	rm -f $(DESTDIR)$(PREFIX)/share/icons/hicolor/512x512/apps/jammeeter.png

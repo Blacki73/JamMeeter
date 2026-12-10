@@ -30,8 +30,20 @@ format that is on appear together in the FX window; in use there is no differenc
 page also shows how many plugins were found, lists plugins skipped because they crashed the scan,
 and has **RESCAN** for newly installed plugins. Details: [Title bar → Plugins](TitleBar.md#plugins).
 
-JAMMeeter does not ship any plugins itself. A large selection comes, for example, with the package
-`lsp-plugins-lv2`.
+**Where JAMMeeter looks for CLAP plugins**, in this order (a plugin found in two places counts
+where it is found first):
+
+1. `plugins/` next to the program, for a portable copy: next to the `jammeeter` file, for the
+   AppImage next to the `.AppImage` file;
+2. the folders in the environment variable `CLAP_PATH` (several separated by `:`);
+3. the plugins installed with JAMMeeter (`lib/clap` beside the program's `bin` folder);
+4. the standard places `~/.clap`, `/usr/lib/clap`, `/usr/local/lib/clap`.
+
+Subfolders are searched too. After copying a plugin there, press **RESCAN**. LV2 plugins are
+found in the usual LV2 folders (`~/.lv2`, `/usr/lib/lv2` …, or `LV2_PATH`).
+
+JAMMeeter ships one plugin of its own, the [JAM Voice Changer](#jam-voice-changer) (CLAP). A large
+selection of further effects comes, for example, with the package `lsp-plugins-lv2`.
 
 ## FX window
 
@@ -150,6 +162,49 @@ profile can load them.
   stay in the chain as "missing", as in a profile.
 - The presets are files in `~/.config/jammeeter/fx-presets/` (one `.toml` per preset); they can
   be copied to another computer.
+
+## JAM Voice Changer
+
+A voice changer that comes with JAMMeeter: put it on the microphone channel and you speak with a
+different voice, e.g. as a cartoon mouse in a stream or as a radio announcer in a voice chat. It is
+a CLAP plugin, so **switch on CLAP** under **⚙ → Plugins** first; then it appears in the FX
+window's selection as "JAM Voice Changer" (maker JAMMeeter, marked "Mono").
+
+| Control | What it does |
+|---|---|
+| **Voice** | The voice, a list (see below). Switching is smooth, without clicks. |
+| **Amount** | 0 … 100 %: how much of the changed voice is heard. 100 % = only the changed voice, lower values mix in your own. |
+| **Pitch** | −12 … +12 semitones on top of the voice's own shift, e.g. an even higher mouse or a less deep lord. |
+| **Output** | −24 … +12 dB. Every voice is set to about the level of your own voice; adjust here if one is too loud or too quiet for you. |
+
+| Voice | Sound |
+|---|---|
+| **Mouse** | Small cartoon animal: much higher (+8 semitones), thin, a little nasal. |
+| **Dark Lord** | Big villain behind a mask: deeper (−4), chesty, helmet resonance, a little room. |
+| **Hell Lord** | Demon: deep (−6) with a voice an octave lower mixed in, growl, distortion, large hall. |
+| **Cyborg** | Robot: slightly lower, metallic, ring-modulated, coarser. |
+| **Sponge** | Cartoon sponge: higher (+5), nasal, wobbly. |
+| **Fairground Announcer** | Horn loudspeaker over a fairground: only midrange, strongly compressed, distorted, echo. |
+| **Walkie-Talkie** | Narrow, distorted, coarse, hiss while talking and a short noise burst when you stop. |
+| **Radio** | Old AM radio: midrange only, slight distortion, quiet hiss, crackle and hum. |
+
+Good to know:
+
+- **Saving and switching:** the chosen voice and the controls are saved in the profile like any
+  plugin setting. Save the chain as an [FX preset](#fx-presets) per voice (e.g. "Voice Mouse",
+  "Voice Radio") to switch between them with two clicks, or keep one profile per voice.
+- **Latency:** the voice is 27.6 ms late (at 48 kHz), the same for every voice, also at Amount 0;
+  SYNC compensates for it. You hear yourself slightly delayed if you monitor your own microphone.
+- **Not a voice clone:** it is classic effects processing (pitch shift, filters, distortion, echo),
+  no AI. It sounds clearly like "cartoon", "robot" or "radio", not like a particular person or
+  character.
+- **Placement:** after the built-in GATE works best (the gate keeps room noise out of the
+  walkie-talkie hiss). The compressor and EQ of the channel can stay after it.
+- A stereo channel runs the plugin twice (left and right), like every mono plugin; on a microphone
+  both sides are the same.
+- The plugin also works in other CLAP hosts (e.g. Bitwig, REAPER, Carla): the .deb installs it as
+  `/usr/lib/clap/jam-voice.clap`, `make install-app` as `~/.local/lib/clap/jam-voice.clap`, and
+  the AppImage keeps it inside.
 
 ## Profiles, presets and settings: what is stored where
 

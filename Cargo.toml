@@ -48,3 +48,7 @@ opt-level = 3
 # Built-in effects run per sample on the RT thread.
 [profile.dev.package.lm-dsp]
 opt-level = 3
+
+# The voice changer runs per sample on the RT thread too (tests render audio).
+[profile.dev.package.jam-voice]
+opt-level = 3

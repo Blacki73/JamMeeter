@@ -30,3 +30,5 @@ libc = "0.2"
 [dev-dependencies]
 # Built as a .clap next to the tests (cdylib).
 lm-clap-testplug = { path = "../lm-clap-testplug" }
+# The shipped voice changer, built as a .clap (cdylib) for the tests.
+jam-voice = { path = "../jam-voice" }

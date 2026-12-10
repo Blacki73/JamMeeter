@@ -8,9 +8,9 @@ use lm_protocol::{ParamKind, PluginFormat};
 
 use super::*;
 
-/// The newest `liblm_clap_testplug.so` cargo built for this profile (as a
-/// dependency it lands in `build/lm-clap-testplug/<hash>/out/` or `deps/`).
-fn test_library() -> PathBuf {
+/// The newest `lib<name>.so` cargo built for this profile (as a dependency
+/// it lands in `build/<crate>/<hash>/out/` or `deps/`).
+fn built_library(name: &str) -> PathBuf {
     let exe = std::env::current_exe().unwrap();
     // `<profile>/deps/<test>` or (newer cargo) `<profile>/build/<crate>/<hash>/out/<test>`;
     // a fresh build has no `deps` folder at all.
@@ -19,10 +19,12 @@ fn test_library() -> PathBuf {
         .find(|d| d.file_name().is_some_and(|n| n == "build" || n == "deps"))
         .and_then(|d| d.parent())
         .expect("cargo's profile directory");
-    let mut found: Vec<PathBuf> = vec![profile.join("liblm_clap_testplug.so")];
-    for dir in [profile.join("deps"), profile.join("build/lm-clap-testplug")] {
+    let file = format!("lib{name}.so");
+    let krate = name.replace('_', "-");
+    let mut found: Vec<PathBuf> = vec![profile.join(&file)];
+    for dir in [profile.join("deps"), profile.join(format!("build/{krate}"))] {
         for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
-            found.push(e.path().join("out/liblm_clap_testplug.so"));
+            found.push(e.path().join("out").join(&file));
             found.push(e.path());
         }
     }
@@ -30,14 +32,18 @@ fn test_library() -> PathBuf {
         .into_iter()
         .filter(|p| {
             p.file_name().is_some_and(|n| {
-                n.to_string_lossy().starts_with("liblm_clap_testplug")
+                n.to_string_lossy().starts_with(&format!("lib{name}"))
                     && n.to_string_lossy().ends_with(".so")
             })
         })
         .filter_map(|p| Some((std::fs::metadata(&p).ok()?.modified().ok()?, p)))
         .max()
         .map(|(_, p)| p)
-        .expect("liblm_clap_testplug.so built by cargo")
+        .unwrap_or_else(|| panic!("{file} built by cargo"))
+}
+
+fn test_library() -> PathBuf {
+    built_library("lm_clap_testplug")
 }
 
 /// A folder holding the test library as `test.clap`, plus a cache folder.
@@ -238,4 +244,60 @@ fn a_plugin_that_keeps_asking_is_restarted_only_a_few_times() {
         &mut log,
         t0 + super::RESTART_WINDOW + std::time::Duration::from_secs(1)
     ));
+}
+
+/// The shipped voice changer (`crates/jam-voice`), as JAMMeeter sees it.
+#[test]
+fn the_voice_changer_scans_as_a_mono_effect_with_a_voice_list() {
+    let dir = std::env::temp_dir().join(format!("lm-clap-voice-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("plugins")).unwrap();
+    std::fs::copy(
+        built_library("jam_voice"),
+        dir.join("plugins/jam-voice.clap"),
+    )
+    .unwrap();
+    let cache = Cache::new(dir.join("cache"));
+    let r = scan::scan(&[dir.join("plugins")], &cache);
+    let info = r
+        .plugins
+        .iter()
+        .find(|p| p.uri == uri(jam_voice::plugin::PLUGIN_ID))
+        .expect("voice changer scanned");
+    assert!(
+        info.compatible && info.mono && info.reports_latency,
+        "{info:?}"
+    );
+    let voice = &info.params[0];
+    assert_eq!(voice.kind, ParamKind::Enum);
+    let labels: Vec<&str> = voice.choices.iter().map(|c| c.label.as_str()).collect();
+    let names: Vec<&str> = jam_voice::voice::VOICES.iter().map(|v| v.name).collect();
+    assert_eq!(labels, names);
+
+    let mut h = ClapHost::new(&r);
+    let (mut p, params, _) = h.instantiate(&info.uri, &info.name, 48000.0, None).unwrap();
+    assert!(p.is_dual_mono());
+    // 27.6 ms at 48 kHz, whatever voice is chosen.
+    assert_eq!(params.latency_samples(), Some(1326.0));
+    assert!(params.set("1", 3.0));
+    let (l, r) = run(&mut p, 0.1, 0.1, 4096);
+    assert!(l.iter().chain(&r).all(|s| s.is_finite()));
+    assert_eq!(params.latency_samples(), Some(1326.0));
+    drop(p);
+    h.collect();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// One plugin in two folders (bundled and an own copy): listed once, from
+/// the first folder.
+#[test]
+fn a_plugin_found_twice_is_listed_once_from_the_first_folder() {
+    let (dir, cache) = plugin_dir("twice");
+    std::fs::create_dir_all(dir.join("second")).unwrap();
+    std::fs::copy(test_library(), dir.join("second/copy.clap")).unwrap();
+    let r = scan::scan(&[dir.join("second"), dir.join("plugins")], &cache);
+    assert_eq!(r.plugins.len(), 2, "{:?}", r.plugins);
+    let file = r.files.get(&uri(tp::STEREO_ID)).unwrap();
+    assert!(file.ends_with("second/copy.clap"), "{file:?}");
+    let _ = std::fs::remove_dir_all(&dir);
 }

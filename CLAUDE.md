@@ -19,11 +19,11 @@ The former Tauri/Svelte frontend (`src/`, `src-tauri/`, `mockup/`) was removed o
 Use the Makefile; it is the canonical entry point. `make` with no target lists everything.
 
 ```sh
-make app          # native GUI (crates/gui2, debug) against the live PipeWire graph
+make app          # native GUI (crates/gui2, debug) against the live PipeWire graph (+ jam-voice in target/debug/plugins/)
 make test         # cargo test --workspace (no audio system; lm-host's tests need lsp-plugins-lv2)
 make test-audio   # integration tests against a private throwaway PipeWire daemon
 make check        # cargo check --workspace --all-targets
-make build        # program icons (make icons) + release binary -> target/release/gui2
+make build        # program icons (make icons) + release binary -> target/release/gui2 (+ libjam_voice.so)
 make install-app  # build + install as `jammeeter` with desktop entry/icons (PREFIX=~/.local)
 make release      # build + all packages into dist/: .deb and AppImage (packaging/README.md)
 make graph        # headless engine REPL — `state`, `route 1 a1 0`, `gain 1 -6`, `meters 1`, `q`
@@ -367,6 +367,17 @@ Same slots, chain, panel and profile format as LV2; to the user there is no diff
 - **Window:** X11 only, on the engine thread, one shared X connection (`clap/gui.rs`): embedded
   into our top-level, else floating. Bound to its instance: `build_inserts` closes and reopens it
   on the new one (like direct-access LV2 UIs).
+- **JAM Voice Changer** (`crates/jam-voice`, shipped): our own CLAP effect, mono, id
+  `org.jammeeter.voice-changer`. `dsp.rs` (biquads, delay, pitch shifter with correlation-aligned
+  grains, comb, reverb, echo, crusher …), `voice.rs` (`VOICES`: 8 recipes with neutral names —
+  no characters or brands —, `VoiceChanger`, constant latency = the shifter's, 1326 samples at
+  48 kHz, dry path delayed alike, 10 ms fade on a voice switch), `plugin.rs` (params 1 Voice enum,
+  2 Amount %, 3 Pitch st, 4 Output dB; text state). Trims keep every voice within ±2 dB of the
+  input (test). `examples/render.rs` renders a WAV through all voices. Packaged by `stage.sh` as
+  `lib/clap/jam-voice.clap`; `scan::default_dirs` = `program_plugins_dir` (`plugins/` next to
+  the binary, for an AppImage next to `$APPIMAGE`; portable), `CLAP_PATH`, `bundled_dir`
+  (`<exe>/../lib/clap`), `~/.clap`, `/usr/lib/clap`, `/usr/local/lib/clap`; files keep that order
+  and a plugin id found twice counts once (first wins). Needs CLAP switched on like any CLAP plugin.
 - **Tests:** `crates/lm-clap-testplug` (not shipped, cdylib + rlib: stereo and mono gain, enum,
   hidden/bypass params, "Nudge" = plugin-side change, 64-sample latency, state). lm-host's tests and
   the audio test `mixer_clap_plugin_works_like_an_lv2_one` copy the library cargo built

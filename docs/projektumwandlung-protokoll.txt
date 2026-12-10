@@ -4830,3 +4830,87 @@ Manual/de/Kanalbedienung.md, Manual/TitleBar.md, Manual/de/Titelleiste.md, Manua
 Manual/de/README.md, README.md, README.de.md, CLAUDE.md.
 
 Tests: Linkprüfung aller relativen Links und Anker in Manual/ und den READMEs (Skript): 0 Fehler.
+
+---
+
+Datum: 2026-12-10 – Eigenes Plugin: JAM Voice Changer (Stimmenverzerrer, CLAP)
+Anlass (Nutzer): „Ist es möglich ein LV2 Plugin zu erstellen welches über den LV2 Pluginhost
+angeboten wird, das plugin soll eine art Stimmen Synthesizer werden der die stimme auf dem kanal
+verändert. […] Dabei sollten die einstellungen für das Plugin einfach über ein dropdown
+umstellbar sein und im Mixer mit der plugineinstellung gespeichert werden.“ Entscheidungen:
+„ja, neutrale Namen, mit ausliefern, CLAP“.
+Branch: feature/voice-plugin.
+
+Lösung:
+- Neues Crate crates/jam-voice (cdylib + rlib, nur clack-plugin/clack-extensions):
+  - dsp.rs: Biquads (RBJ), Verzögerungsleitung, Tonhöhenverschiebung mit zwei Leseköpfen. Jeder
+    neue Kopf sucht per Kreuzkorrelation die zum laufenden Kopf phasengleiche Startstelle;
+    ohne das kam ein Sinus 1,3 % verstimmt und mit Seitenbändern heraus. Mittlere Verzögerung
+    fest (1326 Samples bei 48 kHz = 27,6 ms). Dazu Kamm, Hall, Echo, Kompressor, Bitcrusher,
+    Sättigung, Oszillator, Rauschen.
+  - voice.rs: acht Rezepte mit neutralen Namen (Mouse, Dark Lord, Hell Lord, Cyborg, Sponge,
+    Fairground Announcer, Walkie-Talkie, Radio). Trockener Weg um dieselbe Latenz verzögert,
+    Stimmwechsel mit 10 ms Aus-/Einblenden, Pegel je Stimme auf ±0,1 dB an den Eingang angepasst
+    (Testsignal „Sprache“ 140 Hz mit Silbenhülle).
+  - plugin.rs: CLAP-Mono-Effekt org.jammeeter.voice-changer, Parameter Voice (Aufzählung → im
+    FX-Fenster eine Auswahlliste), Amount, Pitch, Output; Latenz gemeldet; Zustand als Text.
+  - examples/render.rs: rendert eine WAV-Datei durch alle Stimmen (zum Anhören ohne Host).
+- lm-host CLAP-Suche: zusätzlich <Programm>/../lib/clap (bundled_dir), Ordnerreihenfolge bleibt
+  erhalten, ein doppelt gefundenes Plugin zählt nur einmal (erster Ordner gewinnt).
+- Paketierung: make build baut jam-voice mit; stage.sh installiert lib/clap/jam-voice.clap
+  (.deb: /usr/lib/clap, auch für andere CLAP-Hosts; install-app: ~/.local/lib/clap; AppImage:
+  intern). uninstall-app, PKGBUILD, glibc-Prüfung im Release-Workflow und scripts/licenses.py
+  (jetzt gui2 + jam-voice; Liste unverändert, die Crates waren schon enthalten) angepasst.
+- Handbuch EN/DE: Abschnitt „JAM Voice Changer“ auf der Plugin-Seite, README EN/DE,
+  Inhaltsverzeichnis, packaging/README.md, CLAUDE.md.
+
+Nicht geändert: CLAP bleibt standardmäßig aus; der Voice Changer erscheint erst, wenn CLAP unter
+⚙ → Plugins eingeschaltet ist (im Handbuch beschrieben).
+Unbestätigt: Klang mit echter Sprache ist nicht gehört worden (keine Sprachausgabe/Aufnahme in
+der Testumgebung); geprüft sind Tonhöhe, Pegel, Latenz, Knackfreiheit und Stabilität per Messung.
+
+Betroffene Komponenten: crates/jam-voice (neu), crates/lm-host (clap/scan.rs, clap/tests.rs,
+Cargo.toml), crates/lm-engine (tests/audio.rs, Cargo.toml), Cargo.toml, Cargo.lock, Makefile,
+packaging/stage.sh, packaging/PKGBUILD, packaging/README.md, .github/workflows/release.yml,
+scripts/licenses.py, Manual/Plugins.md, Manual/de/Plugins.md, Manual/README.md,
+Manual/de/README.md, README.md, README.de.md, CLAUDE.md.
+
+Tests: jam-voice 13 Unit-Tests (Filterkurven, Tonhöhe ±12 Halbtöne < 1 % mit Sinus und
+Obertonsignal, Latenz exakt, Pegel aller Stimmen ±2 dB, keine Knackser beim Umschalten, Stille,
+Walkie-Talkie-Rauschen, Parameter/Zustand); lm-host: Scan als Mono-Effekt mit Auswahlliste der
+8 Stimmen und Latenz 1326, doppelt gefundenes Plugin einmal; Audio-Test
+mixer_voice_changer_plugin (echtes PipeWire: Amount 0 = −6,02 dBFS unverändert, Stimme
+verändert den Pegel, 27,6 ms Latenz, Stimme übersteht Neustart im Profil). Last: ~1,4 % eines
+Kerns pro Instanz.
+
+---
+
+Datum: 2026-12-10 – CLAP-Plugins aus einem Ordner plugins/ neben dem Programm
+Anlass (Nutzer): „kann man das plugin auch aus dem programmverzeichnis laden indem man z.B. ein
+plugins/.clap verzeichnis mit in den pfad aufnimmt?“ – „ja, als ersten suchort“.
+
+Lösung: scan::program_plugins_dir: `plugins/` neben der Programmdatei, beim AppImage neben der
+.AppImage-Datei (Umgebungsvariable APPIMAGE; das Programm selbst liegt dort in einem
+schreibgeschützten, bei jedem Start anderen Mount). Steht in default_dirs an erster Stelle, vor
+CLAP_PATH; nur wenn der Ordner existiert. bundled_dir nimmt jetzt den Programmpfad als Argument
+(testbar). Handbuch EN/DE (Plugin-Formate: Suchreihenfolge), CLAUDE.md.
+
+Betroffene Komponenten: crates/lm-host/src/clap/scan.rs, Manual/Plugins.md,
+Manual/de/Plugins.md, CLAUDE.md.
+
+Tests: lm-host the_plugins_folder_next_to_the_program_or_the_appimage (Ordner neben dem
+Programm, kein Eintrag ohne Ordner, AppImage neben der Datei statt im Mount, bundled_dir);
+alle lm-host-CLAP-Tests grün.
+
+---
+
+Datum: 2026-12-10 – make app/make build legen den Voice Changer nach plugins/
+Anlass (Nutzer): „Aktuell sehe ich das plugin nicht, wird es auch gebaut wenn ich make app aufrufe
+und dann inplugins abgelegt?“
+Ursache: make app baute nur gui2 (jam-voice ist keine Abhängigkeit), und die gebaute
+libjam_voice.so lag an keinem durchsuchten Ort.
+Lösung: make app baut jam-voice (debug) und installiert es als
+target/debug/plugins/jam-voice.clap; make build ebenso nach target/release/plugins/ (für make run).
+Neue Makefile-Variable TARGET_DIR (CARGO_TARGET_DIR oder target). CLAUDE.md.
+Betroffene Komponenten: Makefile, CLAUDE.md.
+Tests: target/debug/gui2 --scan-plugins clap ohne CLAP_PATH findet „JAM Voice Changer“ (kompatibel).

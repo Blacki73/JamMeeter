@@ -26,3 +26,5 @@ pipewire = []
 tracing-subscriber.workspace = true
 # The CLAP test plugins, built as a library the audio test scans (CLAP_PATH).
 lm-clap-testplug = { path = "../lm-clap-testplug" }
+# The shipped voice changer, built as a .clap (cdylib) for the tests.
+jam-voice = { path = "../jam-voice" }
