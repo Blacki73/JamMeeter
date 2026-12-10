@@ -5039,3 +5039,14 @@ hosts“. README.de.md: neue „Kurzübersicht“ mit derselben Gliederung, daru
 Inhaltlich geprüft: Surround bis 7.2 (ChannelLayout::S7_2).
 Betroffene Komponenten: README.md, README.de.md.
 Tests: keine (nur Doku).
+
+---
+
+Datum: 2026-12-10 – Version 0.14.1
+Anlass (Nutzer): „ok, aktualisiere die version auf 0.14.1“
+Lösung: Version 0.14.0 → 0.14.1 (Cargo.toml Workspace, crates/gui2/Cargo.toml, Cargo.lock folgt),
+annotiertes Tag v0.14.1 auf main (nicht gepusht). Inhalt seit 0.14.0: 16 weitere Stimmen im JAM
+Voice Changer, Effekt-Umschalter mit Schalter je FX-Preset, Kurzübersicht im README (EN/DE).
+Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
+Tests: cargo test --workspace grün; make test-audio 44/44 (vor der Versionsänderung, mit dem
+Schalter je Preset).

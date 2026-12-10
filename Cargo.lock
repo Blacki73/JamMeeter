@@ -1316,7 +1316,7 @@ dependencies = [
 
 [[package]]
 name = "gui2"
-version = "0.14.0"
+version = "0.14.1"
 dependencies = [
  "iced",
  "ksni",
@@ -1651,7 +1651,7 @@ checksum = "8f42a60cbdf9a97f5d2305f08a87dc4e09308d1276d28c869c684d7777685682"
 
 [[package]]
 name = "jam-voice"
-version = "0.14.0"
+version = "0.14.1"
 dependencies = [
  "clack-extensions",
  "clack-plugin",
@@ -1924,7 +1924,7 @@ dependencies = [
 
 [[package]]
 name = "lm-clap-testplug"
-version = "0.14.0"
+version = "0.14.1"
 dependencies = [
  "clack-extensions",
  "clack-plugin",
@@ -1932,14 +1932,14 @@ dependencies = [
 
 [[package]]
 name = "lm-dsp"
-version = "0.14.0"
+version = "0.14.1"
 dependencies = [
  "lm-protocol",
 ]
 
 [[package]]
 name = "lm-engine"
-version = "0.14.0"
+version = "0.14.1"
 dependencies = [
  "jam-voice",
  "libspa",
@@ -1958,7 +1958,7 @@ dependencies = [
 
 [[package]]
 name = "lm-host"
-version = "0.14.0"
+version = "0.14.1"
 dependencies = [
  "base64",
  "clack-extensions",
@@ -1981,14 +1981,14 @@ dependencies = [
 
 [[package]]
 name = "lm-i18n"
-version = "0.14.0"
+version = "0.14.1"
 dependencies = [
  "toml 0.9.12+spec-1.1.0",
 ]
 
 [[package]]
 name = "lm-protocol"
-version = "0.14.0"
+version = "0.14.1"
 dependencies = [
  "serde",
  "serde_json",
