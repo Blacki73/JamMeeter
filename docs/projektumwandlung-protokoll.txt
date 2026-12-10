@@ -4914,3 +4914,14 @@ target/debug/plugins/jam-voice.clap; make build ebenso nach target/release/plugi
 Neue Makefile-Variable TARGET_DIR (CARGO_TARGET_DIR oder target). CLAUDE.md.
 Betroffene Komponenten: Makefile, CLAUDE.md.
 Tests: target/debug/gui2 --scan-plugins clap ohne CLAP_PATH findet „JAM Voice Changer“ (kompatibel).
+
+---
+
+Datum: 2026-12-10 – Version 0.14.0
+Anlass (Nutzer): „ok, committe alles und erstelle ein neues tag. v0.14.0“
+Lösung: Version 0.13.2 → 0.14.0 (Cargo.toml Workspace, crates/gui2/Cargo.toml, Cargo.lock folgt).
+Inhalt seit 0.13.2: Handbuchkapitel „Plugins und Effektkette“, JAM Voice Changer (eigenes
+CLAP-Plugin, mitgeliefert), CLAP-Suche in plugins/ neben dem Programm. Branch
+feature/voice-plugin per Fast-Forward nach main, annotiertes Tag v0.14.0 auf main (nicht gepusht).
+Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
+Tests: cargo test --workspace grün; make test-audio 44/44 vor der Versionsänderung.
