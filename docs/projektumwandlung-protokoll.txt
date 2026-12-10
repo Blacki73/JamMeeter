@@ -4789,3 +4789,11 @@ CLAUDE.md, BUGS.md.
 Tests: cargo test --workspace grün. Audio-Tests 43/43 grün; sie prüfen die Systemnamen („JAM Spiele“,
 „JAM Mic 3“, „JAM Stream“). Drei VBAN-Tests erwarteten den alten Streamnamen (vban:LM-A1@…) und
 wurden auf JAM-A1/JAM-A2 angepasst.
+
+---
+
+Datum: 2026-12-10 – Version 0.13.2
+Anlass (Nutzer): „ja, committe, nach main und als 0.13.2 taggen“
+Lösung: Version 0.13.1 → 0.13.2 (Cargo.toml Workspace, crates/gui2/Cargo.toml, Cargo.lock);
+fix/jam-prefix (BUG-026) per Fast-Forward nach main, Tag v0.13.2. Nicht gepusht.
+Tests: cargo test --workspace grün.
