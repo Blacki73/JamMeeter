@@ -980,3 +980,20 @@
   (Taktzeit vor dem Einlesen wie in der App; schlägt mit der alten Zeile fehl: Spitze bleibt
   bei −6 dB). gui2 98 grün.
 - Betroffene Komponenten: crates/gui2/src/state/meters.rs.
+
+## BUG-025 - Autostart startet das AppImage nicht (Pfad aus dem Einhängepunkt)
+
+- Status: Behoben (2026-12-10), Bestätigung durch den Nutzer steht aus.
+- Priorität: Mittel
+- Beschreibung (Nutzer): „Der Autostart button in der Titelleiste funktioniert noch nicht ganz wie
+  erwartet. Wenn der Mixer als AppImage gestartet wurde muss ja das AppImage in die Autostart
+  einträge nicht der jammeeter aus dem temp verzeichnis.“
+- Ursache: `set_autostart` schrieb `std::env::current_exe()` in `Exec=`. Beim AppImage ist das
+  `/tmp/.mount_JAMMe…/usr/bin/jammeeter`; der Einhängepunkt verschwindet nach dem Beenden und heißt
+  bei jedem Start anders, der Eintrag lief also ins Leere. Zudem stand der Pfad ohne
+  Anführungszeichen im Eintrag (Pfade mit Leerzeichen gingen nicht).
+- Lösung (`crates/gui2/src/services/autostart.rs`): Ist `APPIMAGE` gesetzt (die AppImage-Laufzeit
+  setzt es auf die `.AppImage`-Datei) und nennt eine vorhandene Datei, kommt diese in den Eintrag,
+  sonst das laufende Programm. `Exec=` wird nach der Desktop-Entry-Spezifikation gequotet. Beim
+  Start repariert `repair()` einen eingeschalteten Eintrag, dessen Programm fehlt oder in einem
+  `.mount_*`-Ordner liegt (Einträge früherer Versionen).

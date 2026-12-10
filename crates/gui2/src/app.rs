@@ -37,6 +37,7 @@ use crate::components::top_bar::{self, TopBarMessage, TopBarState};
 use crate::components::window_controls::WindowControlMessage;
 use crate::engine;
 use crate::services::audio_settings as audio_service;
+use crate::services::autostart;
 use crate::state::mixer::{BusState, Compressor, Device, Eq, Format, Gate, Limiter, Route, Strip};
 use crate::state::meters::{MeterFrame, MeterKey, MeterManager};
 use crate::theme;
@@ -625,7 +626,7 @@ impl App {
             app_volume_drag: None,
             expanded_apps: Default::default(),
         };
-        app.top_bar.autostart = autostart_path().exists();
+        app.top_bar.autostart = autostart::enabled();
 
         // `--minimized` (Autostart): mit Symbol im Infobereich gar kein
         // Fenster, sonst minimiert öffnen.
@@ -1919,7 +1920,7 @@ impl App {
 
             TopBarMessage::ToggleAutostart => {
                 self.top_bar.autostart = !self.top_bar.autostart;
-                set_autostart(self.top_bar.autostart);
+                autostart::set(self.top_bar.autostart);
                 Task::none()
             }
 
@@ -3483,38 +3484,17 @@ fn apply_audio(rate: u32, quantum: u32, apply_on_startup: bool) -> Task<Message>
     )
 }
 
-/// Autostart-Datei wie im früheren Tauri-Frontend: XDG autostart-Entry.
-fn autostart_path() -> std::path::PathBuf {
-    lm_engine::persist::config_home().join("autostart").join("jammeeter.desktop")
-}
-
 /// Vor der Umbenennung in JAMMeeter hieß der Autostart-Eintrag
 /// `linuxmeeter.desktop`. War er an, wird er durch den neuen ersetzt (mit dem
-/// Pfad des laufenden Programms). Einmal beim Start, vor `App::new`.
+/// Pfad des laufenden Programms). Danach wird ein Eintrag repariert, der in
+/// den Einhängepunkt eines AppImages zeigt. Einmal beim Start, vor `App::new`.
 pub fn migrate_autostart() {
     let old = lm_engine::persist::config_home().join("autostart").join("linuxmeeter.desktop");
-    if old.exists() && !autostart_path().exists() {
-        set_autostart(true);
+    if old.exists() && !autostart::enabled() {
+        autostart::set(true);
         std::fs::remove_file(&old).ok();
     }
-}
-
-fn set_autostart(enabled: bool) {
-    let path = autostart_path();
-    if enabled {
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir).ok();
-        }
-        let exec = std::env::current_exe()
-            .map(|p| p.display().to_string())
-            .unwrap_or_default();
-        let content = format!(
-            "[Desktop Entry]\nType=Application\nName=JAMMeeter\nExec={exec} --minimized\nX-GNOME-Autostart-enabled=true\n"
-        );
-        std::fs::write(&path, content).ok();
-    } else {
-        std::fs::remove_file(&path).ok();
-    }
+    autostart::repair();
 }
 
 /// Engine-Events als iced-Subscription-Stream.

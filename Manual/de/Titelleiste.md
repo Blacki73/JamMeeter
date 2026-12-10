@@ -58,13 +58,16 @@ Gespeichert sind die Profile unter `~/.config/jammeeter/profiles/<Name>.toml`.
 ## AUTOSTART
 
 - **Leuchtet (an):** JAMMeeter startet bei der Anmeldung am Desktop von selbst. Dafür legt es
-  `~/.config/autostart/jammeeter.desktop` an, mit dem Pfad des gerade laufenden Programms.
+  `~/.config/autostart/jammeeter.desktop` an, mit dem Pfad des gerade laufenden Programms; beim
+  AppImage mit dem Pfad der `.AppImage`-Datei.
 - **Aus:** Die Datei wird gelöscht.
 - Beim automatischen Start (Option `--minimized` im Eintrag) bleibt das Fenster im Infobereich,
   wenn dort das Symbol eingeschaltet ist (siehe [Oberfläche](#oberfläche)); sonst öffnet es
   minimiert.
-- Wurde JAMMeeter an einen anderen Ort installiert oder verschoben, AUTOSTART einmal aus- und
-  wieder einschalten, damit der Eintrag den neuen Pfad bekommt.
+- Gibt es das Programm aus dem Eintrag nicht mehr (z. B. weil das AppImage verschoben wurde),
+  berichtigt JAMMeeter den Eintrag beim nächsten Start von Hand. Hat man mehrere Ausgaben
+  (Paket und AppImage), AUTOSTART in der Ausgabe, die starten soll, einmal aus- und wieder
+  einschalten.
 
 ## MIDI-Lernmodus (MIDI)
 

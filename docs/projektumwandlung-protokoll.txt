@@ -4724,3 +4724,33 @@ Lösung: Version 0.12.1 → 0.13.0 (Cargo.toml Workspace, crates/gui2/Cargo.toml
 feature/send-return und feature/fx-presets (externer Insert, Aux über Programme, sortierbare
 FX-Kette, FX-Presets) per Fast-Forward nach main, Tag v0.13.0. Nicht gepusht.
 Tests: cargo test --workspace grün, Audio-Tests 43/43 grün (vor dem Versionssprung).
+
+---
+
+Datum: 2026-12-10 – BUG-025: Autostart-Eintrag zeigt beim AppImage in den Einhängepunkt
+Anlass (Nutzer): „Der Autostart button in der Titelleiste funktioniert noch nicht ganz wie
+erwartet. Wenn der Mixer als AppImage gestartet wurde muss ja das AppImage in die Autostart
+einträge nicht der jammeeter aus dem temp verzeichnis.“
+Branch: fix/autostart-appimage (auf main / v0.13.0).
+
+Lösung:
+- Neues Modul crates/gui2/src/services/autostart.rs (bisher leer), ersetzt autostart_path/
+  set_autostart in app.rs.
+- Programm im Eintrag: die Datei aus der Umgebungsvariable APPIMAGE (setzt die AppImage-Laufzeit),
+  wenn sie absolut ist und existiert, sonst std::env::current_exe().
+- Exec= nach der Desktop-Entry-Spezifikation gequotet (Leerzeichen, ", `, $, \, %).
+- Beim Start (migrate_autostart → repair): ein eingeschalteter Eintrag, dessen Programm fehlt oder
+  in einem .mount_*-Ordner liegt, bekommt den aktuellen Pfad.
+- Handbuch EN/DE (Titelleiste, AUTOSTART), BUGS.md (BUG-025).
+
+Betroffene Komponenten: crates/gui2/src/{app.rs, services/mod.rs, services/autostart.rs};
+Manual/TitleBar.md, Manual/de/Titelleiste.md; BUGS.md.
+
+Tests:
+- Unit: AppImage-Pfad statt Einhängepunkt (auch: leer, fehlend, relativ → laufendes Programm);
+  Quoting und Rücklesen der Exec-Zeile; .mount_- und fehlende Programme gelten als veraltet.
+- Echtes AppImage (dist/JAMMeeter-0.13.0-fix-autostart-x86_64.AppImage) unter Xvfb aus einem
+  Ordner mit Leerzeichen gestartet, mit altem Eintrag auf /tmp/.mount_…: beim Start repariert
+  (Exec="…/my apps/JAMMeeter.AppImage" --minimized), AUTOSTART aus löscht, an schreibt wieder den
+  AppImage-Pfad.
+- Nicht geprüft: tatsächlicher Start bei der Desktop-Anmeldung (kein Desktop im Container).
