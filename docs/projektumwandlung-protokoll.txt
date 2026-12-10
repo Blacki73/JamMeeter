@@ -5111,3 +5111,16 @@ aktualisierte Screenshots.
 Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
 Tests: cargo test --workspace grün; make test-audio 44/44 mit dem Flatpak-Stand (vor der
 Versionsänderung).
+
+---
+
+Datum: 2026-12-10 – Release-Workflow: Flatpak-Job scheiterte an eu-strip
+Anlass (Nutzer): GitHub meldet beim Tag v0.14.2: „Error: module zix: Failed to execute child
+process “eu-strip” (No such file or directory)“.
+Ursache: flatpak-builder führt elfutils (eu-strip, eu-elfcompress) nur unter „Recommends“; der
+Workflow installiert mit --no-install-recommends. Lokal (Debian) war elfutils schon vorhanden.
+Lösung: Workflow installiert alle Empfehlungen von flatpak-builder ausdrücklich (binutils
+elfutils git patch unzip xz-utils zstd); Containerfile zusätzlich elfutils.
+Betroffene Komponenten: .github/workflows/release.yml, Containerfile.
+Tests: YAML geprüft. Das Tag v0.14.2 ist gepusht und wird nicht verschoben; für ein Release
+mit dem Fix braucht es eine neue Version (oder einen Handstart, der nur Artefakte baut).

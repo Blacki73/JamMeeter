@@ -69,7 +69,9 @@ jobs:
       - name: Install flatpak-builder
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder
+          # flatpak-builder only recommends these (eu-strip from elfutils, unpacking).
+          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder \
+            binutils elfutils git patch unzip xz-utils zstd
           # Ubuntu ≥ 23.10 restricts unprivileged user namespaces, which bwrap needs.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
 
