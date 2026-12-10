@@ -4754,3 +4754,11 @@ Tests:
   (Exec="…/my apps/JAMMeeter.AppImage" --minimized), AUTOSTART aus löscht, an schreibt wieder den
   AppImage-Pfad.
 - Nicht geprüft: tatsächlicher Start bei der Desktop-Anmeldung (kein Desktop im Container).
+
+---
+
+Datum: 2026-12-10 – Version 0.13.1
+Anlass (Nutzer): „ja, nach main und als 0.13.1 taggen“
+Lösung: Version 0.13.0 → 0.13.1 (Cargo.toml Workspace, crates/gui2/Cargo.toml, Cargo.lock);
+fix/autostart-appimage (BUG-025) per Fast-Forward nach main, Tag v0.13.1. Nicht gepusht.
+Tests: cargo test --workspace grün.
