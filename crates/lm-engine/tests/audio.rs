@@ -2207,6 +2207,43 @@ fn mixer_clap_plugin_works_like_an_lv2_one() {
     m.stop();
 }
 
+/// The built-in effects move among the plugins (docs/PlanSendReturn.md,
+/// part 3): a −12 dB plugin before the gate closes it, after it not; the
+/// order survives a restart.
+#[test]
+#[ignore]
+fn mixer_chain_order_moves_the_built_in_effects() {
+    use lm_protocol::{ChainItem, GateParams, PluginFormat};
+    std::env::set_var("CLAP_PATH", clap_dir());
+    let mut m = MixerRig::new();
+    m.wait_catalog();
+    m.send(EngineCommand::SetPluginFormat { format: PluginFormat::Clap, on: true });
+    m.wait_for_plugin(CLAP_GAIN);
+    m.play_into_system();
+    m.send(EngineCommand::AddPlugin { strip: SYSTEM, uri: CLAP_GAIN.into(), index: None });
+    m.pump(300);
+    let slot = m.strip_plugins(SYSTEM).last().expect("slot added").slot_id;
+    m.send(EngineCommand::SetPluginParam { strip: SYSTEM, slot, symbol: "1".into(), value: -12.0 });
+    let gate = GateParams { enabled: true, threshold_db: -15.0, range_db: -60.0, ..GateParams::default() };
+    m.send(EngineCommand::SetGateParams { strip: SYSTEM, params: gate });
+    m.wait_level("gate open, then −12 dB", MixerRig::system_peak, |l| (l - -18.06).abs() < 0.3);
+    assert_eq!(m.strip_state(SYSTEM).chain, [ChainItem::Gate, ChainItem::Comp, ChainItem::Eq, ChainItem::Slot(slot)]);
+
+    m.send(EngineCommand::MoveChainItem { strip: SYSTEM, item: ChainItem::Slot(slot), index: 0 });
+    m.wait_level("plugin first: the gate closes", MixerRig::system_peak, |l| l < -60.0);
+    assert_eq!(m.strip_state(SYSTEM).chain, [ChainItem::Slot(slot), ChainItem::Gate, ChainItem::Comp, ChainItem::Eq]);
+
+    m.restart();
+    m.wait_for_plugin(CLAP_GAIN);
+    m.pump(500);
+    assert_eq!(m.strip_state(SYSTEM).chain[0], ChainItem::Slot(slot), "order kept in the profile");
+    m.wait_level("after a restart", MixerRig::system_peak, |l| l < -60.0);
+
+    m.send(EngineCommand::MoveChainItem { strip: SYSTEM, item: ChainItem::Gate, index: 0 });
+    m.wait_level("gate first again", MixerRig::system_peak, |l| (l - -18.06).abs() < 0.3);
+    m.stop();
+}
+
 // ---- external insert (send/return, docs/PlanSendReturn.md) -----------------
 
 #[test]

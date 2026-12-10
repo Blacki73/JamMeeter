@@ -380,9 +380,18 @@ impl InsertChain {
 
     /// [`Self::process`] with the strip's external insert ports.
     pub fn process_io(&mut self, l: &mut [f32], r: &mut [f32], bypass: bool, io: &mut ExtIo<'_>) {
+        let len = self.slots.len();
+        self.process_range(l, r, bypass, io, 0..len);
+    }
+
+    /// Run only the slots in `range` (the built-in effects may sit between
+    /// them, `StripControls::order`).
+    pub fn process_range(&mut self, l: &mut [f32], r: &mut [f32], bypass: bool, io: &mut ExtIo<'_>, range: std::ops::Range<usize>) {
         let n = l.len().min(r.len()).min(MAX_BLOCK);
         let step = self.step;
-        for slot in &mut self.slots {
+        let end = range.end.min(self.slots.len());
+        let start = range.start.min(end);
+        for slot in &mut self.slots[start..end] {
             let target = if !bypass && slot.flags.enabled.load(Ordering::Relaxed) { 1.0 } else { 0.0 };
             if slot.mix == 0.0 && target == 0.0 {
                 if let SlotKind::Plugin(p) = &mut slot.insert {

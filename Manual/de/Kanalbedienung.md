@@ -525,17 +525,24 @@ bleibt unverändert. **×** (oben rechts) oder **Esc** schließt das Fenster.
 
 Rechtsklick auf **FX** öffnet das Fenster. Hier hängt man installierte **LV2- oder
 CLAP-Effekte** in den Kanal, z. B. Hall, Delay, Rauschunterdrückung oder einen weiteren EQ. Sie
-laufen **nach dem EQ und vor dem Lautstärkeregler**, die Pegelanzeige des Kanals zeigt also schon
-ihr Ergebnis. JAMMeeter bringt selbst keine solchen Plugins mit. Eine große Auswahl liefert z. B.
+laufen **vor dem Lautstärkeregler**, anfangs nach dem EQ, die Pegelanzeige des Kanals zeigt also
+schon ihr Ergebnis. JAMMeeter bringt selbst keine solchen Plugins mit. Eine große Auswahl liefert z. B.
 das Paket `lsp-plugins-lv2`. Beide Formate funktionieren im Kanal gleich; welche geladen werden,
 stellt man unter **⚙ → Plugins** ein (LV2 ist an, CLAP aus, bis man es dort einschaltet, siehe
 [Titelleiste](Titelleiste.md#plugins)).
 
-- **Links die Kette:** Die Plugins laufen von oben nach unten.
+- **Links die Kette:** Alles darin läuft von oben nach unten.
+  - **GATE**, **COMP** und **EQ** sind die eingebauten Effekte (markiert mit „eingebaut“). Sie
+    sind immer da und haben kein **×**. **ON/OFF** schaltet sie wie die Regler und Knöpfe am
+    Kanal; ein Klick auf den Namen öffnet das DYN- bzw. EQ-Fenster. Ein neuer Kanal beginnt mit
+    GATE → COMP → EQ → Plugins, wie bisher.
   - **ON/OFF** schaltet ein Plugin einzeln (weich überblendet, ohne Knacken).
-  - **↑ ↓** ändern die Reihenfolge.
+  - **↑ ↓** ändern die Reihenfolge, auch die der eingebauten Effekte: z. B. ein Plugin zur
+    Rauschunterdrückung vor das Gate oder den EQ vor den Kompressor. Die Reihenfolge wird im Profil
+    gespeichert.
   - **×** entfernt das Plugin.
   - Ein Klick auf den Namen zeigt rechts seine Regler.
+  - Der Lautstärkeregler kommt immer nach der ganzen Kette.
 - **+ Plugin** öffnet rechts die Auswahl.
   - Das Suchfeld findet Plugins nach Name, Art (z. B. „Reverb“, „Delay“) oder Hersteller.
     Jedes eingegebene Wort muss vorkommen, „comp stereo“ findet also „LSP Compressor Stereo“.

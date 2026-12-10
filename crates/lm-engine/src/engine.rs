@@ -13,7 +13,7 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 use lm_protocol::{
-    AppState, BusId, BusKind, BusState, ChannelLayout, CompParams, DeviceInfo, EngineCommand, EngineEvent, EqParams,
+    AppState, BusId, ChainItem, BusKind, BusState, ChannelLayout, CompParams, DeviceInfo, EngineCommand, EngineEvent, EqParams,
     GateParams, LimiterParams, PluginFormat, PluginInfo, AppStream, StripApp, StripId, StripKind, StripState, Target,
 };
 use pipewire::context::ContextRc;
@@ -418,6 +418,9 @@ impl Engine {
     /// changes only, e.g. which apps play where).
     fn publish_state(&mut self) {
         self.refresh_devices();
+        for s in &mut self.app.strips {
+            s.chain = crate::plugins::sync_chain(&s.chain, &s.plugins);
+        }
         self.app.can_edit_strips = true;
         self.refresh_sync_display();
         self.refresh_apps();
@@ -773,6 +776,7 @@ impl Engine {
                 apps: Vec::new(),
                 plugins: Vec::new(),
                 fx_bypass: false,
+                chain: Vec::new(),
                 plugin_latency_ms: 0.0,
                 layout: Default::default(),
                 layout_auto: false,
@@ -799,6 +803,7 @@ impl Engine {
                 apps: Vec::new(),
                 plugins: Vec::new(),
                 fx_bypass: false,
+                chain: Vec::new(),
                 plugin_latency_ms: 0.0,
                 layout: Default::default(),
                 layout_auto: false,
@@ -1137,7 +1142,35 @@ impl Engine {
         self.insert_queue.clear();
         self.ext_measures.clear();
         self.rebuild_all_inserts();
+        for id in self.app.strips.iter().map(|s| s.id).collect::<Vec<_>>() {
+            self.publish_order(id);
+        }
         self.insert_routes_sync();
+    }
+
+    /// Tell the RT side where gate, compressor and EQ sit among the running
+    /// plugins of strip `id` (docs/PlanSendReturn.md, part 3). Plugins that
+    /// are not running (missing, off in safe mode) do not count.
+    fn publish_order(&self, id: StripId) {
+        let Some(m) = &self.mixer else { return };
+        let Some(idx) = self.app.strips.iter().position(|s| s.id == id) else { return };
+        let s = &self.app.strips[idx];
+        let live = self.live_inserts.get(&id);
+        let mut before = 0;
+        let mut stages = Vec::with_capacity(3);
+        for item in crate::plugins::sync_chain(&s.chain, &s.plugins) {
+            match item {
+                ChainItem::Slot(slot) => {
+                    if live.is_some_and(|l| l.iter().any(|l| l.slot_id == slot)) {
+                        before += 1;
+                    }
+                }
+                built_in => stages.push((built_in, before)),
+            }
+        }
+        if let (Ok(stages), Some(ctl)) = (<[_; 3]>::try_from(stages), m.controls.strips.get(idx)) {
+            ctl.order.store(dsp::encode_order(stages), std::sync::atomic::Ordering::Relaxed);
+        }
     }
 
     /// `AddStrip` (single-node engine).
@@ -1166,6 +1199,7 @@ impl Engine {
             apps: Vec::new(),
             plugins: Vec::new(),
             fx_bypass: false,
+            chain: Vec::new(),
             plugin_latency_ms: 0.0,
             layout: Default::default(),
             layout_auto: false,
@@ -1501,6 +1535,7 @@ impl Engine {
         // Discard levels of the previously analysed strip.
         m.controls.analyzer.dyn_in.drain();
         m.controls.analyzer.dyn_mid.drain();
+        m.controls.analyzer.dyn_cin.drain();
         m.controls.analyzer.dyn_out.drain();
     }
 
@@ -1511,8 +1546,15 @@ impl Engine {
         let m = self.mixer.as_ref()?;
         let [il, ir, ..] = m.controls.analyzer.dyn_in.drain();
         let [gl, gr, ..] = m.controls.analyzer.dyn_mid.drain();
+        let [cl, cr, ..] = m.controls.analyzer.dyn_cin.drain();
         let [ol, or, ..] = m.controls.analyzer.dyn_out.drain();
-        Some(lm_protocol::DynamicsFrame { strip, input_db: il.max(ir), gate_db: gl.max(gr), output_db: ol.max(or) })
+        Some(lm_protocol::DynamicsFrame {
+            strip,
+            input_db: il.max(ir),
+            gate_db: gl.max(gr),
+            output_db: ol.max(or),
+            comp_in_db: cl.max(cr),
+        })
     }
 
     /// 30 Hz: spectrum of the analysed strip, if new audio arrived.
@@ -2137,6 +2179,19 @@ impl Engine {
                         self.send_state();
                     }
                 }
+            }
+            EngineCommand::MoveChainItem { strip, item, index } => {
+                let Some(s) = self.app.strips.iter_mut().find(|s| s.id == strip) else { return };
+                let Some((chain, order)) = crate::plugins::move_in_chain(&s.chain, &s.plugins, item, index) else { return };
+                s.chain = chain;
+                let before: Vec<u32> = s.plugins.iter().map(|p| p.slot_id).collect();
+                if before != order {
+                    crate::plugins::reorder(&mut s.plugins, &order);
+                    self.build_inserts(strip); // publishes the order too
+                } else {
+                    self.publish_order(strip);
+                }
+                self.send_state();
             }
             EngineCommand::MovePlugin { strip, slot, index } => {
                 if let Some(s) = self.app.strips.iter_mut().find(|s| s.id == strip) {
@@ -3029,6 +3084,7 @@ impl Engine {
         } else {
             self.live_inserts.insert(id, live);
         }
+        self.publish_order(id);
         // Open windows of this strip talk to the new instances from now on.
         // A window with direct access (and every CLAP window, which belongs
         // to its instance) works on the old instance itself: it is closed and
@@ -4036,6 +4092,7 @@ mod sync_tests {
             apps: Vec::new(),
             plugins: Vec::new(),
             fx_bypass: false,
+            chain: Vec::new(),
             plugin_latency_ms: 0.0,
             layout: Default::default(),
             layout_auto: false,

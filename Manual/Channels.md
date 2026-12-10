@@ -514,18 +514,24 @@ unchanged. **×** (top right) or **Esc** closes the window.
 ## FX window (own plugins)
 
 A right click on **FX** opens the window. Here you insert installed **LV2 or CLAP effects** into
-the channel, e.g. reverb, delay, noise suppression or another EQ. They run **after the EQ and before
-the fader**, so the channel's level meter already shows their result. JAMMeeter does not ship any
+the channel, e.g. reverb, delay, noise suppression or another EQ. They run **before the fader**, by
+default after the EQ, so the channel's level meter already shows their result. JAMMeeter does not ship any
 such plugins itself. A large selection comes, for example, with the package `lsp-plugins-lv2`.
 Both formats work the same way in the channel; which formats are loaded is set under
 **⚙ → Plugins** (LV2 is on, CLAP is off until you switch it on there, see
 [Title bar](TitleBar.md#plugins)).
 
-- **On the left the chain:** the plugins run from top to bottom.
+- **On the left the chain:** everything in it runs from top to bottom.
+  - **GATE**, **COMP** and **EQ** are the built-in effects (marked "built in"). They are always
+    there and have no **×**. **ON/OFF** switches them like the knobs and buttons on the channel; a
+    click on the name opens the DYN or EQ window. A new channel starts with GATE → COMP → EQ →
+    plugins, as before.
   - **ON/OFF** switches a single plugin (smoothly crossfaded, without clicks).
-  - **↑ ↓** change the order.
+  - **↑ ↓** change the order, for the built-in effects too: e.g. a noise suppression plugin
+    before the gate, or the EQ before the compressor. The order is saved in the profile.
   - **×** removes the plugin.
   - A click on the name shows its controls on the right.
+  - The fader always comes after the whole chain.
 - **+ Plugin** opens the selection on the right.
   - The search field finds plugins by name, type (e.g. "Reverb", "Delay") or maker. Every word
     entered must occur, so "comp stereo" finds "LSP Compressor Stereo".

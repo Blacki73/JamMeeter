@@ -13,7 +13,7 @@ use crate::theme::t;
 use iced::widget::{button, column, container, mouse_area, pick_list, row, scrollable, slider, space, text_input};
 use iced::{Alignment, Background, Border, Element, Length, Padding, Theme};
 
-use lm_protocol::{ParamInfo, ParamKind, PluginFormat, PluginInfo, PluginSlot};
+use lm_protocol::{ChainItem, ParamInfo, ParamKind, PluginFormat, PluginInfo, PluginSlot};
 use crate::theme::{label, text};
 use lm_i18n::tr;
 
@@ -33,8 +33,12 @@ pub enum FxPanelMsg {
     Select(u32),
     Toggle(u32),
     Remove(u32),
-    /// Slot an Position.
-    Move(u32, usize),
+    /// Glied der ganzen Kette (eingebaut oder Plugin) an Position.
+    Move(ChainItem, usize),
+    /// Eingebauten Effekt ein-/ausschalten.
+    ToggleBuiltIn(ChainItem),
+    /// EQ- bzw. DYN-Fenster des eingebauten Effekts öffnen.
+    OpenBuiltIn(ChainItem),
     /// Plugin-Auswahl öffnen/schließen.
     Browse,
     Search(String),
@@ -71,6 +75,10 @@ pub struct Program {
 pub struct FxView<'a> {
     pub strip_label: &'a str,
     pub slots: &'a [PluginSlot],
+    /// Ganze Kette in ihrer Reihenfolge (`StripState::chain`, vervollständigt).
+    pub chain: Vec<ChainItem>,
+    /// Gate, Compressor, EQ eingeschaltet.
+    pub built_in_on: [bool; 3],
     pub bypass: bool,
     pub catalog: &'a [PluginInfo],
     pub selected: Option<u32>,
@@ -319,11 +327,66 @@ pub fn view<'a>(v: FxView<'a>) -> Element<'a, FxPanelMsg> {
         .into()
 }
 
+/// Beschriftung eines eingebauten Glieds.
+pub fn built_in_name(item: ChainItem) -> &'static str {
+    match item {
+        ChainItem::Gate => "GATE",
+        ChainItem::Comp => "COMP",
+        _ => "EQ",
+    }
+}
+
 fn chain<'a>(v: &FxView<'a>) -> Element<'a, FxPanelMsg> {
-    let n = v.slots.len();
+    let n = v.chain.len();
     let mut list = column![].spacing(4);
-    for (i, slot) in v.slots.iter().enumerate() {
-        let id = slot.slot_id;
+    let small = |s: &'static str, msg: Option<FxPanelMsg>| {
+        let b = button(text(s).size(10).center()).width(Length::Fixed(20.0)).padding(Padding::from([2, 0])).style(crate::theme::style::filled(enbtn(false)));
+        match msg {
+            Some(m) => b.on_press(m),
+            None => b,
+        }
+    };
+    let on_off = |on: bool, lit: bool, msg: FxPanelMsg| {
+        button(text(if on { "ON" } else { "OFF" }).size(9).center())
+            .width(Length::Fixed(32.0))
+            .padding(Padding::from([3, 0]))
+            .style(crate::theme::style::filled(enbtn(lit)))
+            .on_press(msg)
+    };
+    for (i, &item) in v.chain.iter().enumerate() {
+        let up = small("↑", (i > 0).then(|| FxPanelMsg::Move(item, i - 1)));
+        let down = small("↓", (i + 1 < n).then(|| FxPanelMsg::Move(item, i + 1)));
+        let ChainItem::Slot(id) = item else {
+            // Eingebaut: fest, ohne ×; Klick öffnet EQ bzw. DYN.
+            let k = ChainItem::BUILT_IN.iter().position(|b| *b == item).unwrap_or(0);
+            let on = v.built_in_on[k];
+            list = list.push(
+                row![
+                    on_off(on, on, FxPanelMsg::ToggleBuiltIn(item)),
+                    button(
+                        row![
+                            crate::theme::label(built_in_name(item)).size(11).color(t().panel_text_1),
+                            space().width(Length::Fill),
+                            text(tr!("built in")).size(9).color(t().panel_text_3),
+                        ]
+                        .width(Length::Fill)
+                        .align_y(Alignment::Center),
+                    )
+                    .width(Length::Fill)
+                    .padding(Padding::from([3, 6]))
+                    .style(row_button(false))
+                    .on_press(FxPanelMsg::OpenBuiltIn(item)),
+                    space().width(Length::Fixed(34.0)),
+                    up,
+                    down,
+                    space().width(Length::Fixed(20.0)),
+                ]
+                .spacing(3)
+                .align_y(Alignment::Center),
+            );
+            continue;
+        };
+        let Some(slot) = v.slots.iter().find(|s| s.slot_id == id) else { continue };
         let selected = v.selected == Some(id) && !v.browsing;
         let name_color = if slot.missing {
             t().panel_text_3
@@ -338,20 +401,9 @@ fn chain<'a>(v: &FxView<'a>) -> Element<'a, FxPanelMsg> {
             None if slot.missing => tr!("{name} (missing)", name = slot.name),
             None => slot.name.clone(),
         };
-        let small = |s: &'static str, msg: Option<FxPanelMsg>| {
-            let b = button(text(s).size(10).center()).width(Length::Fixed(20.0)).padding(Padding::from([2, 0])).style(crate::theme::style::filled(enbtn(false)));
-            match msg {
-                Some(m) => b.on_press(m),
-                None => b,
-            }
-        };
         list = list.push(
             row![
-                button(text(if slot.enabled { "ON" } else { "OFF" }).size(9).center())
-                    .width(Length::Fixed(32.0))
-                    .padding(Padding::from([3, 0]))
-                    .style(crate::theme::style::filled(enbtn(slot.enabled && !slot.missing)))
-                    .on_press(FxPanelMsg::Toggle(id)),
+                on_off(slot.enabled, slot.enabled && !slot.missing, FxPanelMsg::Toggle(id)),
                 button(
                     container(text(label).size(11).color(name_color).wrapping(iced::widget::text::Wrapping::None))
                         .width(Length::Fill)
@@ -370,8 +422,8 @@ fn chain<'a>(v: &FxView<'a>) -> Element<'a, FxPanelMsg> {
                         .width(Length::Fixed(34.0))
                         .align_x(iced::alignment::Horizontal::Right)
                 },
-                small("↑", (i > 0).then(|| FxPanelMsg::Move(id, i - 1))),
-                small("↓", (i + 1 < n).then(|| FxPanelMsg::Move(id, i + 1))),
+                up,
+                down,
                 small("×", Some(FxPanelMsg::Remove(id))),
             ]
             .spacing(3)
@@ -391,7 +443,7 @@ fn chain<'a>(v: &FxView<'a>) -> Element<'a, FxPanelMsg> {
         .style(crate::theme::style::filled(enbtn(false)))
         .on_press_maybe((!has_external).then_some(FxPanelMsg::AddExternal));
     column![
-        label(tr!("CHAIN (after the EQ, before the fader)")).size(9).color(t().panel_text_3),
+        label(tr!("CHAIN (before the fader)")).size(9).color(t().panel_text_3),
         scrollable(list).height(Length::Fill),
         add,
         add_ext,

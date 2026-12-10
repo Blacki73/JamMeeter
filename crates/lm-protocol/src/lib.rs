@@ -528,6 +528,12 @@ pub struct StripState {
     /// The whole user plugin chain bypassed (FX button).
     #[serde(default)]
     pub fx_bypass: bool,
+    /// Order of the strip's effects: the built-in gate, compressor and EQ
+    /// and the slots of `plugins`, before the fader (docs/PlanSendReturn.md,
+    /// part 3). Empty in older profiles = gate → comp → EQ → plugins; see
+    /// [`normalize_chain`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub chain: Vec<ChainItem>,
     /// Runtime: latency of the running user plugins (sum of those switched
     /// on, 0 while the chain is bypassed), in ms. SYNC compensates it.
     #[serde(default)]
@@ -539,6 +545,58 @@ pub struct StripState {
     /// Hardware strips: `layout` follows the capture device ("Auto").
     #[serde(default)]
     pub layout_auto: bool,
+}
+
+/// One link of a strip's effect chain ([`StripState::chain`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ChainItem {
+    Gate,
+    Comp,
+    Eq,
+    /// A [`PluginSlot`] by its `slot_id`.
+    Slot(u32),
+}
+
+impl ChainItem {
+    pub const BUILT_IN: [ChainItem; 3] = [ChainItem::Gate, ChainItem::Comp, ChainItem::Eq];
+
+    pub fn is_built_in(self) -> bool {
+        !matches!(self, ChainItem::Slot(_))
+    }
+}
+
+/// `chain` made complete and valid for `plugins`: every built-in effect and
+/// every slot exactly once, unknown slots dropped. A missing built-in goes
+/// before the next built-in that is there (gate → comp → EQ), else after the
+/// last one, else to the front; missing slots go to the end in `plugins`
+/// order. An empty chain becomes gate → comp → EQ → plugins.
+pub fn normalize_chain(chain: &[ChainItem], plugins: &[PluginSlot]) -> Vec<ChainItem> {
+    let mut out: Vec<ChainItem> = Vec::with_capacity(plugins.len() + 3);
+    for &item in chain {
+        let known = match item {
+            ChainItem::Slot(id) => plugins.iter().any(|p| p.slot_id == id),
+            _ => true,
+        };
+        if known && !out.contains(&item) {
+            out.push(item);
+        }
+    }
+    for (k, b) in ChainItem::BUILT_IN.into_iter().enumerate() {
+        if out.contains(&b) {
+            continue;
+        }
+        let later = ChainItem::BUILT_IN[k + 1..].iter().find_map(|l| out.iter().position(|i| i == l));
+        let earlier = ChainItem::BUILT_IN[..k].iter().rev().find_map(|e| out.iter().position(|i| i == e));
+        let at = later.or(earlier.map(|e| e + 1)).unwrap_or(0);
+        out.insert(at, b);
+    }
+    for p in plugins {
+        if !out.contains(&ChainItem::Slot(p.slot_id)) {
+            out.push(ChainItem::Slot(p.slot_id));
+        }
+    }
+    out
 }
 
 /// One user plugin in a strip's chain.
@@ -1216,6 +1274,9 @@ pub enum EngineCommand {
     RemovePlugin { strip: StripId, slot: u32 },
     /// Move a plugin to position `index` of its chain.
     MovePlugin { strip: StripId, slot: u32, index: usize },
+    /// Move a link of the whole effect chain (built-in or plugin) to
+    /// position `index` of `StripState::chain`.
+    MoveChainItem { strip: StripId, item: ChainItem, index: usize },
     SetPluginEnabled { strip: StripId, slot: u32, enabled: bool },
     /// One control value. Like gains, answered with no `State` event.
     SetPluginParam { strip: StripId, slot: u32, symbol: String, value: f32 },
@@ -1356,6 +1417,9 @@ pub struct DynamicsFrame {
     pub input_db: f32,
     pub gate_db: f32,
     pub output_db: f32,
+    /// At the compressor's input (= `gate_db` while it follows the gate).
+    #[serde(default)]
+    pub comp_in_db: f32,
 }
 
 /// Points per spectrum, log-spaced from [`SPECTRUM_FMIN`] to [`SPECTRUM_FMAX`].
@@ -1380,6 +1444,30 @@ pub struct SpectrumFrame {
 
 #[cfg(test)]
 mod tests {
+    use super::ChainItem::{Comp, Eq as EqI, Gate, Slot};
+
+    fn slots(ids: &[u32]) -> Vec<super::PluginSlot> {
+        ids.iter().map(|&id| super::PluginSlot::external(id, "x")).collect()
+    }
+
+    #[test]
+    fn chain_is_completed_and_cleaned() {
+        let p = slots(&[3, 5]);
+        // Old profile: the former fixed order.
+        assert_eq!(super::normalize_chain(&[], &p), [Gate, Comp, EqI, Slot(3), Slot(5)]);
+        // Kept as it is, duplicates and unknown slots dropped.
+        assert_eq!(
+            super::normalize_chain(&[Slot(5), EqI, Gate, Slot(9), Comp, Slot(3), Gate], &p),
+            [Slot(5), EqI, Gate, Comp, Slot(3)]
+        );
+        // A missing built-in goes before the next one, a missing slot to the end.
+        assert_eq!(super::normalize_chain(&[Slot(3), EqI, Gate], &p), [Slot(3), Comp, EqI, Gate, Slot(5)]);
+        assert_eq!(super::normalize_chain(&[Slot(3), Gate], &p), [Slot(3), Gate, Comp, EqI, Slot(5)]);
+        // Round trip through TOML-like JSON.
+        let json = serde_json::to_string(&[Gate, Slot(3)]).unwrap();
+        assert_eq!(json, r#"["gate",{"slot":3}]"#);
+    }
+
     use super::*;
 
     fn strip(id: StripId, kind: StripKind) -> StripState {
@@ -1402,6 +1490,7 @@ mod tests {
             apps: Vec::new(),
             plugins: Vec::new(),
             fx_bypass: false,
+            chain: Vec::new(),
             plugin_latency_ms: 0.0,
             layout: ChannelLayout::Stereo,
             layout_auto: false,

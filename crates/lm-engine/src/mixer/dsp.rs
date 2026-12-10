@@ -25,7 +25,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::Arc;
 
 use lm_dsp::downmix;
-use lm_protocol::{ChannelLayout, MAX_CHANNELS};
+use lm_protocol::{ChainItem, ChannelLayout, MAX_CHANNELS};
 
 use super::fx::{BusFx, ParamBank, StripFx, StripFxControls, LIMITER_N, UPMIX_N};
 use super::inserts::{ExtIo, InsertChain, Mailbox};
@@ -90,6 +90,9 @@ pub struct StripControls {
     /// Extra delay (samples) of the channels beyond the front pair: the
     /// latency of the user plugins, which run on FL/FR only.
     pub side_delay: AtomicU32,
+    /// Order of gate, compressor and EQ among the user plugins
+    /// ([`encode_order`]).
+    pub order: AtomicU64,
     /// The node has external insert ports for this strip
     /// (`insert.<id>.send/return.FL/FR`; fixed per node).
     pub external: bool,
@@ -138,8 +141,10 @@ pub struct Analyzer {
     /// Levels before the strip DSP (gate input) and after gate + compressor
     /// (EQ input) for the dynamics panel; drained every meter tick.
     pub dyn_in: MeterAccum,
-    /// After the gate = compressor input.
+    /// After the gate.
     pub dyn_mid: MeterAccum,
+    /// Before the compressor (= `dyn_mid` while it follows the gate).
+    pub dyn_cin: MeterAccum,
     pub dyn_out: MeterAccum,
 }
 
@@ -153,6 +158,7 @@ impl Default for Analyzer {
             written: AtomicU64::new(0),
             dyn_in: MeterAccum::default(),
             dyn_mid: MeterAccum::default(),
+            dyn_cin: MeterAccum::default(),
             dyn_out: MeterAccum::default(),
         }
     }
@@ -268,6 +274,7 @@ impl MixControls {
                     side_delay: AtomicU32::new(0),
                     external: false,
                     returned: false,
+                    order: AtomicU64::new(DEFAULT_ORDER),
                 })
                 .collect(),
             buses: buses
@@ -303,6 +310,42 @@ impl MixControls {
         }
         self
     }
+}
+
+/// Bits per built-in effect in [`StripControls::order`]: 2 for which one,
+/// 19 for how many running plugins come before it.
+const ORDER_BITS: u32 = 21;
+const ORDER_BEFORE: u64 = (1 << 19) - 1;
+
+/// Gate, compressor, EQ, then the plugins: the former fixed order.
+pub const DEFAULT_ORDER: u64 = 1 << (19 + ORDER_BITS) | 2 << (19 + 2 * ORDER_BITS);
+
+/// Pack the built-in effects in their order, each with the number of
+/// running plugins (`InsertChain` slots) before it.
+pub fn encode_order(stages: [(ChainItem, usize); 3]) -> u64 {
+    let mut v = 0u64;
+    for (k, (item, before)) in stages.into_iter().enumerate() {
+        let id: u64 = match item {
+            ChainItem::Gate => 0,
+            ChainItem::Comp => 1,
+            _ => 2,
+        };
+        v |= (id << 19 | (before as u64).min(ORDER_BEFORE)) << (k as u32 * ORDER_BITS);
+    }
+    v
+}
+
+/// The other way round (RT).
+pub fn decode_order(v: u64) -> [(ChainItem, usize); 3] {
+    std::array::from_fn(|k| {
+        let x = v >> (k as u32 * ORDER_BITS);
+        let item = match (x >> 19) & 3 {
+            0 => ChainItem::Gate,
+            1 => ChainItem::Comp,
+            _ => ChainItem::Eq,
+        };
+        (item, (x & ORDER_BEFORE) as usize)
+    })
 }
 
 /// Linear ramp towards a target over a fixed number of samples.
@@ -568,9 +611,11 @@ impl MixCore {
                 }
             }
 
-            // Built-in effects, pre-fader: thresholds do not move with the
-            // fader. The analyzer taps the dynamics stages and both sides of
-            // the EQ (front channels; mono: its one channel).
+            // Effects, pre-fader: thresholds do not move with the fader.
+            // Gate, compressor, EQ and the user plugins in the strip's order
+            // (`StripControls::order`; plugins after the EQ by default). The
+            // analyzer taps both sides of the dynamics stages and of the EQ
+            // (front channels; mono: its one channel).
             let analyzed = controls.analyzer.strip.load(Ordering::Relaxed) == s as u32;
             let an = &controls.analyzer;
             let start_at = if analyzed { an.written.load(Ordering::Relaxed) } else { 0 };
@@ -582,52 +627,76 @@ impl MixCore {
                 let (l, r) = front(ch);
                 meter_lr(accum, l, r);
             };
-            if analyzed {
-                tap(&an.dyn_in, ch);
-            }
-            fx.gate.process_multi(ch);
-            if analyzed {
-                tap(&an.dyn_mid, ch);
-            }
-            fx.comp.process_multi(ch);
-            if analyzed {
-                tap(&an.dyn_out, ch);
-                let (l, r) = front(ch);
-                Analyzer::push(&an.pre, start_at, l, r);
-            }
-            fx.eq.process_multi(ch);
-            if analyzed {
-                let (l, r) = front(ch);
-                Analyzer::push(&an.post, start_at, l, r);
-                an.written.store(start_at + n as u64, Ordering::Release);
-            }
 
-            // User plugins: after the EQ, before the fader, on the front
-            // pair only (other channels stay dry). A chain built for another
-            // rate waits (dry) until the engine rebuilds it.
+            // User plugins run on the front pair only (other channels stay
+            // dry). A chain built for another rate waits (dry) until the
+            // engine rebuilds it.
             ctl.inserts.install_with(&mut self.strip_inserts[s], InsertChain::stop);
-            if let Some(chain) = self.strip_inserts[s].as_deref_mut() {
-                if chain.rate() == self.fx_rate && !chain.is_empty() {
-                    let bypass = ctl.fx_bypass.load(Ordering::Relaxed);
-                    // This chunk's part of the external insert ports.
-                    let mut io = match ext.get_mut(s) {
-                        Some(e) => ExtIo {
-                            send: e.send.each_mut().map(|b| b.as_deref_mut().map(|b| &mut b[off..off + n])),
-                            ret: e.ret.map(|b| b.map(|b| &b[off..off + n])),
-                        },
-                        None => ExtIo::default(),
-                    };
-                    if nch >= 2 {
-                        let (l, r) = ch.split_at_mut(1);
-                        chain.process_io(l[0], r[0], bypass, &mut io);
-                    } else {
-                        // Mono: the plugin gets the channel twice, its left output is kept.
-                        let tmp = &mut self.send_buf[..n];
-                        tmp.copy_from_slice(ch[0]);
-                        chain.process_io(ch[0], tmp, bypass, &mut io);
+            let mut chain = self.strip_inserts[s].as_deref_mut().filter(|c| c.rate() == self.fx_rate && !c.is_empty());
+            let bypass = ctl.fx_bypass.load(Ordering::Relaxed);
+            // This chunk's part of the external insert ports.
+            let mut io = match ext.get_mut(s) {
+                Some(e) => ExtIo {
+                    send: e.send.each_mut().map(|b| b.as_deref_mut().map(|b| &mut b[off..off + n])),
+                    ret: e.ret.map(|b| b.map(|b| &b[off..off + n])),
+                },
+                None => ExtIo::default(),
+            };
+            let tmp = &mut self.send_buf[..n];
+            let mut plugins_done = 0;
+            let mut run_plugins = |upto: usize, ch: &mut [&mut [f32]], io: &mut ExtIo<'_>| {
+                let Some(chain) = chain.as_deref_mut() else { return };
+                let upto = upto.min(chain.len());
+                if upto <= plugins_done {
+                    return;
+                }
+                let range = plugins_done..upto;
+                plugins_done = upto;
+                if ch.len() >= 2 {
+                    let (l, r) = ch.split_at_mut(1);
+                    chain.process_range(l[0], r[0], bypass, io, range);
+                } else {
+                    // Mono: the plugin gets the channel twice, its left output is kept.
+                    tmp.copy_from_slice(ch[0]);
+                    chain.process_range(ch[0], tmp, bypass, io, range);
+                }
+            };
+            for (stage, before) in decode_order(ctl.order.load(Ordering::Relaxed)) {
+                run_plugins(before, ch, &mut io);
+                match stage {
+                    ChainItem::Gate => {
+                        if analyzed {
+                            tap(&an.dyn_in, ch);
+                        }
+                        fx.gate.process_multi(ch);
+                        if analyzed {
+                            tap(&an.dyn_mid, ch);
+                        }
+                    }
+                    ChainItem::Comp => {
+                        if analyzed {
+                            tap(&an.dyn_cin, ch);
+                        }
+                        fx.comp.process_multi(ch);
+                        if analyzed {
+                            tap(&an.dyn_out, ch);
+                        }
+                    }
+                    _ => {
+                        if analyzed {
+                            let (l, r) = front(ch);
+                            Analyzer::push(&an.pre, start_at, l, r);
+                        }
+                        fx.eq.process_multi(ch);
+                        if analyzed {
+                            let (l, r) = front(ch);
+                            Analyzer::push(&an.post, start_at, l, r);
+                            an.written.store(start_at + n as u64, Ordering::Release);
+                        }
                     }
                 }
             }
+            run_plugins(usize::MAX, ch, &mut io);
 
             // Strip gain: one ramp shared by all channels.
             let start = self.strip_gain[s];
@@ -1135,6 +1204,38 @@ mod tests {
         ctl.strips[0].fx_bypass.store(true, Ordering::Relaxed);
         let out = run(&mut core, 2, &input, 4); // > 10 ms
         assert!((out[0][0][255] - 0.5).abs() < 1e-6, "bypassed: dry");
+    }
+
+    /// Gate, compressor and EQ run where `order` puts them among the
+    /// plugins: a −12 dB plugin before the gate closes it, after it not.
+    #[test]
+    fn built_ins_run_where_the_order_puts_them() {
+        use super::super::fx::encode_gate;
+        use super::super::inserts::tests::{flags, Gain};
+        use super::super::inserts::Insert;
+        use lm_protocol::GateParams;
+        let ctl = Arc::new(MixControls::new(1, BUSES_IN_TESTS));
+        ctl.strips[0].routes.store(0b0001, Ordering::Relaxed);
+        let mut core = plain(ctl.clone());
+        let gate = GateParams { enabled: true, threshold_db: -15.0, range_db: -60.0, ..GateParams::default() };
+        ctl.strips[0].fx.gate.publish(&encode_gate(&gate));
+        let chain = Box::new(InsertChain::new(RATE, vec![(Box::new(Gain(0.25)) as Box<dyn Insert>, flags(true))]));
+        ctl.strips[0].inserts.offer(chain).ok().unwrap();
+        let input = sine(0.5, 4800); // −6.02 dBFS
+        let a1 = |core: &mut MixCore| db(peak(&run(core, 1, &input, 10)[0][0][2400..]));
+        assert_eq!(decode_order(DEFAULT_ORDER), [(ChainItem::Gate, 0), (ChainItem::Comp, 0), (ChainItem::Eq, 0)]);
+        let open = a1(&mut core);
+        assert!((open - -18.06).abs() < 0.1, "gate (open at −6 dB), then −12 dB: {open:.2}");
+
+        // Plugin first: −18 dB reach the gate, below its −15 dB threshold.
+        ctl.strips[0].order.store(encode_order([(ChainItem::Gate, 1), (ChainItem::Comp, 1), (ChainItem::Eq, 1)]), Ordering::Relaxed);
+        let closed = a1(&mut core);
+        assert!(closed < -70.0, "plugin, then the closed gate: {closed:.2}");
+
+        // Counts beyond the chain are clamped (a chain not installed yet).
+        ctl.strips[0].order.store(encode_order([(ChainItem::Eq, 7), (ChainItem::Gate, 9), (ChainItem::Comp, 9)]), Ordering::Relaxed);
+        let late = a1(&mut core);
+        assert!(late < -70.0, "{late:.2}");
     }
 
     #[test]

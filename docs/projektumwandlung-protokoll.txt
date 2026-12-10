@@ -4627,3 +4627,46 @@ Tests:
 - GUI unter Xvfb: externer Insert mit pw-loopback als „Carla“ verbunden, „Rückweg verbunden“,
   MESSEN = 21,33 ms, Latenz im Kopf des FX-Fensters.
 - Unbestätigt: echtes Carla/Ardour über pipewire-jack (im Container kein JACK).
+
+---
+
+Datum: 2026-12-10 – FX-Kette: Gate, Compressor und EQ frei sortierbar
+Anlass (Nutzer): „Ist es möglich im plugin manager Die fx kette so darzustellen dass die
+eingebauten effekte als nichtentfernbare pluginsa angezeigt werden so dass man die reihenfolge
+durch umsortierung der plugins selbst bestimmen kann?“ Danach: „ja, committe und mach mit Teil 3
+weiter“. Plan: docs/PlanSendReturn.md, Teil 3.
+
+Lösung:
+- Profil/Protokoll: StripState.chain (ChainItem Gate/Comp/Eq/Slot(id)). Leer in alten Profilen =
+  Gate → Comp → EQ → Plugins, wird dann auch nicht gespeichert; normalize_chain ergänzt fehlende
+  Glieder. Neuer Befehl MoveChainItem.
+- Engine: Die Plugin-Reihenfolge in StripState.plugins bleibt maßgeblich; die Kette sagt nur, wo
+  die eingebauten Effekte zwischen den Plugins stehen (plugins::sync_chain, move_in_chain).
+  Verschieben eines Plugins baut seine Kette neu, Verschieben eines eingebauten Effekts nur
+  publish_order.
+- RT (mixer/dsp.rs): StripControls.order (AtomicU64): die drei eingebauten Effekte in ihrer
+  Reihenfolge, je mit der Zahl laufender Plugins davor; InsertChain::process_range führt die
+  Plugins abschnittsweise aus. Die Überblendung bleibt je Slot.
+- Analyse: Die Abgriffe wandern mit ihrem Effekt; neu ist der Pegel am Eingang des Kompressors
+  (Analyzer::dyn_cin, DynamicsFrame.comp_in_db), damit der COMP-Graf auch stimmt, wenn der
+  Kompressor nicht direkt nach dem Gate kommt.
+- gui2: Die Kettenliste im FX-Fenster zeigt GATE, COMP, EQ (Markierung „eingebaut“, ON/OFF, ohne
+  ×, Klick öffnet DYN bzw. EQ) zwischen den Plugins; ↑ ↓ verschieben alles. Überschrift jetzt
+  „KETTE (vor dem Fader)“. Übersetzungen in allen 6 Sprachen.
+- Handbuch EN/DE (FX-Fenster), README EN/DE, CLAUDE.md, Plan.
+
+Betroffene Komponenten:
+- crates/lm-protocol/src/lib.rs;
+- crates/lm-engine/src/{engine.rs, plugins.rs, persist.rs (Test)}, mixer/{dsp.rs, inserts.rs};
+- crates/lm-engine/tests/audio.rs;
+- crates/gui2/src/{app.rs, components/fxpanel/mod.rs, components/dynpanel/mod.rs};
+- crates/lm-i18n/locales/*.toml;
+- README.md, README.de.md, Manual/Channels.md, Manual/de/Kanalbedienung.md, CLAUDE.md,
+  docs/PlanSendReturn.md.
+
+Tests:
+- Neu: chain_is_completed_and_cleaned (lm-protocol), built_ins_move_among_the_plugins (plugins),
+  built_ins_run_where_the_order_puts_them (Mischkern: −12-dB-Plugin vor dem Gate schließt es,
+  danach nicht), Profil-Rundreise mit Kette.
+- Audio: mixer_chain_order_moves_the_built_in_effects (CLAP-Test-Gain vor/nach dem Gate, Reihenfolge
+  übersteht einen Neustart).

@@ -42,9 +42,11 @@ die Discord, OBS, ein Browser oder jedes Aufnahmeprogramm auswählen kann.
   ![Dynamik](docs/screenshot-dyn.png)
 
 - **Eigene LV2- und CLAP-Plugins pro Kanal (FX):**
-  - Installierte LV2-Effekte (z. B. LSP, Calf) und CLAP-Effekte lassen sich nach dem EQ
+  - Installierte LV2-Effekte (z. B. LSP, Calf) und CLAP-Effekte lassen sich vor dem Fader
     einhängen, umsortieren und einzeln umgehen; beide Formate funktionieren gleich, CLAP wird
     unter ⚙ → Plugins eingeschaltet.
+  - Gate, Kompressor und EQ stehen in derselben Kette und lassen sich zwischen die Plugins
+    schieben.
   - Das Originalfenster eines Plugins lässt sich öffnen; seine Latenz wird ausgeglichen.
   - Nach einem Absturz startet JAMMeeter mit ausgeschalteten Plugins.
 

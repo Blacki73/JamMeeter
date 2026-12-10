@@ -117,6 +117,13 @@ DYN/EQ), aber nicht entfernen.
   Knoten mit Ein- und Ausgängen, Kanalnamen der Ports). Ohne JACK im Container nicht geprüft; ohne
   Kanalnamen paart der LinkManager in Port-Reihenfolge.
 
+- **Teil 3 (umgesetzt):** statt `chain_order` heißt das Feld `StripState.chain` (`ChainItem`:
+  `gate`, `comp`, `eq`, `{slot = <id>}`), leer = alte Reihenfolge und wird dann nicht
+  gespeichert. Die Plugin-Reihenfolge bleibt in `plugins` maßgeblich (daraus wird die
+  `InsertChain` gebaut); die Kette legt nur fest, wo die eingebauten Effekte zwischen den Plugins
+  stehen. RT: ein `AtomicU64` je Kanal mit den drei eingebauten Effekten und der Zahl laufender
+  Plugins vor jedem. Kein Ziehen mit der Maus, sondern ↑ ↓ wie bisher bei den Plugins.
+
 ## Reihenfolge der Umsetzung
 
 1. Messen: Schleifen-Latenz in PipeWire (Prototyp Insert-Ports + `pw-loopback`).

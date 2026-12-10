@@ -235,7 +235,8 @@ applies new values itself), glide on every change and on switching, and carry th
 GUI draws (`comp::transfer`, `gate::transfer`, `eq::response_db`). Tests measure the drawn curve
 against the real filter. Parameters cross over through `mixer::fx::ParamBank`: f32 atomics plus a
 generation counter. `apply_gate` and friends publish; the RT side (`StripFx::sync`, `BusFx::sync`)
-reloads when the generation moved. Order: gate → compressor → EQ → fader; buses: fader → limiter.
+reloads when the generation moved. Order: gate → compressor → EQ → fader by default, movable
+among the user plugins (see "Effect order" below); buses: fader → limiter.
 The limiter's 1.5 ms lookahead delays every bus, also when it is off; matrix unit tests therefore
 build the core without limiters (`plain()`). The gate's depth is `GateParams.range_db` (default
 −24 dB, the former LSP behaviour; −90 = silent).
@@ -255,8 +256,7 @@ and at the EQ input (`dyn_out`), drained every tick into `EngineEvent::Dynamics`
 ### User plugins (FX, `docs/PlanEigenePlugins.md`)
 
 Per strip, an ordered list of installed LV2 effects (`StripState.plugins`,
-`PluginSlot`, stable `slot_id`) runs after the EQ (and the analyzer tap) and before the
-fader. Pieces:
+`PluginSlot`, stable `slot_id`) runs before the fader, by default after the EQ. Pieces:
 
 - `lm-host` (livi + lilv; livi is vendored in `vendor/livi` with a lazy `World::lazy()`): scans
   run through `lm_engine::plugin_scan` on a background thread at engine start (~3 s): gui2
@@ -411,6 +411,23 @@ Plugins in a separate host (Carla …) instead of in-process.
 - **Tests:** `mixer::node::TestHost` (one-node `Audio/Duplex` host, input × gain);
   `mixer_external_insert_sends_and_returns` and `mixer_program_as_bus_target_and_strip_source`
   also run through `pw-loopback`.
+
+### Effect order (`docs/PlanSendReturn.md`, part 3)
+
+`StripState.chain` (`Vec<ChainItem>`: `Gate`, `Comp`, `Eq`, `Slot(slot_id)`; empty in old
+profiles and not saved while empty = gate → comp → EQ → plugins) places the built-in effects among
+the plugins. `lm_protocol::normalize_chain` completes it (every built-in and slot once);
+`plugins::sync_chain` keeps the built-ins' places but takes the plugins' order from `plugins` (that
+list still decides how `InsertChain` is built; `MovePlugin` works as before); `publish_state` syncs
+every strip. `MoveChainItem` (`plugins::move_in_chain`) reorders `plugins` too when a plugin moved
+(→ `build_inserts`), else only `publish_order`. RT: `StripControls.order` (AtomicU64,
+`dsp::encode_order`/`decode_order`): the three built-ins in order, each with the number of
+*running* chain slots before it (`live_inserts`; missing/not instantiated slots do not count);
+`MixCore` runs `InsertChain::process_range` between them. `publish_order` after every
+`build_inserts` and `mixer_install_node`. The analyzer taps move with their effect (gate in/out,
+`Analyzer::dyn_cin`/`dyn_out` around the comp → `DynamicsFrame.comp_in_db`, EQ spectrum around the
+EQ). gui2: the FX panel's list shows the whole chain (`FxView.chain`, built-ins with ON/OFF, "built
+in", no ×, click = EQ/DYN window, ↑↓ = `MoveChainItem`, applied optimistically).
 
 ### MIDI control (`crates/lm-engine/src/midi/`, `docs/PlanMidiLearn.md`)
 

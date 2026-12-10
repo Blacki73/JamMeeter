@@ -118,6 +118,8 @@ pub const HISTORY_LEN: usize = 150;
 pub struct DynLevels {
     pub input: f32,
     pub gate: f32,
+    /// Am Eingang des Kompressors (= `gate`, solange er dem Gate folgt).
+    pub comp_in: f32,
     pub output: f32,
 }
 
@@ -163,7 +165,7 @@ pub fn view<'a>(
     let levels: Vec<DynLevels> = history.map(|h| h.iter().copied().collect()).unwrap_or_default();
     // Gate: Eingang → nach dem Gate; Kompressor: nach dem Gate → Ausgang.
     let gate_hist: Vec<(f32, f32)> = levels.iter().map(|l| (l.input, l.gate)).collect();
-    let comp_hist: Vec<(f32, f32)> = levels.iter().map(|l| (l.gate, l.output)).collect();
+    let comp_hist: Vec<(f32, f32)> = levels.iter().map(|l| (l.comp_in, l.output)).collect();
 
     let section = |enabled: bool, toggle: DynPanelMsg, reset: DynPanelMsg| {
         row![

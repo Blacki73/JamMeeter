@@ -1333,7 +1333,7 @@ impl App {
                             if h.len() == dynpanel::HISTORY_LEN {
                                 h.pop_front();
                             }
-                            h.push_back(dynpanel::DynLevels { input: frame.input_db, gate: frame.gate_db, output: frame.output_db });
+                            h.push_back(dynpanel::DynLevels { input: frame.input_db, gate: frame.gate_db, comp_in: frame.comp_in_db, output: frame.output_db });
                         }
                         Task::none()
                     }
@@ -1646,6 +1646,8 @@ impl App {
                         fxpanel::view(fxpanel::FxView {
                             strip_label: &strip.label,
                             slots: &strip.plugins,
+                            chain: lm_protocol::normalize_chain(&strip.chain, &strip.plugins),
+                            built_in_on: [strip.gate.enabled, strip.comp.enabled, strip.eq.enabled],
                             bypass: strip.fx_bypass,
                             catalog: &self.plugin_catalog,
                             selected: self.fx_selected,
@@ -2718,8 +2720,39 @@ impl App {
                 }
                 engine::send(EngineCommand::RemovePlugin { strip: id, slot });
             }
-            FxPanelMsg::Move(slot, index) => {
-                engine::send(EngineCommand::MovePlugin { strip: id, slot, index });
+            FxPanelMsg::Move(item, index) => {
+                // Sofort zeigen; die Engine bestätigt mit `State`.
+                let mut chain = lm_protocol::normalize_chain(&strip.chain, &strip.plugins);
+                if let Some(from) = chain.iter().position(|i| *i == item) {
+                    let it = chain.remove(from);
+                    chain.insert(index.min(chain.len()), it);
+                    let order: Vec<u32> = chain.iter().filter_map(|i| if let lm_protocol::ChainItem::Slot(s) = i { Some(*s) } else { None }).collect();
+                    strip.plugins.sort_by_key(|p| order.iter().position(|s| *s == p.slot_id));
+                    strip.chain = chain;
+                }
+                engine::send(EngineCommand::MoveChainItem { strip: id, item, index });
+            }
+            FxPanelMsg::ToggleBuiltIn(item) => match item {
+                lm_protocol::ChainItem::Gate => {
+                    strip.gate.enabled = !strip.gate.enabled;
+                    engine::send(EngineCommand::SetGateParams { strip: id, params: strip.gate });
+                }
+                lm_protocol::ChainItem::Comp => {
+                    strip.comp.enabled = !strip.comp.enabled;
+                    engine::send(EngineCommand::SetCompParams { strip: id, params: strip.comp });
+                }
+                _ => {
+                    strip.eq.enabled = !strip.eq.enabled;
+                    engine::send(EngineCommand::SetEqParams { strip: id, params: strip.eq.clone() });
+                }
+            },
+            FxPanelMsg::OpenBuiltIn(item) => {
+                let msg = if item == lm_protocol::ChainItem::Eq {
+                    InputStripMessage::OpenEq { strip_id }
+                } else {
+                    InputStripMessage::OpenDynamics { strip_id }
+                };
+                self.update_input(msg);
             }
             FxPanelMsg::Browse => {
                 self.fx_browsing = !self.fx_browsing;

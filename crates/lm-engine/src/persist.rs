@@ -314,6 +314,7 @@ mod tests {
             apps: Vec::new(),
             plugins: Vec::new(),
             fx_bypass: false,
+            chain: Vec::new(),
             plugin_latency_ms: 0.0,
             layout: Default::default(),
             layout_auto: false,
@@ -387,6 +388,10 @@ mod tests {
                 external: None,
             });
         }
+        {
+            use lm_protocol::ChainItem::{Comp, Eq, Gate, Slot};
+            s.chain = vec![Slot(4), Gate, Comp, Eq, Slot(2)];
+        }
         let mut p = profile(vec![s, strip(2, StripKind::Virtual)]);
         let text = toml::to_string(&p).expect("serialize");
         let mut back: Profile = toml::from_str(&text).expect("parse");
@@ -395,6 +400,8 @@ mod tests {
         assert_eq!(back.strips[0].plugins, p.strips[0].plugins);
         assert_eq!(back.strips[0].plugins.iter().map(|x| x.slot_id).collect::<Vec<_>>(), [4, 2]);
         assert!(back.strips[0].fx_bypass);
+        assert_eq!(back.strips[0].chain, p.strips[0].chain, "effect order: {text}");
+        assert!(back.strips[1].chain.is_empty() && !text.contains("chain = []"), "old order: nothing saved");
         assert!(!back.strips[0].plugins[0].missing, "missing is runtime state");
         assert!(back.strips[1].plugins.is_empty());
         assert!(back.strips[0].plugins[0].state.as_deref().is_some_and(|s| s.contains("IR \\\"Hall")));
