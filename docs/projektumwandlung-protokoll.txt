@@ -5098,3 +5098,16 @@ Test-Daemon mit WirePlumber und der LSP-Erweiterung: Profil geladen, 3 Kanäle/4
 vom Test-Sink, 198 LV2-Plugins gefunden, 6 lm.*-Knoten, nach dem Beenden 0. Unit-Test für den
 Flatpak-Autostart-Eintrag. Nicht geprüft: der GitHub-Workflow selbst (läuft erst beim nächsten
 Tag/Handstart), Tray und Autostart auf einem echten Desktop, Wayland.
+
+---
+
+Datum: 2026-12-10 – Version 0.14.2
+Anlass (Nutzer): „ja, mach 0.14.2“ (v0.14.1 war schon auf GitHub und GitLab gepusht und wird
+nicht verschoben; das Flatpak kam danach).
+Lösung: Version 0.14.1 → 0.14.2 (Cargo.toml Workspace, crates/gui2/Cargo.toml, Cargo.lock folgt),
+annotiertes Tag v0.14.2 auf main (nicht gepusht). Inhalt seit 0.14.1: Flatpak als drittes
+Release-Paket (Rechte über media.category=Manager, Tray und Autostart in der Sandbox),
+aktualisierte Screenshots.
+Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
+Tests: cargo test --workspace grün; make test-audio 44/44 mit dem Flatpak-Stand (vor der
+Versionsänderung).
