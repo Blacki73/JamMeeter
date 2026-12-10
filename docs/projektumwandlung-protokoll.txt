@@ -4925,3 +4925,40 @@ CLAP-Plugin, mitgeliefert), CLAP-Suche in plugins/ neben dem Programm. Branch
 feature/voice-plugin per Fast-Forward nach main, annotiertes Tag v0.14.0 auf main (nicht gepusht).
 Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
 Tests: cargo test --workspace grün; make test-audio 44/44 vor der Versionsänderung.
+
+---
+
+Datum: 2026-12-10 – JAM Voice Changer: 16 weitere Stimmen
+Anlass (Nutzer): „ich hätte gerne noch weitere voice effecte in dem voice changer plugin. z.B:
+Polizeifunk, Chip and Chap, Batman, Hulk, Alien, Die Deutsche Stimme von Bruce Willis, Minecraft
+Villager, Optimus Prime, Momer Simpson, Marge Simpson, Megafon, Seven Deadlock, Jigsaw (saw film),
+John F.Kennedy, Ronald Reagan, Venom, Stephen Hawking“ – nach Rückfrage: „ja, neutrale Namen
+passen, Seven stimmt, einfach anhängen.“
+Branch: feature/more-voices.
+
+Lösung:
+- Neutrale Namen (keine Figuren, Marken oder echten Personen; Kennedy/Reagan zusammen als
+  Klangtyp „Vintage Broadcast“), angehängt hinter den bisherigen acht, weil Profile die Nummer
+  der Stimme speichern: Police Radio, Chipmunk, Masked Hero, Brute, Alien, Action Hero, Nasal
+  Villager, Big Robot, Cartoon Dad, Raspy Mom, Megaphone, Storm (Seven aus Deadlock), Puppet
+  Master, Vintage Broadcast, Symbiote Beast, Speech Computer.
+- Neue Bausteine (dsp.rs): PitchTracker (Autokorrelation auf ~12 kHz, alle 5 ms über 21 ms,
+  Schätzung um die Shifter-Latenz zurückgehalten) für den monotonen Sprachcomputer;
+  ModDelay (Bandleiern, Chorus, Flanger).
+- Rezept-Felder (voice.rs): second (statt sub), monotone, ring_sweep, modulation, rasp
+  (Rauschen, das dem Pegel folgt), sparks (Knistern nur beim Sprechen), beep (Piepton vor dem
+  Squelch).
+- Pegel aller 24 Stimmen auf ±0,3 dB an den Eingang angepasst.
+- Handbuch EN/DE (Tabelle der Stimmen), README EN/DE, CLAUDE.md.
+
+Betroffene Komponenten: crates/jam-voice (dsp.rs, voice.rs, plugin.rs), Manual/Plugins.md,
+Manual/de/Plugins.md, README.md, README.de.md, CLAUDE.md.
+
+Tests: jam-voice 17 Unit-Tests, neu: Tonhöhenerkennung 80–400 Hz auf 1 %, Rauschen nicht als
+Ton, Verzögerung der Schätzung; ModDelay hält Pegel und mittlere Tonhöhe; Sprachcomputer hält
+eine von 100 auf 180 Hz gleitende Stimme auf 110 Hz (±4 %, auch mit Pitch +5); Polizeifunk
+piept nach dem Sprechen mit 1 kHz. Pegel-, Stille-, Umschalt- und Stabilitätstests laufen über
+alle 24 Stimmen. lm-host-CLAP-Tests und Audio-Test mixer_voice_changer_plugin grün.
+Last im Mittel 1,6 % eines Kerns pro Instanz.
+Unbestätigt: Klang mit echter Sprache nicht gehört (keine Aufnahme in der Testumgebung).
+

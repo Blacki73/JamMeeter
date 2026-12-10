@@ -178,7 +178,7 @@ Die Regler und Stimmen tragen englische Namen, wie bei den meisten Plugins:
 
 | Regler | Was er tut |
 |---|---|
-| **Voice** (Stimme) | Die Stimme, eine Liste (siehe unten). Der Wechsel geht weich, ohne Knacken. |
+| **Voice** (Stimme) | Die Stimme, eine Liste mit 24 Stimmen (siehe unten). Der Wechsel geht weich, ohne Knacken. |
 | **Amount** (Anteil) | 0 … 100 %: wie viel von der veränderten Stimme zu hören ist. 100 % = nur die veränderte Stimme, kleinere Werte mischen die eigene dazu. |
 | **Pitch** (Tonhöhe) | −12 … +12 Halbtöne zusätzlich zur Verschiebung der Stimme, z. B. eine noch höhere Maus oder ein weniger tiefer Lord. |
 | **Output** (Ausgang) | −24 … +12 dB. Jede Stimme ist etwa so laut eingestellt wie die eigene; ist eine zu laut oder zu leise, hier nachregeln. |
@@ -193,6 +193,22 @@ Die Regler und Stimmen tragen englische Namen, wie bei den meisten Plugins:
 | **Fairground Announcer** (Kirmesansager) | Trichterlautsprecher über dem Rummelplatz: nur Mitten, stark komprimiert, verzerrt, Echo. |
 | **Walkie-Talkie** | Schmal, verzerrt, grob, Rauschen beim Sprechen und ein kurzes Rauschen, wenn man aufhört. |
 | **Radio** | Altes Mittelwellenradio: nur Mitten, leicht verzerrt, leises Rauschen, Knistern und Brummen. |
+| **Police Radio** (Polizeifunk) | Schmal und hart, Rauschen beim Sprechen, ein Piepton und Rauschen, wenn man aufhört. |
+| **Chipmunk** (Streifenhörnchen) | Zeichentrick-Hörnchen: eine Oktave höher, hell, leicht gedoppelt. |
+| **Masked Hero** (Maskierter Held) | Tiefer (−3), rau-kratzig, gepresst, sehr nah. |
+| **Brute** (Rohling) | Wütender Riese: viel tiefer (−7), knurrend, verzerrt, gewaltig. |
+| **Alien** | Außerirdischer: schwankende Tonhöhe, wandernder Ringmodulator, Flanger, Weltraum. |
+| **Action Hero** (Actionheld) | Etwas tiefer, rau, nah und präsent. |
+| **Nasal Villager** (Näselnder Dorfbewohner) | Durch die Nase: hohl, nasal, etwas höher. |
+| **Big Robot** (Großer Roboter) | Riesenroboter: tiefer (−5), metallisch, durch Chorus gedoppelt, kurzer Hall. |
+| **Cartoon Dad** (Zeichentrick-Vater) | Etwas tiefer, dumpf, aus dem Bauch. |
+| **Raspy Mom** (Kratzige Mutter) | Etwas höher, heiser, nasal. |
+| **Megaphone** (Megafon) | Trichterklang, stark verzerrt, ohne Echo (anders als der Kirmesansager). |
+| **Storm** (Sturm) | Elektrischer Sturm: knisternde Funken beim Sprechen, grob, Flanger. |
+| **Puppet Master** (Puppenspieler) | Horror-Stimmverzerrer: tief (−6), verzerrt, düster. |
+| **Vintage Broadcast** (Alte Rundfunkansprache) | Eine Ansprache der 1960er in Radio und Fernsehen: schmal, Bandleiern, leises Rauschen und Brummen, Hall. |
+| **Symbiote Beast** (Symbionten-Bestie) | Monster mit zwei Stimmen: tief und eine noch tiefere dazu, knurrend und rau. |
+| **Speech Computer** (Sprachcomputer) | Sprachcomputer der 1980er: die Stimme wird auf einer Tonhöhe gehalten (110 Hz; Pitch verschiebt sie), grob und schmal. |
 
 Gut zu wissen:
 

@@ -391,7 +391,7 @@ impl Entry for VoiceEntry {
                     .with_vendor("JAMMeeter")
                     .with_url("https://github.com/Blacki73/JamMeeter")
                     .with_version(env!("CARGO_PKG_VERSION"))
-                    .with_description("Changes a voice: mouse, dark lord, hell lord, cyborg, sponge, fairground announcer, walkie-talkie, radio.")
+                    .with_description("Changes a voice: 24 voices from cartoon to robot, radio and monster.")
                     .with_features([AUDIO_EFFECT, PITCH_SHIFTER, MONO]),
             }),
         })

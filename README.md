@@ -53,8 +53,8 @@ Discord, OBS, a browser or any recording program can select.
   - A plugin's own window can be opened; its latency is compensated.
   - After a crash, JAMMeeter starts with plugins switched off.
   - **JAM Voice Changer** (included, CLAP): changes the voice on the microphone channel, chosen
-    from a list: Mouse, Dark Lord, Hell Lord, Cyborg, Sponge, Fairground Announcer,
-    Walkie-Talkie, Radio. Saved with the profile and in FX presets, see
+    from a list of 24: from Mouse, Chipmunk and Dark Lord over Big Robot, Speech Computer and
+    Alien to Walkie-Talkie, Police Radio, Megaphone and Vintage Broadcast. Saved with the profile and in FX presets, see
     [Plugins](Manual/Plugins.md#jam-voice-changer).
   - **External plugin hosts:** an external insert sends the channel to another program (e.g.
     Carla, for VST2/VST3, LADSPA or Windows plugins) and plays its return; MEASURE times the round

@@ -172,7 +172,7 @@ window's selection as "JAM Voice Changer" (maker JAMMeeter, marked "Mono").
 
 | Control | What it does |
 |---|---|
-| **Voice** | The voice, a list (see below). Switching is smooth, without clicks. |
+| **Voice** | The voice, a list of 24 (see below). Switching is smooth, without clicks. |
 | **Amount** | 0 … 100 %: how much of the changed voice is heard. 100 % = only the changed voice, lower values mix in your own. |
 | **Pitch** | −12 … +12 semitones on top of the voice's own shift, e.g. an even higher mouse or a less deep lord. |
 | **Output** | −24 … +12 dB. Every voice is set to about the level of your own voice; adjust here if one is too loud or too quiet for you. |
@@ -187,6 +187,22 @@ window's selection as "JAM Voice Changer" (maker JAMMeeter, marked "Mono").
 | **Fairground Announcer** | Horn loudspeaker over a fairground: only midrange, strongly compressed, distorted, echo. |
 | **Walkie-Talkie** | Narrow, distorted, coarse, hiss while talking and a short noise burst when you stop. |
 | **Radio** | Old AM radio: midrange only, slight distortion, quiet hiss, crackle and hum. |
+| **Police Radio** | Police radio: narrow and hard, hiss while talking, a beep and a noise burst when you stop. |
+| **Chipmunk** | Cartoon chipmunk: an octave higher, bright, slightly doubled. |
+| **Masked Hero** | Masked hero: lower (−3), gravelly, pressed, very close. |
+| **Brute** | Raging giant: much lower (−7), growling, distorted, huge. |
+| **Alien** | Alien: wobbling pitch, a wandering ring modulator, flanger, space. |
+| **Action Hero** | Action film hero: a bit lower, raspy, close and present. |
+| **Nasal Villager** | Through the nose: hollow, nasal, a little higher. |
+| **Big Robot** | Giant robot: lower (−5), metallic, doubled by a chorus, a short hall. |
+| **Cartoon Dad** | Cartoon dad: a bit lower, dull, from the belly. |
+| **Raspy Mom** | Cartoon mom: a bit higher, hoarse, nasal. |
+| **Megaphone** | Megaphone: horn sound, heavily distorted, no echo (unlike the Fairground Announcer). |
+| **Storm** | Electric storm: crackling sparks while you talk, crushed, flanged. |
+| **Puppet Master** | Horror voice disguiser: low (−6), distorted, dark. |
+| **Vintage Broadcast** | A 1960s speech on radio and TV: narrow, tape wow, quiet hiss and hum, a hall. |
+| **Symbiote Beast** | Monster with two voices: low plus an even lower one, growling and rough. |
+| **Speech Computer** | 1980s speech computer: the voice is held at one pitch (110 Hz; Pitch moves it), coarse and narrow. |
 
 Good to know:
 

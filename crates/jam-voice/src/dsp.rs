@@ -290,6 +290,184 @@ impl PitchShifter {
     }
 }
 
+/// Pitch of the input (monophonic voice): normalized autocorrelation on a
+/// copy decimated to about 12 kHz, every `hop` samples over 21 ms. Gives
+/// the estimate as it was `delay` samples ago, so it lines up with a signal
+/// that is itself delayed (the pitch shifter's output).
+pub struct PitchTracker {
+    lp: [Biquad; 2],
+    factor: usize,
+    phase: usize,
+    dsr: f32,
+    buf: Vec<f32>,
+    w: usize,
+    since: usize,
+    hop: usize,
+    window: usize,
+    lags: (usize, usize),
+    /// Recent estimates (Hz, 0 = unvoiced), newest at `est_w`.
+    est: [f32; 16],
+    est_w: usize,
+    back: usize,
+}
+
+impl PitchTracker {
+    /// `delay`: samples (at `sr`) the estimate is held back.
+    pub fn new(sr: f32, delay: f32) -> Self {
+        let factor = ((sr / 12000.0).round() as usize).max(1);
+        let dsr = sr / factor as f32;
+        let window = (0.021 * dsr) as usize;
+        let lags = ((dsr / 450.0) as usize, (dsr / 65.0) as usize + 1);
+        let hop = ((0.005 * dsr) as usize).max(1);
+        let len = (window + lags.1 + 2).next_power_of_two();
+        // The estimate describes the middle of its window.
+        let centre = window as f32 / 2.0 * factor as f32;
+        let back = (((delay - centre) / (hop * factor) as f32).round().max(0.0) as usize).min(15);
+        Self {
+            lp: [Biquad::lowpass(sr, 1500.0, BUTTERWORTH); 2],
+            factor,
+            phase: 0,
+            dsr,
+            buf: vec![0.0; len],
+            w: 0,
+            since: 0,
+            hop,
+            window,
+            lags,
+            est: [0.0; 16],
+            est_w: 0,
+            back,
+        }
+    }
+
+    /// Feeds one sample; returns the (held back) estimate in Hz, 0 when the
+    /// signal is not a clear tone.
+    #[inline]
+    pub fn process(&mut self, x: f32) -> f32 {
+        let y = self.lp[0].process(x);
+        let y = self.lp[1].process(y);
+        self.phase += 1;
+        if self.phase >= self.factor {
+            self.phase = 0;
+            let mask = self.buf.len() - 1;
+            self.w = (self.w + 1) & mask;
+            self.buf[self.w] = y;
+            self.since += 1;
+            if self.since >= self.hop {
+                self.since = 0;
+                let f = self.estimate();
+                self.est_w = (self.est_w + 1) & 15;
+                self.est[self.est_w] = f;
+            }
+        }
+        self.est[(self.est_w + 16 - self.back) & 15]
+    }
+
+    fn estimate(&self) -> f32 {
+        let mask = self.buf.len() - 1;
+        let at = |i: usize| self.buf[(self.w + self.buf.len() - i) & mask];
+        let energy: f32 = (0..self.window).map(|i| at(i) * at(i)).sum();
+        if energy / (self.window as f32) < 1e-6 {
+            return 0.0;
+        }
+        let (lo, hi) = self.lags;
+        let mut corr = [0.0f32; 256];
+        let n = (hi - lo + 1).min(corr.len());
+        for (k, c) in corr.iter_mut().enumerate().take(n) {
+            let lag = lo + k;
+            let (mut xy, mut yy) = (0.0f32, 0.0f32);
+            for i in 0..self.window {
+                let b = at(i + lag);
+                xy += at(i) * b;
+                yy += b * b;
+            }
+            *c = xy / (energy * yy).sqrt().max(1e-12);
+        }
+        let best = corr[..n].iter().cloned().fold(f32::MIN, f32::max);
+        if best < 0.6 {
+            return 0.0;
+        }
+        // The first lag close to the best one: no octave-down errors.
+        let mut k = corr[..n]
+            .iter()
+            .position(|&c| c >= best - 0.05)
+            .unwrap_or(0);
+        // Up to the top of that peak (a low tone's peak is broad).
+        while k + 1 < n && corr[k + 1] > corr[k] {
+            k += 1;
+        }
+        let frac = if k > 0 && k + 1 < n {
+            let (a, b, c) = (corr[k - 1], corr[k], corr[k + 1]);
+            let d = a - 2.0 * b + c;
+            if d.abs() > 1e-9 {
+                (0.5 * (a - c) / d).clamp(-0.5, 0.5)
+            } else {
+                0.0
+            }
+        } else {
+            0.0
+        };
+        self.dsr / ((lo + k) as f32 + frac)
+    }
+
+    pub fn reset(&mut self) {
+        self.buf.iter_mut().for_each(|s| *s = 0.0);
+        self.est = [0.0; 16];
+        self.lp.iter_mut().for_each(Biquad::reset);
+    }
+}
+
+/// Delay line modulated by a sine: tape wow (mix 1, no feedback), chorus
+/// (long base, no feedback) or flanger (short base, feedback).
+pub struct ModDelay {
+    delay: Delay,
+    base: f32,
+    depth: f32,
+    rate: f32,
+    feedback: f32,
+    mix: f32,
+    osc: Osc,
+    sr: f32,
+}
+
+impl ModDelay {
+    pub fn new(sr: f32) -> Self {
+        Self {
+            delay: Delay::new((0.05 * sr) as usize),
+            base: 1.0,
+            depth: 0.0,
+            rate: 0.0,
+            feedback: 0.0,
+            mix: 0.0,
+            osc: Osc::default(),
+            sr,
+        }
+    }
+
+    /// Base and depth in ms, rate in Hz.
+    pub fn set(&mut self, base_ms: f32, depth_ms: f32, rate: f32, feedback: f32, mix: f32) {
+        let ms = 0.001 * self.sr;
+        let max = self.delay.max() as f32 - 2.0;
+        self.base = (base_ms * ms).clamp(1.0, max);
+        self.depth = (depth_ms * ms).clamp(0.0, max - self.base);
+        self.rate = rate;
+        self.feedback = feedback.clamp(-0.9, 0.9);
+        self.mix = mix.clamp(0.0, 1.0);
+    }
+
+    #[inline]
+    pub fn process(&mut self, x: f32) -> f32 {
+        let m = 0.5 + 0.5 * self.osc.next(self.sr, self.rate);
+        let wet = self.delay.read(self.base + self.depth * m - 1.0);
+        self.delay.push(x + wet * self.feedback);
+        x * (1.0 - self.mix) + wet * self.mix
+    }
+
+    pub fn reset(&mut self) {
+        self.delay.reset();
+    }
+}
+
 /// Feedback comb: short resonances (a helmet, metal).
 pub struct Comb {
     delay: Delay,
@@ -775,6 +953,58 @@ pub(crate) mod tests {
                 "{st} st: step {max_step}"
             );
         }
+    }
+
+    #[test]
+    fn the_pitch_tracker_follows_a_voice_like_tone() {
+        for f0 in [80.0f32, 110.0, 220.0, 400.0] {
+            let mut t = PitchTracker::new(SR, 0.0);
+            let mut last = 0.0;
+            for i in 0..24000 {
+                let x: f32 = (1..10)
+                    .map(|h| 0.1 / h as f32 * (2.0 * PI * f0 * h as f32 * i as f32 / SR).sin())
+                    .sum();
+                last = t.process(x);
+            }
+            assert!((last - f0).abs() < f0 * 0.01, "{f0} Hz: {last}");
+        }
+        let mut t = PitchTracker::new(SR, 0.0);
+        let mut noise = Noise::new(7);
+        let mut voiced = 0;
+        for _ in 0..24000 {
+            if t.process(0.3 * noise.sample()) > 0.0 {
+                voiced += 1;
+            }
+        }
+        assert!(voiced < 2400, "noise taken as a tone {voiced} times");
+        // Held back: a jump in pitch shows up `delay` samples later.
+        let delay = 1326.0;
+        let mut t = PitchTracker::new(SR, delay);
+        let mut seen = None;
+        for i in 0..24000 {
+            let f0 = if i < 12000 { 110.0 } else { 220.0 };
+            let x = 0.3 * (2.0 * PI * f0 * i as f32 / SR).sin();
+            if t.process(x) > 165.0 && seen.is_none() {
+                seen = Some(i - 12000);
+            }
+        }
+        let seen = seen.unwrap() as f32;
+        assert!(
+            (seen - delay).abs() < 0.008 * SR,
+            "jump after {seen} samples, want ~{delay}"
+        );
+    }
+
+    #[test]
+    fn the_mod_delay_wobbles_the_pitch_a_little() {
+        let mut m = ModDelay::new(SR);
+        m.set(4.0, 1.2, 0.6, 0.0, 1.0);
+        let input = sine(440.0, 0.5, 96000);
+        let out: Vec<f32> = input.iter().map(|&x| m.process(x)).collect();
+        // Level kept, pitch on average unchanged.
+        assert!((rms(&out[4800..]) / rms(&input[4800..]) - 1.0).abs() < 0.05);
+        let f = pitch(&out[4800..]);
+        assert!((f - 440.0).abs() < 440.0 * 0.01, "{f}");
     }
 
     #[test]

@@ -369,8 +369,9 @@ Same slots, chain, panel and profile format as LV2; to the user there is no diff
   on the new one (like direct-access LV2 UIs).
 - **JAM Voice Changer** (`crates/jam-voice`, shipped): our own CLAP effect, mono, id
   `org.jammeeter.voice-changer`. `dsp.rs` (biquads, delay, pitch shifter with correlation-aligned
-  grains, comb, reverb, echo, crusher …), `voice.rs` (`VOICES`: 8 recipes with neutral names —
-  no characters or brands —, `VoiceChanger`, constant latency = the shifter's, 1326 samples at
+  grains, comb, reverb, echo, crusher, `PitchTracker` for the monotone Speech Computer (estimate held
+  back by the shifter's latency), `ModDelay` for wow/chorus/flanger …), `voice.rs` (`VOICES`: 24 recipes with neutral names —
+  no characters, brands or real people; new ones only appended, profiles store the index —, `VoiceChanger`, constant latency = the shifter's, 1326 samples at
   48 kHz, dry path delayed alike, 10 ms fade on a voice switch), `plugin.rs` (params 1 Voice enum,
   2 Amount %, 3 Pitch st, 4 Output dB; text state). Trims keep every voice within ±2 dB of the
   input (test). `examples/render.rs` renders a WAV through all voices. Packaged by `stage.sh` as
