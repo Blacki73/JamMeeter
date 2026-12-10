@@ -5241,3 +5241,13 @@ components/fader.rs, input_strip.rs, bus_strip.rs; Manual/Themes.md, Manual/de/T
 Tests: raised_styles_parse_and_export (Werte, Export, Bereichsfehler), gui2 133 grün.
 Bildschirmtest: eigenes Theme auf Studio-Basis mit Mulde 36 px und Kappe 30 px, in Eingängen und
 Bussen gleich breit.
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-10
+Anlass: „ja, committe und setzt die version hoch“
+Lösung: Version 0.14.4 (Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock), Tag v0.14.4. Inhalt seit
+0.14.3: plastische Stile (dome/grip/glow) und Theme „Studio“, Grafiken für Regler und Fader-Kappen
+(`[images]`) mit Beispiel „Vintage Console“, versunkener Fader-Rahmen, einheitliche und einstellbare
+Fader-Breiten. v0.14.3 war schon gepusht, deshalb eine neue Version.
+Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
+Tests: cargo check; gui2-Tests vorher grün (133).
