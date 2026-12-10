@@ -5317,3 +5317,12 @@ Umgebungsvariable auf, nichts geändert. Ob der verbleibende Eindruck von XWayla
 Betroffene Komponenten: gui2 app.rs; vendor/iced_winit/src/lib.rs; CLAUDE.md.
 Tests: gui2 133 grün; Messläufe unter Xvfb (Debug mit optimierten Crates): relayout 0,3–0,7,
 surface 0,8–1,8, update 0,2–0,4, draw 2,5 ms je Größenschritt.
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-10
+Anlass: „ja, committe und mach 0.14.7“
+Lösung: Version 0.14.7 (Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock), Tag v0.14.7. Inhalt seit
+0.14.6: Größen-/Positionsereignisse im Takt statt als eigene Nachricht, feinere Zeitmessung
+(surface, MESSAGES).
+Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
+Tests: cargo check; gui2-Tests vorher grün (133).
