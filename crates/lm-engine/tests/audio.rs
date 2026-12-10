@@ -800,7 +800,7 @@ fn mixer_rename_updates_idle_device_and_spares_busy_one() {
     m.pump(1200);
     let st = m.state.clone().unwrap();
     assert_eq!(st.strips.iter().find(|s| s.id == 2).unwrap().label, "Spiele");
-    assert_eq!(m.rig.node_description("lm.strip.2").as_deref(), Some("LM Spiele"));
+    assert_eq!(m.rig.node_description("lm.strip.2").as_deref(), Some("JAM Spiele"));
 
     m.rig.tone("lm.test.tone", 1000.0, 0.5);
     m.rig.settle(200);
@@ -813,7 +813,7 @@ fn mixer_rename_updates_idle_device_and_spares_busy_one() {
     m.pump(1200);
     let st = m.state.clone().unwrap();
     assert_eq!(st.strips.iter().find(|s| s.id == 2).unwrap().label, "Musik");
-    assert_eq!(m.rig.node_description("lm.strip.2").as_deref(), Some("LM Spiele"), "busy device must not be recreated");
+    assert_eq!(m.rig.node_description("lm.strip.2").as_deref(), Some("JAM Spiele"), "busy device must not be recreated");
     let a1 = m.bus_level(BusId::A1, 600)[0];
     assert!((a1 + 6.02).abs() < 0.5, "stream interrupted by rename: {a1:.2}");
     m.stop();
@@ -841,7 +841,7 @@ fn mixer_buses_can_be_added_and_removed() {
     assert_eq!(bus(b3).target_hw_key, None);
     assert!(st.strips.iter().all(|s| s.routes.get(&a3) == Some(&false)), "new buses start unrouted");
     assert_eq!(m.rig.node_media_class("lm.bus.b3").as_deref(), Some("Audio/Source/Virtual"));
-    assert_eq!(m.rig.node_description("lm.bus.b3").as_deref(), Some("LM Mic 3"));
+    assert_eq!(m.rig.node_description("lm.bus.b3").as_deref(), Some("JAM Mic 3"));
 
     m.send(EngineCommand::SetRoute { strip: 1, bus: a3, on: true });
     m.send(EngineCommand::SetRoute { strip: 1, bus: b3, on: true });
@@ -1054,7 +1054,7 @@ fn mixer_bus_rename_updates_idle_mic_and_spares_busy_one() {
     let label = |st: &lm_protocol::AppState, id| st.buses.iter().find(|b| b.id == id).unwrap().label.clone();
     assert_eq!(label(&st, BusId::A1), "Boxen");
     assert_eq!(label(&st, BusId::B1), "Stream");
-    assert_eq!(m.rig.node_description("lm.bus.b1").as_deref(), Some("LM Stream"));
+    assert_eq!(m.rig.node_description("lm.bus.b1").as_deref(), Some("JAM Stream"));
 
     // Audio still reaches the recreated mic: strip 1 on B1, the engine's
     // B1 meter and a recording link out of lm.bus.b1.
@@ -1074,7 +1074,7 @@ fn mixer_bus_rename_updates_idle_mic_and_spares_busy_one() {
     m.pump(1200);
     let st = m.state.clone().unwrap();
     assert_eq!(label(&st, BusId::B1), "Podcast");
-    assert_eq!(m.rig.node_description("lm.bus.b1").as_deref(), Some("LM Stream"), "busy mic must not be recreated");
+    assert_eq!(m.rig.node_description("lm.bus.b1").as_deref(), Some("JAM Stream"), "busy mic must not be recreated");
     m.stop();
 }
 
@@ -1697,7 +1697,7 @@ fn mixer_network_settings_follow_the_profile() {
 
 /// Network audio (docs/PlanNetzwerkAudio.md, phase 2), looped over
 /// localhost: A1 sends its output as VBAN, our receiver turns the arriving
-/// stream into a device `vban:LM-A1@127.0.0.1`, a hardware strip picks it
+/// stream into a device `vban:JAM-A1@127.0.0.1`, a hardware strip picks it
 /// and feeds A2. The tone (−6.02 dBFS on A1) must arrive on A2 at the same
 /// level. Switching network audio off removes every module node; nothing
 /// network-related outlives the engine. Port 6997, not 6980, so a VBAN
@@ -1707,7 +1707,7 @@ fn mixer_network_settings_follow_the_profile() {
 fn mixer_vban_round_trip_over_localhost() {
     use lm_protocol::{StripKind, VbanReceiver, VbanSend};
     const PORT: u16 = 6997;
-    const KEY: &str = "vban:LM-A1@127.0.0.1";
+    const KEY: &str = "vban:JAM-A1@127.0.0.1";
     let mut m = MixerRig::new();
     let vban_nodes = |m: &MixerRig| {
         let mut v = m.rig.node_names_starting_with("lm.vban.");
@@ -1742,7 +1742,7 @@ fn mixer_vban_round_trip_over_localhost() {
     assert_eq!(st.network_status.active_receivers, vec![receiver.id]);
     assert!(!st.network_status.foreign_receiver);
     let dev = st.devices.iter().find(|d| d.node_name == KEY).unwrap();
-    assert_eq!(dev.description, "VBAN: LM-A1 from 127.0.0.1");
+    assert_eq!(dev.description, "VBAN: JAM-A1 from 127.0.0.1");
     assert_eq!(dev.media_class, "Audio/Source");
     assert!(m.network_errors.is_empty(), "{:?}", m.network_errors);
 
@@ -1758,7 +1758,7 @@ fn mixer_vban_round_trip_over_localhost() {
     m.pump(1000);
     let s = m.state.as_ref().unwrap().strips.iter().find(|s| s.id == probe).unwrap().clone();
     assert!(s.online, "the strip found its VBAN device");
-    assert_eq!(s.hw_label.as_deref(), Some("VBAN: LM-A1 from 127.0.0.1"));
+    assert_eq!(s.hw_label.as_deref(), Some("VBAN: JAM-A1 from 127.0.0.1"));
     let l = m.wait_level("tone over VBAN on A2", |m| m.bus_level(BusId::A2, 400)[0], |l| (l + 6.02).abs() < 0.5);
     assert!((l + 6.02).abs() < 0.5, "A2 {l:.2}");
 
@@ -1815,7 +1815,7 @@ fn mixer_vban_round_trip_over_localhost() {
 fn mixer_vban_format_guard_follows_format_changes() {
     use lm_protocol::{StripKind, VbanFormat, VbanReceiver, VbanSend};
     const PORT: u16 = 6994;
-    const KEY: &str = "vban:LM-A1@127.0.0.1";
+    const KEY: &str = "vban:JAM-A1@127.0.0.1";
     let mut m = MixerRig::new();
     m.send(EngineCommand::AddVbanSend { bus: BusId::A1 });
     m.pump(300);
@@ -1837,7 +1837,7 @@ fn mixer_vban_format_guard_follows_format_changes() {
     let st = m.state.clone().unwrap();
     assert!(found, "no device {KEY}: devices {:?}, errors {:?}", st.devices, m.network_errors);
     assert_eq!(st.network_status.active_receivers, vec![receiver.id], "the guarded receiver counts as running");
-    assert_eq!(st.devices.iter().find(|d| d.node_name == KEY).unwrap().description, "VBAN: LM-A1 from 127.0.0.1");
+    assert_eq!(st.devices.iter().find(|d| d.node_name == KEY).unwrap().description, "VBAN: JAM-A1 from 127.0.0.1");
 
     m.send(EngineCommand::AddStrip { kind: StripKind::Hardware });
     m.pump(800);
@@ -1879,7 +1879,7 @@ fn mixer_vban_format_guard_follows_format_changes() {
 fn mixer_vban_carries_a_51_bus() {
     use lm_protocol::{ChannelLayout, StripKind, UpmixMethod, UpmixParams, VbanReceiver, VbanSend};
     const PORT: u16 = 6996;
-    const KEY: &str = "vban:LM-A2@127.0.0.1";
+    const KEY: &str = "vban:JAM-A2@127.0.0.1";
     let mut m = MixerRig::new();
     m.send(EngineCommand::SetRoute { strip: SYSTEM, bus: BusId::A1, on: false });
     m.send(EngineCommand::SetRoute { strip: SYSTEM, bus: BusId::A2, on: true });

@@ -9,8 +9,8 @@ goes into the mixer –, on the right under "Buses" the **outputs**.
 
 - **Hardware**: inputs from real devices, e.g. a microphone.
 - **Virtual**: virtual output devices (e.g. "System", "Music", "Chat"). Applications select them as
-  their output device in the system's audio settings; there they are called "LM System",
-  "LM Music" …
+  their output device in the system's audio settings; there they are called "JAM System",
+  "JAM Music" …
 - **Buses**: A buses (A1, A2 …) play to real devices (speakers, headphones), B buses (B1, B2 …) are
   virtual microphones that other applications (Discord, OBS …) can select as their microphone.
 
@@ -20,7 +20,7 @@ goes into the mixer –, on the right under "Buses" the **outputs**.
   its group, and the window gets wider.
   - **Hardware** ("Input 4" …): starts **without a device** ("—"); choose the input device in the
     list. Out of the box it goes to **B1**.
-  - **Virtual** ("Virtual 5" …): gets its own output device "LM Virtual 5" that applications can
+  - **Virtual** ("Virtual 5" …): gets its own output device "JAM Virtual 5" that applications can
     select. Out of the box it goes to **A1**.
 - **Remove:** Click **×** at the top right of the channel – **remove?** appears – and
   click again to confirm. The channel disappears along with its settings; for a virtual channel
@@ -37,7 +37,7 @@ goes into the mixer –, on the right under "Buses" the **outputs**.
   - **+A** creates a hardware output ("A3 Output 3"). It initially plays to the system's default
     output; choose the device in the list in its header, as with A1. Without an output device in
     the system, no A bus can be created.
-  - **+B** creates a new virtual microphone ("B3 Mic 3", in the system "LM Mic 3") that
+  - **+B** creates a new virtual microphone ("B3 Mic 3", in the system "JAM Mic 3") that
     applications can select as their microphone.
   - New buses get the next free number and are sorted: first all A buses, then all B buses. No
     channel goes to a new bus at first.
@@ -59,12 +59,12 @@ goes into the mixer –, on the right under "Buses" the **outputs**.
 - **Enter** applies the new name, **Esc** cancels. Empty names are ignored; names are at most 32
   characters long.
 - The name in the mixer changes at once and is stored in the profile.
-- Virtual channels: the name of the output device in the system follows ("LM Music" →
-  "LM Games"):
+- Virtual channels: the name of the output device in the system follows ("JAM Music" →
+  "JAM Games"):
   - If **no** application is playing into the channel, it changes at once.
   - If an application is playing into it, the old system name stays until JAMMeeter is started
     again – otherwise the application would be disconnected from the device.
-- B buses: likewise, the name of the virtual microphone follows ("LM Stream Mic" → "LM Stream"),
+- B buses: likewise, the name of the virtual microphone follows ("JAM Stream Mic" → "JAM Stream"),
   at once if **no** application is recording from it, otherwise at the next start.
 - Hardware channels and A buses: only the name in the mixer changes; the devices (microphone,
   speakers) keep their system names.
@@ -264,7 +264,7 @@ but they are always operated the same way:
 - **Hardware input**: choose the input device in the list (e.g. the microphone).
 - **Virtual channel**: the field is grayed out and shows the internal name (`lm.strip.1` …).
   Which applications arrive here is set in the application or in the system's audio settings by
-  choosing "LM System", "LM Music" … as the output device.
+  choosing "JAM System", "JAM Music" … as the output device.
 - **Device switched off or unplugged** (e.g. a Bluetooth speaker): the field keeps showing the last
   known name ("JBL Grip"), but in **gray**. A tooltip says "Not connected". The
   assignment stays: when the device is back, JAMMeeter plays on it again. The same applies to the
@@ -301,7 +301,7 @@ profiles do not change.
   format does not match the device (e.g. Stereo on a 5.1 card). Channels without a counterpart then
   stay unconnected; the tooltip names the device's format. Fix: choose Auto.
 - **Virtual channel** (System, Music …): the format determines the output device applications see.
-  With 5.1, "LM System" appears as a 5.1 device, and games or video players output real 5.1. When
+  With 5.1, "JAM System" appears as a 5.1 device, and games or video players output real 5.1. When
   switching, the device is recreated; the sound drops out briefly, and running applications are put
   back onto the channel automatically afterwards.
 - **B buses**: the format determines the virtual microphone (default Stereo; OBS, for example, can

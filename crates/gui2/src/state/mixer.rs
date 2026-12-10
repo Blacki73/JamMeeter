@@ -178,7 +178,7 @@ pub struct NetBadge {
     pub enabled: bool,
     /// Mindestens einer sendet gerade (Modul läuft).
     pub active: bool,
-    /// Ziele, eines pro Zeile ("LM-A1 → 192.168.1.20:6980").
+    /// Ziele, eines pro Zeile ("JAM-A1 → 192.168.1.20:6980").
     pub targets: Vec<String>,
     /// Netzwerk-Audio ist im Einstellungsdialog ausgeschaltet.
     pub master_off: bool,

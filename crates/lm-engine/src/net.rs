@@ -100,7 +100,7 @@ pub fn send_args(send: &VbanSend, layout: ChannelLayout) -> String {
         n = positions.len(),
         pos = positions.join(" "),
         node = quote(&send_node_name(send.id)),
-        desc = quote(&format!("LM VBAN {} → {}", send.stream_name, send.host)),
+        desc = quote(&format!("{} VBAN {} → {}", crate::engine::DEVICE_PREFIX, send.stream_name, send.host)),
     )
 }
 

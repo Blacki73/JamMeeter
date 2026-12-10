@@ -9,7 +9,7 @@ alles, was in den Mixer hineingeht –, rechts unter „Busse“ die **Ausgänge
 
 - **Hardware**: Eingänge von echten Geräten, z. B. ein Mikrofon.
 - **Virtuell**: virtuelle Ausgabegeräte (z. B. „System“, „Music“, „Chat“). Programme wählen sie in
-  den Audioeinstellungen des Systems als Ausgabegerät; dort heißen sie „LM System“, „LM Music“ …
+  den Audioeinstellungen des Systems als Ausgabegerät; dort heißen sie „JAM System“, „JAM Music“ …
 - **Busse**: A-Busse (A1, A2 …) geben auf echte Geräte aus (Lautsprecher, Kopfhörer), B-Busse
   (B1, B2 …) sind virtuelle Mikrofone, die andere Programme (Discord, OBS …) als Mikrofon
   auswählen können.
@@ -20,7 +20,7 @@ alles, was in den Mixer hineingeht –, rechts unter „Busse“ die **Ausgänge
   in der Gruppe, das Fenster wird breiter.
   - **Hardware** („Input 4“ …): startet **ohne Gerät** („—“); das Eingangsgerät in der
     Auswahlliste wählen. Ab Werk geht er auf **B1**.
-  - **Virtuell** („Virtual 5“ …): bekommt ein eigenes Ausgabegerät „LM Virtual 5“, das Programme
+  - **Virtuell** („Virtual 5“ …): bekommt ein eigenes Ausgabegerät „JAM Virtual 5“, das Programme
     auswählen können. Ab Werk geht er auf **A1**.
 - **Entfernen:** **×** oben rechts im Kanal klicken – es erscheint **entfernen?** – und zum
   Bestätigen noch einmal klicken. Der Kanal verschwindet samt Einstellungen; bei einem
@@ -38,7 +38,7 @@ alles, was in den Mixer hineingeht –, rechts unter „Busse“ die **Ausgänge
   - **+A** legt einen Hardware-Ausgang an („A3 Output 3“). Er spielt zunächst auf die
     Standardausgabe des Systems; das Gerät wählt man wie bei A1 in der Auswahlliste im Kopf.
     Ohne Ausgabegerät im System lässt sich kein A-Bus anlegen.
-  - **+B** legt ein neues virtuelles Mikrofon an („B3 Mic 3“, im System „LM Mic 3“), das
+  - **+B** legt ein neues virtuelles Mikrofon an („B3 Mic 3“, im System „JAM Mic 3“), das
     Programme als Mikrofon auswählen können.
   - Neue Busse bekommen die nächste freie Nummer und stehen sortiert: erst alle A-, dann alle
     B-Busse. Kein Kanal geht anfangs auf den neuen Bus.
@@ -61,11 +61,11 @@ alles, was in den Mixer hineingeht –, rechts unter „Busse“ die **Ausgänge
 - **Enter** übernimmt den neuen Namen, **Esc** bricht ab. Leere Namen werden ignoriert, Namen
   sind höchstens 32 Zeichen lang.
 - Der Name im Mixer ändert sich sofort und wird im Profil gespeichert.
-- Virtuelle Kanäle: Der Name des Ausgabegeräts im System folgt („LM Music“ → „LM Spiele“):
+- Virtuelle Kanäle: Der Name des Ausgabegeräts im System folgt („JAM Music“ → „JAM Spiele“):
   - Spielt gerade **kein** Programm in den Kanal, ändert er sich sofort.
   - Spielt ein Programm hinein, bleibt der alte Systemname bis zum nächsten Start von
     JAMMeeter – sonst würde das Programm vom Gerät getrennt.
-- B-Busse: Ebenso folgt der Name des virtuellen Mikrofons („LM Stream Mic“ → „LM Stream“), sofort,
+- B-Busse: Ebenso folgt der Name des virtuellen Mikrofons („JAM Stream Mic“ → „JAM Stream“), sofort,
   wenn gerade **kein** Programm davon aufnimmt, sonst beim nächsten Start.
 - Hardware-Kanäle und A-Busse: Nur der Name im Mixer ändert sich; die Geräte (Mikrofon,
   Lautsprecher) behalten ihren Systemnamen.
@@ -269,7 +269,7 @@ bedient werden sie immer gleich:
 - **Hardware-Eingang**: In der Auswahlliste das Eingangsgerät wählen (z. B. das Mikrofon).
 - **Virtueller Kanal**: Das Feld ist ausgegraut und zeigt den internen Namen (`lm.strip.1` …).
   Welche Programme hier ankommen, stellt man im Programm oder in den Audioeinstellungen des
-  Systems ein, indem man „LM System“, „LM Music“ … als Ausgabegerät wählt.
+  Systems ein, indem man „JAM System“, „JAM Music“ … als Ausgabegerät wählt.
 - **Gerät ausgeschaltet oder abgesteckt** (z. B. eine Bluetooth-Box): Das Feld zeigt weiter den
   zuletzt bekannten Namen („JBL Grip“), aber **grau**. Ein Hinweis beim Darüberfahren sagt „Nicht
   verbunden“. Die Zuordnung bleibt: Ist das Gerät wieder da, spielt JAMMeeter wieder darauf.
@@ -308,7 +308,7 @@ bestehende Profile ändern sich nicht.
   dann unverbunden; der Hinweis beim Darüberfahren nennt das Format des Geräts. Abhilfe:
   Auto wählen.
 - **Virtueller Kanal** (System, Music …): Das Format bestimmt das Ausgabegerät, das Programme
-  sehen. Mit 5.1 erscheint „LM System“ als 5.1-Gerät, und Spiele oder Videoplayer geben echtes
+  sehen. Mit 5.1 erscheint „JAM System“ als 5.1-Gerät, und Spiele oder Videoplayer geben echtes
   5.1 aus. Beim Umschalten wird das Gerät neu angelegt; der Ton setzt kurz aus, laufende
   Programme werden danach automatisch wieder auf den Kanal gelegt.
 - **B-Busse**: Das Format bestimmt das virtuelle Mikrofon (Standard Stereo; OBS z. B. kann 5.1

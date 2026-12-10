@@ -4762,3 +4762,30 @@ Anlass (Nutzer): „ja, nach main und als 0.13.1 taggen“
 Lösung: Version 0.13.0 → 0.13.1 (Cargo.toml Workspace, crates/gui2/Cargo.toml, Cargo.lock);
 fix/autostart-appimage (BUG-025) per Fast-Forward nach main, Tag v0.13.1. Nicht gepusht.
 Tests: cargo test --workspace grün.
+
+---
+
+Datum: 2026-12-10 – BUG-026: Gerätenamen „JAM …“ statt „LM …“
+Anlass (Nutzer): „Manche Geräte/Nodes tauchen noch mit dem prefix LM auf im wire graphen. Diese
+sollten überall als JAM geprefixed werden.“
+Branch: fix/jam-prefix (auf main / v0.13.1).
+
+Lösung:
+- engine::DEVICE_PREFIX = "JAM": node.description der virtuellen Kanäle und B-Bus-Mikrofone
+  („JAM System“, „JAM Stream Mic“), Beschreibung der VBAN-Sender („JAM VBAN … → …“).
+- Neue VBAN-Sender: Streamname „JAM-<Bus>“; gespeicherte behalten ihren Namen.
+- Nicht geändert: interne Knotennamen lm.* (Kennung für Profile, Links, WirePlumber-Zuordnungen
+  und das gespeicherte Standardgerät; eine Umbenennung würde gespeicherte Zuordnungen der
+  Anwendungen verlieren).
+- Beim ersten Start nach dem Update werden die Geräte ohnehin neu erzeugt; beim Profilwechsel
+  vergleicht device_descriptions neue mit neuen Namen.
+- Handbuch EN/DE (Kanalbedienung, Netzwerk), CLAUDE.md, BUGS.md.
+
+Betroffene Komponenten: crates/lm-engine/src/{engine.rs, net.rs}, examples/graph.rs,
+tests/audio.rs; crates/lm-protocol/src/lib.rs; crates/gui2/src/state/mixer.rs (Kommentar);
+Manual/Channels.md, Manual/de/Kanalbedienung.md, Manual/Network.md, Manual/de/Netzwerk.md,
+CLAUDE.md, BUGS.md.
+
+Tests: cargo test --workspace grün. Audio-Tests 43/43 grün; sie prüfen die Systemnamen („JAM Spiele“,
+„JAM Mic 3“, „JAM Stream“). Drei VBAN-Tests erwarteten den alten Streamnamen (vban:LM-A1@…) und
+wurden auf JAM-A1/JAM-A2 angepasst.

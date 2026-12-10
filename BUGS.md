@@ -997,3 +997,17 @@
   sonst das laufende Programm. `Exec=` wird nach der Desktop-Entry-Spezifikation gequotet. Beim
   Start repariert `repair()` einen eingeschalteten Eintrag, dessen Programm fehlt oder in einem
   `.mount_*`-Ordner liegt (Einträge früherer Versionen).
+
+## BUG-026 - Virtuelle Geräte heißen im System noch „LM …“
+
+- Status: Behoben (2026-12-10), Bestätigung durch den Nutzer steht aus.
+- Priorität: Niedrig
+- Beschreibung (Nutzer): „Manche Geräte/Nodes tauchen noch mit dem prefix LM auf im wire graphen.
+  Diese sollten überall als JAM geprefixed werden.“
+- Ursache: Aus der Zeit als LinuxMeeter: `node.description` der virtuellen Geräte (virtuelle
+  Kanäle, B-Busse) war „LM <Name>“, die VBAN-Sender „LM VBAN …“, neue VBAN-Streams hießen „LM-A1“.
+- Lösung: `engine::DEVICE_PREFIX` = „JAM“ für beide Gerätearten und die VBAN-Sender; neue
+  VBAN-Streams heißen „JAM-<Bus>“. Gespeicherte VBAN-Sender behalten ihren Streamnamen (die
+  Gegenstelle kennt ihn). Die internen Knotennamen (`lm.strip.1`, `lm.bus.b1`, `lm.engine` …)
+  bleiben: Sie sind die feste Kennung, unter der WirePlumber Zuordnungen und das Standardgerät
+  speichert.

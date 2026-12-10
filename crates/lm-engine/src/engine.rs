@@ -344,6 +344,10 @@ fn bus_sink(bus: &BusState) -> Endpoint {
     }
 }
 
+/// Start of the system name (`node.description`) of every device JAMMeeter
+/// creates: "JAM System", "JAM Stream Mic" … (until 0.13.1 "LM").
+pub const DEVICE_PREFIX: &str = "JAM";
+
 impl Engine {
     fn send_state(&mut self) {
         self.dirty = true;
@@ -1163,9 +1167,9 @@ impl Engine {
         self.metadata.is_none()
     }
 
-    /// Virtual microphone of a B bus ("LM <label>", `Audio/Source/Virtual`).
+    /// Virtual microphone of a B bus ("JAM <label>", `Audio/Source/Virtual`).
     fn create_bus_device(&self, b: &BusState, own_ports: bool) -> Option<Node> {
-        match virtual_device(&self.core, &b.node_base(), &format!("LM {}", b.label), DeviceClass::Source, own_ports, b.layout) {
+        match virtual_device(&self.core, &b.node_base(), &format!("{DEVICE_PREFIX} {}", b.label), DeviceClass::Source, own_ports, b.layout) {
             Ok(n) => Some(n),
             Err(e) => {
                 tracing::error!("virtual mic for bus {:?} failed: {e}", b.id);
@@ -1175,7 +1179,7 @@ impl Engine {
     }
 
     fn create_strip_device(&self, s: &StripState) -> Option<Node> {
-        match virtual_device(&self.core, &s.node_base(), &format!("LM {}", s.label), DeviceClass::Sink, self.own_device_ports(), s.layout) {
+        match virtual_device(&self.core, &s.node_base(), &format!("{DEVICE_PREFIX} {}", s.label), DeviceClass::Sink, self.own_device_ports(), s.layout) {
             Ok(n) => Some(n),
             Err(e) => {
                 tracing::error!("virtual device for strip {} failed: {e}", s.label);
@@ -1306,7 +1310,7 @@ impl Engine {
     }
 
     /// `SetStripLabel`. The label is ours alone; the system device of a
-    /// virtual strip carries it as "LM <label>" in `node.description`, which
+    /// virtual strip carries it as "JAM <label>" in `node.description`, which
     /// cannot change on a live server-side node. So in the single-node engine
     /// the device is recreated (same node name: routes and the default-output
     /// metadata relink it) — but only while no app plays into it, because
@@ -3602,19 +3606,19 @@ fn midi_current(app: &AppState, t: &lm_protocol::MidiTarget) -> Option<lm_protoc
     })
 }
 
-/// System name ("LM <label>") and layout of every virtual device a profile
+/// System name ("JAM <label>") and layout of every virtual device a profile
 /// has, by node name: virtual strips and B buses without a hardware target.
 /// A device is reused on a profile switch only when both match.
 fn device_descriptions(strips: &[StripState], buses: &[BusState]) -> HashMap<String, String> {
     strips
         .iter()
         .filter(|s| s.kind == StripKind::Virtual)
-        .map(|s| (s.node_base(), format!("LM {} [{}]", s.label, s.layout.label())))
+        .map(|s| (s.node_base(), format!("{DEVICE_PREFIX} {} [{}]", s.label, s.layout.label())))
         .chain(
             buses
                 .iter()
                 .filter(|b| b.target_hw_key.is_none())
-                .map(|b| (b.node_base(), format!("LM {} [{}]", b.label, b.layout.label()))),
+                .map(|b| (b.node_base(), format!("{DEVICE_PREFIX} {} [{}]", b.label, b.layout.label()))),
         )
         .collect()
 }

@@ -1051,12 +1051,12 @@ impl NetworkConfig {
     }
 
     /// A new sender for `bus` (not ready until the user sets an address):
-    /// next free id, stream name from the bus ("LM-A1").
+    /// next free id, stream name from the bus ("JAM-A1").
     pub fn new_send(&self, bus: BusId) -> VbanSend {
         VbanSend {
             id: self.sends.iter().map(|s| s.id).max().unwrap_or(0) + 1,
             bus,
-            stream_name: format!("LM-{bus}"),
+            stream_name: format!("JAM-{bus}"),
             host: String::new(),
             port: VBAN_PORT,
             format: VbanFormat::default(),
@@ -1241,10 +1241,10 @@ pub enum EngineCommand {
     RemoveBus { bus: BusId },
     /// Remove an input strip, its routes and (virtual) its sink.
     RemoveStrip { strip: StripId },
-    /// Rename a strip. For a virtual strip the system device ("LM <label>")
+    /// Rename a strip. For a virtual strip the system device ("JAM <label>")
     /// follows immediately when nothing plays into it, otherwise at next start.
     SetStripLabel { strip: StripId, label: String },
-    /// Rename a bus. For a B bus the virtual microphone ("LM <label>")
+    /// Rename a bus. For a B bus the virtual microphone ("JAM <label>")
     /// follows immediately when nothing records from it, otherwise at next
     /// start; A buses only change the label.
     SetBusLabel { bus: BusId, label: String },
@@ -1769,7 +1769,7 @@ mod tests {
     fn new_network_entries_take_the_next_free_id_and_port() {
         let mut net = NetworkConfig::default();
         let s = net.new_send(BusId::B1);
-        assert_eq!((s.id, s.stream_name.as_str(), s.host.as_str()), (1, "LM-B1", ""));
+        assert_eq!((s.id, s.stream_name.as_str(), s.host.as_str()), (1, "JAM-B1", ""));
         net.sends.push(s);
         assert_eq!(net.new_send(BusId::A1).id, 2);
         let r = net.new_receiver();

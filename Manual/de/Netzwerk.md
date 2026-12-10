@@ -35,7 +35,7 @@ Jeder Ausgang (A1, A2 …, B1 …) kann zusätzlich zu seinem Gerät ins Netzwer
 3. **Streamname** eintragen. Unter diesem Namen findet die Gegenstelle den Stream (Voicemeeter:
    „Stream Name“).
    - 1–16 Zeichen, keine Umlaute.
-   - Vorgabe ist `LM-<Bus>`, z. B. `LM-A1`.
+   - Vorgabe ist `JAM-<Bus>`, z. B. `JAM-A1` (bis Version 0.13.1 `LM-<Bus>`; vorhandene Sender behalten ihren Namen).
 4. **IP-Adresse** des Zielrechners eintragen, z. B. `192.168.1.20`.
    - Rechnernamen gehen nicht, nur Adressen.
    - Eine Broadcast-Adresse wie `192.168.1.255` sendet an alle Rechner im Netz.

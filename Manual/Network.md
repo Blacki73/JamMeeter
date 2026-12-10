@@ -35,7 +35,7 @@ Every output (A1, A2 …, B1 …) can send to the network in addition to its dev
 3. Enter the **stream name**. The other end finds the stream under this name (Voicemeeter:
    "Stream Name").
    - 1–16 characters, ASCII only (no umlauts).
-   - The default is `LM-<bus>`, e.g. `LM-A1`.
+   - The default is `JAM-<bus>`, e.g. `JAM-A1` (`LM-<bus>` until version 0.13.1; existing senders keep their name).
 4. Enter the **IP address** of the target computer, e.g. `192.168.1.20`.
    - Host names do not work, only addresses.
    - A broadcast address such as `192.168.1.255` sends to all computers on the network.

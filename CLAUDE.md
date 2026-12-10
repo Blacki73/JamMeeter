@@ -516,7 +516,7 @@ Profiles switch at runtime (`SwitchProfile`, `NewProfile` from `factory_profile(
 first-start configuration —, `CopyProfile`, `RenameProfile`, `DeleteProfile`;
 `AppState.profiles` lists them, failures come as `EngineEvent::ProfileError`). `switch_to`
 saves nothing itself (callers save the old profile first), destroys `lm.engine`, keeps the
-virtual devices whose node name *and* description ("LM <label>") are unchanged (apps keep
+virtual devices whose node name *and* description ("JAM <label>", `engine::DEVICE_PREFIX`; "LM" until 0.13.1) are unchanged (apps keep
 playing into them), clears all routes, then `adopt_profile` + `build_mixer(keep)` as at
 start. gui2: `components/profile_menu.rs` under the profile button.
 

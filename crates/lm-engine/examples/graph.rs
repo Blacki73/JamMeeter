@@ -12,7 +12,7 @@
 //!   meters 0|1               print peak levels once a second
 //!   q                        quit (the engine removes every lm.* node)
 //!
-//! Verify: play into "LM System", record a bus with
+//! Verify: play into "JAM System", record a bus with
 //! `pw-record --target lm.bus.b1 out.wav`, toggle routes live, `pw-dump`.
 
 use std::io::BufRead;
