@@ -2345,9 +2345,23 @@ fn mixer_fx_presets_save_and_load_a_chain() {
     assert!(st.plugins[0].slot_id > first, "fresh id: {}", st.plugins[0].slot_id);
     m.wait_level("loaded again", MixerRig::system_peak, |l| l < -60.0);
 
+    // Effect switcher: hidden is kept in the file, through an overwrite
+    // and a rename; shown again it leaves the list.
+    assert!(m.state.as_ref().unwrap().fx_presets_hidden.is_empty(), "shown by default");
+    m.send(EngineCommand::SetFxPresetInSwitcher { name: "Voice".into(), shown: false });
+    m.pump(200);
+    assert_eq!(m.state.as_ref().unwrap().fx_presets_hidden, ["Voice"]);
+    m.send(EngineCommand::SaveFxPreset { strip: SYSTEM, name: "Voice".into() });
+    m.pump(200);
+    assert_eq!(m.state.as_ref().unwrap().fx_presets_hidden, ["Voice"], "an overwrite keeps it hidden");
+
     m.send(EngineCommand::RenameFxPreset { from: "Voice".into(), to: "Speech".into() });
     m.pump(200);
     assert_eq!(m.state.as_ref().unwrap().fx_presets, ["Speech"]);
+    assert_eq!(m.state.as_ref().unwrap().fx_presets_hidden, ["Speech"], "a rename keeps it hidden");
+    m.send(EngineCommand::SetFxPresetInSwitcher { name: "Speech".into(), shown: true });
+    m.pump(200);
+    assert!(m.state.as_ref().unwrap().fx_presets_hidden.is_empty());
     assert_eq!(m.strip_state(SYSTEM).fx_preset.as_deref(), Some("Speech"));
     m.send(EngineCommand::LoadFxPreset { strip: SYSTEM, name: "Voice".into() });
     m.pump(200);

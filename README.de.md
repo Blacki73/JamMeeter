@@ -48,7 +48,8 @@ die Discord, OBS, ein Browser oder jedes Aufnahmeprogramm auswählen kann.
   - Gate, Kompressor und EQ stehen in derselben Kette und lassen sich zwischen die Plugins
     schieben.
   - FX-Presets speichern die Plugin-Kette eines Kanals mit allen Einstellungen und laden sie in
-    jeden Kanal jedes Profils.
+    jeden Kanal jedes Profils. Der **Effekt-Umschalter** (eigenes Fenster, aus dem Menü des
+    Infobereichs) zeigt alle Kanäle nebeneinander und schaltet ihre Presets mit einem Klick.
   - Das Originalfenster eines Plugins lässt sich öffnen; seine Latenz wird ausgeglichen.
   - Nach einem Absturz startet JAMMeeter mit ausgeschalteten Plugins.
   - **JAM Voice Changer** (mitgeliefert, CLAP): verändert die Stimme im Mikrofonkanal, gewählt

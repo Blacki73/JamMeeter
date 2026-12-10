@@ -87,6 +87,8 @@ pub struct FxView<'a> {
     pub presets: &'a [String],
     /// Zuletzt geladenes/gespeichertes Preset des Kanals (nur wenn es noch existiert).
     pub current_preset: Option<&'a str>,
+    /// Im Effekt-Umschalter ausgeblendete Presets.
+    pub presets_hidden: &'a [String],
     /// Ganze Kette in ihrer Reihenfolge (`StripState::chain`, vervollständigt).
     pub chain: Vec<ChainItem>,
     /// Gate, Compressor, EQ eingeschaltet.
@@ -122,7 +124,7 @@ pub struct FxView<'a> {
 
 impl<'a> FxView<'a> {
     pub fn preset_ctx(&self) -> presets::Ctx<'a> {
-        presets::Ctx { strip: self.strip, has_plugins: !self.slots.is_empty(), presets: self.presets, current: self.current_preset }
+        presets::Ctx { strip: self.strip, has_plugins: !self.slots.is_empty(), presets: self.presets, current: self.current_preset, hidden: self.presets_hidden }
     }
 }
 

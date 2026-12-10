@@ -25,6 +25,8 @@ pub enum TrayEvent {
     Show,
     /// Menü „Fenster verstecken“.
     Hide,
+    /// Menü „Effekt-Umschalter“: eigenes Fenster öffnen.
+    Switcher,
     /// Menü „Beenden“.
     Quit,
 }
@@ -187,6 +189,12 @@ impl ksni::Tray for JamTray {
         };
         vec![
             window.into(),
+            StandardItem {
+                label: tr!("Effect switcher").into(),
+                activate: Box::new(|_: &mut Self| send(TrayEvent::Switcher)),
+                ..Default::default()
+            }
+            .into(),
             ksni::MenuItem::Separator,
             StandardItem {
                 label: tr!("Quit").into(),

@@ -81,7 +81,7 @@ pub fn to_preset(chain: &[ChainItem], slots: &[PluginSlot]) -> lm_protocol::FxPr
             p
         })
         .collect();
-    lm_protocol::FxPreset { plugins, chain: sync_chain(chain, slots) }
+    lm_protocol::FxPreset { plugins, chain: sync_chain(chain, slots), switcher_hidden: false }
 }
 
 /// A preset's chain for a strip whose slots so far are `old`: fresh slot

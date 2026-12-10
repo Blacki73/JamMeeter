@@ -161,7 +161,7 @@ schließt sie.
 | Einstellung | Bedeutung |
 |---|---|
 | Sprache | **Systemsprache** (Standard; die Liste zeigt, welche das ist), **English**, **Deutsch**, **Français**, **Español**, **Italiano** oder **Dansk**. Die Systemsprache kommt aus `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` oder `LANG`; gibt es dafür keine Übersetzung, erscheint JAMMeeter auf Englisch. Wirkt sofort, auch im Menü des Symbols; gespeichert in `window.json`. Bereits angezeigte Meldungen behalten ihre Sprache. |
-| Symbol im Infobereich (Tray) anzeigen | JAMMeeter-Symbol im Infobereich der Kontrollleiste. **Klick** zeigt oder versteckt das Fenster, **Rechtsklick** öffnet ein Menü mit „Fenster anzeigen/verstecken“ und **Beenden**. |
+| Symbol im Infobereich (Tray) anzeigen | JAMMeeter-Symbol im Infobereich der Kontrollleiste. **Klick** zeigt oder versteckt das Fenster, **Rechtsklick** öffnet ein Menü mit „Fenster anzeigen/verstecken“, **Effekt-Umschalter** (siehe [Plugins → Effekt-Umschalter](Plugins.md#effekt-umschalter)) und **Beenden**. |
 | Symbol | Aussehen des Symbols: **Farbig** (das Instrument-Symbol in Orange), **Einfarbig hell (für dunkle Leisten)** oder **Einfarbig dunkel (für helle Leisten)**. Die einfarbigen Varianten zeigen dasselbe Symbol in einer hellen oder dunklen Farbe, wie die übrigen Symbole im Infobereich. Wirkt sofort. |
 | In der Fensterliste (Taskleiste) verstecken | Das offene Fenster erscheint nicht in der Taskleiste und nicht bei Alt+Tab; erreichbar über das Symbol. Nur mit Symbol wählbar. |
 | Schließen versteckt das Fenster im Infobereich, statt zu beenden | X, Alt+F4 und „Schließen“ der Taskleiste verstecken das Fenster nur; Ton und Routing laufen weiter. Beenden über das Menü des Symbols. Nur mit Symbol wählbar. |

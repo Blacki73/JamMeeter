@@ -4962,3 +4962,67 @@ alle 24 Stimmen. lm-host-CLAP-Tests und Audio-Test mixer_voice_changer_plugin gr
 Last im Mittel 1,6 % eines Kerns pro Instanz.
 Unbestätigt: Klang mit echter Sprache nicht gehört (keine Aufnahme in der Testumgebung).
 
+---
+
+Datum: 2026-12-10 – Effekt-Umschalter (eigenes Fenster aus dem Menü des Infobereichs)
+Anlass (Nutzer): „Ok, nun hätte ich gerne ein neues unabhängiges fenster. Also nicht als overlay
+im mixer fenster. dieses fenster soll ich über das Context Menü des taskleisten symbols öffnen
+lassen und einen Effekt Switcher anbieten. Dabei sollen alle virtuellen kanäle und eingänge, also
+alle FX fähigen kanäne nebeneinander angezeigt werden und alle fx profile als buttons unter
+einander. so dass man die fx presets über diese buttions switchen kann.“
+Branch: feature/more-voices (zusammen mit den neuen Stimmen, noch nicht committet).
+
+Lösung:
+- services/tray.rs: Menüpunkt „Effekt-Umschalter“ → TrayEvent::Switcher.
+- app.rs: zweites iced-Fenster (switcher_id), open_switcher (Systemrahmen, skalierbar; offen →
+  nach vorn holen), Schließen schließt nur dieses Fenster. view_window und title wählen nach der
+  Fenster-Id; die Ereignisse des Hauptfensters und Message::WindowId (window::oldest bei
+  verstecktem Hauptfenster) übergehen die Id des Umschalters. fit_switcher passt die Größe an,
+  wenn sich die Zahl der Kanäle oder Presets ändert. FxPresetError erscheint unten im Fenster.
+- components/fx_switcher.rs: je Eingangskanal eine Spalte (Name, AKTIV/BYPASS = SetFxBypass,
+  „keine Plugins“), darunter alle FX-Presets als Knöpfe; Klick = LoadFxPreset sofort, ohne
+  Rückfrage (anders als im FX-Fenster), zuletzt geladenes Preset markiert.
+- Texte in allen sechs Sprachen; Handbuch EN/DE (Plugins: Abschnitt Effekt-Umschalter,
+  Titelleiste: Menü des Symbols), README EN/DE, Inhaltsverzeichnis, CLAUDE.md.
+
+Betroffene Komponenten: crates/gui2 (app.rs, main.rs, components/fx_switcher.rs neu,
+components/mod.rs, services/tray.rs), crates/lm-i18n/locales/*.toml, Manual/Plugins.md,
+Manual/de/Plugins.md, Manual/TitleBar.md, Manual/de/Titelleiste.md, Manual/README.md,
+Manual/de/README.md, README.md, README.de.md, CLAUDE.md.
+
+Tests: Unit-Test der Fenstergröße (wächst mit Kanälen und Presets, höchstens 1600 × 900);
+Übersetzungsprüfung; Bildschirmtest unter Xvfb mit Test-Daemon (Fenster vorübergehend per
+Umgebungsvariable geöffnet, da das Tray-Menü dort nicht erreichbar ist; Hack wieder entfernt):
+3 Kanäle × 4 Presets, Größe passt sich nach dem ersten Engine-State an, Klick lädt das Preset in
+den angeklickten Kanal, Markierung bleibt nach der Antwort der Engine.
+Nicht geprüft: Öffnen über ein echtes Tray-Menü (KDE/GNOME) und mehrere Bildschirme.
+
+---
+
+Datum: 2026-12-10 – Schalter je FX-Preset: im Effekt-Umschalter anzeigen
+Anlass (Nutzer): „Im FX Profilmanager brauchen wi noch einen toggle schalter an jedem profil der
+die anzeige im effekt-umschalter steuert.“
+
+Lösung:
+- lm-protocol: FxPreset.switcher_hidden (in der Datei nur geschrieben, wenn ausgeblendet; alte
+  Dateien = angezeigt), AppState.fx_presets_hidden, EngineCommand::SetFxPresetInSwitcher.
+- lm-engine: persist::fx_presets_hidden; Engine::refresh_fx_presets (statt der vier
+  list_fx_presets-Zuweisungen), set_fx_preset_in_switcher; SaveFxPreset übernimmt den Schalter
+  eines vorhandenen Presets; Umbenennen verschiebt die Datei und damit den Schalter.
+- gui2: Schalter (toggler mit Tooltip) vor jedem Preset in der Preset-Verwaltung des FX-Fensters,
+  wirkt sofort, ohne Rückfrage, eine laufende Namenseingabe bleibt; optimistisch in
+  fx_presets_hidden. Der Effekt-Umschalter zeigt nur angezeigte Presets (Hinweis, wenn alle aus
+  sind), seine Größe richtet sich nach ihnen.
+- Texte in sechs Sprachen, Handbuch EN/DE (FX-Presets, Effekt-Umschalter), CLAUDE.md.
+
+Betroffene Komponenten: crates/lm-protocol/src/lib.rs, crates/lm-engine (engine.rs, persist.rs,
+plugins.rs, tests/audio.rs), crates/gui2 (app.rs, components/fxpanel/mod.rs,
+components/fxpanel/presets.rs, components/fx_switcher.rs), crates/lm-i18n/locales/*.toml,
+Manual/Plugins.md, Manual/de/Plugins.md, CLAUDE.md.
+
+Tests: persist the_switcher_flag_of_a_preset_defaults_to_shown; presets
+the_switcher_toggle_sends_at_once_and_keeps_a_running_input; lm-protocol camelCase
+(fxPresetsHidden); Audio-Test mixer_fx_presets_save_and_load_a_chain erweitert (Ausblenden,
+Überschreiben und Umbenennen behalten es, wieder Einblenden). Bildschirmtest unter Xvfb:
+Schalter in der Preset-Liste (aus/an wie in den Dateien), ausgeblendetes Preset fehlt im
+Umschalter, Klick auf einen Schalter nimmt das Preset sofort aus dem Umschalter.

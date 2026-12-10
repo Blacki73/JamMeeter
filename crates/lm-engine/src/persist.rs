@@ -294,6 +294,12 @@ pub fn load_fx_preset(name: &str) -> io::Result<lm_protocol::FxPreset> {
     toml::from_str(&text).map_err(io::Error::other)
 }
 
+/// The presets of `names` hidden from the effect switcher. A file that does
+/// not read counts as shown.
+pub fn fx_presets_hidden(names: &[String]) -> Vec<String> {
+    names.iter().filter(|n| load_fx_preset(n).is_ok_and(|p| p.switcher_hidden)).cloned().collect()
+}
+
 pub fn save_fx_preset(name: &str, preset: &lm_protocol::FxPreset) -> io::Result<()> {
     let toml = toml::to_string_pretty(preset).map_err(io::Error::other)?;
     atomic_write(&fx_preset_path(name), &toml)
@@ -323,6 +329,19 @@ fn atomic_write(path: &std::path::Path, contents: &str) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Older preset files have no `switcherHidden`: shown. It is written
+    /// only when hidden.
+    #[test]
+    fn the_switcher_flag_of_a_preset_defaults_to_shown() {
+        let old: lm_protocol::FxPreset = toml::from_str("plugins = []\nchain = []\n").unwrap();
+        assert!(!old.switcher_hidden);
+        assert!(!toml::to_string(&old).unwrap().contains("switcherHidden"));
+        let hidden = lm_protocol::FxPreset { switcher_hidden: true, ..old };
+        let text = toml::to_string(&hidden).unwrap();
+        assert!(text.contains("switcherHidden = true"), "{text}");
+        assert_eq!(toml::from_str::<lm_protocol::FxPreset>(&text).unwrap(), hidden);
+    }
 
     #[test]
     fn profile_names_must_be_usable_file_names() {

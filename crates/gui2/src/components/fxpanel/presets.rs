@@ -4,7 +4,7 @@
 //! Profil-Menü: `update` ist rein und gibt den Engine-Befehl zurück.
 
 use crate::theme::{label, t, text};
-use iced::widget::{button, column, row, scrollable, space, text_input};
+use iced::widget::{button, column, container, row, scrollable, space, text_input, toggler, tooltip};
 use iced::{Alignment, Background, Border, Element, Length, Padding, Theme};
 use lm_i18n::tr;
 use lm_protocol::{EngineCommand, StripId};
@@ -47,6 +47,8 @@ pub enum PresetMsg {
     Overwrite(String),
     StartRename(String),
     AskDelete(String),
+    /// Im Effekt-Umschalter zeigen (true) oder nicht.
+    Switcher(String, bool),
     Input(String),
     Submit,
     Confirm,
@@ -61,6 +63,8 @@ pub struct Ctx<'a> {
     pub presets: &'a [String],
     /// Zuletzt in diesen Kanal geladenes / aus ihm gespeichertes Preset.
     pub current: Option<&'a str>,
+    /// Im Effekt-Umschalter ausgeblendete Presets.
+    pub hidden: &'a [String],
 }
 
 /// Was die App tun soll.
@@ -75,6 +79,11 @@ impl PresetMenu {
         let mut out = Outcome::default();
         let strip = ctx.strip;
         self.error = None;
+        // Der Schalter wirkt sofort und lässt eine laufende Eingabe stehen.
+        if let PresetMsg::Switcher(name, shown) = msg {
+            out.command = Some(EngineCommand::SetFxPresetInSwitcher { name, shown });
+            return out;
+        }
         match msg {
             PresetMsg::Load(name) => {
                 if ctx.has_plugins {
@@ -120,6 +129,7 @@ impl PresetMenu {
                 };
             }
             PresetMsg::Cancel => self.mode = Mode::List,
+            PresetMsg::Switcher(..) => {}
         }
         if out.command.is_some() {
             self.pending = true;
@@ -150,8 +160,24 @@ pub fn view<'a>(menu: &'a PresetMenu, ctx: &Ctx<'a>, strip_label: &'a str) -> El
     let mut list = column![].spacing(2);
     for name in ctx.presets {
         let current = ctx.current == Some(name.as_str());
+        let shown = !ctx.hidden.contains(name);
+        let switch = tooltip(
+            toggler(shown).size(14).on_toggle({
+                let name = name.clone();
+                move |on| PresetMsg::Switcher(name.clone(), on)
+            }),
+            container(text(if shown { tr!("Shown in the effect switcher") } else { tr!("Not shown in the effect switcher") }).size(10).color(t().panel_text_1))
+                .padding(6)
+                .style(|_t: &Theme| container::Style {
+                    background: Some(Background::Color(t().panel_surface)),
+                    border: Border { color: t().panel_border, width: crate::theme::s().border, radius: crate::theme::s().radius_mid.into() },
+                    ..container::Style::default()
+                }),
+            tooltip::Position::Top,
+        );
         list = list.push(
             row![
+                switch,
                 button(
                     row![
                         text(if current { "●" } else { "" }).size(9).color(t().accent).width(Length::Fixed(12.0)),
@@ -287,7 +313,7 @@ mod tests {
     use super::*;
 
     fn ctx<'a>(presets: &'a [String], has_plugins: bool) -> Ctx<'a> {
-        Ctx { strip: 3, has_plugins, presets, current: None }
+        Ctx { strip: 3, has_plugins, presets, current: None, hidden: &[] }
     }
 
     #[test]
@@ -337,5 +363,16 @@ mod tests {
         m.update(PresetMsg::Cancel, &ctx(&p, true));
         m.update(PresetMsg::AskDelete("Voice".into()), &ctx(&p, true));
         assert_eq!(m.update(PresetMsg::Confirm, &ctx(&p, true)).command, Some(EngineCommand::DeleteFxPreset { name: "Voice".into() }));
+    }
+
+    #[test]
+    fn the_switcher_toggle_sends_at_once_and_keeps_a_running_input() {
+        let p = vec!["Voice".to_string()];
+        let mut m = PresetMenu::default();
+        m.update(PresetMsg::StartRename("Voice".into()), &ctx(&p, true));
+        let out = m.update(PresetMsg::Switcher("Voice".into(), false), &ctx(&p, true));
+        assert_eq!(out.command, Some(EngineCommand::SetFxPresetInSwitcher { name: "Voice".into(), shown: false }));
+        m.on_state();
+        assert!(matches!(m.mode, Mode::Name { .. }), "the rename stays open");
     }
 }

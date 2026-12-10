@@ -155,7 +155,7 @@ or **X** closes them.
 | Setting | Meaning |
 |---|---|
 | Language | **System language** (default; the list shows which one that is), **English**, **Deutsch**, **Français**, **Español**, **Italiano** or **Dansk**. The system language comes from `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` or `LANG`; without a translation for it, JAMMeeter is shown in English. Takes effect at once, also in the tray menu; stored in `window.json`. Messages that are already shown keep their language. |
-| Show tray icon | JAMMeeter icon in the panel's system tray. **Click** shows or hides the window, **right click** opens a menu with "Show window"/"Hide window" and **Quit**. |
+| Show tray icon | JAMMeeter icon in the panel's system tray. **Click** shows or hides the window, **right click** opens a menu with "Show window"/"Hide window", **Effect switcher** (see [Plugins → Effect switcher](Plugins.md#effect-switcher)) and **Quit**. |
 | Icon | Look of the icon: **Colored** (the instrument icon in orange), **Monochrome light (for dark panels)** or **Monochrome dark (for light panels)**. The monochrome variants show the same icon in one light or dark color, like the other icons in the tray. Takes effect at once. |
 | Hide from the window list (taskbar) | The open window does not appear in the taskbar or in Alt+Tab; you reach it through the tray icon. Only available with the tray icon. |
 | Closing hides the window in the tray instead of quitting | X, Alt+F4 and "Close" from the taskbar only hide the window; sound and routing keep running. Quit through the tray icon's menu. Only available with the tray icon. |

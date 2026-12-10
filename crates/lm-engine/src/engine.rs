@@ -843,7 +843,7 @@ impl Engine {
         }
         self.save_now(); // ensure the profile file exists from first launch
         self.app.profiles = crate::persist::list_profiles();
-        self.app.fx_presets = crate::persist::list_fx_presets();
+        self.refresh_fx_presets();
         tracing::info!("graph built: {} strips, {} buses", self.app.strips.len(), self.app.buses.len());
         self.log_status_profile();
         self.refresh_devices();
@@ -934,6 +934,26 @@ impl Engine {
         }
     }
 
+    /// `AppState.fx_presets` and `fx_presets_hidden` from the preset folder.
+    fn refresh_fx_presets(&mut self) {
+        self.app.fx_presets = crate::persist::list_fx_presets();
+        self.app.fx_presets_hidden = crate::persist::fx_presets_hidden(&self.app.fx_presets);
+    }
+
+    /// `SetFxPresetInSwitcher`: the flag lives in the preset file.
+    fn set_fx_preset_in_switcher(&mut self, name: &str, shown: bool) {
+        let mut preset = match crate::persist::load_fx_preset(name) {
+            Ok(p) => p,
+            Err(e) => return self.fx_preset_error(tr!("FX preset “{name}” could not be read: {error}", name = name, error = e)),
+        };
+        preset.switcher_hidden = !shown;
+        if let Err(e) = crate::persist::save_fx_preset(name, &preset) {
+            return self.fx_preset_error(tr!("FX preset “{name}” could not be saved: {error}", name = name, error = e));
+        }
+        self.refresh_fx_presets();
+        self.send_state();
+    }
+
     fn fx_preset_error(&self, message: String) {
         tracing::warn!("FX preset: {message}");
         let _ = self.evt_tx.send(EngineEvent::FxPresetError { message });
@@ -947,13 +967,15 @@ impl Engine {
         };
         self.capture_plugin_states();
         let Some(s) = self.app.strips.iter_mut().find(|s| s.id == strip) else { return };
-        let preset = crate::plugins::to_preset(&s.chain, &s.plugins);
+        let mut preset = crate::plugins::to_preset(&s.chain, &s.plugins);
+        // Overwriting keeps the preset's place in the effect switcher.
+        preset.switcher_hidden = crate::persist::load_fx_preset(&name).is_ok_and(|p| p.switcher_hidden);
         if let Err(e) = crate::persist::save_fx_preset(&name, &preset) {
             return self.fx_preset_error(tr!("FX preset “{name}” could not be saved: {error}", name = name, error = e));
         }
         tracing::info!("FX preset {name:?} saved from strip {strip} ({} plugins)", preset.plugins.len());
         s.fx_preset = Some(name);
-        self.app.fx_presets = crate::persist::list_fx_presets();
+        self.refresh_fx_presets();
         self.send_state();
     }
 
@@ -1000,7 +1022,7 @@ impl Engine {
         for s in self.app.strips.iter_mut().filter(|s| s.fx_preset.as_deref() == Some(from)) {
             s.fx_preset = Some(to.clone());
         }
-        self.app.fx_presets = crate::persist::list_fx_presets();
+        self.refresh_fx_presets();
         self.send_state();
     }
 
@@ -1012,7 +1034,7 @@ impl Engine {
         for s in self.app.strips.iter_mut().filter(|s| s.fx_preset.as_deref() == Some(name)) {
             s.fx_preset = None;
         }
-        self.app.fx_presets = crate::persist::list_fx_presets();
+        self.refresh_fx_presets();
         self.send_state();
     }
 
@@ -2314,6 +2336,7 @@ impl Engine {
             EngineCommand::LoadFxPreset { strip, name } => self.load_fx_preset(strip, &name),
             EngineCommand::RenameFxPreset { from, to } => self.rename_fx_preset(&from, &to),
             EngineCommand::DeleteFxPreset { name } => self.delete_fx_preset(&name),
+            EngineCommand::SetFxPresetInSwitcher { name, shown } => self.set_fx_preset_in_switcher(&name, shown),
             EngineCommand::SetNetworkEnabled { .. }
             | EngineCommand::AddVbanSend { .. }
             | EngineCommand::UpdateVbanSend { .. }

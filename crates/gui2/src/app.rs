@@ -96,6 +96,10 @@ pub enum Message {
     WindowOpened(Id),
     /// Fenster-Events (Skala, Größe, Schließen-Anfrage).
     WindowEvent(Id, iced::window::Event),
+    /// Effekt-Umschalter (eigenes Fenster, aus dem Menü des Infobereichs).
+    Switcher(crate::components::fx_switcher::SwitcherMsg),
+    /// Effekt-Umschalter ist offen (nichts zu tun, die Id ist schon gemerkt).
+    SwitcherOpened,
     /// Breite weicht bei automatischer Breite ab (Breite, ist maximiert).
     WindowWidthChanged(f32, bool),
     /// Klick oder Menü des Symbols im Infobereich.
@@ -155,6 +159,13 @@ pub struct App {
 
     /// Offenes Fenster; `None`, solange es im Infobereich versteckt ist.
     pub window_id: Option<Id>,
+    /// Fenster des Effekt-Umschalters, solange offen; unabhängig vom
+    /// Hauptfenster (bleibt offen, wenn das im Infobereich verschwindet).
+    pub switcher_id: Option<Id>,
+    /// Letzter Fehler beim Laden eines Presets aus dem Umschalter.
+    pub switcher_error: Option<String>,
+    /// Größe, auf die der Umschalter zuletzt gesetzt wurde (Kanäle × Presets).
+    pub switcher_size: Option<Size>,
     /// Stand des Symbols im Infobereich (aus `tray::status()`).
     pub tray: crate::services::tray::TrayStatus,
     /// Start mit `--minimized` und Symbol: Fenster bleibt zu, bis das Symbol
@@ -259,6 +270,8 @@ pub struct App {
     pub fx_preset_menu: fxpanel::presets::PresetMenu,
     /// Alle gespeicherten FX-Presets (Engine-State).
     pub fx_presets: Vec<String>,
+    /// Davon im Effekt-Umschalter ausgeblendet.
+    pub fx_presets_hidden: Vec<String>,
     /// Name-Feld der Preset-Verwaltung fokussieren (nach `update_fx_panel`).
     fx_preset_focus: bool,
     /// Offene Plugin-Fenster (Strip, Slot).
@@ -567,6 +580,9 @@ impl App {
             panel: None,
             audio_settings: AudioSettings::default(),
             window_id: None,
+            switcher_id: None,
+            switcher_error: None,
+            switcher_size: None,
             tray: Default::default(),
             start_hidden: None,
             minimize_on_open: false,
@@ -588,6 +604,7 @@ impl App {
             plugin_latency: HashMap::new(),
             profiles: Vec::new(),
             fx_presets: Vec::new(),
+            fx_presets_hidden: Vec::new(),
             profile_menu: None,
             plugin_catalog: Vec::new(),
             plugin_error: None,
@@ -689,6 +706,81 @@ impl App {
         match self.window_id {
             Some(id) => Task::batch([iced::window::minimize(id, false), iced::window::gain_focus(id)]),
             None => self.open_window(),
+        }
+    }
+
+    /// Effekt-Umschalter öffnen, oder nach vorn holen, wenn er offen ist.
+    fn open_switcher(&mut self) -> Task<Message> {
+        use crate::components::fx_switcher;
+        if let Some(id) = self.switcher_id {
+            return Task::batch([iced::window::minimize(id, false), iced::window::gain_focus(id)]);
+        }
+        self.switcher_error = None;
+        let size = fx_switcher::window_size(self.strips.len(), self.switcher_preset_count());
+        let (id, task) = iced::window::open(iced::window::Settings {
+            size,
+            min_size: Some(Size::new(300.0, 200.0)),
+            resizable: true,
+            // Ein gewöhnliches Fenster mit der Titelleiste des Systems.
+            decorations: true,
+            exit_on_close_request: false,
+            platform_specific: iced::window::settings::PlatformSpecific {
+                application_id: "jammeeter".into(),
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+        self.switcher_id = Some(id);
+        self.switcher_size = Some(size);
+        task.map(|_| Message::SwitcherOpened)
+    }
+
+    /// Presets, die der Umschalter zeigt.
+    fn switcher_preset_count(&self) -> usize {
+        self.fx_presets.iter().filter(|p| !self.fx_presets_hidden.contains(p)).count()
+    }
+
+    /// Kommen Kanäle oder Presets dazu (oder fallen weg), passt der
+    /// Umschalter seine Größe an; sonst bleibt eine vom Nutzer gezogene.
+    fn fit_switcher(&mut self) -> Task<Message> {
+        let Some(id) = self.switcher_id else { return Task::none() };
+        let size = crate::components::fx_switcher::window_size(self.strips.len(), self.switcher_preset_count());
+        if self.switcher_size == Some(size) {
+            return Task::none();
+        }
+        self.switcher_size = Some(size);
+        iced::window::resize(id, size)
+    }
+
+    fn update_switcher(&mut self, msg: crate::components::fx_switcher::SwitcherMsg) {
+        use crate::components::fx_switcher::SwitcherMsg;
+        match msg {
+            SwitcherMsg::Load(id, name) => {
+                let Some(strip) = self.strips.iter_mut().find(|s| s.id == id) else { return };
+                strip.fx_preset = Some(name.clone());
+                self.switcher_error = None;
+                // Ist das FX-Fenster dieses Kanals offen: seine Auswahl gilt
+                // dem alten Plugin (wie beim Laden im FX-Fenster).
+                if matches!(&self.panel, Some(Panel::Fx(p)) if *p == id.to_string()) {
+                    self.fx_selected = None;
+                }
+                engine::send(EngineCommand::LoadFxPreset { strip: id, name });
+            }
+            SwitcherMsg::ToggleBypass(id) => {
+                let Some(strip) = self.strips.iter_mut().find(|s| s.id == id) else { return };
+                strip.fx_bypass = !strip.fx_bypass;
+                engine::send(EngineCommand::SetFxBypass { strip: id, bypass: strip.fx_bypass });
+            }
+        }
+        self.rebuild_view_data();
+    }
+
+    /// Fenstertitel: Hauptfenster „JAMMeeter“, der Umschalter mit Zusatz.
+    pub fn title(&self, id: Id) -> String {
+        if self.switcher_id == Some(id) {
+            tr!("JAMMeeter – Effect switcher").to_string()
+        } else {
+            "JAMMeeter".to_string()
         }
     }
 
@@ -1260,6 +1352,7 @@ impl App {
                         self.fx_preset_menu.on_state();
                         self.profiles = state.profiles;
                         self.fx_presets = state.fx_presets;
+                        self.fx_presets_hidden = state.fx_presets_hidden;
                         // Andere Kanal-/Busfolge: wartende Pegel-Frames gehören zur alten.
                         let old = (self.strips.iter().map(|s| s.id).collect::<Vec<_>>(), self.buses.iter().map(|b| b.id).collect::<Vec<_>>());
                         let new = (state.strips.iter().map(|s| s.id).collect::<Vec<_>>(), state.buses.iter().map(|b| b.id).collect::<Vec<_>>());
@@ -1321,7 +1414,7 @@ impl App {
                         }
 
                         self.rebuild_snapshots();
-                        self.resize_window()
+                        Task::batch([self.resize_window(), self.fit_switcher()])
                     }
 
                     // Kommt nicht mehr als Nachricht: `engine::take_meter_frames` im Tick.
@@ -1365,6 +1458,9 @@ impl App {
                         Task::none()
                     }
                     EngineEvent::FxPresetError { message } => {
+                        if self.switcher_id.is_some() {
+                            self.switcher_error = Some(message.clone());
+                        }
                         self.fx_preset_menu.on_error(message);
                         Task::none()
                     }
@@ -1476,6 +1572,7 @@ impl App {
                     TrayEvent::Toggle if self.window_id.is_some() => self.hide_window(),
                     TrayEvent::Toggle | TrayEvent::Show => self.show_window(),
                     TrayEvent::Hide => self.hide_window(),
+                    TrayEvent::Switcher => self.open_switcher(),
                     TrayEvent::Quit => self.quit(),
                 }
             }
@@ -1490,6 +1587,11 @@ impl App {
             }
 
             Message::WindowId(id) => {
+                // `window::oldest` kann bei verstecktem Hauptfenster den
+                // Effekt-Umschalter liefern: der ist nicht das Hauptfenster.
+                if id.is_some() && id == self.switcher_id {
+                    return Task::none();
+                }
                 self.window_id = id;
                 // Kam der erste Engine-State vor der Fenster-ID, Größe jetzt
                 // anpassen (resize_window tut nichts, wenn sie schon passt).
@@ -1499,6 +1601,22 @@ impl App {
                     Task::none()
                 }
             }
+
+            Message::WindowEvent(id, event) if self.switcher_id == Some(id) => {
+                match event {
+                    iced::window::Event::CloseRequested => return iced::window::close(id),
+                    iced::window::Event::Closed => self.switcher_id = None,
+                    _ => {}
+                }
+                Task::none()
+            }
+
+            Message::Switcher(msg) => {
+                self.update_switcher(msg);
+                Task::none()
+            }
+
+            Message::SwitcherOpened => Task::none(),
 
             Message::WindowEvent(id, event) => {
                 if self.window_id != Some(id) {
@@ -1575,8 +1693,12 @@ impl App {
         theme::mixer_theme()
     }
 
-    /// Ansicht für iced::daemon (ein Fenster, die Id ist egal).
-    pub fn view_window(&self, _id: Id) -> Element<'_, Message> {
+    /// Ansicht für iced::daemon: der Effekt-Umschalter oder das Hauptfenster.
+    pub fn view_window(&self, id: Id) -> Element<'_, Message> {
+        if self.switcher_id == Some(id) {
+            return crate::components::fx_switcher::view(&self.strips, &self.fx_presets, &self.fx_presets_hidden, self.switcher_error.as_deref())
+                .map(Message::Switcher);
+        }
         self.view()
     }
 
@@ -1673,6 +1795,7 @@ impl App {
                             preset_menu: &self.fx_preset_menu,
                             presets: &self.fx_presets,
                             current_preset: strip.fx_preset.as_deref().filter(|n| self.fx_presets.iter().any(|p| p == n)),
+                            presets_hidden: &self.fx_presets_hidden,
                             chain: lm_protocol::normalize_chain(&strip.chain, &strip.plugins),
                             built_in_on: [strip.gate.enabled, strip.comp.enabled, strip.eq.enabled],
                             bypass: strip.fx_bypass,
@@ -2796,9 +2919,17 @@ impl App {
                     has_plugins: !strip.plugins.is_empty(),
                     presets: &self.fx_presets,
                     current: strip.fx_preset.as_deref(),
+                    hidden: &self.fx_presets_hidden,
                 };
                 let out = self.fx_preset_menu.update(msg, &ctx);
                 if let Some(cmd) = out.command {
+                    // Optimistisch: der Umschalter zeigt es sofort (nicht) an.
+                    if let EngineCommand::SetFxPresetInSwitcher { name, shown } = &cmd {
+                        self.fx_presets_hidden.retain(|n| n != name);
+                        if !shown {
+                            self.fx_presets_hidden.push(name.clone());
+                        }
+                    }
                     if matches!(cmd, EngineCommand::LoadFxPreset { .. }) {
                         self.fx_selected = None;
                     }

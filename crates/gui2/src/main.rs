@@ -257,7 +257,7 @@ fn main() -> iced::Result {
     // verstecken, nur schließen und wieder öffnen). Beendet wird über
     // `App::quit` (iced::exit).
     let result = iced::daemon(App::init, App::update, App::view_window)
-        .title(|_: &App, _id| "JAMMeeter".to_string())
+        .title(App::title)
         .font(theme::FONT_BYTES)
         .theme(|app: &App, _id| app.theme())
         .subscription(App::subscription)

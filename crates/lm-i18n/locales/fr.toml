@@ -45,6 +45,7 @@
 "Click: show/hide window" = "Clic : afficher/masquer la fenêtre"
 "Hide window" = "Masquer la fenêtre"
 "Show window" = "Afficher la fenêtre"
+"Effect switcher" = "Sélecteur d'effets"
 "Quit" = "Quitter"
 "The system tray can no longer be reached." = "La zone de notification n’est plus joignable."
 "No connection to the session bus (D-Bus): {error}" = "Pas de connexion au bus de session (D-Bus) : {error}"
@@ -442,3 +443,13 @@
 "Off: JAMMeeter listens to no MIDI device." = "Désactivé : JAMMeeter n’écoute aucun appareil MIDI."
 "Shown while MIDI is on." = "Affichés tant que MIDI est activé."
 "Soft takeover: a fader or knob only takes over once it reaches the current value" = "Reprise douce : un curseur ou bouton ne prend la main qu’une fois la valeur actuelle atteinte"
+
+# Effekt-Umschalter (fx_switcher.rs)
+"JAMMeeter – Effect switcher" = "JAMMeeter – Sélecteur d'effets"
+"FX PRESETS PER CHANNEL" = "PRESETS FX PAR CANAL"
+"No input channels." = "Aucun canal d'entrée."
+"no plugins" = "aucun plugin"
+"No FX presets yet. Save one in a channel's FX window: right click on FX → PRESETS → “+ Save chain as preset”." = "Pas encore de presets FX. Enregistrez-en un dans la fenêtre FX d'un canal : clic droit sur FX → PRESETS → « + Enregistrer la chaîne comme preset »."
+"Shown in the effect switcher" = "Affiché dans le sélecteur d'effets"
+"Not shown in the effect switcher" = "Non affiché dans le sélecteur d'effets"
+"Every FX preset is switched off for the effect switcher (switch in the FX window's preset list)." = "Tous les presets FX sont désactivés pour le sélecteur d'effets (interrupteur dans la liste des presets de la fenêtre FX)."

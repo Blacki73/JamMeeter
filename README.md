@@ -50,6 +50,8 @@ Discord, OBS, a browser or any recording program can select.
   - Gate, compressor and EQ stand in the same chain and can be moved between the plugins.
   - FX presets save a channel's plugin chain with all settings and load it into any channel of
     any profile.
+    The **effect switcher** (own window, from the tray menu) shows every channel side by side and
+    switches their presets with one click.
   - A plugin's own window can be opened; its latency is compensated.
   - After a crash, JAMMeeter starts with plugins switched off.
   - **JAM Voice Changer** (included, CLAP): changes the voice on the microphone channel, chosen

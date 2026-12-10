@@ -158,6 +158,9 @@ profile can load them.
 - **SAVE** next to a preset overwrites it with the channel's chain (after a question),
   **RENAME** renames it, **×** deletes it (after a question). Deleting a preset does not change
   the channels that use its plugins.
+- The **switch** in front of each preset decides whether it appears in the
+  [effect switcher](#effect-switcher): on (default) = shown, off = only here in the FX window. The
+  switch is stored in the preset and stays when the preset is overwritten or renamed.
 - Plugins of a preset that are not installed on this computer (or whose format is switched off)
   stay in the chain as "missing", as in a profile.
 - The presets are files in `~/.config/jammeeter/fx-presets/` (one `.toml` per preset); they can
@@ -221,6 +224,27 @@ Good to know:
 - The plugin also works in other CLAP hosts (e.g. Bitwig, REAPER, Carla): the .deb installs it as
   `/usr/lib/clap/jam-voice.clap`, `make install-app` as `~/.local/lib/clap/jam-voice.clap`, and
   the AppImage keeps it inside.
+
+## Effect switcher
+
+A window of its own for switching FX presets quickly, e.g. during a stream: **right click on the
+tray icon → Effect switcher** (the tray icon is switched on under ⚙ → **User interface**). It is a
+normal window beside the mixer, not inside it; it stays open when the mixer window is hidden in
+the tray, and it can be moved to another screen.
+
+- Every input channel (hardware inputs and virtual channels) is a column, side by side, with
+  its name on top.
+- Below it the channel's FX state: **ACTIVE** or **BYPASS** switches its plugins on and off
+  like a left click on **FX**; "no plugins" when the channel has none.
+- Below that every [FX preset](#fx-presets) as a button, except those whose switch is off in
+  the FX window's preset list. **A click loads the preset into that
+  channel at once**, without the question the FX window asks. The preset loaded last is marked
+  (● and highlighted).
+- The window grows when channels or presets are added. Close it with its X; the mixer keeps
+  running.
+
+Presets are made in the FX window (**PRESETS → + Save chain as preset**); with no presets yet,
+the switcher says so. A preset that cannot be loaded shows its error at the bottom of the window.
 
 ## Profiles, presets and settings: what is stored where
 

@@ -10,6 +10,7 @@ pub mod elbow;
 pub mod dynpanel;
 pub mod eqpanel;
 pub mod fader;
+pub mod fx_switcher;
 pub mod fxpanel;
 pub mod input_strip;
 pub mod knob;

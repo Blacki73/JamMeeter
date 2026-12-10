@@ -613,6 +613,10 @@ pub struct FxPreset {
     /// Places of gate/comp/EQ among `plugins` (their slot ids).
     #[serde(default)]
     pub chain: Vec<ChainItem>,
+    /// Not offered in gui2's effect switcher (still in the FX window).
+    /// Missing in older files = shown; written only when hidden.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub switcher_hidden: bool,
 }
 
 /// One user plugin in a strip's chain.
@@ -818,6 +822,10 @@ pub struct AppState {
     /// Names of all saved FX presets (sorted), for every strip and profile.
     #[serde(default)]
     pub fx_presets: Vec<String>,
+    /// The presets of `fx_presets` not shown in the effect switcher
+    /// (`FxPreset::switcher_hidden`).
+    #[serde(default)]
+    pub fx_presets_hidden: Vec<String>,
     /// Network audio (VBAN) switched on: the main switch, global for all
     /// profiles (`config.toml`). Off = no module loaded, no port open.
     #[serde(default)]
@@ -1344,6 +1352,9 @@ pub enum EngineCommand {
     /// Rename an FX preset; fails if `to` exists.
     RenameFxPreset { from: String, to: String },
     DeleteFxPreset { name: String },
+    /// Show FX preset `name` in gui2's effect switcher or not (saved in
+    /// the preset file).
+    SetFxPresetInSwitcher { name: String, shown: bool },
     ClosePluginUi { strip: StripId, slot: u32 },
     /// Network audio (VBAN) on or off, for all profiles. Off unloads every
     /// sender and receiver; the entries stay.
@@ -1594,6 +1605,7 @@ mod tests {
             plugins_safe_mode: false,
             profiles: vec!["Default".into()],
             fx_presets: vec!["Voice".into()],
+            fx_presets_hidden: vec!["Voice".into()],
             network_enabled: true,
             network: NetworkConfig::default(),
             network_status: NetworkStatus::default(),
@@ -1606,6 +1618,7 @@ mod tests {
         })
         .expect("serialize");
         assert_eq!(json["pluginFormats"][1], "clap");
+        assert_eq!(json["fxPresetsHidden"][0], "Voice");
         assert_eq!(json["pluginScanning"][0], "clap");
         assert_eq!(json["pluginBlocked"][0], "/usr/lib/clap/broken.clap");
 

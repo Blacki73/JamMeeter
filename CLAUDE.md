@@ -454,7 +454,16 @@ above the old ones, at most one external insert; closes the old slots' windows, 
 failures → `EngineEvent::FxPresetError`. Gate/comp/EQ values are not part of a preset, only their
 places. gui2: PRESETS button in the FX panel's head (`App::fx_presets_open`), right side
 `components/fxpanel/presets.rs` (`PresetMenu`, pure `update` like the profile menu; loading into a
-strip with plugins and overwriting ask first).
+strip with plugins and overwriting ask first). Effect switcher: a second iced window
+(`App::switcher_id`, opened by the tray menu item → `TrayEvent::Switcher`, `open_switcher`;
+system decorations, closing only closes it), `components/fx_switcher.rs`: one column per input
+strip (name, ACTIVE/BYPASS = `SetFxBypass`), every preset as a button = `LoadFxPreset` at once
+(no question; `fx_preset` set optimistically). `view_window`/`title` pick by window id; the main
+window's events and `Message::WindowId` ignore the switcher's id; `fit_switcher` resizes it when
+the channel or preset count changes. Per preset a toggle in the FX window's preset list
+(`PresetMsg::Switcher` → `SetFxPresetInSwitcher`, no confirm, a running name input stays) hides it
+from the switcher: `FxPreset.switcher_hidden` in the file (written only when true, kept by an
+overwrite; a rename moves the file), `AppState.fx_presets_hidden`.
 
 ### MIDI control (`crates/lm-engine/src/midi/`, `docs/PlanMidiLearn.md`)
 

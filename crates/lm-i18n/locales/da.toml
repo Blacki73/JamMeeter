@@ -45,6 +45,7 @@
 "Click: show/hide window" = "Klik: vis/skjul vindue"
 "Hide window" = "Skjul vindue"
 "Show window" = "Vis vindue"
+"Effect switcher" = "Effektskifter"
 "Quit" = "Afslut"
 "The system tray can no longer be reached." = "Statusfeltet kan ikke længere nås."
 "No connection to the session bus (D-Bus): {error}" = "Ingen forbindelse til sessionsbussen (D-Bus): {error}"
@@ -442,3 +443,13 @@
 "Off: JAMMeeter listens to no MIDI device." = "Fra: JAMMeeter lytter ikke til nogen MIDI-enhed."
 "Shown while MIDI is on." = "Vises, mens MIDI er slået til."
 "Soft takeover: a fader or knob only takes over once it reaches the current value" = "Blød overtagelse: en fader eller drejeknap overtager først, når den når den aktuelle værdi"
+
+# Effekt-Umschalter (fx_switcher.rs)
+"JAMMeeter – Effect switcher" = "JAMMeeter – Effektskifter"
+"FX PRESETS PER CHANNEL" = "FX-PRESETS PR. KANAL"
+"No input channels." = "Ingen indgangskanaler."
+"no plugins" = "ingen plugins"
+"No FX presets yet. Save one in a channel's FX window: right click on FX → PRESETS → “+ Save chain as preset”." = "Ingen FX-presets endnu. Gem et i en kanals FX-vindue: højreklik på FX → PRESETS → “+ Gem kæde som preset”."
+"Shown in the effect switcher" = "Vises i effektskifteren"
+"Not shown in the effect switcher" = "Vises ikke i effektskifteren"
+"Every FX preset is switched off for the effect switcher (switch in the FX window's preset list)." = "Alle FX-presets er slået fra for effektskifteren (kontakt i FX-vinduets presetliste)."

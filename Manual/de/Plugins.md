@@ -162,6 +162,9 @@ gehören zu keinem Profil: Jeder Kanal jedes Profils kann sie laden.
 - **SPEICHERN** neben einem Preset überschreibt es mit der Kette des Kanals (nach Rückfrage),
   **UMBENENNEN** benennt es um, **×** löscht es (nach Rückfrage). Löschen ändert nichts an den
   Kanälen, die seine Plugins verwenden.
+- Der **Schalter** vor jedem Preset bestimmt, ob es im [Effekt-Umschalter](#effekt-umschalter)
+  erscheint: an (Standard) = angezeigt, aus = nur hier im FX-Fenster. Der Schalter wird im Preset
+  gespeichert und bleibt beim Überschreiben und Umbenennen erhalten.
 - Plugins eines Presets, die auf diesem Rechner nicht installiert sind (oder deren Format aus
   ist), bleiben wie in einem Profil als „fehlt“ in der Kette.
 - Die Presets sind Dateien in `~/.config/jammeeter/fx-presets/` (eine `.toml` je Preset); man
@@ -228,6 +231,29 @@ Gut zu wissen:
 - Das Plugin funktioniert auch in anderen CLAP-Hosts (z. B. Bitwig, REAPER, Carla): Das .deb
   installiert es als `/usr/lib/clap/jam-voice.clap`, `make install-app` als
   `~/.local/lib/clap/jam-voice.clap`, das AppImage trägt es in sich.
+
+## Effekt-Umschalter
+
+Ein eigenes Fenster, um FX-Presets schnell umzuschalten, z. B. während eines Streams:
+**Rechtsklick auf das Symbol im Infobereich → Effekt-Umschalter** (das Symbol wird unter ⚙ →
+**Oberfläche** eingeschaltet). Es ist ein normales Fenster neben dem Mixer, nicht in ihm; es
+bleibt offen, wenn das Mixer-Fenster im Infobereich versteckt ist, und lässt sich auf einen
+anderen Bildschirm schieben.
+
+- Jeder Eingangskanal (Hardware-Eingänge und virtuelle Kanäle) ist eine Spalte, nebeneinander,
+  oben sein Name.
+- Darunter der FX-Zustand des Kanals: **AKTIV** bzw. **BYPASS** schaltet seine Plugins ein und
+  aus, wie ein Linksklick auf **FX**; „keine Plugins“, wenn der Kanal keine hat.
+- Darunter jedes [FX-Preset](#fx-presets) als Knopf, außer denen, deren Schalter in der
+  Preset-Liste des FX-Fensters aus ist. **Ein Klick lädt das Preset sofort in
+  diesen Kanal**, ohne die Rückfrage des FX-Fensters. Das zuletzt geladene Preset ist markiert
+  (● und hervorgehoben).
+- Das Fenster wächst mit, wenn Kanäle oder Presets dazukommen. Geschlossen wird es mit seinem X;
+  der Mixer läuft weiter.
+
+Presets entstehen im FX-Fenster (**PRESETS → + Kette als Preset speichern**); gibt es noch
+keine, sagt der Umschalter das. Lässt sich ein Preset nicht laden, steht der Fehler unten im
+Fenster.
 
 ## Profile, Presets und Einstellungen: was wo gespeichert wird
 
