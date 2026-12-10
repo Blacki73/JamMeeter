@@ -161,7 +161,7 @@ pub fn view<'a>(
 
     // Ohne Skala (Theme) bekommt der Fader ihre Breite.
     let with_scale = crate::theme::s().fader_scale;
-    let fader_width = fader::FADER_WIDTH + if with_scale { 0.0 } else { scale::freed_width(METER_FADER_SPACING) };
+    let fader_width = fader::widget_width(fader::FADER_WIDTH + if with_scale { 0.0 } else { scale::freed_width(METER_FADER_SPACING) });
 
     let fader_widget = fader::view_with_width(bus.gain_db, fader_width).map(move |message| match message {
         fader::FaderMessage::Start(_) => BusStripMessage::GainDragStarted,

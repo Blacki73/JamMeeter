@@ -31,10 +31,10 @@ one pink). Sizes and layout stay those of the default theme; operation (drag, mo
 double-click) is the same.
 
 Studio shows the raised styles: knobs are cream domes lit from the top left with a notch as
-pointer (orange, gray when the function is off), the fader is a narrow dark groove with a raised
+pointer (orange, gray when the function is off), the fader is a narrow dark groove in a sunken frame with a raised
 cap with grip ridges, buttons are white pills that glow in their color when switched on (routing
 green, M red, S yellow, dialog buttons orange). The same styles work in any theme via `[shape]`
-(`knob = "dome"`, `fader_cap = "grip"`, `button = "glow"`), dark ones too.
+(`knob = "dome"`, `fader_cap = "grip"`, `button = "glow"`, `fader_well = true`), dark ones too.
 
 All built-in themes meet fixed contrast rules (values at least 7:1 against the background, labels
 4.5:1).
@@ -139,6 +139,9 @@ border = 0
 | `uppercase` | fixed labels in capitals (true/false) |
 | `route_arrow` | triangle ▶ before the routing buttons A1 … B2 (true/false) |
 | `fader_scale` | dB scale next to the fader (true/false). `false`: no scale, the fader gets wider by its width; the channel width stays |
+| `fader_well` | sunken frame around the fader (true/false): a recess over the fader's whole width, darker than the channel, shadow on the top and left edge, light edge bottom and right; the fader sits inside it and the scale moves along. Works with every `fader_cap` and with a cap graphic. With the well, `grip` or a cap graphic, bus faders are drawn as wide as those of the input channels |
+| `fader_well_width` | width of the sunken frame in px: 0 = as wide as the input channels' fader (24 px; default), otherwise 12–60. Wider than the fader: the fader area grows, the buttons next to it get narrower (`strip_width` makes up for it) |
+| `fader_cap_width` | width of the fader cap in px with `grip` and a cap graphic: 0 = the style's default, otherwise 6–60; never wider than the room (inside the well: its width minus 8 px) |
 | `fader_readout` | dB value below the fader (true/false). `false` leaves the line empty, matching `fader_cap = "round"`, which shows the value in the knob |
 | `strip_width` | width of an input channel (px, 100–200, default 120); the window adapts |
 | `bus_width` | width of a bus (px, 100–200, default 120) |

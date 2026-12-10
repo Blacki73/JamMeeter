@@ -420,6 +420,9 @@ pub const STARSHIP_SHAPES: Shapes = Shapes {
     route_arrow: false,
     fader_readout: true,
     fader_scale: true,
+    fader_well: false,
+    fader_well_width: 0.0,
+    fader_cap_width: 0.0,
     tabs: TabStyle::Blocks,
 };
 
@@ -505,6 +508,7 @@ pub const STUDIO_SHAPES: Shapes = Shapes {
     pill: true,
     knob: KnobStyle::Dome,
     fader_cap: CapStyle::Grip,
+    fader_well: true,
     meter: MeterStyle::LedFramed,
     route_arrow: true,
     ..SHAPES_DEFAULT

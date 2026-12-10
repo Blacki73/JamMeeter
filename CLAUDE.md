@@ -662,8 +662,14 @@ manages the window) and sent with `.check()` (without the round trip it was some
   classic look plus LED meters everywhere (`meter: MeterStyle::Led`), every classic theme uses
   it). Shapes change no geometry (paddings, heights) except the declared size fields:
   `strip_width`/`bus_width` (100–200 px, default 120; `strip_rack` sizes the window from them,
-  `App` resizes on theme select/reload), `meter_width` (stereo meter, default 10) and
-  `fader_scale = false` (scale width goes to the fader inside the strip).
+  `App` resizes on theme select/reload), `meter_width` (stereo meter, default 10), `fader_well_width` and
+  `fader_scale = false` (scale width goes to the fader inside the strip). `fader_well` (Studio) draws a
+  sunken frame (`fader::draw_well`) and the fader inside it, `WELL_INSET` shorter; `fader::travel`
+  is the value ↔ y mapping shared by fader, click handling and `scale.rs`. With the well, `grip` or a
+  cap image, bus faders draw at `fader::INPUT_WIDTH` (centered), so all faders look the same size.
+  `fader_well_width` (0 = that width) sets the well's width and widens the fader widget if needed
+  (`fader::widget_width`; buttons beside it shrink); `fader_cap_width` (0 = style default) sets the
+  `grip`/image cap width (`fader::cap_width`, clamped to the room).
   Text: never `iced::widget::text` — use `crate::theme::text` (theme font; pure symbols such as
   × + ⚙ stay in the system font) and `crate::theme::label` for fixed captions (upper case when
   `Shapes::uppercase`; names, paths, messages stay as they are). `pick_list`/`text_input`/

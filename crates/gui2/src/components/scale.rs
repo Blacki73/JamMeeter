@@ -62,7 +62,8 @@ fn draw_scale(frame: &mut Frame, height: f32) {
         let zero_tick_color = t().knob_label;
 
         for db in TICKS {
-            let y = (1.0 - db_to_pos(db)) * height;
+            let (top, span) = super::fader::travel(height);
+            let y = top + (1.0 - db_to_pos(db)) * span;
 
             let label = if db == 0.0 {
                 "0".to_string()

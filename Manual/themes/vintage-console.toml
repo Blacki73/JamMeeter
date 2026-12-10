@@ -25,6 +25,7 @@ frame_dialog = "#FFB45E"
 button = "glow"
 pill = true
 radius_large = 6
+fader_well = true
 meter_style = "led_framed"
 
 [images]

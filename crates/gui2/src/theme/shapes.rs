@@ -49,6 +49,17 @@ pub struct Shapes {
     /// dB-Skala zwischen Meter und Fader. `false`: keine Skala, der Fader
     /// bekommt ihre Breite (`scale::freed_width`); die Kanalbreite bleibt.
     pub fader_scale: bool,
+    /// Versunkener Rahmen um den Fader (`fader::draw_well`): eine Mulde über
+    /// die ganze Faderbreite, Schatten oben links, Lichtkante unten rechts;
+    /// der Fader liegt darin (`fader::WELL_INSET` rundum, Skala rückt mit).
+    pub fader_well: bool,
+    /// Breite der Mulde in px (0 = Breite des Eingangs-Faders). Breiter als
+    /// der Fader: die Fader-Fläche wächst mit, die Knöpfe daneben werden
+    /// schmaler (`strip_width` gleicht das aus).
+    pub fader_well_width: f32,
+    /// Breite der Fader-Kappe in px bei `grip` und Kappen-Grafik
+    /// (0 = Standard des Stils); höchstens so breit wie der Platz.
+    pub fader_cap_width: f32,
     /// Reiter der Einstellungen (Audio, Oberfläche …).
     pub tabs: TabStyle,
 }
@@ -184,5 +195,8 @@ pub const SHAPES_DEFAULT: Shapes = Shapes {
     route_arrow: false,
     fader_readout: true,
     fader_scale: true,
+    fader_well: false,
+    fader_well_width: 0.0,
+    fader_cap_width: 0.0,
     tabs: TabStyle::List,
 };

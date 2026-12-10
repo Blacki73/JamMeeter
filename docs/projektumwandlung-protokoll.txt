@@ -5195,3 +5195,49 @@ Tests: images_load_relative_to_the_theme_and_report_problems, bundled_images_ins
 bundled_themes_are_installed_once_and_never_overwrite (erweitert), Übersetzungstest; gui2 133 grün.
 Bildschirmtest unter Xvfb mit Test-Daemon: Vintage Console, Regler drehen richtig herum (GATE/COMP),
 Kappe sitzt mit der Mittellinie auf dem Wert (−12 dB nach Ziehen).
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-10
+Anlass: „Die Schieberegler sehen noch nicht ganz wie in dem screen aus, dort ist so ein versunkener
+rahmen um den schieber.“
+Lösung: Neues Formfeld `fader_well` (true/false, Standard false): `fader::draw_well` zeichnet eine
+Mulde über die ganze Faderfläche (dunkler als `strip_bg`, Verlauf links→rechts, Schatten innen oben,
+dunkle Kante oben/links, Lichtkante unten/rechts); der Fader wird um `WELL_INSET` (4 px) eingerückt
+darin gezeichnet, mit jedem `fader_cap` und mit einer Kappen-Grafik. `fader::travel` ist die
+gemeinsame Zuordnung Wert ↔ Höhe für Zeichnung, Mausklick und dB-Skala, damit 0 dB auf der
+Skalenmarke bleibt. An: Studio und Vintage Console. Hinweis: zuerst mit `Frame::with_clip`
+gezeichnet, dabei war die Grip-Kappe (Verlaufsfüllungen) unsichtbar; jetzt `with_save` +
+`translate` (Ursache in iced unbestätigt).
+Betroffene Komponenten: gui2 components/fader.rs, components/scale.rs, theme/shapes.rs,
+theme/presets.rs, theme/user.rs; Manual/themes/vintage-console.toml, Manual/Themes.md,
+Manual/de/Themes.md, CLAUDE.md.
+Tests: raised_styles_parse_and_export (fader_well), gui2 133 grün. Bildschirmtest unter Xvfb mit
+Test-Daemon: Studio und Vintage Console, Kappe in der Mulde, Mittellinie auf der 0-dB-Marke.
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-10
+Anlass: „die fader sind unterschiedlich groß bei den bussen und input/virtual“
+Lösung: Der Bus-Fader ist 34 px breit, der Eingangs-Fader 24 px (`fader::INPUT_WIDTH`, vorher
+privat in input_strip.rs). Mit `fader_well`, `fader_cap = "grip"` oder einer Kappen-Grafik zeichnet
+`draw_fader` den Fader jetzt überall in der Eingangsbreite (ohne Skala plus deren Breite), mittig in
+der Fläche; Mulde und Kappe sind dadurch überall gleich groß. Layout und Klickfläche unverändert,
+die übrigen Fader-Stile bleiben wie bisher.
+Betroffene Komponenten: gui2 components/fader.rs, components/input_strip.rs; Manual/Themes.md,
+Manual/de/Themes.md, CLAUDE.md.
+Tests: gui2-Tests grün; Bildschirmtest Studio und Vintage Console (Eingänge und Busse gleich breit).
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-10
+Anlass: „können wie die breite des fader_well und des fader_cap auch über das theme einstellbar
+machen?“
+Lösung: Zwei neue Formfelder. `fader_well_width` (px, 0 = Breite des Eingangs-Faders 24 px, sonst
+12–60): Breite der Mulde in Eingängen und Bussen; ist sie breiter als die Fader-Fläche, wächst diese
+mit (`fader::widget_width`, input_strip/bus_strip), die Knöpfe daneben werden schmaler.
+`fader_cap_width` (px, 0 = Standard des Stils, sonst 6–60): Breite der Kappe bei `grip` und
+Kappen-Grafik (`fader::cap_width`, nie breiter als der Platz). Für die übrigen Kappen-Stile gilt
+weiter die Faderbreite.
+Betroffene Komponenten: gui2 theme/shapes.rs, theme/presets.rs, theme/user.rs (`auto_or`),
+components/fader.rs, input_strip.rs, bus_strip.rs; Manual/Themes.md, Manual/de/Themes.md, CLAUDE.md.
+Tests: raised_styles_parse_and_export (Werte, Export, Bereichsfehler), gui2 133 grün.
+Bildschirmtest: eigenes Theme auf Studio-Basis mit Mulde 36 px und Kappe 30 px, in Eingängen und
+Bussen gleich breit.

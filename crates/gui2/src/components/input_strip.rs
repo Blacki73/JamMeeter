@@ -23,11 +23,11 @@ const STRIP_PADDING: f32 = 8.0;
 const SECTION_GAP: f32 = 10.0;
 /// Schmalerer Fader als im Bus-Strip (34 px), damit rechts daneben die
 /// Routing-/M/S-Spalte Platz hat (BUG-004).
-const FADER_WIDTH: f32 = 24.0;
+const FADER_WIDTH: f32 = fader::INPUT_WIDTH;
 /// Abstand zwischen Routing-Knöpfen (A1..B2) und M/S in der Spalte.
 const BUTTON_GROUP_GAP: f32 = 10.0;
 /// Abstand in der Zeile Meter, Skala, Fader, Knöpfe.
-const METER_FADER_SPACING: f32 = 5.0;
+pub(crate) const METER_FADER_SPACING: f32 = 5.0;
 /// Breitestes Meter eines Mehrkanal-Kanals: die Knopfspalte rechts vom Fader
 /// (A1, M, SYNC …) braucht den Rest der festen Kanalbreite.
 const METER_MAX_WIDTH: f32 = 17.0;
@@ -200,7 +200,7 @@ pub fn view<'a>(
 
     // Ohne Skala (Theme) bekommt der Fader ihre Breite.
     let with_scale = crate::theme::s().fader_scale;
-    let fader_width = if with_scale { FADER_WIDTH } else { FADER_WIDTH + scale::freed_width(METER_FADER_SPACING) };
+    let fader_width = fader::widget_width(if with_scale { FADER_WIDTH } else { FADER_WIDTH + scale::freed_width(METER_FADER_SPACING) });
 
     let fader_widget = fader::view_with_width(strip.gain_db, fader_width).map(move |message| match message {
         fader::FaderMessage::Start(_) => InputStripMessage::GainDragStarted,

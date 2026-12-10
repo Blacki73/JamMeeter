@@ -280,6 +280,9 @@ pub const SHAPE_FIELDS: &[(&str, &str)] = &[
     ("uppercase", "feste Beschriftungen in Großbuchstaben (true/false)"),
     ("route_arrow", "Dreieck ▶ vor den Routing-Knöpfen A1 … B2 (true/false)"),
     ("fader_scale", "dB-Skala neben dem Fader (true/false; false: breiterer Fader statt Skala)"),
+    ("fader_well", "versunkener Rahmen um den Fader (true/false)"),
+    ("fader_well_width", "Breite des versunkenen Rahmens (px, 0 = wie der Eingangs-Fader, sonst 12–60)"),
+    ("fader_cap_width", "Breite der Fader-Kappe bei grip und Kappen-Grafik (px, 0 = Standard, sonst 6–60)"),
     ("fader_readout", "dB-Wert unter dem Fader (true/false; false passt zu fader_cap = \"round\")"),
     ("tabs", "Reiter der Einstellungen: \"list\" (Liste) oder \"blocks\" (Farbblöcke, Farben tab_block/tab_block_active)"),
     ("strip_width", "Breite eines Eingangskanals (px, 100–200)"),
@@ -303,6 +306,13 @@ fn set_shape(sh: &mut Shapes, field: &str, value: &toml::Value) -> Result<(), St
             _ => return Err(format!("{field}: {}", tr!("number expected ({min}–{max})", min = min, max = max))),
         };
         if (min..=max).contains(&n) { Ok(n) } else { Err(format!("{field}: {}", tr!("{value} is not within {min}–{max}", value = n, min = min, max = max))) }
+    }
+    /// 0 (automatisch) oder eine Zahl in `min..=max`.
+    fn auto_or(field: &str, v: &toml::Value, min: f32, max: f32) -> Result<f32, String> {
+        match number(field, v, max)? {
+            0.0 => Ok(0.0),
+            _ => range(field, v, min, max),
+        }
     }
     fn flag(field: &str, v: &toml::Value) -> Result<bool, String> {
         v.as_bool().ok_or_else(|| format!("{field}: {}", tr!("true or false expected")))
@@ -336,6 +346,9 @@ fn set_shape(sh: &mut Shapes, field: &str, value: &toml::Value) -> Result<(), St
         "route_arrow" => sh.route_arrow = flag(field, value)?,
         "fader_readout" => sh.fader_readout = flag(field, value)?,
         "fader_scale" => sh.fader_scale = flag(field, value)?,
+        "fader_well" => sh.fader_well = flag(field, value)?,
+        "fader_well_width" => sh.fader_well_width = auto_or(field, value, 12.0, 60.0)?,
+        "fader_cap_width" => sh.fader_cap_width = auto_or(field, value, 6.0, 60.0)?,
         "tabs" => sh.tabs = choice(field, value, TABS)?,
         _ => {
             let best = SHAPE_FIELDS.iter().map(|(n, _)| (edit_distance(field, n), *n)).min();
@@ -401,6 +414,9 @@ fn shape_value(sh: &Shapes, field: &str) -> String {
         "route_arrow" => sh.route_arrow.to_string(),
         "fader_readout" => sh.fader_readout.to_string(),
         "fader_scale" => sh.fader_scale.to_string(),
+        "fader_well" => sh.fader_well.to_string(),
+        "fader_well_width" => num(sh.fader_well_width),
+        "fader_cap_width" => num(sh.fader_cap_width),
         "tabs" => name(TABS, sh.tabs),
         _ => String::new(),
     }
@@ -662,11 +678,18 @@ mod tests {
     /// beim Export wieder so geschrieben.
     #[test]
     fn raised_styles_parse_and_export() {
-        let p = parse("base = \"dark-amber\"\n[shape]\nbutton = \"glow\"\nknob = \"dome\"\nfader_cap = \"grip\"\n");
+        let p = parse("base = \"dark-amber\"\n[shape]\nbutton = \"glow\"\nknob = \"dome\"\nfader_cap = \"grip\"\nfader_well = true\n");
         assert!(p.errors.is_empty(), "{:?}", p.errors);
         assert_eq!(p.shapes.button, crate::theme::ButtonStyle::Glow);
         assert_eq!(p.shapes.knob, crate::theme::KnobStyle::Dome);
         assert_eq!(p.shapes.fader_cap, crate::theme::CapStyle::Grip);
+        assert!(p.shapes.fader_well && shape_value(&p.shapes, "fader_well") == "true");
+        let w = parse("[shape]\nfader_well_width = 30\nfader_cap_width = 0\n");
+        assert!(w.errors.is_empty(), "{:?}", w.errors);
+        assert_eq!((w.shapes.fader_well_width, w.shapes.fader_cap_width), (30.0, 0.0));
+        assert_eq!(shape_value(&w.shapes, "fader_well_width"), "30");
+        let bad = parse("[shape]\nfader_well_width = 5\nfader_cap_width = 61\n");
+        assert_eq!(bad.errors.len(), 2, "{:?}", bad.errors);
         for (field, want) in [("button", "glow"), ("knob", "dome"), ("fader_cap", "grip")] {
             assert_eq!(shape_value(&p.shapes, field).trim_matches('"'), want, "{field}");
         }

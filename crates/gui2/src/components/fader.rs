@@ -15,6 +15,8 @@ use crate::utils::db::{db_to_pos, pos_to_db, FADER_MAX_DB, FADER_MIN_DB};
 
 /// Breite des Bus-Faders (Eingangskanäle: `input_strip::FADER_WIDTH`).
 pub const FADER_WIDTH: f32 = 34.0;
+/// Breite des Faders in Eingangskanälen.
+pub const INPUT_WIDTH: f32 = 24.0;
 const HANDLE_HEIGHT: f32 = 14.0;
 const TRACK_WIDTH: f32 = 4.0;
 const DOUBLE_CLICK_TIME: Duration = Duration::from_millis(350);
@@ -210,12 +212,26 @@ impl canvas::Program<FaderMessage> for FaderCanvas {
     }
 }
 
+/// Abstand des Faders zum Rand der Mulde (`Shapes::fader_well`).
+pub const WELL_INSET: f32 = 4.0;
+
+/// Weg des Faders in einer Höhe `height`: (oben, Länge). Mit Mulde um
+/// [`WELL_INSET`] kürzer; die Skala (`scale.rs`) rechnet genauso.
+pub fn travel(height: f32) -> (f32, f32) {
+    if crate::theme::s().fader_well {
+        (WELL_INSET, (height - 2.0 * WELL_INSET).max(1.0))
+    } else {
+        (0.0, height)
+    }
+}
+
 fn position_to_gain(position: Point, size: Size) -> f32 {
     if size.height <= 0.0 {
         return f32::NEG_INFINITY;
     }
 
-    let normalized = 1.0 - position.y / size.height;
+    let (top, span) = travel(size.height);
+    let normalized = 1.0 - (position.y - top) / span;
     pos_to_db(normalized.clamp(0.0, 1.0))
 }
 
@@ -315,7 +331,7 @@ fn draw_grip(frame: &mut Frame, size: Size, value: f32) {
 
     // Kappe: höher als die klassische, gleiche Wertzuordnung (Mitte).
     const H: f32 = 26.0;
-    let w = (size.width - 2.0).min(30.0);
+    let w = cap_width((size.width - 2.0).min(30.0), size.width);
     let x = ((size.width - w) / 2.0).round();
     let cy = ((1.0 - db_to_pos(value)) * size.height).clamp(H / 2.0, (size.height - H / 2.0).max(H / 2.0));
     let top = (cy - H / 2.0).round();
@@ -348,14 +364,93 @@ fn draw_image_cap(frame: &mut Frame, size: Size, value: f32, cap: &crate::theme:
     let sx = ((size.width - slot_w) / 2.0).round();
     let slot = Path::rounded_rectangle(Point::new(sx, 0.0), Size::new(slot_w, size.height), (slot_w / 2.0).into());
     frame.fill(&slot, linear(Point::new(sx, 0.0), Point::new(sx + slot_w, 0.0), &[shade(t.fader_slot, -0.35), t.fader_slot, shade(t.fader_slot, 0.15)]));
-    let w = size.width.min(34.0);
+    let w = cap_width(size.width.min(34.0), size.width);
     let h = (w * cap.aspect).clamp(8.0, 60.0);
     let cy = ((1.0 - db_to_pos(value)) * size.height).clamp(h / 2.0, (size.height - h / 2.0).max(h / 2.0));
     let bounds = Rectangle::new(Point::new((size.width - w) / 2.0, cy - h / 2.0), Size::new(w, h));
     frame.draw_svg(bounds, iced::advanced::svg::Svg::new(cap.handle.clone()));
 }
 
+/// Versunkener Rahmen (`Shapes::fader_well`): Mulde über die ganze Fläche,
+/// dunkler als der Kanal, Schatten an der Ober- und linken Kante, Lichtkante
+/// unten und rechts.
+fn draw_well(frame: &mut Frame, size: Size) {
+    use super::plastic::{linear, shade};
+    use iced::Color;
+    let t = t();
+    let bg = t.strip_bg;
+    let r = (crate::theme::s().radius_large + 1.0).clamp(2.0, (size.width / 2.0).min(8.0));
+    let (x0, y0, x1, y1) = (0.5, 0.5, size.width - 0.5, size.height - 0.5);
+    let body = Path::rounded_rectangle(Point::new(x0, y0), Size::new(x1 - x0, y1 - y0), r.into());
+    frame.fill(&body, linear(Point::new(x0, 0.0), Point::new(x1, 0.0), &[shade(bg, -0.34), shade(bg, -0.22), shade(bg, -0.16)]));
+    // Schatten innen oben: ein paar Pixel Verlauf von Schwarz nach durchsichtig.
+    let depth = 6.0_f32.min(size.height / 4.0);
+    let top = Path::rounded_rectangle(Point::new(x0, y0), Size::new(x1 - x0, depth), r.into());
+    frame.fill(&top, linear(Point::new(0.0, y0), Point::new(0.0, y0 + depth), &[crate::theme::alpha(Color::BLACK, 0.35), crate::theme::alpha(Color::BLACK, 0.0)]));
+    // Lichtkante rundum, darüber der Schatten oben und links.
+    frame.stroke(&body, Stroke::default().with_color(shade(bg, 0.45)).with_width(1.0));
+    let shadow = Path::new(|p| {
+        p.move_to(Point::new(x0, y1 - r));
+        p.line_to(Point::new(x0, y0 + r));
+        p.arc_to(Point::new(x0, y0), Point::new(x0 + r, y0), r);
+        p.line_to(Point::new(x1 - r, y0));
+        p.arc_to(Point::new(x1, y0), Point::new(x1, y0 + r), r);
+    });
+    frame.stroke(&shadow, Stroke::default().with_color(shade(bg, -0.55)).with_width(1.0));
+}
+
+/// Plastische Fader (Mulde, `grip`, Kappen-Grafik) sind in Bussen so breit
+/// wie in Eingangskanälen (mittig in der breiteren Fläche), sonst sähen sie
+/// verschieden groß aus. Ohne Skala bekommen alle deren Breite dazu.
+/// Breite der Fader-Fläche: `base` (Eingang/Bus, ohne Skala schon breiter),
+/// mindestens so breit wie eine eingestellte Mulde (`fader_well_width`).
+pub fn widget_width(base: f32) -> f32 {
+    let s = crate::theme::s();
+    if s.fader_well && s.fader_well_width > 0.0 { base.max(s.fader_well_width) } else { base }
+}
+
 fn draw_fader(frame: &mut Frame, size: Size, value: f32) {
+    let s = crate::theme::s();
+    let uniform = s.fader_well || s.fader_cap == crate::theme::CapStyle::Grip || crate::theme::images().fader_cap.is_some();
+    let narrow = if s.fader_well && s.fader_well_width > 0.0 {
+        s.fader_well_width
+    } else {
+        INPUT_WIDTH + if s.fader_scale { 0.0 } else { super::scale::freed_width(super::input_strip::METER_FADER_SPACING) }
+    };
+    if uniform && size.width > narrow + 0.5 {
+        let x = ((size.width - narrow) / 2.0).round();
+        frame.with_save(|f| {
+            f.translate(iced::Vector::new(x, 0.0));
+            draw_fader_sized(f, Size::new(narrow, size.height), value);
+        });
+    } else {
+        draw_fader_sized(frame, size, value);
+    }
+}
+
+/// Breite der Kappe: `fader_cap_width`, sonst `default`; nie breiter als `room`.
+fn cap_width(default: f32, room: f32) -> f32 {
+    let set = crate::theme::s().fader_cap_width;
+    if set > 0.0 { set.min(room) } else { default }
+}
+
+fn draw_fader_sized(frame: &mut Frame, size: Size, value: f32) {
+    if crate::theme::s().fader_well {
+        draw_well(frame, size);
+        let (top, span) = travel(size.height);
+        let inner = Rectangle::new(Point::new(WELL_INSET, top), Size::new((size.width - 2.0 * WELL_INSET).max(1.0), span));
+        // Verschieben statt `with_clip`: in einem Clip-Teilrahmen kamen die
+        // Verläufe der Kappe nicht an (Kappe unsichtbar).
+        frame.with_save(|f| {
+            f.translate(iced::Vector::new(inner.x, inner.y));
+            draw_fader_in(f, inner.size(), value);
+        });
+    } else {
+        draw_fader_in(frame, size, value);
+    }
+}
+
+fn draw_fader_in(frame: &mut Frame, size: Size, value: f32) {
     let t = t();
     if let Some(cap) = &crate::theme::images().fader_cap {
         return draw_image_cap(frame, size, value, cap);
