@@ -75,6 +75,10 @@ Four more show other level meter styles (`meter_style`, see [Level meters](Meter
 | [`themes/arctic-light.toml`](themes/arctic-light.toml) | Arctic Light | light and cool, ice blue controls, dark meter trough | gradient green → yellow → red (`gradient`) |
 | [`themes/neon-night.toml`](themes/neon-night.toml) | Neon Night | synthwave violet, magenta controls, cyan accent, pill buttons, fader filled up to the value | gradient cyan → violet → magenta (`gradient`) |
 
+[`themes/vintage-console.toml`](themes/vintage-console.toml) (Vintage Console) shows graphics
+(`[images]`, see below): dark wood brown with chrome knobs and chrome fader caps drawn as SVG
+files in [`themes/vintage-console/`](themes/vintage-console/), glowing orange buttons.
+
 **All of them are already in the theme folder:** JAMMeeter puts them into `~/.config/jammeeter/themes/` at
 first start, so they show up under **USER THEMES** right away; examples added in a later version
 arrive with the next start. Each only once: an edited file is
@@ -164,6 +168,29 @@ Notes on how shapes and colors work together:
   or vice versa).
 - **`tabs = "blocks"`:** the tabs use `tab_block`, the selected one `tab_block_active`; their text
   is drawn in `text_on_color`.
+
+### Graphics: the `[images]` section
+
+Knobs and fader caps can be your own pictures (SVG). The paths are relative to the theme file;
+an entry replaces the drawn part, whatever `[shape]` says:
+
+```toml
+[images]
+knob_back = "my-theme/knob-back.svg"  # stands still under the knob (scale, shadow, rim)
+knob      = "my-theme/knob.svg"       # turned with the value
+fader_cap = "my-theme/fader-cap.svg"  # the fader cap
+```
+
+| Field | Drawn |
+|---|---|
+| `knob` | square, 28 × 28 px on screen; turned around its middle: drawn pointing up = middle of the range, the range runs from −135° to +135°. Dimmed when the effect is off. |
+| `knob_back` | square like `knob`, below it, not turned. Light and shadow belong here, so they stay in place while the knob turns. |
+| `fader_cap` | as wide as the fader (at most 34 px), the height from the SVG's aspect ratio (8–60 px); its middle sits on the value. The groove is drawn as with `grip`, in `fader_slot`. |
+
+Draw them larger (e.g. 100 × 100) — they are scaled down sharply. A missing or unreadable file is
+reported under **USER THEMES** with its line, and the drawn shape stays. The colors of the
+pictures are their own: they do not follow `[colors]`. EXPORT writes the `[images]` entries of the
+current theme (without them, commented examples); the SVG files themselves stay where they are.
 
 ### Errors
 

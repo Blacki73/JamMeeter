@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+  <!-- JAMMeeter example theme "Vintage Console": static knob body (does not rotate). -->
+  <defs>
+    <radialGradient id="shadow" cx="54%" cy="58%" r="50%">
+      <stop offset="70%" stop-color="#000" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="skirt" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5a5c60"/>
+      <stop offset="0.5" stop-color="#2b2c2f"/>
+      <stop offset="1" stop-color="#121314"/>
+    </linearGradient>
+    <radialGradient id="chrome" cx="36%" cy="30%" r="75%">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.35" stop-color="#d9dbde"/>
+      <stop offset="0.75" stop-color="#8d9096"/>
+      <stop offset="1" stop-color="#55585d"/>
+    </radialGradient>
+    <radialGradient id="cap" cx="60%" cy="68%" r="70%">
+      <stop offset="0" stop-color="#f3f4f5"/>
+      <stop offset="0.6" stop-color="#c3c6ca"/>
+      <stop offset="1" stop-color="#8a8d92"/>
+    </radialGradient>
+  </defs>
+  <circle cx="51" cy="53" r="49" fill="url(#shadow)"/>
+  <circle cx="50" cy="50" r="46" fill="url(#skirt)"/>
+  <!-- knurled edge -->
+  <circle cx="50" cy="50" r="43" fill="none" stroke="#0c0c0d" stroke-width="5" stroke-dasharray="2 2.5"/>
+  <circle cx="50" cy="50" r="38" fill="url(#chrome)" stroke="#3a3c40" stroke-width="1.5"/>
+  <circle cx="50" cy="50" r="27" fill="url(#cap)" stroke="#ffffff" stroke-opacity="0.5" stroke-width="1"/>
+</svg>

@@ -338,8 +338,28 @@ fn draw_grip(frame: &mut Frame, size: Size, value: f32) {
     frame.stroke(&Path::line(Point::new(x + 2.0, y), Point::new(x + w - 2.0, y)), Stroke::default().with_color(t.text_1).with_width(2.0));
 }
 
+/// Kappe als Grafik des Themes (`[images] fader_cap`): die Rinne wie bei
+/// `Grip`, darauf das SVG so breit wie der Fader (höchstens 34 px), Höhe nach
+/// seinem Seitenverhältnis (8–60 px), Mitte auf dem Wert.
+fn draw_image_cap(frame: &mut Frame, size: Size, value: f32, cap: &crate::theme::images::Image) {
+    use super::plastic::{linear, shade};
+    let t = t();
+    let slot_w = (size.width * 0.18).round().clamp(4.0, 6.0);
+    let sx = ((size.width - slot_w) / 2.0).round();
+    let slot = Path::rounded_rectangle(Point::new(sx, 0.0), Size::new(slot_w, size.height), (slot_w / 2.0).into());
+    frame.fill(&slot, linear(Point::new(sx, 0.0), Point::new(sx + slot_w, 0.0), &[shade(t.fader_slot, -0.35), t.fader_slot, shade(t.fader_slot, 0.15)]));
+    let w = size.width.min(34.0);
+    let h = (w * cap.aspect).clamp(8.0, 60.0);
+    let cy = ((1.0 - db_to_pos(value)) * size.height).clamp(h / 2.0, (size.height - h / 2.0).max(h / 2.0));
+    let bounds = Rectangle::new(Point::new((size.width - w) / 2.0, cy - h / 2.0), Size::new(w, h));
+    frame.draw_svg(bounds, iced::advanced::svg::Svg::new(cap.handle.clone()));
+}
+
 fn draw_fader(frame: &mut Frame, size: Size, value: f32) {
     let t = t();
+    if let Some(cap) = &crate::theme::images().fader_cap {
+        return draw_image_cap(frame, size, value, cap);
+    }
     match crate::theme::s().fader_cap {
         crate::theme::CapStyle::Round => return draw_round(frame, size, value),
         crate::theme::CapStyle::Track => return draw_track(frame, size, value),

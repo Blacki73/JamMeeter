@@ -1,0 +1,33 @@
+# Vintage Console: dark wood-brown desk with chrome knobs and fader caps drawn
+# as SVG ([images], files in the folder vintage-console/ next to this file).
+# The knob body (knob_back) stands still, only the pointer (knob) turns, so the
+# light on the chrome stays where it is.
+name = "Vintage Console"
+base = "dark-amber"
+
+[colors]
+rack_bg = "#16120F"
+strip_bg = "#211B17"
+surface = "#2C2520"
+surface_hover = "#3A312A"
+border = "#4A3F36"
+border_soft = "#352D27"
+control = "#FF9A45"
+control_glow = "#3E2A1A"
+knob_accent = "#FF9A45"
+fader_slot = "#0B0908"
+pad_bg = "#120F0D"
+accent = "#FFB45E"
+frame_input = "#FFB45E"
+frame_dialog = "#FFB45E"
+
+[shape]
+button = "glow"
+pill = true
+radius_large = 6
+meter_style = "led_framed"
+
+[images]
+knob_back = "vintage-console/knob-back.svg"
+knob = "vintage-console/knob.svg"
+fader_cap = "vintage-console/fader-cap.svg"

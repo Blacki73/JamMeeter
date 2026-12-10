@@ -76,6 +76,10 @@ Vier weitere zeigen andere Darstellungen der Pegelanzeige (`meter_style`, siehe
 | [`themes/arctic-light.toml`](../themes/arctic-light.toml) | Arctic Light | hell und kühl, Eisblau als Bedienfarbe, dunkle Meter-Rinne | Farbverlauf Grün → Gelb → Rot (`gradient`) |
 | [`themes/neon-night.toml`](../themes/neon-night.toml) | Neon Night | Synthwave-Violett, Magenta als Bedienfarbe, Akzent Cyan, Pillenknöpfe, Fader bis zum Wert gefüllt | Farbverlauf Cyan → Violett → Magenta (`gradient`) |
 
+[`themes/vintage-console.toml`](../themes/vintage-console.toml) (Vintage Console) zeigt Grafiken
+(`[images]`, siehe unten): dunkles Holzbraun mit Chrom-Reglern und Chrom-Fader-Kappen als
+SVG-Dateien in [`themes/vintage-console/`](../themes/vintage-console/), leuchtende orange Knöpfe.
+
 **Alle liegen schon im Theme-Ordner:** JAMMeeter legt sie beim ersten Start nach
 `~/.config/jammeeter/themes/`, sie erscheinen also gleich unter **EIGENE THEMES**; Beispiele, die
 eine spätere Version mitbringt, kommen beim nächsten Start dazu. Jedes nur einmal:
@@ -165,6 +169,30 @@ Hinweise zum Zusammenspiel mit den Farben:
   Text auf hellen Balken oder umgekehrt).
 - **`tabs = "blocks"`:** Die Reiter nehmen `tab_block`, der gewählte `tab_block_active`; die
   Schrift darauf steht in `text_on_color`.
+
+### Grafiken: Abschnitt `[images]`
+
+Regler und Fader-Kappen können eigene Bilder (SVG) sein. Die Pfade gelten relativ zur
+Theme-Datei; ein Eintrag ersetzt den gezeichneten Teil, egal was `[shape]` sagt:
+
+```toml
+[images]
+knob_back = "mein-theme/knob-back.svg"  # steht still unter dem Regler (Skala, Schatten, Rand)
+knob      = "mein-theme/knob.svg"       # wird mit dem Wert gedreht
+fader_cap = "mein-theme/fader-cap.svg"  # die Fader-Kappe
+```
+
+| Feld | Gezeichnet |
+|---|---|
+| `knob` | quadratisch, 28 × 28 px auf dem Bildschirm; um seine Mitte gedreht: mit dem Zeiger nach oben gezeichnet = Mitte des Bereichs, der Bereich reicht von −135° bis +135°. Abgeblendet, wenn der Effekt aus ist. |
+| `knob_back` | quadratisch wie `knob`, darunter, nicht gedreht. Licht und Schatten gehören hierher, dann bleiben sie stehen, während der Regler dreht. |
+| `fader_cap` | so breit wie der Fader (höchstens 34 px), die Höhe nach dem Seitenverhältnis des SVG (8–60 px); seine Mitte steht auf dem Wert. Die Rinne wird wie bei `grip` gezeichnet, in `fader_slot`. |
+
+Größer zeichnen (z. B. 100 × 100) – sie werden scharf verkleinert. Eine fehlende oder unlesbare
+Datei wird unter **EIGENE THEMES** mit ihrer Zeile gemeldet, dann bleibt die gezeichnete Form. Die
+Farben der Bilder sind ihre eigenen: Sie folgen nicht `[colors]`. EXPORT schreibt die
+`[images]`-Einträge des aktiven Themes (ohne sie auskommentierte Beispiele); die SVG-Dateien
+selbst bleiben, wo sie sind.
 
 ### Fehler
 

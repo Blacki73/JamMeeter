@@ -5172,3 +5172,26 @@ Tests: style glow_fills_only_lit_buttons_and_lets_them_shine, plastic shade, use
 raised_styles_parse_and_export, Kontrasttest mit Studio. Bildschirmtests unter Xvfb gegen den
 Test-Daemon: Studio (Mixer, vergrößerte Regler/Kappe/Knöpfe, Einstellungen, Theme-Kachel) und ein
 eigenes Theme auf Dark-Amber-Basis mit glow/dome/grip (M rot, S gelb, Routing blau leuchtend).
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-10
+Anlass: „ja, committe und mach weiter mit Weg 2“ – Regler und Fader-Kappen als Grafiken im Theme
+(Weg 2 zum Erscheinungsbild der Vorlage).
+Lösung: Neuer Abschnitt `[images]` in eigenen Themes (theme/images.rs): `knob` (SVG, mit dem Wert
+um die Mitte gedreht, Zeiger nach oben = Mitte), `knob_back` (steht still darunter, für Licht und
+Schatten) und `fader_cap` (Faderbreite, Höhe nach Seitenverhältnis, Mitte auf dem Wert; Rinne wie
+grip). Pfade relativ zur Theme-Datei; `user::scan` lädt und prüft sie mit usvg, Fehler mit Zeile
+unter EIGENE THEMES, dann bleibt die gezeichnete Form. `theme::images()` liefert die aktiven,
+eingebaute Themes haben keine. EXPORT schreibt die Einträge (sonst auskommentierte Beispiele).
+Neues Beispiel-Theme „Vintage Console“ (Manual/themes/vintage-console.toml + SVGs in
+vintage-console/, eigene Zeichnungen: Chrom-Regler mit Rändelung, Chrom-Kappe mit Rillen), wird wie
+die anderen Beispiele einmal in den Theme-Ordner gelegt (`BUNDLED_FILES`). Der Kontrasttest prüft
+für glow nur noch die Regel für eingeschaltete Knöpfe (text_on_color auf control/accent) statt der
+filled-Regeln für alle Ränder.
+Betroffene Komponenten: gui2 theme/images.rs (neu), theme/user.rs, theme/mod.rs, theme/presets.rs
+(Tests), components/knob.rs, components/fader.rs, app.rs (EXPORT); lm-i18n Locales (5 Meldungen);
+Manual/Themes.md, Manual/de/Themes.md, Manual/themes/vintage-console*, CLAUDE.md.
+Tests: images_load_relative_to_the_theme_and_report_problems, bundled_images_install_and_load,
+bundled_themes_are_installed_once_and_never_overwrite (erweitert), Übersetzungstest; gui2 133 grün.
+Bildschirmtest unter Xvfb mit Test-Daemon: Vintage Console, Regler drehen richtig herum (GATE/COMP),
+Kappe sitzt mit der Mittellinie auf dem Wert (−12 dB nach Ziehen).

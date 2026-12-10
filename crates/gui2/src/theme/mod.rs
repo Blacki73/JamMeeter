@@ -5,6 +5,7 @@
 //! Style-Funktionen gebraucht, die keinen Zugriff auf `App` haben. Gesetzt
 //! wird er nur auf dem GUI-Thread (`set`), gelesen über `t()`.
 
+pub mod images;
 pub mod presets;
 pub mod shapes;
 pub mod style;
@@ -20,6 +21,7 @@ pub use tokens::{alpha, mix, Tokens, DARK_AMBER};
 
 static CURRENT: RwLock<&'static Tokens> = RwLock::new(&DARK_AMBER);
 static CURRENT_SHAPES: RwLock<&'static Shapes> = RwLock::new(&SHAPES_DEFAULT);
+static CURRENT_IMAGES: RwLock<&'static images::ThemeImages> = RwLock::new(&images::ThemeImages::NONE);
 /// Kennung des aktiven Themes (leer = Standard).
 static CURRENT_ID: RwLock<String> = RwLock::new(String::new());
 /// Zuletzt gelesene eigene Themes (`user::scan`).
@@ -36,6 +38,11 @@ pub fn t() -> &'static Tokens {
 /// Der aktive Formsatz.
 pub fn s() -> &'static Shapes {
     *CURRENT_SHAPES.read().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Die Grafiken des aktiven Themes (`[images]`; eingebaute: keine).
+pub fn images() -> &'static images::ThemeImages {
+    *CURRENT_IMAGES.read().unwrap_or_else(|e| e.into_inner())
 }
 
 /// Zählt jeden `set` hoch; zwischengespeicherte Zeichnungen
@@ -58,6 +65,13 @@ pub fn set(tokens: &'static Tokens, shapes: &'static Shapes) {
     GENERATION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     *CURRENT.write().unwrap_or_else(|e| e.into_inner()) = tokens;
     *CURRENT_SHAPES.write().unwrap_or_else(|e| e.into_inner()) = shapes;
+    *CURRENT_IMAGES.write().unwrap_or_else(|e| e.into_inner()) = &images::ThemeImages::NONE;
+}
+
+/// Setzt die Grafiken (nach `set`, nur für eigene Themes).
+fn set_images(images: &'static images::ThemeImages) {
+    GENERATION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    *CURRENT_IMAGES.write().unwrap_or_else(|e| e.into_inner()) = images;
 }
 
 /// Setzt das Theme mit Kennung `id` (eingebaut oder `user:…`); unbekannt
@@ -74,9 +88,10 @@ pub fn select(id: &str) -> String {
         .unwrap_or_else(|e| e.into_inner())
         .iter()
         .find(|u| u.id == id)
-        .and_then(|u| u.tokens.map(|t| (t, u.shapes)));
-    if let Some((tokens, shapes)) = found {
+        .and_then(|u| u.tokens.map(|t| (t, u.shapes, u.images)));
+    if let Some((tokens, shapes, images)) = found {
         set(tokens, shapes);
+        set_images(images);
         set_id(id);
         return id.to_string();
     }

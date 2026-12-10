@@ -546,6 +546,10 @@ mod tests {
         4.5,
     )];
 
+    /// `ButtonStyle::Glow`: nur eingeschaltete (bunte) Knöpfe werden gefüllt,
+    /// mit dunkler Schrift auf der Bedien- und der Akzentfarbe.
+    const GLOW_RULES: &[(&[&str], &[&str], f32)] = &[(&["text_on_color"], &["control", "accent"], 4.5)];
+
     /// Reiter als Farbblöcke: dunkler Text auf beiden Blockfarben.
     const TAB_BLOCK_RULES: &[(&[&str], &[&str], f32)] = &[(&["text_on_color"], &["tab_block", "tab_block_active"], 4.5)];
 
@@ -557,8 +561,11 @@ mod tests {
             if b.id == "high-contrast" {
                 extra.extend(HIGH_CONTRAST_RULES);
             }
-            if b.shapes.button != ButtonStyle::Outline || b.shapes.frame == FrameStyle::Elbow {
+            if b.shapes.button == ButtonStyle::Filled || b.shapes.frame == FrameStyle::Elbow {
                 extra.extend(FILLED_RULES);
+            }
+            if b.shapes.button == ButtonStyle::Glow {
+                extra.extend(GLOW_RULES);
             }
             if b.shapes.tabs == TabStyle::Blocks {
                 extra.extend(TAB_BLOCK_RULES);
@@ -588,8 +595,11 @@ mod tests {
             let tokens = parsed.tokens.expect("colors");
             let sh = parsed.shapes;
             let mut extra: Vec<_> = Vec::new();
-            if sh.button != ButtonStyle::Outline || sh.frame == FrameStyle::Elbow {
+            if sh.button == ButtonStyle::Filled || sh.frame == FrameStyle::Elbow {
                 extra.extend(FILLED_RULES);
+            }
+            if sh.button == ButtonStyle::Glow {
+                extra.extend(GLOW_RULES);
             }
             if sh.tabs == TabStyle::Blocks {
                 extra.extend(TAB_BLOCK_RULES);

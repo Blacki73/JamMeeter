@@ -37,6 +37,8 @@ pub struct UserTheme {
     pub tokens: Option<&'static Tokens>,
     /// Formen (von `base`).
     pub shapes: &'static Shapes,
+    /// Grafiken aus `[images]` (geladen relativ zur Datei).
+    pub images: &'static super::images::ThemeImages,
     /// „Zeile n: …“
     pub errors: Vec<String>,
 }
@@ -47,6 +49,8 @@ pub struct Parsed {
     pub name: Option<String>,
     pub tokens: Option<Tokens>,
     pub shapes: Shapes,
+    /// `[images]`: (Feld, Dateiname), noch nicht geladen (`scan` lädt sie).
+    pub images: Vec<(String, String)>,
     pub errors: Vec<String>,
 }
 
@@ -64,6 +68,14 @@ pub const BUNDLED: &[(&str, &str)] = &[
     ("tube-amp.toml", include_str!("../../../../Manual/themes/tube-amp.toml")),
     ("arctic-light.toml", include_str!("../../../../Manual/themes/arctic-light.toml")),
     ("neon-night.toml", include_str!("../../../../Manual/themes/neon-night.toml")),
+    ("vintage-console.toml", include_str!("../../../../Manual/themes/vintage-console.toml")),
+];
+
+/// Grafiken der mitgelieferten Themes (`[images]`), abgelegt wie [`BUNDLED`].
+pub const BUNDLED_FILES: &[(&str, &str)] = &[
+    ("vintage-console/knob-back.svg", include_str!("../../../../Manual/themes/vintage-console/knob-back.svg")),
+    ("vintage-console/knob.svg", include_str!("../../../../Manual/themes/vintage-console/knob.svg")),
+    ("vintage-console/fader-cap.svg", include_str!("../../../../Manual/themes/vintage-console/fader-cap.svg")),
 ];
 
 /// Merkliste im Theme-Ordner: welche mitgelieferten Themes schon einmal
@@ -78,7 +90,7 @@ pub fn install_bundled(dir: &Path) -> std::io::Result<Vec<&'static str>> {
     let record = dir.join(BUNDLED_RECORD);
     let done = std::fs::read_to_string(&record).unwrap_or_default();
     let done: Vec<&str> = done.lines().map(str::trim).collect();
-    let new: Vec<&(&str, &str)> = BUNDLED.iter().filter(|(file, _)| !done.contains(file)).collect();
+    let new: Vec<&(&str, &str)> = BUNDLED.iter().chain(BUNDLED_FILES).filter(|(file, _)| !done.contains(file)).collect();
     if new.is_empty() {
         return Ok(Vec::new());
     }
@@ -87,6 +99,9 @@ pub fn install_bundled(dir: &Path) -> std::io::Result<Vec<&'static str>> {
     for (file, content) in &new {
         let path = dir.join(file);
         if !path.exists() {
+            if let Some(parent) = path.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
             std::fs::write(&path, content)?;
             installed.push(*file);
         }
@@ -110,10 +125,17 @@ pub fn scan(dir: &Path) -> Vec<UserTheme> {
         .into_iter()
         .map(|file| {
             let stem = file.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-            let parsed = match std::fs::read_to_string(&file) {
-                Ok(text) => parse(&text),
-                Err(e) => Parsed { name: None, tokens: None, shapes: SHAPES_DEFAULT, errors: vec![e.to_string()] },
+            let text = std::fs::read_to_string(&file);
+            let mut parsed = match &text {
+                Ok(text) => parse(text),
+                Err(e) => Parsed { name: None, tokens: None, shapes: SHAPES_DEFAULT, images: Vec::new(), errors: vec![e.to_string()] },
             };
+            let dir = file.parent().unwrap_or(Path::new("."));
+            let (images, image_errors) = super::images::load_all(dir, &parsed.images);
+            for (field, e) in image_errors {
+                let line = text.as_deref().ok().and_then(|t| find_key_line(t, Some("images"), &field));
+                parsed.errors.push(format!("{}{e}", line.map(|l| tr!("Line {line}: ", line = l)).unwrap_or_default()));
+            }
             UserTheme {
                 id: format!("{ID_PREFIX}{stem}"),
                 name: parsed.name.unwrap_or_else(|| stem.clone()),
@@ -122,6 +144,7 @@ pub fn scan(dir: &Path) -> Vec<UserTheme> {
                 // braucht `t()` keine Lebensdauer-Verwaltung.
                 tokens: parsed.tokens.map(|t| &*Box::leak(Box::new(t))),
                 shapes: Box::leak(Box::new(parsed.shapes)),
+                images: Box::leak(Box::new(images)),
                 errors: parsed.errors,
             }
         })
@@ -134,7 +157,13 @@ pub fn parse(text: &str) -> Parsed {
         Ok(t) => t,
         Err(e) => {
             let at = e.span().map(|s| tr!("Line {line}: ", line = line_of(text, s.start))).unwrap_or_default();
-            return Parsed { name: None, tokens: None, shapes: SHAPES_DEFAULT, errors: vec![format!("{at}{}", e.message())] };
+            return Parsed {
+                name: None,
+                tokens: None,
+                shapes: SHAPES_DEFAULT,
+                images: Vec::new(),
+                errors: vec![format!("{at}{}", e.message())],
+            };
         }
     };
     let mut errors = Vec::new();
@@ -171,8 +200,31 @@ pub fn parse(text: &str) -> Parsed {
         Some(_) => errors.push(format!("{}{}", at(key_line(None, "base")), tr!("base must be a text"))),
     }
 
-    for (key, _) in table.iter().filter(|(k, _)| !matches!(k.as_str(), "name" | "base" | "colors" | "shape")) {
-        errors.push(format!("{}{}", at(key_line(None, key)), tr!("unknown entry \"{key}\" (allowed: name, base, [colors], [shape])", key = key)));
+    for (key, _) in table.iter().filter(|(k, _)| !matches!(k.as_str(), "name" | "base" | "colors" | "shape" | "images")) {
+        errors.push(format!(
+            "{}{}",
+            at(key_line(None, key)),
+            tr!("unknown entry \"{key}\" (allowed: name, base, [colors], [shape], [images])", key = key)
+        ));
+    }
+
+    let mut images = Vec::new();
+    match table.get("images") {
+        None => {}
+        Some(toml::Value::Table(fields)) => {
+            for (field, value) in fields {
+                let line = at(key_line(Some("images"), field));
+                if let Err(e) = super::images::check_field(field) {
+                    errors.push(format!("{line}{e}"));
+                    continue;
+                }
+                match value.as_str().map(str::trim).filter(|s| !s.is_empty()) {
+                    Some(file) => images.push((field.clone(), file.to_string())),
+                    None => errors.push(format!("{line}{}", tr!("{key} must be a file name", key = field))),
+                }
+            }
+        }
+        Some(_) => errors.push(format!("{}{}", at(key_line(None, "images")), tr!("images must be a table ([images])"))),
     }
 
     match table.get("shape") {
@@ -205,7 +257,7 @@ pub fn parse(text: &str) -> Parsed {
         Some(_) => errors.push(format!("{}{}", at(key_line(None, "colors")), tr!("colors must be a table ([colors])"))),
     }
 
-    Parsed { name, tokens: Some(tokens), shapes, errors }
+    Parsed { name, tokens: Some(tokens), shapes, images, errors }
 }
 
 /// Die Felder von `[shape]`: Name, Beschreibung (für EXPORT und
@@ -377,10 +429,10 @@ pub fn format_color(c: Color) -> String {
 
 /// Vollständige Theme-Datei: jede Rolle mit Beschreibung; Vorlage für
 /// eigene Themes.
-pub fn export(name: &str, base: &str, tokens: &Tokens, shapes: &Shapes) -> String {
+pub fn export(name: &str, base: &str, tokens: &Tokens, shapes: &Shapes, images: &super::images::ThemeImages) -> String {
     let mut out = format!(
         "# JAMMeeter-Theme. Fehlende Rollen kommen aus `base`\n\
-         # (dark-amber, dark-blue, graphite-green, light, high-contrast, starship-console);\n\
+         # (dark-amber, dark-blue, graphite-green, light, high-contrast, starship-console, studio);\n\
          # Formen (Rahmen, Knöpfe, Schrift) unter [shape]; ohne ihn gelten die von `base`.\n\
          # Farben: \"#RRGGBB\" oder \"#RRGGBBAA\" (AA = Deckkraft).\n\n\
          name = {}\nbase = {}\n\n[colors]\n",
@@ -402,6 +454,18 @@ pub fn export(name: &str, base: &str, tokens: &Tokens, shapes: &Shapes) -> Strin
     for (field, doc) in SHAPE_FIELDS {
         let value = shape_value(shapes, field);
         out.push_str(&format!("{field}{} = {value}  # {doc}\n", " ".repeat(width - field.len())));
+    }
+    out.push_str(
+        "\n# Grafiken (SVG, Pfad relativ zu dieser Datei); ersetzen die gezeichneten Teile.\n\
+         # Ohne Eintrag gilt die Form aus [shape].\n[images]\n",
+    );
+    let width = super::images::IMAGE_FIELDS.iter().map(|(n, _)| n.len()).max().unwrap_or(0);
+    for (field, doc) in super::images::IMAGE_FIELDS {
+        let pad = " ".repeat(width - field.len());
+        match images.get(field) {
+            Some(img) => out.push_str(&format!("{field}{pad} = {}  # {doc}\n", toml::Value::from(img.file.as_str()))),
+            None => out.push_str(&format!("# {field}{pad} = \"{field}.svg\"  # {doc}\n")),
+        }
     }
     out
 }
@@ -528,7 +592,7 @@ mod tests {
     #[test]
     fn export_round_trips_every_builtin() {
         for b in BUILTIN {
-            let text = export(b.name, "dark-amber", b.tokens, b.shapes);
+            let text = export(b.name, "dark-amber", b.tokens, b.shapes, &crate::theme::images::ThemeImages::NONE);
             let p = parse(&text);
             assert!(p.errors.is_empty(), "{}: {:?}", b.id, p.errors);
             assert_eq!(p.name.as_deref(), Some(b.name));
@@ -570,11 +634,28 @@ mod tests {
 
     #[test]
     fn every_shape_field_is_exported() {
-        let text = export("x", "dark-amber", &DARK_AMBER, &SHAPES_DEFAULT);
+        let text = export("x", "dark-amber", &DARK_AMBER, &SHAPES_DEFAULT, &crate::theme::images::ThemeImages::NONE);
         for (field, _) in SHAPE_FIELDS {
             assert!(text.contains(&format!("\n{field} ")), "{field}");
             assert!(!shape_value(&SHAPES_DEFAULT, field).is_empty(), "{field}");
         }
+    }
+
+    /// Die mitgelieferten Grafiken laden, und ein mitgeliefertes Theme mit
+    /// `[images]` findet sie nach dem Ablegen im Theme-Ordner.
+    #[test]
+    fn bundled_images_install_and_load() {
+        let dir = std::env::temp_dir().join(format!("lm-bundled-images-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        install_bundled(&dir).unwrap();
+        let themes = scan(&dir);
+        let vintage = themes.iter().find(|u| u.id == "user:vintage-console").expect("installed");
+        assert!(vintage.errors.is_empty(), "{:?}", vintage.errors);
+        assert!(vintage.images.knob.is_some() && vintage.images.knob_back.is_some() && vintage.images.fader_cap.is_some());
+        let text = export("x", "dark-amber", vintage.tokens.unwrap(), vintage.shapes, vintage.images);
+        assert!(text.contains("knob_back = \"vintage-console/knob-back.svg\""), "{text}");
+        assert!(parse(&text).errors.is_empty());
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     /// Die plastischen Stile lassen sich in jedem Theme wählen und werden
@@ -656,7 +737,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let themes = dir.join("themes");
         // Erster Start: Ordner fehlt, alle werden abgelegt und sind lesbar.
-        let all: Vec<&str> = BUNDLED.iter().map(|(f, _)| *f).collect();
+        let all: Vec<&str> = BUNDLED.iter().chain(BUNDLED_FILES).map(|(f, _)| *f).collect();
         assert_eq!(install_bundled(&themes).unwrap(), all);
         let found = scan(&themes);
         assert_eq!(
@@ -667,6 +748,7 @@ mod tests {
                 "user:neon-night",
                 "user:starship-console",
                 "user:tube-amp",
+                "user:vintage-console",
                 "user:voicemeeter-style"
             ]
         );
@@ -681,7 +763,7 @@ mod tests {
         assert_eq!(std::fs::read_to_string(themes.join("voicemeeter-style.toml")).unwrap(), "name = \"Mine\"");
         // Update: Merkliste mit den ersten beiden, später dazugekommene werden abgelegt.
         std::fs::remove_file(themes.join("tube-amp.toml")).unwrap();
-        std::fs::write(themes.join(BUNDLED_RECORD), "voicemeeter-style.toml\nstarship-console.toml\nmidnight-studio.toml\narctic-light.toml\nneon-night.toml\n").unwrap();
+        std::fs::write(themes.join(BUNDLED_RECORD), "voicemeeter-style.toml\nstarship-console.toml\nmidnight-studio.toml\narctic-light.toml\nneon-night.toml\nvintage-console.toml\nvintage-console/knob-back.svg\nvintage-console/knob.svg\nvintage-console/fader-cap.svg\n").unwrap();
         assert_eq!(install_bundled(&themes).unwrap(), ["tube-amp.toml"]);
         assert!(install_bundled(&themes).unwrap().is_empty());
         // Ältere Installation ohne Merkliste, eigene Datei gleichen Namens: bleibt.

@@ -673,6 +673,11 @@ manages the window) and sent with `.check()` (without the round trip it was some
   Control variants (`theme/style.rs`): control buttons wrap their style in
   `theme::style::filled(..)` (`filled_block` for tall tiles) — unchanged for `ButtonStyle::Outline`,
   for `Filled` the outline's border color becomes the fill; `pill` rounds them.
+  `[images]` (`theme/images.rs`, user themes only): SVGs relative to the theme file, `knob` (rotated
+  by `Svg::rotation`, pointer up = middle), `knob_back` (static), `fader_cap` (fader width, height
+  from the aspect ratio); loaded and checked with usvg in `user::scan`, active ones via
+  `theme::images()`; they override `[shape]`. Bundled SVGs: `user::BUNDLED_FILES`
+  (`Manual/themes/vintage-console/`, installed like `BUNDLED`).
   `ButtonStyle::Glow` (`style::glow`): raised gradient + drop shadow; a button whose outline
   border is colorful (chroma ≥ `LIT_CHROMA`) counts as on, is filled in that color and glows
   (colored `Shadow`). Raised canvas styles `KnobStyle::Dome`, `CapStyle::Grip` shade theme colors

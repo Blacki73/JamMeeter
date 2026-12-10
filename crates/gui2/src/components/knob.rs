@@ -452,6 +452,24 @@ impl<Message> KnobCanvas<Message> {
         // Regler oben im Canvas, darunter die Beschriftungszeile.
         let center = Point::new(size.width / 2.0, KNOB_SIZE / 2.0);
 
+        // Grafiken des Themes (`[images]`): Hintergrund still, Regler gedreht.
+        let images = crate::theme::images();
+        if images.knob.is_some() || images.knob_back.is_some() {
+            let square = Rectangle::new(Point::new(center.x - KNOB_SIZE / 2.0, 0.0), Size::new(KNOB_SIZE, KNOB_SIZE));
+            if let Some(back) = &images.knob_back {
+                frame.draw_svg(square, iced::advanced::svg::Svg::new(back.handle.clone()));
+            }
+            if let Some(knob) = &images.knob {
+                let angle = START_ANGLE + SWEEP_ANGLE * self.t.clamp(0.0, 1.0);
+                let svg = iced::advanced::svg::Svg::new(knob.handle.clone())
+                    .rotation(iced::Radians(angle.to_radians()))
+                    .opacity(if self.bypassed { 0.55_f32 } else { 1.0 });
+                frame.draw_svg(square, svg);
+                self.draw_label(frame, state, size);
+                return;
+            }
+        }
+
         if crate::theme::s().knob == crate::theme::KnobStyle::Ring {
             self.draw_ring(frame, center);
             self.draw_label(frame, state, size);
