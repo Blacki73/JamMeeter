@@ -593,6 +593,14 @@ corner from `window::Event::Moved` (logical, plus scale and the RandR monitor it
 `App::save_window_prefs`); `open_window` passes `place(..)` as `Position::Specific`: kept if fully on a
 monitor, or grabbable (title bar ≥ 96×32 px visible) while the old monitor still exists; otherwise the
 same relative spot on the monitor it overlaps most / the nearest, completely inside.
+Native Wayland (`services/wayland_session.rs`): the compositor restores position and size through
+`xdg-session-management-v1` (KWin ≥ 6.7, Mutter) or `xx-session-management-v1` (KWin 6.4–6.6),
+implemented in `vendor/winit` (`wayland/types/session.rs`, bindings generated from
+`vendor/winit/protocols/`; `platform::wayland::set_session_restore`/`session_id`): one session per
+process (id from `window.json` `wayland_session`, saved in the tick when it changes), every window
+`restore_toplevel` under its creation title before the first commit; its handle is destroyed in
+`Window::drop` before the toplevel (KWin raises `name_in_use` while a handle with the name lives;
+a name already live is not registered).
 Tray (⚙ page "Oberfläche", `components/ui_settings.rs`; `window.json` `tray`, `skip_taskbar`,
 `close_to_tray`, the latter two only with `tray`): `services/tray.rs` is a StatusNotifierItem
 (`ksni`, blocking, own thread; KDE, Cinnamon, GNOME with the AppIndicator extension), click =

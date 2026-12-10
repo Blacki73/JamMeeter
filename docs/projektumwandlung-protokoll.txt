@@ -5326,3 +5326,31 @@ Lösung: Version 0.14.7 (Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock), Tag v0
 (surface, MESSAGES).
 Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
 Tests: cargo check; gui2-Tests vorher grün (133).
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-10
+Anlass: „ohne XWayland ist es flüssiger aber wir haben keine lösung um das fenster an der
+vorherigen position wieder herzustellen wenn wir kein xwayland nutzen.“ – „Ich nutze aktuell plasma
+6.6.6 aber es soll auch für neuere plasma, gnome und cinnamon desktops funktionieren“
+Hintergrund: Am 2026-12-06 entschieden: auf xdg-session-management in iced/winit warten. Stand
+jetzt (Websuche): Protokoll in wayland-protocols 1.48 (Staging, April 2026); KWin 6.7 setzt es um,
+KWin 6.4–6.6 bietet den Vorläufer xx-session-management-v1; Mutter bietet es laut Electron-Issue
+ab 51.1 an (nicht selbst geprüft); winit/iced: noch nicht.
+Lösung: Umsetzung im vendorten winit (wird ohnehin gepatcht): types/session.rs bindet
+xdg_session_manager_v1, sonst xx_session_manager_v1 (Bindungen für xdg aus
+vendor/winit/protocols/xdg-session-management-v1.xml mit wayland-scanner erzeugt, xx aus
+wayland-protocols-experimental), nur wenn das Programm es mit
+`platform::wayland::set_session_restore` einschaltet. Eine Sitzung je Prozess (gespeicherte ID oder
+neu), jedes Fenster vor dem ersten Commit `restore_toplevel` unter seinem Titel beim Anlegen
+(unbekannter Name = neues Fenster). Der Griff wird in `Window::drop` vor dem Toplevel zerstört:
+KWin (Quelltext master, xdgsession_v1.cpp) wirft `name_in_use`, solange ein Griff mit dem Namen
+lebt – sonst stürzte Verstecken/Zeigen über den Tray ab; zusätzlich werden Namen, die gerade
+vergeben sind, nicht noch einmal angemeldet. gui2: services/wayland_session.rs, `window.json`
+`wayland_session`, im Takt gespeichert, wenn der Compositor eine (neue) ID meldet.
+Nicht geprüft: Lauf gegen einen echten Compositor (Sandbox ist Debian 12 mit KWin 5.27, kein
+Container-Programm, Weston wegen Mesa-Backports nicht installierbar); Verhalten von Mutter.
+Betroffene Komponenten: vendor/winit (Cargo.toml, protocols/, wayland/types/session.rs, state.rs,
+window/mod.rs, wayland/mod.rs, platform/wayland.rs); gui2 Cargo.toml (winit), main.rs, app.rs,
+services/wayland_session.rs, services/window_prefs.rs; Manual/TitleBar.md,
+Manual/de/Titelleiste.md, CLAUDE.md.
+Tests: cargo build, gui2 133 grün.

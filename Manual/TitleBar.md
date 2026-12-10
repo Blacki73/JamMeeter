@@ -131,8 +131,15 @@ smaller – the window comes to a comparable place on a screen that is there (e.
 right) and lies completely on it. A window you left partly outside the screen on purpose stays that
 way as long as the screens are the same.
 
-This works on X11 and under XWayland. In a native Wayland session the desktop decides where windows
-open: Wayland does not let programs place their windows. Stored in `window.json` (`position`).
+This works on X11 and under XWayland. Stored in `window.json` (`position`).
+
+In a native Wayland session programs may not place their windows themselves. There the desktop
+restores position and size, if it supports Wayland window sessions (`xdg-session-management`):
+KDE Plasma 6.4 and newer (6.4–6.6 with the preliminary version of the protocol), GNOME with a
+Mutter that offers it. JAMMeeter only stores the session id the desktop gives it (`window.json`,
+`wayland_session`). Desktops without it (older Plasma/GNOME …) place the window themselves as
+before. Cinnamon normally runs on X11, where the position above applies. The very first
+start after this change opens where the desktop wants; from then on the place is kept.
 
 ## Settings (⚙)
 

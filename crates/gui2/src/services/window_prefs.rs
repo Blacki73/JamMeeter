@@ -32,6 +32,11 @@ pub struct WindowPrefs {
     /// Zuletzt benutzte Fensterposition (nur X11/XWayland,
     /// `services::window_position`).
     pub position: Option<crate::services::window_position::SavedPosition>,
+    /// Natives Wayland: ID der Fenstersitzung beim Compositor
+    /// (xdg-session-management, `services::wayland_session`); er merkt sich
+    /// Lage und Größe, wir nur die ID.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wayland_session: Option<String>,
 }
 
 impl Default for WindowPrefs {
@@ -47,6 +52,7 @@ impl Default for WindowPrefs {
             tray_icon: Default::default(),
             language: LANGUAGE_SYSTEM.to_string(),
             position: None,
+            wayland_session: None,
         }
     }
 }

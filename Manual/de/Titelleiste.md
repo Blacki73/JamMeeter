@@ -136,9 +136,16 @@ oder seine Auflösung ist kleiner geworden –, erscheint das Fenster an einer v
 eines vorhandenen Bildschirms (z. B. bleibt oben rechts oben rechts) und liegt ganz darauf. Ein
 absichtlich teilweise außerhalb gelassenes Fenster bleibt so, solange die Bildschirme dieselben sind.
 
-Das geht unter X11 und unter XWayland. In einer reinen Wayland-Sitzung entscheidet der Desktop, wo
-Fenster aufgehen: Wayland lässt Programme ihre Fenster nicht selbst platzieren. Gespeichert in
-`window.json` (`position`).
+Das geht unter X11 und unter XWayland. Gespeichert in `window.json` (`position`).
+
+In einer reinen Wayland-Sitzung dürfen Programme ihre Fenster nicht selbst platzieren. Dort stellt
+der Desktop Lage und Größe wieder her, wenn er Wayland-Fenstersitzungen kennt
+(`xdg-session-management`): KDE Plasma ab 6.4 (6.4–6.6 mit der Vorabfassung des Protokolls), GNOME
+mit einem Mutter, der es anbietet. JAMMeeter speichert nur die Sitzungs-ID, die der Desktop vergibt
+(`window.json`, `wayland_session`). Desktops ohne diese Unterstützung (ältere Plasma/GNOME …)
+platzieren das Fenster wie bisher selbst. Cinnamon läuft normalerweise unter X11, dort gilt die
+Position oben. Der allererste Start nach der Umstellung geht auf, wo der Desktop will;
+ab dann bleibt der Platz erhalten.
 
 ## Einstellungen (⚙)
 

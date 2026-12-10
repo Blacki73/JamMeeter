@@ -240,6 +240,8 @@ fn main() -> iced::Result {
     // Sprache vor dem Engine-Start und dem ersten Bild: Systemsprache oder
     // die gewählte, ohne Übersetzung Englisch.
     lm_i18n::set(lm_i18n::resolve(&prefs.language));
+    // Natives Wayland: Fensterlage über die Sitzung des Compositors.
+    services::wayland_session::start(prefs.wayland_session.clone());
     // Plugin-Scans in einem Hilfsprozess (dieses Programm mit --scan-plugins):
     // ihr Speicher geht danach ganz ans System zurück.
     match std::env::current_exe() {

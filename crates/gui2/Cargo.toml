@@ -19,6 +19,8 @@ ksni = { version = "0.3", features = ["blocking"] }
 # Tray-Symbol aus Assets/Taskicon.svg (dieselbe Version wie iceds svg).
 resvg = "0.45"
 raw-window-handle = "0.6"
+# Gepatcht in vendor/winit: Fensterlage über Wayland-Sitzungen.
+winit = { version = "0.30", default-features = false, features = ["wayland"] }
 x11rb = { version = "0.13", features = ["randr"] }
 tokio = { version = "1", features = ["sync"] }
 tokio-stream = { version = "0.1", features = ["sync"] }

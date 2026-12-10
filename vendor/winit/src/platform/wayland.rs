@@ -129,3 +129,22 @@ impl MonitorHandleExtWayland for MonitorHandle {
         self.inner.native_identifier()
     }
 }
+
+/// JAMMeeter-Patch: Fensterlage über Wayland-Sitzungen (`xdg-session-management-v1`,
+/// sonst `xx-session-management-v1` von KWin 6.4–6.6) wiederherstellen.
+///
+/// Vor dem Anlegen der Event-Loop aufrufen: `restore` = die mit
+/// [`session_id`] gespeicherte ID oder `None`. Jedes Fenster wird unter seinem
+/// Titel beim Anlegen in der Sitzung angemeldet; der Compositor stellt Lage und
+/// Größe wieder her, wenn er den Namen kennt.
+#[cfg(wayland_platform)]
+pub fn set_session_restore(restore: Option<String>) {
+    crate::platform_impl::wayland::types::session::set_session(restore);
+}
+
+/// Die ID der aktuellen Fenstersitzung (zum Speichern) und das gebundene
+/// Protokoll; `(None, None)` ohne Unterstützung im Compositor.
+#[cfg(wayland_platform)]
+pub fn session_id() -> (Option<String>, Option<&'static str>) {
+    crate::platform_impl::wayland::types::session::current_session()
+}

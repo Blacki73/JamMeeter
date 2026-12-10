@@ -101,6 +101,8 @@ wayland = [
     "wayland-backend",
     "wayland-protocols",
     "wayland-protocols-plasma",
+    "wayland-protocols-experimental",
+    "wayland-scanner",
     "sctk",
     "ahash",
     "memmap2",
@@ -290,6 +292,17 @@ optional = true
 [target.'cfg(all(unix, not(any(target_os = "redox", target_family = "wasm", target_os = "android", target_os = "ios", target_os = "macos"))))'.dependencies.wayland-protocols-plasma]
 version = "0.3.8"
 features = ["client"]
+optional = true
+
+# JAMMeeter-Patch: Wiederherstellen der Fensterlage über xdg-session-management
+# (Staging, Bindungen aus protocols/ erzeugt) und xx-session-management (KWin 6.4–6.6).
+[target.'cfg(all(unix, not(any(target_os = "redox", target_family = "wasm", target_os = "android", target_os = "ios", target_os = "macos"))))'.dependencies.wayland-protocols-experimental]
+version = "20250721.0.1"
+features = ["client"]
+optional = true
+
+[target.'cfg(all(unix, not(any(target_os = "redox", target_family = "wasm", target_os = "android", target_os = "ios", target_os = "macos"))))'.dependencies.wayland-scanner]
+version = "0.31.11"
 optional = true
 
 [target.'cfg(all(unix, not(any(target_os = "redox", target_family = "wasm", target_os = "android", target_os = "ios", target_os = "macos"))))'.dependencies.x11-dl]

@@ -1545,6 +1545,14 @@ impl App {
                     let tick = self.update(Message::Tick(now));
                     return Task::batch(deferred.into_iter().chain(std::iter::once(tick)));
                 }
+                // Natives Wayland: neue Sitzungs-ID des Compositors merken.
+                if let Some(id) = crate::services::wayland_session::current() {
+                    if self.window_prefs.wayland_session.as_deref() != Some(id.as_str()) {
+                        tracing::info!("Wayland-Fenstersitzung {id} gespeichert");
+                        self.window_prefs.wayland_session = Some(id);
+                        self.window_prefs_dirty = Some(now);
+                    }
+                }
                 if self.window_prefs_dirty.is_some_and(|t| now.duration_since(t) > Duration::from_secs(1)) {
                     self.window_prefs_dirty = None;
                     self.save_window_prefs();

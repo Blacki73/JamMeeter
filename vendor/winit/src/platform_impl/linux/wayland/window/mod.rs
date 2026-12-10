@@ -76,6 +76,9 @@ pub struct Window {
 
     /// The event sink to deliver synthetic events.
     window_events_sink: Arc<Mutex<EventSink>>,
+
+    /// JAMMeeter-Patch: das Fenster in der Wayland-Sitzung (Lage merken).
+    toplevel_session: Option<crate::platform_impl::wayland::types::session::ToplevelSession>,
 }
 
 impl Window {
@@ -128,6 +131,17 @@ impl Window {
         if let Some(name) = attributes.platform_specific.name.map(|name| name.general) {
             window.set_app_id(name);
         }
+
+        // JAMMeeter-Patch: vor dem ersten Commit in der Sitzung anmelden; der
+        // Titel beim Anlegen ist der Name, unter dem der Compositor die Lage
+        // dieses Fensters speichert.
+        let toplevel_session = {
+            let name = attributes.title.clone();
+            state
+                .session
+                .as_mut()
+                .and_then(|session| session.restore_toplevel(&queue_handle, window.xdg_toplevel(), &name))
+        };
 
         // Set the window title.
         window_state.set_title(attributes.title);
@@ -229,6 +243,7 @@ impl Window {
             event_loop_awakener,
             window_requests,
             window_events_sink,
+            toplevel_session,
         })
     }
 
@@ -717,6 +732,8 @@ impl Window {
 
 impl Drop for Window {
     fn drop(&mut self) {
+        // Vor dem Toplevel: die Lage bleibt in der Sitzung gespeichert.
+        drop(self.toplevel_session.take());
         self.window_requests.closed.store(true, Ordering::Relaxed);
         self.event_loop_awakener.ping();
     }
