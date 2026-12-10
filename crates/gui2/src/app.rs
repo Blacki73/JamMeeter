@@ -253,6 +253,13 @@ pub struct App {
     pub fx_ext_measuring: Option<(u32, u32)>,
     /// Entwurf im Latenzfeld des externen Inserts.
     pub fx_ext_latency_draft: Option<String>,
+    /// FX-Fenster: Preset-Verwaltung rechts offen, ihr Zustand.
+    pub fx_presets_open: bool,
+    pub fx_preset_menu: fxpanel::presets::PresetMenu,
+    /// Alle gespeicherten FX-Presets (Engine-State).
+    pub fx_presets: Vec<String>,
+    /// Name-Feld der Preset-Verwaltung fokussieren (nach `update_fx_panel`).
+    fx_preset_focus: bool,
     /// Offene Plugin-Fenster (Strip, Slot).
     pub fx_ui_open: std::collections::HashSet<(u32, u32)>,
 
@@ -579,6 +586,7 @@ impl App {
             plugin_load: HashMap::new(),
             plugin_latency: HashMap::new(),
             profiles: Vec::new(),
+            fx_presets: Vec::new(),
             profile_menu: None,
             plugin_catalog: Vec::new(),
             plugin_error: None,
@@ -604,6 +612,9 @@ impl App {
             fx_pending_select: false,
             fx_ext_measuring: None,
             fx_ext_latency_draft: None,
+            fx_presets_open: false,
+            fx_preset_menu: Default::default(),
+            fx_preset_focus: false,
             fx_ui_open: Default::default(),
             remove_armed: None,
             renaming: None,
@@ -1117,6 +1128,10 @@ impl App {
                 if !browsing && self.fx_browsing {
                     return iced::widget::operation::focus(fxpanel::SEARCH_ID);
                 }
+                if std::mem::take(&mut self.fx_preset_focus) {
+                    let id = fxpanel::presets::NAME_ID;
+                    return Task::batch([iced::widget::operation::focus(id), iced::widget::operation::select_all(id)]);
+                }
                 Task::none()
             }
 
@@ -1241,7 +1256,9 @@ impl App {
                         if let Some(menu) = &mut self.profile_menu {
                             menu.on_state();
                         }
+                        self.fx_preset_menu.on_state();
                         self.profiles = state.profiles;
+                        self.fx_presets = state.fx_presets;
                         // Andere Kanal-/Busfolge: wartende Pegel-Frames gehören zur alten.
                         let old = (self.strips.iter().map(|s| s.id).collect::<Vec<_>>(), self.buses.iter().map(|b| b.id).collect::<Vec<_>>());
                         let new = (state.strips.iter().map(|s| s.id).collect::<Vec<_>>(), state.buses.iter().map(|b| b.id).collect::<Vec<_>>());
@@ -1344,6 +1361,10 @@ impl App {
                     }
                     EngineEvent::ProfileError { message } => {
                         self.profile_menu.get_or_insert_with(ProfileMenu::default).on_error(message);
+                        Task::none()
+                    }
+                    EngineEvent::FxPresetError { message } => {
+                        self.fx_preset_menu.on_error(message);
                         Task::none()
                     }
                     EngineEvent::PluginCatalog(catalog) => {
@@ -1645,7 +1666,12 @@ impl App {
                     scrim(
                         fxpanel::view(fxpanel::FxView {
                             strip_label: &strip.label,
+                            strip: strip.id,
                             slots: &strip.plugins,
+                            presets_open: self.fx_presets_open,
+                            preset_menu: &self.fx_preset_menu,
+                            presets: &self.fx_presets,
+                            current_preset: strip.fx_preset.as_deref().filter(|n| self.fx_presets.iter().any(|p| p == n)),
                             chain: lm_protocol::normalize_chain(&strip.chain, &strip.plugins),
                             built_in_on: [strip.gate.enabled, strip.comp.enabled, strip.eq.enabled],
                             bypass: strip.fx_bypass,
@@ -2182,6 +2208,8 @@ impl App {
                 self.fx_search.clear();
                 self.fx_param_search.clear();
                 self.plugin_error = None;
+                self.fx_presets_open = false;
+                self.fx_preset_menu = Default::default();
                 if self.plugin_catalog.is_empty() {
                     engine::send(EngineCommand::ListPlugins);
                 }
@@ -2754,7 +2782,31 @@ impl App {
                 };
                 self.update_input(msg);
             }
+            FxPanelMsg::TogglePresets => {
+                self.fx_presets_open = !self.fx_presets_open;
+                self.fx_preset_menu = Default::default();
+                if self.fx_presets_open {
+                    self.fx_browsing = false;
+                }
+            }
+            FxPanelMsg::Preset(msg) => {
+                let ctx = fxpanel::presets::Ctx {
+                    strip: id,
+                    has_plugins: !strip.plugins.is_empty(),
+                    presets: &self.fx_presets,
+                    current: strip.fx_preset.as_deref(),
+                };
+                let out = self.fx_preset_menu.update(msg, &ctx);
+                if let Some(cmd) = out.command {
+                    if matches!(cmd, EngineCommand::LoadFxPreset { .. }) {
+                        self.fx_selected = None;
+                    }
+                    engine::send(cmd);
+                }
+                self.fx_preset_focus = out.focus;
+            }
             FxPanelMsg::Browse => {
+                self.fx_presets_open = false;
                 self.fx_browsing = !self.fx_browsing;
                 self.fx_search.clear();
                 if self.fx_browsing && self.plugin_catalog.is_empty() {

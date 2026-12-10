@@ -67,6 +67,52 @@ pub fn move_in_chain(chain: &[ChainItem], slots: &[PluginSlot], item: ChainItem,
     Some((c, order))
 }
 
+/// An FX preset of a strip's chain: plugins as saved (runtime flags off),
+/// the chain complete.
+pub fn to_preset(chain: &[ChainItem], slots: &[PluginSlot]) -> lm_protocol::FxPreset {
+    let plugins = slots
+        .iter()
+        .map(|p| {
+            let mut p = p.clone();
+            p.missing = false;
+            if let Some(e) = p.external.as_mut() {
+                e.connected = false;
+            }
+            p
+        })
+        .collect();
+    lm_protocol::FxPreset { plugins, chain: sync_chain(chain, slots) }
+}
+
+/// A preset's chain for a strip whose slots so far are `old`: fresh slot
+/// ids above all of them (an open window or a selection never meets a new
+/// slot under an old id), at most one external insert, chain completed.
+pub fn from_preset(preset: &lm_protocol::FxPreset, old: &[PluginSlot]) -> (Vec<ChainItem>, Vec<PluginSlot>) {
+    let mut next = next_slot_id(old);
+    let mut map = Vec::new();
+    let mut plugins: Vec<PluginSlot> = Vec::new();
+    for p in &preset.plugins {
+        if map.iter().any(|(o, _)| *o == p.slot_id) || (p.is_external() && plugins.iter().any(|q| q.is_external())) {
+            continue;
+        }
+        let mut p = p.clone();
+        p.missing = false;
+        map.push((p.slot_id, next));
+        p.slot_id = next;
+        next += 1;
+        plugins.push(p);
+    }
+    let chain: Vec<ChainItem> = preset
+        .chain
+        .iter()
+        .filter_map(|i| match i {
+            ChainItem::Slot(o) => map.iter().find(|(old, _)| old == o).map(|(_, n)| ChainItem::Slot(*n)),
+            b => Some(*b),
+        })
+        .collect();
+    (sync_chain(&chain, &plugins), plugins)
+}
+
 /// Put `slots` into the order of `ids` (all of them, any order).
 pub fn reorder(slots: &mut [PluginSlot], ids: &[u32]) {
     slots.sort_by_key(|s| ids.iter().position(|&i| i == s.slot_id).unwrap_or(usize::MAX));
@@ -138,5 +184,35 @@ mod tests {
         slots.reverse();
         assert_eq!(sync_chain(&c, &slots), [Slot(1), Gate, Comp, Slot(2), Eq]);
         assert!(move_in_chain(&c, &slots, Gate, 1).is_none(), "already there");
+    }
+
+    #[test]
+    fn presets_get_fresh_ids_and_keep_their_order() {
+        use lm_protocol::ChainItem::{Comp, Eq, Gate, Slot};
+        let mut a = slot(1);
+        a.missing = true;
+        a.params.insert("gain".into(), -6.0);
+        let mut ext = PluginSlot::external(2, "x");
+        ext.external.as_mut().unwrap().connected = true;
+        let preset = to_preset(&[Slot(2), Gate, Comp, Slot(1), Eq], &[ext, a]);
+        assert!(!preset.plugins[1].missing && !preset.plugins[0].external.as_ref().unwrap().connected, "runtime flags off");
+        assert_eq!(preset.chain, [Slot(2), Gate, Comp, Slot(1), Eq], "chain kept: {:?}", preset.chain);
+
+        // Loaded into a strip with slots up to 7: ids 8, 9, same places.
+        let (chain, plugins) = from_preset(&preset, &[slot(3), slot(7)]);
+        assert_eq!(ids(&plugins), [8, 9]);
+        assert_eq!(plugins[1].params.get("gain"), Some(&-6.0));
+        assert_eq!(chain, [Slot(8), Gate, Comp, Slot(9), Eq]);
+
+        // A second external insert (hand-edited file) is dropped.
+        let mut twice = preset.clone();
+        twice.plugins.push(PluginSlot::external(5, "y"));
+        let (_, plugins) = from_preset(&twice, &[]);
+        assert_eq!(plugins.iter().filter(|p| p.is_external()).count(), 1);
+
+        // Round trip through TOML.
+        let text = toml::to_string_pretty(&preset).unwrap();
+        let back: lm_protocol::FxPreset = toml::from_str(&text).unwrap();
+        assert_eq!(back, preset, "{text}");
     }
 }

@@ -776,6 +776,7 @@ impl Engine {
                 apps: Vec::new(),
                 plugins: Vec::new(),
                 fx_bypass: false,
+                fx_preset: None,
                 chain: Vec::new(),
                 plugin_latency_ms: 0.0,
                 layout: Default::default(),
@@ -803,6 +804,7 @@ impl Engine {
                 apps: Vec::new(),
                 plugins: Vec::new(),
                 fx_bypass: false,
+                fx_preset: None,
                 chain: Vec::new(),
                 plugin_latency_ms: 0.0,
                 layout: Default::default(),
@@ -837,6 +839,7 @@ impl Engine {
         }
         self.save_now(); // ensure the profile file exists from first launch
         self.app.profiles = crate::persist::list_profiles();
+        self.app.fx_presets = crate::persist::list_fx_presets();
         tracing::info!("graph built: {} strips, {} buses", self.app.strips.len(), self.app.buses.len());
         self.log_status_profile();
         self.refresh_devices();
@@ -925,6 +928,88 @@ impl Engine {
                 let _ = self.evt_tx.send(EngineEvent::NetworkError { message });
             }
         }
+    }
+
+    fn fx_preset_error(&self, message: String) {
+        tracing::warn!("FX preset: {message}");
+        let _ = self.evt_tx.send(EngineEvent::FxPresetError { message });
+    }
+
+    /// `SaveFxPreset`: the strip's chain with the plugins' current state.
+    fn save_fx_preset(&mut self, strip: StripId, name: &str) {
+        let name = match crate::persist::clean_profile_name(name) {
+            Ok(n) => n,
+            Err(e) => return self.fx_preset_error(e.to_string()),
+        };
+        self.capture_plugin_states();
+        let Some(s) = self.app.strips.iter_mut().find(|s| s.id == strip) else { return };
+        let preset = crate::plugins::to_preset(&s.chain, &s.plugins);
+        if let Err(e) = crate::persist::save_fx_preset(&name, &preset) {
+            return self.fx_preset_error(tr!("FX preset “{name}” could not be saved: {error}", name = name, error = e));
+        }
+        tracing::info!("FX preset {name:?} saved from strip {strip} ({} plugins)", preset.plugins.len());
+        s.fx_preset = Some(name);
+        self.app.fx_presets = crate::persist::list_fx_presets();
+        self.send_state();
+    }
+
+    /// `LoadFxPreset`: replace the strip's plugins (and the places of the
+    /// built-in effects) by the preset's.
+    fn load_fx_preset(&mut self, strip: StripId, name: &str) {
+        let preset = match crate::persist::load_fx_preset(name) {
+            Ok(p) => p,
+            Err(e) => return self.fx_preset_error(tr!("FX preset “{name}” could not be read: {error}", name = name, error = e)),
+        };
+        let Some(s) = self.app.strips.iter_mut().find(|s| s.id == strip) else { return };
+        let old: Vec<u32> = s.plugins.iter().map(|p| p.slot_id).collect();
+        let (chain, plugins) = crate::plugins::from_preset(&preset, &s.plugins);
+        tracing::info!("FX preset {name:?} loaded into strip {strip} ({} plugins)", plugins.len());
+        s.plugins = plugins;
+        s.chain = chain;
+        s.fx_preset = Some(name.to_string());
+        for slot in old {
+            if self.close_plugin_ui(strip, slot) {
+                let _ = self.evt_tx.send(EngineEvent::PluginUi { strip, slot, open: false });
+            }
+        }
+        if !self.node_ports_sync() {
+            self.build_inserts(strip);
+            self.insert_routes_sync();
+        }
+        self.send_state();
+    }
+
+    fn rename_fx_preset(&mut self, from: &str, to: &str) {
+        let to = match crate::persist::clean_profile_name(to) {
+            Ok(n) => n,
+            Err(e) => return self.fx_preset_error(e.to_string()),
+        };
+        if to == from {
+            return;
+        }
+        if crate::persist::fx_preset_exists(&to) {
+            return self.fx_preset_error(tr!("An FX preset “{name}” already exists.", name = to));
+        }
+        if let Err(e) = crate::persist::rename_fx_preset(from, &to) {
+            return self.fx_preset_error(tr!("FX preset “{name}” could not be renamed: {error}", name = from, error = e));
+        }
+        for s in self.app.strips.iter_mut().filter(|s| s.fx_preset.as_deref() == Some(from)) {
+            s.fx_preset = Some(to.clone());
+        }
+        self.app.fx_presets = crate::persist::list_fx_presets();
+        self.send_state();
+    }
+
+    fn delete_fx_preset(&mut self, name: &str) {
+        if let Err(e) = crate::persist::delete_fx_preset(name) {
+            return self.fx_preset_error(tr!("FX preset “{name}” could not be deleted: {error}", name = name, error = e));
+        }
+        tracing::info!("delete FX preset {name:?}");
+        for s in self.app.strips.iter_mut().filter(|s| s.fx_preset.as_deref() == Some(name)) {
+            s.fx_preset = None;
+        }
+        self.app.fx_presets = crate::persist::list_fx_presets();
+        self.send_state();
     }
 
     fn profile_error(&self, message: String) {
@@ -1199,6 +1284,7 @@ impl Engine {
             apps: Vec::new(),
             plugins: Vec::new(),
             fx_bypass: false,
+            fx_preset: None,
             chain: Vec::new(),
             plugin_latency_ms: 0.0,
             layout: Default::default(),
@@ -2220,6 +2306,10 @@ impl Engine {
             EngineCommand::CopyProfile { from, to } => self.cmd_copy_profile(&from, &to),
             EngineCommand::RenameProfile { from, to } => self.cmd_rename_profile(&from, &to),
             EngineCommand::DeleteProfile { name } => self.cmd_delete_profile(&name),
+            EngineCommand::SaveFxPreset { strip, name } => self.save_fx_preset(strip, &name),
+            EngineCommand::LoadFxPreset { strip, name } => self.load_fx_preset(strip, &name),
+            EngineCommand::RenameFxPreset { from, to } => self.rename_fx_preset(&from, &to),
+            EngineCommand::DeleteFxPreset { name } => self.delete_fx_preset(&name),
             EngineCommand::SetNetworkEnabled { .. }
             | EngineCommand::AddVbanSend { .. }
             | EngineCommand::UpdateVbanSend { .. }
@@ -4092,6 +4182,7 @@ mod sync_tests {
             apps: Vec::new(),
             plugins: Vec::new(),
             fx_bypass: false,
+            fx_preset: None,
             chain: Vec::new(),
             plugin_latency_ms: 0.0,
             layout: Default::default(),

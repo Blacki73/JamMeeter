@@ -4670,3 +4670,48 @@ Tests:
   danach nicht), Profil-Rundreise mit Kette.
 - Audio: mixer_chain_order_moves_the_built_in_effects (CLAP-Test-Gain vor/nach dem Gate, Reihenfolge
   übersteht einen Neustart).
+
+---
+
+Datum: 2026-12-10 – FX-Presets (Plugin-Ketten speichern und in jeden Kanal laden)
+Anlass (Nutzer): „nun hätte ich gerne im plugin manager eine preset verwaltung ähnlich wie die
+presets des hauptfensters. Allerdings speichern diese presets die plugin einstellungen. so dass pro
+kanal unterschiedliche plugin zusammenstellungen über profile umschaltbar sind und auch in anderen
+kanälen zur auswahl zur verfügung stehen.“
+Entscheidungen des Nutzers (Rückfrage):
+- Inhalt: Plugins mit Einstellungen + Reihenfolge (Platz von GATE/COMP/EQ); deren Werte bleiben am
+  Kanal.
+- Laden ersetzt die Kette des Kanals.
+Branch: feature/fx-presets (auf feature/send-return).
+
+Lösung:
+- Presets sind global, eine Datei je Preset: ~/.config/jammeeter/fx-presets/<Name>.toml
+  (FxPreset: plugins, chain). Namensregeln wie bei Profilen.
+- Befehle SaveFxPreset (überschreibt; liest vorher den Zustand der laufenden Plugins),
+  LoadFxPreset, RenameFxPreset, DeleteFxPreset; Fehler als EngineEvent::FxPresetError.
+  AppState.fx_presets listet sie, StripState.fx_preset merkt sich das Preset des Kanals (im Profil).
+- Laden: neue Slot-Nummern oberhalb der alten (offene Plugin-Fenster und die Auswahl treffen nie
+  einen neuen Slot unter alter Nummer), höchstens ein externer Insert, alte Plugin-Fenster werden
+  geschlossen; danach node_ports_sync bzw. build_inserts.
+- gui2: Knopf PRESETS / „PRESET: Name“ im Kopf des FX-Fensters, Verwaltung rechts
+  (components/fxpanel/presets.rs): Laden per Klick (Rückfrage, wenn der Kanal Plugins hat),
+  „+ Kette als Preset speichern“ (Rückfrage bei vorhandenem Namen), SPEICHERN, UMBENENNEN, ×.
+- Übersetzungen in allen 6 Sprachen; Handbuch EN/DE (Abschnitt „FX-Presets“), README EN/DE,
+  CLAUDE.md.
+
+Betroffene Komponenten:
+- crates/lm-protocol/src/lib.rs;
+- crates/lm-engine/src/{engine.rs, persist.rs, plugins.rs}, tests/audio.rs;
+- crates/gui2/src/{app.rs, components/fxpanel/mod.rs, components/fxpanel/presets.rs (neu)};
+- crates/lm-i18n/locales/*.toml;
+- Manual/Channels.md, Manual/de/Kanalbedienung.md, README.md, README.de.md, CLAUDE.md.
+
+Tests:
+- Neu: presets_get_fresh_ids_and_keep_their_order (plugins.rs: Laufzeit-Flags aus, neue Nummern,
+  Plätze bleiben, zweiter externer Insert fällt weg, TOML-Rundreise); presets.rs: Laden fragt nur
+  bei vorhandenen Plugins, Speichern unter vergebenem Namen fragt, Umbenennen/Löschen.
+- Audio: mixer_fx_presets_save_and_load_a_chain (CLAP-Test-Gain −12 dB vor dem Gate speichern,
+  entfernen, laden: Wert und Platz zurück, erneutes Laden ersetzt statt anzuhängen, Umbenennen,
+  unbekanntes Preset meldet Fehler, Löschen).
+- GUI unter Xvfb: externer Insert, PRESETS, „+ Kette als Preset speichern“, Name „Voice“, Datei
+  geschrieben, Kopf zeigt „PRESET: Voice“, Klick auf Voice fragt „ersetzen?“.

@@ -48,6 +48,8 @@ Discord, OBS, a browser or any recording program can select.
     reordered and bypassed individually; both formats work the same way, CLAP is switched on
     under ⚙ → Plugins.
   - Gate, compressor and EQ stand in the same chain and can be moved between the plugins.
+  - FX presets save a channel's plugin chain with all settings and load it into any channel of
+    any profile.
   - A plugin's own window can be opened; its latency is compensated.
   - After a crash, JAMMeeter starts with plugins switched off.
     ![Plugins](docs/screenshot-plugins.png)

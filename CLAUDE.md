@@ -429,6 +429,21 @@ every strip. `MoveChainItem` (`plugins::move_in_chain`) reorders `plugins` too w
 EQ). gui2: the FX panel's list shows the whole chain (`FxView.chain`, built-ins with ON/OFF, "built
 in", no ×, click = EQ/DYN window, ↑↓ = `MoveChainItem`, applied optimistically).
 
+### FX presets
+
+A strip's plugin chain under a name, global (no profile): `<config>/fx-presets/<name>.toml`
+(`lm_protocol::FxPreset`: `plugins` + `chain`; names follow `clean_profile_name`;
+`persist::{list,load,save,rename,delete}_fx_preset`). `AppState.fx_presets` lists them;
+`StripState.fx_preset` = the last one loaded into / saved from the strip (shown, not tracked for
+changes). `SaveFxPreset` overwrites (`capture_plugin_states` first; `plugins::to_preset` clears
+runtime flags), `LoadFxPreset` replaces the strip's plugins (`plugins::from_preset`: fresh slot ids
+above the old ones, at most one external insert; closes the old slots' windows, then
+`node_ports_sync` or `build_inserts`), `RenameFxPreset`/`DeleteFxPreset` follow on the strips;
+failures → `EngineEvent::FxPresetError`. Gate/comp/EQ values are not part of a preset, only their
+places. gui2: PRESETS button in the FX panel's head (`App::fx_presets_open`), right side
+`components/fxpanel/presets.rs` (`PresetMenu`, pure `update` like the profile menu; loading into a
+strip with plugins and overwriting ask first).
+
 ### MIDI control (`crates/lm-engine/src/midi/`, `docs/PlanMidiLearn.md`)
 
 Branch `feature/midi-learn`, phases 0–4 done except the test on real hardware. Manual:

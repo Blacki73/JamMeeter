@@ -261,6 +261,56 @@ fn sanitize(p: &mut Profile) {
     }
 }
 
+// ---- FX presets (`<config>/fx-presets/<name>.toml`) -------------------------
+//
+// Names follow the profile rules (`clean_profile_name`).
+
+fn fx_preset_path(name: &str) -> PathBuf {
+    config_dir().join("fx-presets").join(format!("{name}.toml"))
+}
+
+/// Names of all saved FX presets, sorted case-insensitively.
+pub fn list_fx_presets() -> Vec<String> {
+    let mut v: Vec<String> = fs::read_dir(config_dir().join("fx-presets"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| {
+            let name = e.file_name().into_string().ok()?;
+            let stem = name.strip_suffix(".toml")?;
+            (!stem.is_empty() && clean_profile_name(stem).is_ok()).then(|| stem.to_string())
+        })
+        .collect();
+    v.sort_by_key(|n| n.to_lowercase());
+    v
+}
+
+pub fn fx_preset_exists(name: &str) -> bool {
+    fx_preset_path(name).is_file()
+}
+
+pub fn load_fx_preset(name: &str) -> io::Result<lm_protocol::FxPreset> {
+    let text = fs::read_to_string(fx_preset_path(name))?;
+    toml::from_str(&text).map_err(io::Error::other)
+}
+
+pub fn save_fx_preset(name: &str, preset: &lm_protocol::FxPreset) -> io::Result<()> {
+    let toml = toml::to_string_pretty(preset).map_err(io::Error::other)?;
+    atomic_write(&fx_preset_path(name), &toml)
+}
+
+/// Rename a preset file; fails if `to` exists already.
+pub fn rename_fx_preset(from: &str, to: &str) -> io::Result<()> {
+    if fx_preset_exists(to) {
+        return Err(io::Error::new(io::ErrorKind::AlreadyExists, format!("{to} exists")));
+    }
+    fs::rename(fx_preset_path(from), fx_preset_path(to))
+}
+
+pub fn delete_fx_preset(name: &str) -> io::Result<()> {
+    fs::remove_file(fx_preset_path(name))
+}
+
 fn atomic_write(path: &std::path::Path, contents: &str) -> io::Result<()> {
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
@@ -314,6 +364,7 @@ mod tests {
             apps: Vec::new(),
             plugins: Vec::new(),
             fx_bypass: false,
+            fx_preset: None,
             chain: Vec::new(),
             plugin_latency_ms: 0.0,
             layout: Default::default(),

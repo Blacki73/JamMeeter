@@ -534,6 +534,10 @@ pub struct StripState {
     /// [`normalize_chain`].
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub chain: Vec<ChainItem>,
+    /// FX preset last loaded into or saved from this strip (shown in the FX
+    /// panel; the chain may have been changed since).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fx_preset: Option<String>,
     /// Runtime: latency of the running user plugins (sum of those switched
     /// on, 0 while the chain is bypassed), in ms. SYNC compensates it.
     #[serde(default)]
@@ -597,6 +601,18 @@ pub fn normalize_chain(chain: &[ChainItem], plugins: &[PluginSlot]) -> Vec<Chain
         }
     }
     out
+}
+
+/// A saved plugin chain (`<config>/fx-presets/<name>.toml`), loadable into
+/// any strip of any profile.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FxPreset {
+    #[serde(default)]
+    pub plugins: Vec<PluginSlot>,
+    /// Places of gate/comp/EQ among `plugins` (their slot ids).
+    #[serde(default)]
+    pub chain: Vec<ChainItem>,
 }
 
 /// One user plugin in a strip's chain.
@@ -799,6 +815,9 @@ pub struct AppState {
     /// Names of all saved profiles (sorted); `profile_name` is the active one.
     #[serde(default)]
     pub profiles: Vec<String>,
+    /// Names of all saved FX presets (sorted), for every strip and profile.
+    #[serde(default)]
+    pub fx_presets: Vec<String>,
     /// Network audio (VBAN) switched on: the main switch, global for all
     /// profiles (`config.toml`). Off = no module loaded, no port open.
     #[serde(default)]
@@ -1316,6 +1335,15 @@ pub enum EngineCommand {
     /// Delete a profile. Deleting the active one switches to another first;
     /// the last profile cannot be deleted.
     DeleteProfile { name: String },
+    /// Save the strip's plugin chain (plugins with values and state, the
+    /// external insert, the places of gate/comp/EQ) as FX preset `name`;
+    /// an existing preset of that name is overwritten.
+    SaveFxPreset { strip: StripId, name: String },
+    /// Replace the strip's plugin chain by FX preset `name`.
+    LoadFxPreset { strip: StripId, name: String },
+    /// Rename an FX preset; fails if `to` exists.
+    RenameFxPreset { from: String, to: String },
+    DeleteFxPreset { name: String },
     ClosePluginUi { strip: StripId, slot: u32 },
     /// Network audio (VBAN) on or off, for all profiles. Off unloads every
     /// sender and receiver; the entries stay.
@@ -1380,6 +1408,8 @@ pub enum EngineEvent {
     PluginLoad(Vec<PluginLoad>),
     /// A profile command failed (name taken, invalid …); message for the user.
     ProfileError { message: String },
+    /// An FX preset command failed; message for the user.
+    FxPresetError { message: String },
     /// A network command was refused or a VBAN module could not be loaded;
     /// message for the user.
     NetworkError { message: String },
@@ -1490,6 +1520,7 @@ mod tests {
             apps: Vec::new(),
             plugins: Vec::new(),
             fx_bypass: false,
+            fx_preset: None,
             chain: Vec::new(),
             plugin_latency_ms: 0.0,
             layout: ChannelLayout::Stereo,
@@ -1562,6 +1593,7 @@ mod tests {
             can_edit_strips: false,
             plugins_safe_mode: false,
             profiles: vec!["Default".into()],
+            fx_presets: vec!["Voice".into()],
             network_enabled: true,
             network: NetworkConfig::default(),
             network_status: NetworkStatus::default(),

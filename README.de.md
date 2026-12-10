@@ -47,6 +47,8 @@ die Discord, OBS, ein Browser oder jedes Aufnahmeprogramm auswählen kann.
     unter ⚙ → Plugins eingeschaltet.
   - Gate, Kompressor und EQ stehen in derselben Kette und lassen sich zwischen die Plugins
     schieben.
+  - FX-Presets speichern die Plugin-Kette eines Kanals mit allen Einstellungen und laden sie in
+    jeden Kanal jedes Profils.
   - Das Originalfenster eines Plugins lässt sich öffnen; seine Latenz wird ausgeglichen.
   - Nach einem Absturz startet JAMMeeter mit ausgeschalteten Plugins.
 

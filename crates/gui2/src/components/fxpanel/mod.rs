@@ -9,6 +9,8 @@
 //! Ein externer Insert (docs/PlanSendReturn.md) steht als Slot in derselben
 //! Kette; rechts dann Ziel/Rückweg (andere Programme), Status und Latenz.
 
+pub mod presets;
+
 use crate::theme::t;
 use iced::widget::{button, column, container, mouse_area, pick_list, row, scrollable, slider, space, text_input};
 use iced::{Alignment, Background, Border, Element, Length, Padding, Theme};
@@ -62,6 +64,9 @@ pub enum FxPanelMsg {
     ExtLatencySubmit(u32),
     /// Klick senden und die Rundreise messen.
     ExtMeasure(u32),
+    /// Preset-Verwaltung rechts öffnen/schließen.
+    TogglePresets,
+    Preset(presets::PresetMsg),
 }
 
 /// Ein anderes Programm in einer Richtung (Knotenname, Anzeigename).
@@ -74,7 +79,14 @@ pub struct Program {
 /// Was das Fenster zeigt (Zustand liegt in der App).
 pub struct FxView<'a> {
     pub strip_label: &'a str,
+    pub strip: lm_protocol::StripId,
     pub slots: &'a [PluginSlot],
+    /// Preset-Verwaltung rechts offen (statt Parameter/Auswahl).
+    pub presets_open: bool,
+    pub preset_menu: &'a presets::PresetMenu,
+    pub presets: &'a [String],
+    /// Zuletzt geladenes/gespeichertes Preset des Kanals (nur wenn es noch existiert).
+    pub current_preset: Option<&'a str>,
     /// Ganze Kette in ihrer Reihenfolge (`StripState::chain`, vervollständigt).
     pub chain: Vec<ChainItem>,
     /// Gate, Compressor, EQ eingeschaltet.
@@ -106,6 +118,12 @@ pub struct FxView<'a> {
     pub measuring: bool,
     /// Entwurf im Latenzfeld (None = Wert aus dem Slot).
     pub latency_draft: Option<&'a str>,
+}
+
+impl<'a> FxView<'a> {
+    pub fn preset_ctx(&self) -> presets::Ctx<'a> {
+        presets::Ctx { strip: self.strip, has_plugins: !self.slots.is_empty(), presets: self.presets, current: self.current_preset }
+    }
 }
 
 /// Anzeigename eines externen Inserts in der Kette.
@@ -258,6 +276,17 @@ pub fn view<'a>(v: FxView<'a>) -> Element<'a, FxPanelMsg> {
         crate::theme::style::title(tr!("EFFECTS"), None),
         text(v.strip_label.to_string()).size(12).color(t().panel_text_2),
         space().width(Length::Fill),
+        button(
+            text(match v.current_preset {
+                Some(name) => tr!("PRESET: {name}", name = name),
+                None => tr!("PRESETS").to_string(),
+            })
+            .size(10)
+            .wrapping(iced::widget::text::Wrapping::None),
+        )
+        .padding(Padding::from([4, 10]))
+        .style(crate::theme::style::filled(enbtn(v.presets_open)))
+        .on_press(FxPanelMsg::TogglePresets),
         text(if v.chain_latency_ms > 0.05 {
             tr!("Latency {latency} (SYNC compensates)", latency = latency_label(v.chain_latency_ms))
         } else {
@@ -289,7 +318,9 @@ pub fn view<'a>(v: FxView<'a>) -> Element<'a, FxPanelMsg> {
         );
     }
 
-    let right: Element<'a, FxPanelMsg> = if v.browsing {
+    let right: Element<'a, FxPanelMsg> = if v.presets_open {
+        presets::view(v.preset_menu, &v.preset_ctx(), v.strip_label).map(FxPanelMsg::Preset)
+    } else if v.browsing {
         browser(v.catalog, v.search, v.filter, v.formats)
     } else {
         match v.selected.and_then(|id| v.slots.iter().find(|s| s.slot_id == id)) {
@@ -387,7 +418,7 @@ fn chain<'a>(v: &FxView<'a>) -> Element<'a, FxPanelMsg> {
             continue;
         };
         let Some(slot) = v.slots.iter().find(|s| s.slot_id == id) else { continue };
-        let selected = v.selected == Some(id) && !v.browsing;
+        let selected = v.selected == Some(id) && !v.browsing && !v.presets_open;
         let name_color = if slot.missing {
             t().panel_text_3
         } else if selected {

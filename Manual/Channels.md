@@ -600,6 +600,32 @@ loads the file again. Only the **path** is stored: if the file is moved or delet
 misses it at the next start. **RESET** resets only the controls; a loaded file stays. CLAP plugins
 keep their state the same way; what it contains is up to the plugin.
 
+## FX presets
+
+An FX preset stores a channel's plugin chain under a name, so a set of plugins can be called up
+again later or used in another channel. Presets belong to no profile: every channel of every
+profile can load them.
+
+- **PRESETS** in the head of the FX window opens the management on the right; a second click
+  closes it. After loading or saving, the button reads **PRESET: name** with the name of the
+  channel's preset (it stays shown even if you change the chain afterwards).
+- A preset holds the plugins with all their settings and their internal state (e.g. a loaded
+  impulse response), the external insert with its programs and latency, and the places of
+  **GATE**, **COMP** and **EQ** in the chain. The settings of gate, compressor and EQ themselves
+  stay with the channel.
+- **+ Save chain as preset** asks for a name. If a preset of that name exists, JAMMeeter asks
+  before overwriting it.
+- A click on a preset's name loads it into the channel. Loading **replaces** the channel's
+  plugins; if the channel has any, JAMMeeter asks first. The currently loaded preset is marked
+  with ●.
+- **SAVE** next to a preset overwrites it with the channel's chain (after a question),
+  **RENAME** renames it, **×** deletes it (after a question). Deleting a preset does not change
+  the channels that use its plugins.
+- Plugins of a preset that are not installed on this computer (or whose format is switched off)
+  stay in the chain as "missing", as in a profile.
+- The presets are files in `~/.config/jammeeter/fx-presets/` (one `.toml` per preset); they can
+  be copied to another computer.
+
 ## Effects in another program (send and return)
 
 Plugins can also run in a separate program instead of inside JAMMeeter, e.g. in **Carla**. Carla

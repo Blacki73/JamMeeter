@@ -366,7 +366,7 @@ impl MixerRig {
                     EngineEvent::Dynamics(f) => self.dynamics.push(f),
                     EngineEvent::PluginCatalog(c) => self.catalog = Some(c),
                     EngineEvent::PluginError { message, .. } => self.plugin_errors.push(message),
-                    EngineEvent::ProfileError { message } => self.profile_errors.push(message),
+                    EngineEvent::ProfileError { message } | EngineEvent::FxPresetError { message } => self.profile_errors.push(message),
                     EngineEvent::NetworkError { message } => self.network_errors.push(message),
                     EngineEvent::MidiLearned { binding } => self.midi_learned.push(binding),
                     EngineEvent::MidiControl { target, value } => self.midi_controls.push((target, value)),
@@ -2241,6 +2241,66 @@ fn mixer_chain_order_moves_the_built_in_effects() {
 
     m.send(EngineCommand::MoveChainItem { strip: SYSTEM, item: ChainItem::Gate, index: 0 });
     m.wait_level("gate first again", MixerRig::system_peak, |l| (l - -18.06).abs() < 0.3);
+    m.stop();
+}
+
+/// FX presets: a chain saved from one strip comes back with its values,
+/// its place before the gate and fresh slot ids; rename and delete follow.
+#[test]
+#[ignore]
+fn mixer_fx_presets_save_and_load_a_chain() {
+    use lm_protocol::{ChainItem, GateParams, PluginFormat};
+    std::env::set_var("CLAP_PATH", clap_dir());
+    let mut m = MixerRig::new();
+    m.wait_catalog();
+    m.send(EngineCommand::SetPluginFormat { format: PluginFormat::Clap, on: true });
+    m.wait_for_plugin(CLAP_GAIN);
+    m.play_into_system();
+    m.send(EngineCommand::AddPlugin { strip: SYSTEM, uri: CLAP_GAIN.into(), index: None });
+    m.pump(300);
+    let slot = m.strip_plugins(SYSTEM).last().expect("slot added").slot_id;
+    m.send(EngineCommand::SetPluginParam { strip: SYSTEM, slot, symbol: "1".into(), value: -12.0 });
+    m.send(EngineCommand::MoveChainItem { strip: SYSTEM, item: ChainItem::Slot(slot), index: 0 });
+    m.wait_level("−12 dB plugin", MixerRig::system_peak, |l| (l - -18.06).abs() < 0.3);
+
+    m.send(EngineCommand::SaveFxPreset { strip: SYSTEM, name: "Voice".into() });
+    m.pump(300);
+    assert_eq!(m.state.as_ref().unwrap().fx_presets, ["Voice"]);
+    assert_eq!(m.strip_state(SYSTEM).fx_preset.as_deref(), Some("Voice"));
+
+    m.send(EngineCommand::RemovePlugin { strip: SYSTEM, slot });
+    m.wait_level("plugin removed", MixerRig::system_peak, |l| (l - -6.02).abs() < 0.3);
+
+    // Loaded: value back, place before the gate (which then closes).
+    let gate = GateParams { enabled: true, threshold_db: -15.0, range_db: -60.0, ..GateParams::default() };
+    m.send(EngineCommand::SetGateParams { strip: SYSTEM, params: gate });
+    m.send(EngineCommand::LoadFxPreset { strip: SYSTEM, name: "Voice".into() });
+    m.wait_level("preset loaded: plugin, then the closed gate", MixerRig::system_peak, |l| l < -60.0);
+    let st = m.strip_state(SYSTEM);
+    assert_eq!(st.plugins.len(), 1);
+    assert_eq!(st.chain[0], ChainItem::Slot(st.plugins[0].slot_id), "{:?}", st.chain);
+    assert_eq!(st.plugins[0].params.get("1"), Some(&-12.0));
+
+    // Loading again replaces, it does not add; ids are fresh.
+    let first = st.plugins[0].slot_id;
+    m.send(EngineCommand::LoadFxPreset { strip: SYSTEM, name: "Voice".into() });
+    m.pump(300);
+    let st = m.strip_state(SYSTEM);
+    assert_eq!(st.plugins.len(), 1);
+    assert!(st.plugins[0].slot_id > first, "fresh id: {}", st.plugins[0].slot_id);
+    m.wait_level("loaded again", MixerRig::system_peak, |l| l < -60.0);
+
+    m.send(EngineCommand::RenameFxPreset { from: "Voice".into(), to: "Speech".into() });
+    m.pump(200);
+    assert_eq!(m.state.as_ref().unwrap().fx_presets, ["Speech"]);
+    assert_eq!(m.strip_state(SYSTEM).fx_preset.as_deref(), Some("Speech"));
+    m.send(EngineCommand::LoadFxPreset { strip: SYSTEM, name: "Voice".into() });
+    m.pump(200);
+    assert_eq!(m.profile_errors.len(), 1, "unknown preset: {:?}", m.profile_errors);
+    m.send(EngineCommand::DeleteFxPreset { name: "Speech".into() });
+    m.pump(200);
+    assert!(m.state.as_ref().unwrap().fx_presets.is_empty());
+    assert_eq!(m.strip_state(SYSTEM).fx_preset, None);
     m.stop();
 }
 

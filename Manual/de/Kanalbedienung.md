@@ -611,6 +611,32 @@ Wird die Datei verschoben oder gelöscht, fehlt sie dem Plugin beim nächsten St
 **RESET** setzt nur die Regler zurück, eine geladene Datei bleibt. CLAP-Plugins behalten ihren
 Zustand genauso; was er enthält, bestimmt das Plugin.
 
+## FX-Presets
+
+Ein FX-Preset speichert die Plugin-Kette eines Kanals unter einem Namen. So lässt sich eine
+Plugin-Zusammenstellung später wieder abrufen oder in einem anderen Kanal verwenden. Presets
+gehören zu keinem Profil: Jeder Kanal jedes Profils kann sie laden.
+
+- **PRESETS** im Kopf des FX-Fensters öffnet rechts die Verwaltung, ein zweiter Klick schließt
+  sie. Nach dem Laden oder Speichern steht auf dem Knopf **PRESET: Name** mit dem Preset des
+  Kanals (der Name bleibt, auch wenn man die Kette danach ändert).
+- Ein Preset enthält die Plugins mit allen Einstellungen und ihrem inneren Zustand (z. B. eine
+  geladene Impulsantwort), den externen Insert mit seinen Programmen und seiner Latenz und die
+  Plätze von **GATE**, **COMP** und **EQ** in der Kette. Die Einstellungen von Gate, Kompressor
+  und EQ selbst bleiben am Kanal.
+- **+ Kette als Preset speichern** fragt nach einem Namen. Gibt es schon ein Preset mit diesem
+  Namen, fragt JAMMeeter vor dem Überschreiben nach.
+- Ein Klick auf den Namen eines Presets lädt es in den Kanal. Laden **ersetzt** die Plugins des
+  Kanals; hat der Kanal welche, fragt JAMMeeter vorher nach. Das zuletzt geladene Preset ist mit ●
+  markiert.
+- **SPEICHERN** neben einem Preset überschreibt es mit der Kette des Kanals (nach Rückfrage),
+  **UMBENENNEN** benennt es um, **×** löscht es (nach Rückfrage). Löschen ändert nichts an den
+  Kanälen, die seine Plugins verwenden.
+- Plugins eines Presets, die auf diesem Rechner nicht installiert sind (oder deren Format aus
+  ist), bleiben wie in einem Profil als „fehlt“ in der Kette.
+- Die Presets sind Dateien in `~/.config/jammeeter/fx-presets/` (eine `.toml` je Preset); man
+  kann sie auf einen anderen Rechner kopieren.
+
 ## Effekte in einem anderen Programm (senden und zurückholen)
 
 Plugins können statt in JAMMeeter auch in einem eigenen Programm laufen, z. B. in **Carla**.
