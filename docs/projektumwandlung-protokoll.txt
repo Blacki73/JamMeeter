@@ -5124,3 +5124,14 @@ elfutils git patch unzip xz-utils zstd); Containerfile zusätzlich elfutils.
 Betroffene Komponenten: .github/workflows/release.yml, Containerfile.
 Tests: YAML geprüft. Das Tag v0.14.2 ist gepusht und wird nicht verschoben; für ein Release
 mit dem Fix braucht es eine neue Version (oder einen Handstart, der nur Artefakte baut).
+
+---
+
+Datum: 2026-12-10 – Version 0.14.3
+Anlass (Nutzer): „ja, mach 0.14.3“ (v0.14.2 ist gepusht, sein Flatpak-Job scheiterte an eu-strip,
+daher kein Release; das Tag wird nicht verschoben).
+Lösung: Version 0.14.2 → 0.14.3 (Cargo.toml Workspace, crates/gui2/Cargo.toml, Cargo.lock folgt),
+annotiertes Tag v0.14.3 auf main (nicht gepusht). Inhalt seit 0.14.2: Release-Workflow
+installiert die von flatpak-builder nur empfohlenen Werkzeuge (elfutils u. a.).
+Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
+Tests: cargo test --workspace grün.
