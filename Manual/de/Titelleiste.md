@@ -182,7 +182,7 @@ schließt sie.
 ### Plugins
 
 Ein Schalter je Plugin-Format. Effekte aller eingeschalteten Formate erscheinen gemeinsam im
-FX-Fenster eines Kanals ([Kanalbedienung](Kanalbedienung.md#fx-fenster-eigene-plugins)); in der
+FX-Fenster eines Kanals ([Plugins](Plugins.md#fx-fenster)); in der
 Bedienung gibt es keinen Unterschied zwischen ihnen.
 
 | Format | Ab Werk | Wo JAMMeeter sucht |

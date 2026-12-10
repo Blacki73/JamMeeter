@@ -175,7 +175,7 @@ or **X** closes them.
 ### Plugins
 
 One switch per plugin format. Effects of every format that is on appear together in the FX
-window of a channel ([Channels](Channels.md#fx-window-own-plugins)); in use there is no
+window of a channel ([Plugins](Plugins.md#fx-window)); in use there is no
 difference between them.
 
 | Format | Default | Where JAMMeeter looks |

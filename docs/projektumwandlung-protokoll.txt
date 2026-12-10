@@ -4797,3 +4797,36 @@ Anlass (Nutzer): „ja, committe, nach main und als 0.13.2 taggen“
 Lösung: Version 0.13.1 → 0.13.2 (Cargo.toml Workspace, crates/gui2/Cargo.toml, Cargo.lock);
 fix/jam-prefix (BUG-026) per Fast-Forward nach main, Tag v0.13.2. Nicht gepusht.
 Tests: cargo test --workspace grün.
+
+---
+
+Datum: 2026-12-10 – Handbuchseite „Plugins und Effektkette“, README und Handbuch aktualisiert
+Anlass (Nutzer): „Aktualisiere das Projekt Readme, und das Manual. Erstelle eine neue Manual Seite
+zur plugin verwaltung inklusive profil verwaltung für plugins und interne wie externe hosts.“
+Branch: docs/plugin-manual (auf main / v0.13.2).
+
+Lösung:
+- Neu: Manual/Plugins.md und Manual/de/Plugins.md. Inhalt:
+  - Übersicht der drei Effektarten (eingebaut, interner Host LV2/CLAP, externer Host);
+  - FX-Fenster öffnen, Plugin-Formate (⚙ → Plugins, Verweis auf die Titelleiste);
+  - FX-Fenster mit Kette und Reihenfolge, fehlende Plugins;
+  - Last und Absturzschutz, Latenz, Zustand der Plugins;
+  - FX-Presets;
+  - neu: Tabelle „was wo gespeichert wird“ (Profil, FX-Presets, config.toml) und die zwei Wege,
+    Plugin-Zusammenstellungen zu wechseln (je Profil, je Kanal mit Presets);
+  - externe Hosts (externer Insert, Aux-Weg) mit einer Schritt-Anleitung für Carla. Als
+    unbestätigt markiert: Getestet ist nur mit pw-loopback und dem Test-Host, nicht mit Carla.
+- Die Abschnitte „FX-Fenster“, „FX-Presets“ und „Effekte in einem anderen Programm“ sind aus der
+  Kanalbedienung (EN/DE) auf die neue Seite umgezogen; dort steht ein kurzer Abschnitt mit Verweis.
+  Links in Kanalbedienung und Titelleiste zeigen auf die neue Seite.
+- Berichtigt: AKTIV/BYPASS überbrückt nur die Plugins und den externen Insert, GATE/COMP/EQ
+  laufen weiter (stand vorher als „die ganze Kette“).
+- Handbuch-Inhaltsverzeichnis (EN/DE): neue Zeile. README (EN/DE): Plugin-Abschnitt verweist auf
+  die neue Seite, neuer Punkt „Externe Plugin-Hosts“, Kapitelliste ergänzt. CLAUDE.md:
+  Handbuchliste.
+
+Betroffene Komponenten: Manual/Plugins.md (neu), Manual/de/Plugins.md (neu), Manual/Channels.md,
+Manual/de/Kanalbedienung.md, Manual/TitleBar.md, Manual/de/Titelleiste.md, Manual/README.md,
+Manual/de/README.md, README.md, README.de.md, CLAUDE.md.
+
+Tests: Linkprüfung aller relativen Links und Anker in Manual/ und den READMEs (Skript): 0 Fehler.

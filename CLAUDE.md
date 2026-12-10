@@ -589,7 +589,7 @@ manages the window) and sent with `.check()` (without the round trip it was some
 ## Conventions and gotchas
 
 - User docs are bilingual: English is primary (`README.md`, `Manual/*.md`: `README`, `TitleBar`,
-  `Channels`, `Network`, `Midi`, `Themes`, `Meters`), German is the second language (`README.de.md`,
+  `Channels`, `Plugins`, `Network`, `Midi`, `Themes`, `Meters`), German is the second language (`README.de.md`,
   `Manual/de/*.md`, the former files). Every file starts with a language switch line. A change to
   one language goes into both. Each manual quotes the GUI labels of its own language verbatim.
   `Manual/themes/` is shared.

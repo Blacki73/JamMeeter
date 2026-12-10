@@ -43,7 +43,7 @@ Discord, OBS, a browser or any recording program can select.
 
   ![Dynamics](docs/screenshot-dyn.png)
 
-- **Your own LV2 and CLAP plugins per channel (FX):**
+- **Your own LV2 and CLAP plugins per channel (FX)**, see [Plugins](Manual/Plugins.md):
   - Installed LV2 effects (e.g. LSP, Calf) and CLAP effects can be inserted before the fader,
     reordered and bypassed individually; both formats work the same way, CLAP is switched on
     under ⚙ → Plugins.
@@ -52,6 +52,10 @@ Discord, OBS, a browser or any recording program can select.
     any profile.
   - A plugin's own window can be opened; its latency is compensated.
   - After a crash, JAMMeeter starts with plugins switched off.
+  - **External plugin hosts:** an external insert sends the channel to another program (e.g.
+    Carla, for VST2/VST3, LADSPA or Windows plugins) and plays its return; MEASURE times the round
+    trip. Other programs can also be the target of an A bus and the source of a hardware channel
+    (aux send/return).
     ![Plugins](docs/screenshot-plugins.png)
 
 ![Plugins2](docs/screenshot-cardinal.png)
@@ -140,7 +144,9 @@ environment.
 The manual is in [`Manual/`](Manual/README.md):
 
 - [Title bar](Manual/TitleBar.md): profiles, window size, settings, tray icon.
-- [Channels](Manual/Channels.md): channels, buses, routing, EQ, dynamics, FX, surround.
+- [Channels](Manual/Channels.md): channels, buses, routing, EQ, dynamics, surround.
+- [Plugins and the effect chain](Manual/Plugins.md): FX window, LV2/CLAP plugins, chain order, FX
+  presets, external hosts (send/return).
 - [Network](Manual/Network.md): sending and receiving VBAN.
 - [MIDI control](Manual/Midi.md): MIDI controllers and learn mode.
 - [Themes](Manual/Themes.md): choosing themes and writing your own.

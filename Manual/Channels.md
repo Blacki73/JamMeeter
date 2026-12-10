@@ -272,7 +272,7 @@ but they are always operated the same way:
   been connected once while JAMMeeter was running.
 - **Other programs** appear in the list after the devices as "Program: …", e.g. a plugin host such
   as Carla. A hardware channel can take its sound from one, and an A bus can play into one. See
-  "[Effects in another program](#effects-in-another-program-send-and-return)".
+  "[Effects in another program](Plugins.md#effects-in-another-program-external-hosts)".
 
 ## Channel format and surround
 
@@ -348,7 +348,7 @@ A2 on, B1 off.
 | ------- | ------------------------------------------------------ | ------------------------------------------------------------ |
 | **EQ**  | channel equalizer on/off                               | open the equalizer window                                    |
 | **DYN** | noise gate and compressor together on/off              | open the dynamics window                                     |
-| **FX**  | bypass the channel's own plugins / switch them back on | open the FX window (see [FX window](#fx-window-own-plugins)) |
+| **FX**  | bypass the channel's own plugins / switch them back on | open the FX window (see [Plugins](Plugins.md))   |
 
 **FX** is lit when the channel has its own plugins and they are not bypassed.
 
@@ -513,154 +513,9 @@ unchanged. **×** (top right) or **Esc** closes the window.
 
 ## FX window (own plugins)
 
-A right click on **FX** opens the window. Here you insert installed **LV2 or CLAP effects** into
-the channel, e.g. reverb, delay, noise suppression or another EQ. They run **before the fader**, by
-default after the EQ, so the channel's level meter already shows their result. JAMMeeter does not ship any
-such plugins itself. A large selection comes, for example, with the package `lsp-plugins-lv2`.
-Both formats work the same way in the channel; which formats are loaded is set under
-**⚙ → Plugins** (LV2 is on, CLAP is off until you switch it on there, see
-[Title bar](TitleBar.md#plugins)).
-
-- **On the left the chain:** everything in it runs from top to bottom.
-  - **GATE**, **COMP** and **EQ** are the built-in effects (marked "built in"). They are always
-    there and have no **×**. **ON/OFF** switches them like the knobs and buttons on the channel; a
-    click on the name opens the DYN or EQ window. A new channel starts with GATE → COMP → EQ →
-    plugins, as before.
-  - **ON/OFF** switches a single plugin (smoothly crossfaded, without clicks).
-  - **↑ ↓** change the order, for the built-in effects too: e.g. a noise suppression plugin
-    before the gate, or the EQ before the compressor. The order is saved in the profile.
-  - **×** removes the plugin.
-  - A click on the name shows its controls on the right.
-  - The fader always comes after the whole chain.
-- **+ Plugin** opens the selection on the right.
-  - The search field finds plugins by name, type (e.g. "Reverb", "Delay") or maker. Every word
-    entered must occur, so "comp stereo" finds "LSP Compressor Stereo".
-  - A click adds the plugin at the end of the chain.
-  - With more than one format switched on, **ALL · LV2 · CLAP** next to the count shows only the
-    plugins of one format, and every row names its format. The filter is kept until JAMMeeter is
-    closed.
-  - Offered are stereo effects (2 inputs, 2 outputs) and mono effects (1 input, 1 output) without
-    sidechain. Instruments, plugins with sidechain inputs and those that turn mono into stereo
-    (1 → 2) are missing from the list.
-  - Mono plugins are marked "Mono". They run **twice** in each channel, once for left and once for
-    right, with the same settings; the sides are not mixed. The own window of a mono plugin shows
-    graphs and levels of the left channel.
-  - Right after the program starts, reading in the plugins takes a few seconds. Until then it says
-    "Loading the plugin list …". The first CLAP scan loads every CLAP plugin once and can take
-    longer; after that JAMMeeter remembers the result and loads only new or changed files.
-- **On the right the controls** of the selected plugin: sliders for numeric values, **ON/OFF** for
-  switches, lists for operating modes.
-  - The search field filters the controls; large plugins have over a hundred.
-  - **Double-click a control's name** to set this control to its default value.
-  - **RESET** resets all controls of the plugin.
-  - **PLUGIN WINDOW** (only for plugins with their own interface, e.g. all LSP plugins)
-    opens the plugin's own interface in a separate window; a second click closes it again. What you
-    turn there is taken over by JAMMeeter at once, and conversely the window shows changes from the
-    control list and RESET. The plugin's graphs, spectrum and level meters run live; with LSP EQs
-    the spectrum analysis is off by default (switch it on in the plugin window under "FFT" or in the
-    control list under "FFT analysis"). After every version change, LSP shows a welcome dialog once;
-    close it with "Close".
-    Some interfaces work directly on the running plugin (e.g. Cardinal FX), and so does every
-    CLAP plugin window. They open only while the plugin is running. If the chain is rebuilt
-    (another plugin inserted or removed, sample rate changed), such a window closes briefly and
-    opens again.
-    Under Wayland the window runs through XWayland, like LV2 windows; CLAP plugins without an X11
-    interface have no **PLUGIN WINDOW** button.
-- **ACTIVE/BYPASS** (top right) bypasses the whole chain, like a left click on
-  **FX**.
-- **×** or **Esc** closes the window.
-
-The chain and the control values are stored in the profile. If a plugin is missing at the next
-start (e.g. uninstalled), it stays in the chain grayed out with "(missing)" and lets the
-sound through unchanged. The same happens to plugins of a format that is switched off; they are
-marked "(CLAP off)" or "(LV2 off)" and run again as soon as the format is switched back on. If a plugin delivers invalid values, JAMMeeter switches it off and shows a
-note at the top of the window.
-
-**Protection against faulty plugins:**
-
-- Next to every plugin that is on is its **load**: how much computing time it needs relative to the
-  duration of the sound (LSP effects mostly below 1 %). Above 50 % the number turns red.
-- If a plugin constantly needs more than half the time for about half a second, JAMMeeter switches
-  it off before the sound drops out on all channels, and reports this in the FX window.
-- If JAMMeeter crashes while your own plugins are loaded, it starts the next time with **all your
-  own plugins switched off** and shows a red note at the top. The plugins are then only loaded when
-  you switch them back on one by one in the FX window. That way you can find out which one caused
-  the crash. **OK** hides the note.
-- Quitting normally (closing the window, logging out, Ctrl+C in the terminal) does not count as a
-  crash.
-
-A plugin's latency is shown next to its name ("Latency 5.0 ms"), that of the whole chain at
-the top of the window. SYNC compensates for it between channels (see
-"[Syncing outputs](#syncing-outputs-sync)").
-
-The **internal state** of a plugin beyond its controls is stored in the profile too, e.g. the file
-of a convolution loaded in the plugin window (LSP Impulse Responses). JAMMeeter reads it from the
-running plugin every few seconds and when saving; after a restart or a profile switch, the plugin
-loads the file again. Only the **path** is stored: if the file is moved or deleted, the plugin
-misses it at the next start. **RESET** resets only the controls; a loaded file stays. CLAP plugins
-keep their state the same way; what it contains is up to the plugin.
-
-## FX presets
-
-An FX preset stores a channel's plugin chain under a name, so a set of plugins can be called up
-again later or used in another channel. Presets belong to no profile: every channel of every
-profile can load them.
-
-- **PRESETS** in the head of the FX window opens the management on the right; a second click
-  closes it. After loading or saving, the button reads **PRESET: name** with the name of the
-  channel's preset (it stays shown even if you change the chain afterwards).
-- A preset holds the plugins with all their settings and their internal state (e.g. a loaded
-  impulse response), the external insert with its programs and latency, and the places of
-  **GATE**, **COMP** and **EQ** in the chain. The settings of gate, compressor and EQ themselves
-  stay with the channel.
-- **+ Save chain as preset** asks for a name. If a preset of that name exists, JAMMeeter asks
-  before overwriting it.
-- A click on a preset's name loads it into the channel. Loading **replaces** the channel's
-  plugins; if the channel has any, JAMMeeter asks first. The currently loaded preset is marked
-  with ●.
-- **SAVE** next to a preset overwrites it with the channel's chain (after a question),
-  **RENAME** renames it, **×** deletes it (after a question). Deleting a preset does not change
-  the channels that use its plugins.
-- Plugins of a preset that are not installed on this computer (or whose format is switched off)
-  stay in the chain as "missing", as in a profile.
-- The presets are files in `~/.config/jammeeter/fx-presets/` (one `.toml` per preset); they can
-  be copied to another computer.
-
-## Effects in another program (send and return)
-
-Plugins can also run in a separate program instead of inside JAMMeeter, e.g. in **Carla**. Carla
-can host VST2/VST3 and LADSPA plugins as well, and Windows plugins through yabridge. If a plugin
-crashes there, only that program goes down; the mixer keeps playing. The plugins' memory is then
-used by that program, not by JAMMeeter.
-
-There are two ways:
-
-**External insert (in series, inside one channel).** In the FX window, **+ External insert** adds
-an entry "⇄ External insert" to the chain. It can be switched on and off and moved like a plugin;
-a channel has at most one.
-
-- **Send to:** the program whose inputs get the channel's sound at this point of the chain.
-- **Return from:** the program whose outputs come back into the chain.
-- **By hand (patchbay)** leaves the connections to you, e.g. in Carla's patchbay or in qpwgraph.
-  The ports are `lm.engine:insert.<channel>.send.FL/FR` and `lm.return:insert.<channel>.return.FL/FR`.
-- If nothing is connected to the return, the sound passes the insert **unchanged**, no silence.
-  "Return connected" shows when something is connected.
-- **Round trip:** the way out and back takes at least **one audio cycle** (the PipeWire quantum,
-  e.g. 21.3 ms at 1024 samples and 48 kHz), plus whatever the program itself adds. **MEASURE**
-  sends a click through the program and times its return; for about a second you hear the channel
-  without the insert. You can also type the value in (Enter). SYNC uses this value like the
-  latency of a plugin.
-- When an external insert is added or removed, the mixer rebuilds its engine: the sound drops out
-  briefly and your own plugins are loaded again.
-
-**Aux send and return (in parallel, e.g. one reverb for several channels).** Choose the program as
-the device of an **A bus** (it gets the mix of every channel routed to that bus) and as the device
-of a **hardware channel** (its output comes back there and can be routed on with A1 …, like any
-channel). Do not route that channel to the same A bus, or the sound runs in a circle.
-
-A channel whose sound comes from another program reaches the mixer through the node `lm.return`,
-one audio cycle late. That is deliberate: when a program has separate nodes for its input and
-output, PipeWire cannot see the loop through the mixer, and the whole audio graph would stop.
+The FX window (right click on **FX**) holds the channel's effect chain: the built-in GATE, COMP and
+EQ, your own LV2 and CLAP plugins and an external insert into another program, in an order you
+choose, plus FX presets. It has its own chapter: [Plugins and the effect chain](Plugins.md).
 
 ## Outputs (buses)
 

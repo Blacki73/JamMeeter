@@ -32,6 +32,7 @@ plugins, network) plus warnings and errors. `jammeeter --verbose` shows everythi
 |---|---|
 | [Title bar](TitleBar.md) | Profiles (switch, new, copy, rename, delete), DEFAULT OUT, AUTOSTART, MIDI learn mode, VBAN badge, compact view, window width and height, settings (Audio, User interface with language and tray icon, MIDI, Themes, About, Licenses) |
 | [Channels](Channels.md) | Input channels and outputs: adding/removing channels and buses, assigning applications and single tabs to channels, fader, A1… B1…, M/S, EQ, DYN, GATE/COMP, color pad, EQ and DYN windows, LIM, channel format and surround, upmix |
+| [Plugins and the effect chain](Plugins.md) | FX window: LV2 and CLAP plugins (internal host), order of the chain with GATE/COMP/EQ, plugin windows, load and crash protection, latency, plugin state, FX presets, what is stored in profiles and presets, external hosts such as Carla (external insert, aux send/return) |
 | [Network](Network.md) | Network audio (VBAN): sending buses to other computers, receiving streams and using them as channels, NET button, firewall, Voicemeeter |
 | [MIDI control](Midi.md) | Linking faders, knobs and pads of a MIDI controller (learn mode), modes, soft takeover, the MIDI settings page, devices |
 | [Themes](Themes.md) | Choosing color schemes, creating your own themes as files: colors, shapes (faders, knobs, level meters, channel width), examples, errors, all color roles |
