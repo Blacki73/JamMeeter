@@ -67,12 +67,25 @@ impl std::fmt::Display for HostError {
 
 impl std::error::Error for HostError {}
 
+/// Give memory the allocator holds free back to the system (glibc keeps
+/// freed memory in its per-thread arenas; after a scan or after dropping a
+/// host that can be tens of MB). Elsewhere a no-op.
+pub fn release_free_memory() {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    // SAFETY: plain libc call without pointers.
+    unsafe {
+        libc::malloc_trim(0);
+    }
+}
+
 /// Loaded LV2 world plus the shared host features.
 pub struct Host {
     world: World,
     features: Arc<livi::Features>,
     /// Set on drop: ends the worker thread.
     stop_workers: Arc<AtomicBool>,
+    /// One clone per living [`Plugin`] of this host ([`Host::in_use`]).
+    users: Arc<()>,
 }
 
 impl Drop for Host {
@@ -106,9 +119,25 @@ impl Host {
         }
     }
 
-    /// Every installed LV2 plugin (slow: ~2 s with ~130 plugins).
+    /// Every installed LV2 plugin (slow: ~2 s with ~130 plugins). Reads
+    /// every plugin's description (tens of MB with a large collection): for
+    /// [`Host::catalog`], i.e. the scan. To run plugins, use [`Host::lazy`].
     pub fn full_scan() -> Self {
         Self::from_world(World::new())
+    }
+
+    /// Every installed LV2 plugin known by its manifest; a plugin's
+    /// description is read when it is instantiated or asked about (fast, a
+    /// few MB). [`Host::catalog`] is empty here: the catalog comes from a
+    /// [`Host::full_scan`].
+    pub fn lazy() -> Self {
+        Self::from_world(World::lazy())
+    }
+
+    /// A [`Plugin`] of this host still exists (in a chain, parked or being
+    /// built): the host must not be dropped yet.
+    pub fn in_use(&self) -> bool {
+        Arc::strong_count(&self.users) > 1
     }
 
     fn from_world(world: World) -> Self {
@@ -130,7 +159,7 @@ impl Host {
         if let Err(e) = spawned {
             tracing::warn!("LV2 worker thread not started: {e}");
         }
-        Self { world, features, stop_workers }
+        Self { world, features, stop_workers, users: Arc::new(()) }
     }
 
     pub fn has(&self, uri: &str) -> bool {
@@ -214,6 +243,7 @@ impl Host {
         });
 
         let plugin = Plugin {
+            _host: self.users.clone(),
             uri: uri.to_string(),
             direct,
             alive: Arc::new(()),
@@ -519,6 +549,8 @@ struct Inst {
 /// Dual mono and the plugin's window: messages from the window reach both
 /// instances; graphs, meters and control outputs come from the left one.
 pub struct Plugin {
+    /// Keeps [`Host::in_use`] true while this plugin exists.
+    _host: Arc<()>,
     uri: String,
     /// See [`Direct`]; revoked on drop.
     direct: Arc<Direct>,

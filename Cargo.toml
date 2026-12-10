@@ -1,7 +1,7 @@
 [workspace]
 resolver = "2"
 members = ["crates/*"]
-exclude = ["vendor/winit", "vendor/iced_winit"]
+exclude = ["vendor/winit", "vendor/iced_winit", "vendor/livi"]
 
 [workspace.package]
 version = "0.12.1"
@@ -40,6 +40,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 [patch.crates-io]
 winit = { path = "vendor/winit" }
 iced_winit = { path = "vendor/iced_winit" }
+livi = { path = "vendor/livi" }
 
 [profile.dev.package.lm-host]
 opt-level = 3

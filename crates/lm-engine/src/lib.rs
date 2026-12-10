@@ -18,6 +18,7 @@ pub mod net;
 pub mod net_guard;
 pub mod params;
 pub mod persist;
+pub mod plugin_scan;
 pub mod plugins;
 pub mod registry;
 pub mod stream_rules;

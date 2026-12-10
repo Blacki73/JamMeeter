@@ -106,7 +106,7 @@ pub struct CacheEntry {
 }
 
 /// What the scan found.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Serialize, Deserialize)]
 pub struct ScanResult {
     /// Every plugin, compatible or not, sorted by name.
     pub plugins: Vec<PluginInfo>,

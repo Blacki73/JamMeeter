@@ -173,7 +173,30 @@ fn handle_signals() {
     });
 }
 
+/// Hilfsprozess für den Plugin-Scan (`lm_engine::plugin_scan`): JAMMeeter
+/// startet sich selbst mit `--scan-plugins <lv2|clap> <Datei>`. Kein Fenster,
+/// keine Engine; beendet sich nach dem Scan.
+fn scan_process(args: &[String]) -> ! {
+    // Die Signalmaske des Mischpults (SIGTERM … blockiert, siehe
+    // handle_signals) überlebt exec: wieder freigeben, sonst ließe sich der
+    // Scan nicht abbrechen.
+    // SAFETY: plain libc calls on a local, initialised sigset.
+    unsafe {
+        let mut set: libc::sigset_t = std::mem::zeroed();
+        libc::sigemptyset(&mut set);
+        libc::pthread_sigmask(libc::SIG_SETMASK, &set, std::ptr::null_mut());
+    }
+    let filter = tracing_subscriber::EnvFilter::try_from_default_env()
+        .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new(FILTER_STATUS));
+    let _ = tracing_subscriber::fmt().with_env_filter(filter).with_writer(std::io::stderr).try_init();
+    std::process::exit(lm_engine::plugin_scan::child_main(args));
+}
+
 fn main() -> iced::Result {
+    let args: Vec<String> = std::env::args().collect();
+    if args.get(1).map(String::as_str) == Some(lm_engine::plugin_scan::SCAN_ARG) {
+        scan_process(&args[2..]);
+    }
     let verbosity = parse_args();
     // Vor jedem Thread: „In der Fensterliste verstecken“ gibt es nur unter X11,
     // in einer Wayland-Sitzung also über XWayland.
@@ -217,6 +240,12 @@ fn main() -> iced::Result {
     // Sprache vor dem Engine-Start und dem ersten Bild: Systemsprache oder
     // die gewählte, ohne Übersetzung Englisch.
     lm_i18n::set(lm_i18n::resolve(&prefs.language));
+    // Plugin-Scans in einem Hilfsprozess (dieses Programm mit --scan-plugins):
+    // ihr Speicher geht danach ganz ans System zurück.
+    match std::env::current_exe() {
+        Ok(exe) => lm_engine::plugin_scan::use_scan_process(exe),
+        Err(e) => tracing::warn!("Plugin-Scan im eigenen Prozess, Programmpfad unbekannt: {e}"),
+    }
     theme::apply_startup(&prefs.theme);
     let (target, min_size) = startup_window_size();
     let _ = app::STARTUP_WINDOW.set(target);

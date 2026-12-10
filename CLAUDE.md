@@ -258,9 +258,17 @@ Per strip, an ordered list of installed LV2 effects (`StripState.plugins`,
 `PluginSlot`, stable `slot_id`) runs after the EQ (and the analyzer tap) and before the
 fader. Pieces:
 
-- `lm-host` (livi + lilv): `Host::full_scan()` and `Host::catalog()` run on a background
-  thread at engine start (~3 s); the engine picks the result up in `plugin_tick` and
-  emits `PluginCatalog`. Stereo 2→2 and mono 1→1 effects without CV/side-chain inputs are
+- `lm-host` (livi + lilv; livi is vendored in `vendor/livi` with a lazy `World::lazy()`): scans
+  run through `lm_engine::plugin_scan` on a background thread at engine start (~3 s): gui2
+  registers itself (`use_scan_process(current_exe)`), the scan runs in a helper process
+  `gui2 --scan-plugins <lv2|clap> <out.json>` (`child_main`, handled first thing in gui2's `main`,
+  signal mask cleared, language via `LM_SCAN_LANG`) and its memory dies with it; without a
+  registered helper (tests, examples) it runs in-process. LV2: `Host::full_scan()` +
+  `Host::catalog()` only for the catalog, the engine keeps `Host::lazy()` (lilv reads a plugin's
+  description only when it is instantiated; the full world costs ~80 MB for LSP alone). CLAP: a
+  crashed helper is restarted (≤ 8×), its marker file blocks the crashing plugin; never retried
+  in-process. `lm_host::release_free_memory()` (`malloc_trim`) after scans and dropped hosts. The
+  engine picks the result up in `plugin_tick` and emits `PluginCatalog`. Stereo 2→2 and mono 1→1 effects without CV/side-chain inputs are
   `compatible` (`PluginInfo.mono`). A mono plugin runs as dual mono: `lm_host::Plugin`
   holds two instances (left, right) sharing one `Params`; window messages reach both,
   graphs/meters/control outputs come from the left one.
@@ -333,7 +341,9 @@ Same slots, chain, panel and profile format as LV2; to the user there is no diff
   as text; CLAP state is base64 in `PluginSlot.state`. The switches are global (`config.toml`
   `plugin_formats`, default `[lv2]`, `AppState.plugin_formats`); a host is only scanned/loaded when
   its format is on (`start_scan` in `run()` and on `SetPluginFormat`). Off: its slots are `missing`
-  (pass audio, gui2 shows "(CLAP off)"); a loaded host stays in memory. `RescanPlugins` rescans
+  (pass audio, gui2 shows "(CLAP off)"); `release_idle_hosts` (30 Hz) drops the host once none of
+  its plugins exists (`Host::in_use`: one `Arc` clone per `Plugin`; `ClapHost::is_idle`), likewise
+  idle `retired_hosts`. `RescanPlugins` rescans
   (CLAP: from scratch); a replaced LV2 `Host` goes to `retired_hosts`. `catalog` = merge of the
   formats that are on (`merge_catalog`), sorted by name.
 - **lm-host `clap`** (clack-host 0.2): `scan` loads every `*.clap` below `CLAP_PATH`, `~/.clap`,

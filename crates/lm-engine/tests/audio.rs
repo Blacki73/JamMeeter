@@ -317,6 +317,8 @@ struct MixerRig {
     midi_errors: Vec<String>,
     /// `PluginUi` events: (slot, open).
     plugin_uis: Vec<(u32, bool)>,
+    /// Every format any `State` reported as scanning.
+    scanning_seen: Vec<lm_protocol::PluginFormat>,
 }
 
 impl MixerRig {
@@ -338,7 +340,7 @@ impl MixerRig {
         }
         assert_eq!(engine_nodes(&rig), Vec::<String>::new(), "graph not clean before the test");
         let engine = spawn();
-        let mut m = Self { rig, engine, stopped: false, bus_order: Vec::new(), state: None, spectra: Vec::new(), dynamics: Vec::new(), catalog: None, plugin_errors: Vec::new(), profile_errors: Vec::new(), network_errors: Vec::new(), midi_learned: Vec::new(), midi_controls: Vec::new(), midi_errors: Vec::new(), plugin_uis: Vec::new() };
+        let mut m = Self { rig, engine, stopped: false, bus_order: Vec::new(), state: None, spectra: Vec::new(), dynamics: Vec::new(), catalog: None, plugin_errors: Vec::new(), profile_errors: Vec::new(), network_errors: Vec::new(), midi_learned: Vec::new(), midi_controls: Vec::new(), midi_errors: Vec::new(), plugin_uis: Vec::new(), scanning_seen: Vec::new() };
         m.pump(800);
         assert!(!m.bus_order.is_empty(), "engine never reported its state (graph not built?)");
         m
@@ -355,6 +357,7 @@ impl MixerRig {
                     EngineEvent::Meters(f) => frames.push(f),
                     EngineEvent::State(s) => {
                         self.bus_order = s.buses.iter().map(|b| b.id).collect();
+                        self.scanning_seen.extend(s.plugin_scanning.iter().copied());
                         self.state = Some(s);
                     }
                     EngineEvent::Spectrum(f) => self.spectra.push(f),
@@ -2105,6 +2108,31 @@ impl MixerRig {
     }
 }
 
+/// LV2 switched off: its plugins pass the sound, and once none runs the
+/// host is dropped (its memory back). Switched on again it scans anew and
+/// the plugin works as before.
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn mixer_lv2_switched_off_releases_its_host() {
+    use lm_protocol::PluginFormat;
+    let mut m = MixerRig::new();
+    m.wait_catalog();
+    m.play_into_system();
+    m.add_eq_plus_6(SYSTEM);
+    m.wait_level("EQ +6 dB", MixerRig::system_peak, |l| (l - -0.02).abs() < 0.3);
+    m.send(EngineCommand::SetPluginFormat { format: PluginFormat::Lv2, on: false });
+    m.wait_level("LV2 off: passes", MixerRig::system_peak, |l| (l - -6.02).abs() < 0.3);
+    m.pump(1000);
+    m.scanning_seen.clear();
+    m.catalog = None;
+    m.send(EngineCommand::SetPluginFormat { format: PluginFormat::Lv2, on: true });
+    m.wait_for_plugin(LSP_EQ);
+    assert!(m.scanning_seen.contains(&PluginFormat::Lv2), "the released host means a new scan");
+    m.wait_level("LV2 on again", MixerRig::system_peak, |l| (l - -0.02).abs() < 0.3);
+    assert!(m.plugin_errors.is_empty(), "{:?}", m.plugin_errors);
+    m.stop();
+}
+
 /// A CLAP plugin works like an LV2 one: switched on in the settings, found
 /// in CLAP_PATH, inserted, its parameters move the level, a change it makes
 /// itself comes back, its latency counts for SYNC, it survives a restart,
@@ -2160,6 +2188,15 @@ fn mixer_clap_plugin_works_like_an_lv2_one() {
     let p = &m.strip_plugins(SYSTEM)[0];
     assert!(p.missing && p.uri == CLAP_GAIN, "{p:?}");
     assert!(m.catalog.as_ref().unwrap().iter().all(|p| p.format == PluginFormat::Lv2));
+
+    // Off and none of its plugins running: the CLAP host is dropped (memory
+    // back). Switched on again it scans anew, and the slot plays again.
+    m.pump(1000);
+    m.scanning_seen.clear();
+    m.send(EngineCommand::SetPluginFormat { format: PluginFormat::Clap, on: true });
+    m.wait_for_plugin(CLAP_GAIN);
+    assert!(m.scanning_seen.contains(&PluginFormat::Clap), "the released host means a new scan");
+    m.wait_level("CLAP on again", MixerRig::system_peak, |l| (l - -12.04).abs() < 0.3);
     assert!(m.plugin_errors.is_empty(), "{:?}", m.plugin_errors);
     m.stop();
 }

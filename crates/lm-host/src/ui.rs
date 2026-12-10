@@ -73,7 +73,7 @@ pub struct UiInfo {
 impl Host {
     /// The plugin's X11 UI, if it has one this host can show.
     pub fn ui_info(&self, uri: &str) -> Option<UiInfo> {
-        let p = self.world.iter_plugins().find(|p| p.uri() == uri)?;
+        let p = self.world.plugin_by_uri(uri)?;
         let raw = p.raw();
         let x11 = self.world.raw().new_uri(&format!("{UI}X11UI"));
         let ui = raw.uis()?.iter().find(|ui| ui.is_a(&x11))?;

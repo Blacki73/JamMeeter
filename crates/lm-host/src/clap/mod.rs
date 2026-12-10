@@ -131,6 +131,12 @@ impl ClapHost {
         }
     }
 
+    /// No instance left (all chains with CLAP plugins are gone and
+    /// collected): the host can be dropped, unloading its plugin files.
+    pub fn is_idle(&self) -> bool {
+        self.live.is_empty()
+    }
+
     /// A new scan's files (running plugins keep their loaded files).
     pub fn update(&mut self, scan: &ScanResult) {
         self.files = scan.files.clone();

@@ -189,14 +189,17 @@ Bedienung gibt es keinen Unterschied zwischen ihnen.
 
 - Ein ausgeschaltetes Format wird **gar nicht geladen**. Seine Plugins bleiben in den Profilen,
   markiert mit „(CLAP aus)“ bzw. „(LV2 aus)“, und leiten den Ton unverändert durch, bis es wieder
-  eingeschaltet ist.
+  eingeschaltet ist. Ausschalten gibt den Arbeitsspeicher des Formats wieder frei.
+- Der Scan läuft in einem eigenen Hilfsprozess (JAMMeeter startet sich dafür noch einmal selbst).
+  Was die Plugins beim Scannen belegen, verschwindet mit diesem Prozess; Speicher im Mischpult
+  brauchen nur die Plugins, die in einem Kanal stecken.
 - Unter einem eingeschalteten Format steht, wie viele Plugins gefunden wurden und wie viele davon
   in einen Kanal passen. **NEU SCANNEN** liest die Ordner des Formats erneut ein, z. B. nach dem
   Installieren eines Plugins.
 - CLAP-Plugins verraten erst nach dem Laden, was sie können; der erste CLAP-Scan lädt darum jedes
   einmal. JAMMeeter merkt sich das Ergebnis (`~/.config/jammeeter/plugin-cache/`) und lädt danach
-  nur neue oder geänderte Dateien. Stürzt JAMMeeter beim Scan an einem Plugin ab, wird es ab dem
-  nächsten Start übersprungen und hier aufgeführt; **NEU SCANNEN** versucht es erneut (ebenso eine
+  nur neue oder geänderte Dateien. Stürzt der Scan an einem Plugin ab, endet nur der Hilfsprozess;
+  das Plugin wird übersprungen, der Scan läuft mit den übrigen weiter, und es wird hier aufgeführt; **NEU SCANNEN** versucht es erneut (ebenso eine
   neuere Version der Datei).
 - Die Schalter gelten je Benutzer (`~/.config/jammeeter/config.toml`), nicht je Profil.
 

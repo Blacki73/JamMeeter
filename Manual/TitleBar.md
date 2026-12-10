@@ -183,12 +183,16 @@ difference between them.
 
 - A format that is off is **not loaded** at all. Its plugins stay in the profiles, marked
   "(CLAP off)" or "(LV2 off)", and pass the sound through unchanged until it is switched on again.
+  Switching a format off gives its memory back.
+- The scan runs in a separate helper process (JAMMeeter starts itself once more for it). What the
+  plugins take up while being scanned goes away with that process; only plugins that sit in a
+  channel take memory in the mixer.
 - Below a format that is on, it says how many plugins were found and how many of them fit into a
   channel. **RESCAN** reads the format's folders again, e.g. after installing a plugin.
 - CLAP plugins tell what they can do only once they are loaded, so the first CLAP scan loads each
   of them once. JAMMeeter remembers the result (`~/.config/jammeeter/plugin-cache/`) and from then
-  on loads only new or changed files. If a plugin crashes JAMMeeter during the scan, it is skipped
-  from the next start on and listed here; **RESCAN** tries it again (as does a newer version of
+  on loads only new or changed files. If a plugin crashes the scan, only the helper process ends;
+  the plugin is skipped, the scan continues with the others, and it is listed here; **RESCAN** tries it again (as does a newer version of
   the file).
 - The switches are stored per user (`~/.config/jammeeter/config.toml`), not in the profile.
 

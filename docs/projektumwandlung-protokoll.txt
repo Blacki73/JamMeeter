@@ -4489,3 +4489,80 @@ Lösung:
   - Plugin-Fenster mit instance-access/data-access (Cardinal FX).
 Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
 Tests: cargo test --workspace grün.
+
+---
+
+Datum: 2026-12-10 – Weniger Arbeitsspeicher durch Plugin-Scans
+Anlass (Nutzer): „Ich bin etwas unzufrieden mit dem speicherverbrauch der Anwendung. der erste
+start benötigt schon etwa 100MB Arbeitsspeicher. Aktivieren der lv2 plugin schnittstelle erhöht
+den verbrauch direkt auf über 300 MB und das aktivieren der clap schnittstelle auf über 500 bis
+600 mb. […] Auch das deaktivieren der beiden plugin schnittstellen gibt den speicher nicht wieder
+frei?“ Danach: „ja, setze das in einem neuen branch um“.
+Branch: feature/plugin-scan-process.
+
+Befund (Messung Release-Build unter Xvfb, 134 LSP-Plugins):
+- Ohne Plugin-Formate etwa 143 MB RSS, davon 52 MB llvmpipe (Software-Vulkan, nur im Container).
+  Mit LV2 etwa 245 MB, also +100 MB, ohne ein einziges eingesetztes Plugin.
+- Ursache:
+  - livi::World::new liest die Beschreibungen aller Plugins: lilv mit allen Plugin-Daten etwa
+    80 MB, mit nur einem Plugin etwa 4 MB.
+  - Die Engine behielt diese volle Welt.
+  - Dazu blieb Heap in der Arena des Scan-Threads liegen (glibc gibt ohne malloc_trim nichts
+    zurück).
+- CLAP (nicht gemessen, keine echten CLAP-Plugins im Container):
+  - Der Scan lädt jede Bibliothek und erzeugt jedes Plugin im Mischpult-Prozess.
+  - Viele C++-Bibliotheken lassen sich nicht entladen.
+- Ausschalten gab nichts frei: Der Host blieb absichtlich bis Programmende („a loaded host stays
+  in memory“).
+
+Lösung:
+- Neues lm_engine::plugin_scan:
+  - gui2 meldet sich mit use_scan_process(current_exe) an. Der Scan läuft als Hilfsprozess
+    „gui2 --scan-plugins <lv2|clap> <datei>“, das Ergebnis kommt als JSON-Datei.
+  - Den Hilfsprozess erkennt main ganz am Anfang: Signalmaske freigeben, Sprache über
+    LM_SCAN_LANG.
+  - Ein abgestürzter CLAP-Hilfsprozess wird neu gestartet (höchstens 8-mal). Die
+    clap-scanning-Markierung setzt die Datei auf die Sperrliste.
+  - Ohne angemeldeten Hilfsprozess (Tests, Beispiele) wird wie bisher im eigenen Prozess gescannt.
+- livi nach vendor/livi übernommen (MIT), mit World::lazy(): Plugin-Beschreibungen erst bei
+  plugin_by_uri. Die Prüfungen je Plugin stecken in make_plugin, das die volle und die lazy Welt
+  gemeinsam nutzen.
+- lm_host::Host::lazy():
+  - Diese Welt behält die Engine; der Katalog kommt aus dem Scan.
+  - Host::in_use (ein Arc je Plugin).
+  - ui_info nutzt plugin_by_uri.
+- lm_host::release_free_memory() (malloc_trim) nach Scans und freigegebenen Hosts.
+- Engine:
+  - release_idle_hosts (30 Hz) gibt den LV2- bzw. CLAP-Host frei, sobald das Format aus ist und
+    keines seiner Plugins mehr existiert. Ebenso unbenutzte retired_hosts.
+  - ClapHost::is_idle.
+  - ScanResult ist jetzt (de)serialisierbar.
+- Handbuch EN/DE (Titelleiste, Plugins), CLAUDE.md.
+
+Messung danach (gleiche Umgebung, nach 20 s):
+- ohne Formate 162 MB;
+- LV2 187 MB (+25 MB statt +100);
+- CLAP mit Test-Plugins 163 MB.
+Die restlichen etwa 25 MB bei LV2 sind vermutlich Kopien des Katalogs (3,5 MB JSON) in Engine,
+Ereigniskanal und GUI; unbestätigt.
+
+Betroffene Komponenten: vendor/livi (neu), Cargo.toml, Cargo.lock,
+crates/lm-host/src/{lib.rs, ui.rs, clap/mod.rs, clap/scan.rs},
+crates/lm-engine/src/{plugin_scan.rs (neu), lib.rs, engine.rs}, crates/lm-engine/tests/audio.rs,
+crates/gui2/src/main.rs, Manual/TitleBar.md, Manual/de/Titelleiste.md, CLAUDE.md.
+
+Tests:
+- cargo test --workspace grün, einschließlich Lizenzliste mit dem übernommenen livi.
+- Audio-Tests: alle 39 grün. Neu:
+  - mixer_lv2_switched_off_releases_its_host: aus → neuer Scan beim Einschalten, EQ wirkt wieder.
+  - Der CLAP-Test prüft nach dem Ausschalten Freigabe, neuen Scan und den Ton.
+- Hilfsprozess von Hand:
+  - LV2: 134 Plugins, 76 nutzbar, wie zuvor.
+  - CLAP: Test-Plugins.
+  - Unbekanntes Format: Exit 2.
+- Absturzfall unter Xvfb: eine CLAP-Datei, deren init() abort() aufruft. Der erste Hilfsprozess
+  endet mit SIGABRT, der zweite überspringt die Datei, die Test-Plugins werden gefunden. Das
+  Mischpult läuft weiter.
+- Speicher auf dem System des Nutzers mit echten CLAP-Plugins: unbestätigt.
+- AppImage (make appimage, --appimage-extract-and-run): Der Hilfsprozess startet auch daraus. Der
+  Absturzfall wurde abgefangen, LV2 (134) und CLAP (2) wurden gefunden.

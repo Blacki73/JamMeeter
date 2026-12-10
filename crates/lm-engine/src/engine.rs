@@ -2428,10 +2428,10 @@ impl Engine {
                 let (tx, rx) = mpsc::channel();
                 let spawned = std::thread::Builder::new().name("lm-lv2-scan".into()).spawn(move || {
                     let t = std::time::Instant::now();
-                    let host = lm_host::Host::full_scan();
-                    // The catalog reads every port of every plugin: here, not on
-                    // the engine thread, whose 30 Hz tick must not stall.
-                    let catalog = host.catalog();
+                    // The catalog reads every port of every plugin: here (or in
+                    // the scan process), not on the engine thread, whose 30 Hz
+                    // tick must not stall.
+                    let (host, catalog) = crate::plugin_scan::scan_lv2();
                     tracing::info!("LV2 scan done in {:.1} s", t.elapsed().as_secs_f32());
                     let _ = tx.send((host, catalog));
                 });
@@ -2442,13 +2442,12 @@ impl Engine {
             }
             PluginFormat::Clap => {
                 let (tx, rx) = mpsc::channel();
-                let cache = lm_host::clap::Cache::new(crate::persist::config_dir().join("plugin-cache"));
                 let spawned = std::thread::Builder::new().name("lm-clap-scan".into()).spawn(move || {
                     let t = std::time::Instant::now();
                     if fresh {
-                        cache.clear();
+                        crate::plugin_scan::clap_cache().clear();
                     }
-                    let result = lm_host::clap::scan::scan(&lm_host::clap::scan::default_dirs(), &cache);
+                    let result = crate::plugin_scan::scan_clap();
                     tracing::info!("CLAP scan done in {:.1} s", t.elapsed().as_secs_f32());
                     let _ = tx.send(result);
                 });
@@ -2459,6 +2458,37 @@ impl Engine {
             }
         }
         self.app.plugin_scanning.push(format);
+    }
+
+    /// Drop what a switched-off format (or a newer scan) left behind once none
+    /// of its plugins exists any more, and give the memory back.
+    fn release_idle_hosts(&mut self) {
+        let before = self.retired_hosts.len();
+        self.retired_hosts.retain(|h| h.in_use());
+        let mut freed = self.retired_hosts.len() != before;
+        let formats = &self.app.plugin_formats;
+        if !formats.contains(&PluginFormat::Lv2)
+            && self.host_rx.is_none()
+            && self.host.as_ref().is_some_and(|h| !h.in_use())
+        {
+            self.host = None;
+            self.lv2_catalog.clear();
+            tracing::info!(target: crate::STATUS, "Plugins: LV2-Host freigegeben");
+            freed = true;
+        }
+        if !formats.contains(&PluginFormat::Clap)
+            && self.clap_rx.is_none()
+            && self.clap.as_ref().is_some_and(|c| c.is_idle())
+            && self.clap_uis.is_empty()
+        {
+            self.clap = None;
+            self.clap_catalog.clear();
+            tracing::info!(target: crate::STATUS, "Plugins: CLAP-Host freigegeben");
+            freed = true;
+        }
+        if freed {
+            lm_host::release_free_memory();
+        }
     }
 
     /// 30 Hz: pick up finished scans.
@@ -2523,7 +2553,8 @@ impl Engine {
 
     /// `SetPluginFormat`: switch a plugin format (its host) on or off.
     /// Switched off, its plugins leave the chains (they stay in the profile
-    /// and pass audio); a loaded host stays in memory until the program ends.
+    /// and pass audio); the host is dropped once none of its plugins exists
+    /// any more (`release_idle_hosts`).
     fn set_plugin_format(&mut self, format: PluginFormat, on: bool) {
         if self.app.plugin_formats.contains(&format) == on {
             return;
@@ -2787,6 +2818,7 @@ impl Engine {
         }
         self.scan_tick();
         self.clap_tick();
+        self.release_idle_hosts();
         // Internal state changes without any command (a file loaded in the
         // plugin's own window): look every ~2 s, save when it moved.
         self.state_ticks += 1;
