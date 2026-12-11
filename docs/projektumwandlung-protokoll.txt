@@ -5393,6 +5393,29 @@ wechselt nach „aus“ auf das wiederhergestellte Gerät.
 
 ----------------------------------------------------------------------------------------------
 Datum: 2026-12-11
+Anlass: „Wenn es viele Busse gibt können diese je nach fenster größe nicht alle neben den fadern der
+Hardware einänge und virtuellen kanäle angezeigt werden. es wäre schön wenn in diesem fall der
+button bereich scrollbar gemacht würde. Ohne anzeige einer scrollbar nur durch kleine pfeile oben
+und unten. anklicken des pfeils scrollt einen button weiter nach unten/oben. mausrad über den
+buttons scrollt auch durch den bereich. die Sync anzeige unter den buttons soll dabei nicht zu dem
+button bereich gehören sondern im bereich der db anzeige liegen unter den buttons.“
+Lösung: Knopfspalte der Eingangskanäle (Ausgänge, M, S, SYNC) als `responsive`-Bereich
+(`input_strip::button_area`): Passt nicht alles, zeigt sie einen Ausschnitt mit ▲ oben und ▼ unten
+(12 px, ohne Grund; gedämpft am Ende). Klick und Mausrad (mouse_area.on_scroll) verschieben um
+einen Knopf; die Nachricht `ButtonsScrolled` trägt den neuen ersten Knopf, schon in der Ansicht
+begrenzt (`button_window`). Gemerkt pro Kanal in `App::button_scroll` (nur Sitzung). Die
+SYNC-Angabe liegt jetzt rechts in der Zeile der dB-Anzeige (`readout_row`, stack). MIDI-Lernzonen
+pro Knopf (`Zone::whole`) statt Bändern über die Spalte. `routing_toggle_group::route_button`,
+`mute_solo_buttons::mute_button`/`solo_button` einzeln; die Spaltenvarianten entfallen.
+Betroffene Komponenten: crates/gui2/src/components/input_strip.rs, routing_toggle_group.rs,
+mute_solo_buttons.rs, strip_rack.rs, app.rs; Manual/Channels.md, Manual/de/Kanalbedienung.md,
+CLAUDE.md.
+Tests: gui2 136 grün (3 neue: `button_area_tests`). Unter Xvfb mit 8 Bussen geprüft: Fenster
+560 px hoch → Pfeile, Klick auf ▼ und Mausrad blättern, SYNC „±0“ in der dB-Zeile; Fenster hoch →
+alle Knöpfe, keine Pfeile.
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-11
 Anlass: „JamMeeter soll die audio streams der Anwendungen nur übernehmen wenn default out
 aktiviert ist. Wenn JamMeeter die audio streams übernimmt dann sollen sie anhand der, vom benutzer
 festgelegten, kanalzuweisung auf die entsprechenden kanäle gebunden werden. wird default out

@@ -1,5 +1,5 @@
 
-use iced::widget::{button, column, row};
+use iced::widget::{button, row};
 use iced::{Element, Length};
 use crate::theme::label;
 
@@ -21,26 +21,16 @@ pub fn view(
     solo: bool,
     show_solo: bool,
 ) -> Element<'static, MuteSoloMessage> {
-    build(mute, solo, show_solo, false)
+    let mut buttons: Vec<Element<'static, MuteSoloMessage>> = vec![mute_button(mute)];
+    if show_solo {
+        buttons.push(solo_button(solo));
+    }
+    row(buttons).spacing(SPACING).width(Length::Fill).into()
 }
 
-/// Senkrechte Variante (M über S) für die Spalte rechts neben dem Fader
-/// im Input-Strip (BUG-004).
-pub fn view_column(
-    mute: bool,
-    solo: bool,
-    show_solo: bool,
-) -> Element<'static, MuteSoloMessage> {
-    build(mute, solo, show_solo, true)
-}
-
-fn build(
-    mute: bool,
-    solo: bool,
-    show_solo: bool,
-    vertical: bool,
-) -> Element<'static, MuteSoloMessage> {
-    let mute_button = button(label("M").size(10).width(Length::Fill).height(Length::Fill).center())
+/// Der M-Knopf allein (Knopfspalte des Input-Strips).
+pub fn mute_button(mute: bool) -> Element<'static, MuteSoloMessage> {
+    button(label("M").size(10).width(Length::Fill).height(Length::Fill).center())
         .width(Length::Fill)
         .height(BUTTON_HEIGHT)
         .padding(0)
@@ -73,12 +63,13 @@ fn build(
                 }
             }
         }))
-        .on_press(MuteSoloMessage::MuteToggled);
+        .on_press(MuteSoloMessage::MuteToggled)
+        .into()
+}
 
-    let mut buttons: Vec<Element<'static, MuteSoloMessage>> = vec![mute_button.into()];
-
-    if show_solo {
-        let solo_button = button(label("S").size(10).width(Length::Fill).height(Length::Fill).center())
+/// Der S-Knopf allein.
+pub fn solo_button(solo: bool) -> Element<'static, MuteSoloMessage> {
+        button(label("S").size(10).width(Length::Fill).height(Length::Fill).center())
             .width(Length::Fill)
             .height(BUTTON_HEIGHT)
             .padding(0)
@@ -111,14 +102,6 @@ fn build(
                     }
                 }
             }))
-            .on_press(MuteSoloMessage::SoloToggled);
-
-        buttons.push(solo_button.into());
-    }
-
-    if vertical {
-        column(buttons).spacing(SPACING).width(Length::Fill).into()
-    } else {
-        row(buttons).spacing(SPACING).width(Length::Fill).into()
-    }
+            .on_press(MuteSoloMessage::SoloToggled)
+            .into()
 }

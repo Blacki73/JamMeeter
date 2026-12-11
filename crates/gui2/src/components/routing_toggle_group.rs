@@ -1,8 +1,7 @@
 use crate::theme::t;
-use iced::widget::{button, column};
+use iced::widget::button;
 use iced::{Background, Border, Element, Length, Theme};
 
-use crate::state::mixer::Route;
 use crate::theme::text;
 
 /// Umschalter der Bus-Zuordnung (A1 … B2) eines Kanals.
@@ -23,35 +22,8 @@ pub enum RoutingToggleMessage {
 pub const BUTTON_HEIGHT: f32 = 22.0;
 pub const SPACING: f32 = 4.0;
 
-/// Senkrechte Variante: ein Knopf pro Zeile (A1, A2, B1, B2 untereinander),
-/// für die Spalte rechts neben dem Fader (BUG-004).
-pub fn view_column<'a>(
-    routes: &'a [Route],
-    bus_ids: &'a [String],
-) -> Element<'a, RoutingToggleMessage> {
-    let mut matrix = column![].spacing(SPACING);
-
-    for bus in bus_ids {
-        let active = routes
-            .iter()
-            .any(|route| route.bus_id == *bus && route.enabled);
-        matrix = matrix.push(route_button(
-            bus,
-            active,
-            RoutingToggleMessage::Toggle {
-                bus_id: bus.clone(),
-                enabled: !active,
-            },
-        ));
-    }
-
-    matrix
-        .width(Length::Fill)
-        .height(Length::Shrink)
-        .into()
-}
-
-fn route_button<'a>(
+/// Ein einzelner Routing-Knopf (Knopfspalte des Input-Strips, scrollbar).
+pub fn route_button<'a>(
     bus: &'a str,
     active: bool,
     message: RoutingToggleMessage,

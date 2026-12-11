@@ -346,6 +346,11 @@ Ein leuchtender Knopf bedeutet: Der Kanal ist auf diesem Ausgang zu hören.
 Beispiel: Musik soll auf Lautsprecher und Kopfhörer, aber nicht in den Stream → bei „Music“
 A1 und A2 an, B1 aus.
 
+Bei vielen Ausgängen oder einem niedrigen Fenster passen nicht alle Knöpfe neben dem Regler
+(Ausgänge, M, S, SYNC) hinein. Dann erscheinen darüber und darunter kleine Pfeile: ▲/▼ blättert um
+einen Knopf weiter, ebenso das Mausrad über den Knöpfen. Ein gedämpfter Pfeil heißt: Ende erreicht.
+Die SYNC-Anzeige („A1 +243“) bleibt in der Zeile des dB-Werts unter den Knöpfen.
+
 ## Stumm (M) und Solo (S)
 
 - **M** schaltet den Kanal stumm.

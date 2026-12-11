@@ -716,6 +716,10 @@ manages the window) and sent with `.check()` (without the round trip it was some
   height), `Logo.svg` (About page, READMEs, manuals), `Icon.svg` (program icon;
   `make icons` renders `packaging/icons/*.png` from it), `Taskicon.svg` (tray). gui2 embeds them
   (`crate::brand`) and tints them with the theme role `logo` (brand orange in every built-in theme).
+- Input strips' button column (routes, M, S, SYNC; `input_strip::button_area`, `responsive`) shows
+  a window with ▲/▼ arrows when it does not fit (one button per click/wheel step, offset per strip
+  in `App::button_scroll`, session only, clamped in the view; `button_window`); the SYNC delay text
+  sits in the dB readout row (`readout_row`), not in the column.
 - The window self-sizes its width to the strip/bus population
   (`strip_rack::window_size`, `App::resize_window`) unless ↔ is off; it is resizable with
   a minimum size (BUG-008).

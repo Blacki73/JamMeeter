@@ -285,6 +285,9 @@ pub struct App {
 
     /// Latenz-Korrekturfeld in Bearbeitung: Bus-ID und Eingabetext.
     pub latency_edit: Option<(String, String)>,
+    /// Gescrollte Knopfspalten der Eingangskanäle: Kanal → erster sichtbarer
+    /// Knopf (nur für die Sitzung).
+    pub button_scroll: HashMap<String, usize>,
 
     /// Programm, das gerade auf einen anderen virtuellen Kanal gezogen wird.
     pub app_drag: Option<AppDrag>,
@@ -637,6 +640,7 @@ impl App {
             remove_armed: None,
             renaming: None,
             latency_edit: None,
+            button_scroll: HashMap::new(),
             app_drag: None,
             drop_hover: None,
             drag_cursor: None,
@@ -1748,6 +1752,7 @@ impl App {
                 bus_remove_armed: self.remove_armed.as_deref(),
                 drop_hover: self.drop_hover.as_deref(),
                 midi: midi_learn,
+                button_scroll: Some(&self.button_scroll),
             },
         )
         .map(Message::Rack);
@@ -2393,6 +2398,10 @@ impl App {
                         mute: muted,
                     });
                 }
+            }
+
+            InputStripMessage::ButtonsScrolled { strip_id, offset } => {
+                self.button_scroll.insert(strip_id, offset);
             }
 
             InputStripMessage::SyncChanged { strip_id, on } => {

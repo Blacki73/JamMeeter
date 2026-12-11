@@ -115,6 +115,12 @@ pub enum InputStripMessage {
     /// Lautstärkeregler eines Programms losgelassen.
     AppVolumeReleased,
 
+    /// Knopfspalte gescrollt: erster sichtbarer Knopf.
+    ButtonsScrolled {
+        strip_id: String,
+        offset: usize,
+    },
+
     /// SYNC: Ausgänge dieses Kanals zeitlich angleichen.
     SyncChanged {
         strip_id: String,
@@ -148,7 +154,8 @@ pub fn view<'a>(
     can_sync: bool,
     drop_target: bool,
     compact: bool,
-    learn: Option<midi_learn::Learn<'_>>,
+    learn: Option<midi_learn::Learn<'a>>,
+    scroll: usize,
 ) -> Element<'a, InputStripMessage> {
     let is_hardware = strip.kind == "hardware";
     // MIDI-Lernmodus: Ziele dieses Kanals (`midi_learn::wrap`).
@@ -331,81 +338,10 @@ pub fn view<'a>(
         },
     });
 
-    let routing = routing_toggle_group::view_column(&strip.routes, bus_ids)
-        .map(move |message| match message {
-            routing_toggle_group::RoutingToggleMessage::Toggle { bus_id, enabled } => {
-                InputStripMessage::RouteChanged {
-                    strip_id: strip.id.clone(),
-                    bus_id,
-                    enabled,
-                }
-            }
-        });
-    let routing = midi_learn::wrap(
-        routing,
-        learn,
-        bus_ids
-            .iter()
-            .enumerate()
-            .filter_map(|(i, bus)| {
-                let step = routing_toggle_group::BUTTON_HEIGHT + routing_toggle_group::SPACING;
-                let top = i as f32 * step;
-                Some(Zone::band(top, top + routing_toggle_group::BUTTON_HEIGHT, MidiTarget::route(sid, BusId::parse(bus)?)))
-            })
-            .collect(),
-        InputStripMessage::Midi,
-    );
-
-    let mute_solo = mute_solo_buttons::view_column(strip.mute, strip.solo, true)
-        .map(move |message| match message {
-            mute_solo_buttons::MuteSoloMessage::MuteToggled => InputStripMessage::MuteChanged {
-                strip_id: strip.id.clone(),
-                muted: !strip.mute,
-            },
-            mute_solo_buttons::MuteSoloMessage::SoloToggled => InputStripMessage::SoloChanged {
-                strip_id: strip.id.clone(),
-                solo: !strip.solo,
-            },
-        });
-    let mute_solo = {
-        use mute_solo_buttons::{BUTTON_HEIGHT as H, SPACING as S};
-        midi_learn::wrap(
-            mute_solo,
-            learn,
-            vec![Zone::band(0.0, H, on_strip(MidiControl::Mute)), Zone::band(H + S, 2.0 * H + S, on_strip(MidiControl::Solo))],
-            InputStripMessage::Midi,
-        )
-    };
-
-    // Routing (A1, A2, B1, B2) und M/S untereinander rechts neben dem Fader
-    // (BUG-004), oben bündig mit dem Fader-Bereich.
-    let mut buttons = column![routing, mute_solo]
-        .spacing(BUTTON_GROUP_GAP)
-        .width(Length::Fill);
-    // SYNC nur bei virtuellen Kanälen (Programme → mehrere Ausgabegeräte).
-    if !is_hardware {
-        let on = strip.sync;
-        let sync = button(label("SYNC").size(8).width(Length::Fill).height(Length::Fill).center())
-            .width(Length::Fill)
-            .height(22)
-            .padding(0)
-            .style(crate::theme::style::filled(move |_t: &Theme, status| sync_button_style(on, can_sync, status)))
-            .on_press_maybe(can_sync.then(|| InputStripMessage::SyncChanged {
-                strip_id: strip.id.clone(),
-                on: !on,
-            }));
-        buttons = buttons.push(midi_learn::wrap(sync, learn, vec![Zone::whole(on_strip(MidiControl::Sync))], InputStripMessage::Midi));
-        // Was SYNC gerade tut: verzögerter Ausgang und Zeit in ms.
-        if on && can_sync {
-            let lines: Vec<String> =
-                if strip.sync_delays.is_empty() { vec!["±0".to_owned()] } else { strip.sync_delays.clone() };
-            let mut info = column![].spacing(1).width(Length::Fill).align_x(iced::Alignment::Center);
-            for line in lines {
-                info = info.push(text(line).size(8).color(crate::theme::t().accent));
-            }
-            buttons = buttons.push(info);
-        }
-    }
+    // Routing (A1 … ), M/S und SYNC untereinander rechts neben dem Fader
+    // (BUG-004), oben bündig mit dem Fader-Bereich; scrollt mit Pfeilen,
+    // wenn nicht alle Knöpfe hineinpassen.
+    let buttons = button_area(strip, bus_ids, can_sync, learn, scroll);
 
     let mut meter_fader = row![meter_widget].spacing(METER_FADER_SPACING);
     if with_scale {
@@ -426,7 +362,7 @@ pub fn view<'a>(
                 left: 0.0,
             })
             .height(Length::Fill),
-        readout,
+        readout_row(readout, sync_info(strip, can_sync)),
     ];
     // Kompaktansicht: alles unter Fader und dB-Anzeige fällt weg.
     if !compact {
@@ -542,6 +478,209 @@ impl ColorWithOpacity {
             a: color.a * opacity,
             ..color
         }
+    }
+}
+
+/// Höhe der Scrollpfeile über und unter der Knopfspalte und ihr Abstand zu
+/// den Knöpfen.
+const ARROW_HEIGHT: f32 = 12.0;
+const ARROW_GAP: f32 = 2.0;
+/// Alle Knöpfe der Spalte sind gleich hoch.
+const BUTTON_HEIGHT: f32 = routing_toggle_group::BUTTON_HEIGHT;
+
+/// Ein Knopf der Spalte rechts neben dem Fader.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum ButtonItem {
+    Route(usize),
+    Mute,
+    Solo,
+    Sync,
+}
+
+/// Die Knöpfe der Spalte, jeweils mit dem Abstand davor.
+fn button_items(buses: usize, with_sync: bool) -> Vec<(ButtonItem, f32)> {
+    let mut items: Vec<(ButtonItem, f32)> =
+        (0..buses).map(|i| (ButtonItem::Route(i), if i == 0 { 0.0 } else { routing_toggle_group::SPACING })).collect();
+    items.push((ButtonItem::Mute, if items.is_empty() { 0.0 } else { BUTTON_GROUP_GAP }));
+    items.push((ButtonItem::Solo, mute_solo_buttons::SPACING));
+    if with_sync {
+        items.push((ButtonItem::Sync, BUTTON_GROUP_GAP));
+    }
+    items
+}
+
+/// Höhe der Knöpfe `items[from..to]` (der Abstand vor dem ersten zählt nicht).
+fn span(items: &[(ButtonItem, f32)], from: usize, to: usize) -> f32 {
+    items[from..to].iter().enumerate().map(|(i, (_, gap))| BUTTON_HEIGHT + if i == 0 { 0.0 } else { *gap }).sum()
+}
+
+/// Sichtbarer Ausschnitt bei `height` px: `None`, wenn alles passt, sonst
+/// (erster, hinter dem letzten, größter erster). `scroll` wird begrenzt.
+fn button_window(items: &[(ButtonItem, f32)], height: f32, scroll: usize) -> Option<(usize, usize, usize)> {
+    let n = items.len();
+    if span(items, 0, n) <= height {
+        return None;
+    }
+    let room = height - 2.0 * (ARROW_HEIGHT + ARROW_GAP);
+    let max_first = (0..n).find(|&f| span(items, f, n) <= room).unwrap_or(n.saturating_sub(1));
+    let first = scroll.min(max_first);
+    let mut end = first;
+    while end < n && span(items, first, end + 1) <= room {
+        end += 1;
+    }
+    Some((first, end, max_first))
+}
+
+/// Knopfspalte: passen nicht alle Knöpfe, zeigt sie einen Ausschnitt mit
+/// kleinen Pfeilen oben und unten (ein Klick = ein Knopf weiter) und
+/// scrollt mit dem Mausrad.
+fn button_area<'a>(
+    strip: &'a Strip,
+    bus_ids: &'a [String],
+    can_sync: bool,
+    learn: Option<midi_learn::Learn<'a>>,
+    scroll: usize,
+) -> Element<'a, InputStripMessage> {
+    let items = button_items(bus_ids.len(), strip.kind != "hardware");
+    iced::widget::responsive(move |size| {
+        let window = button_window(&items, size.height, scroll);
+        let (first, end) = window.map_or((0, items.len()), |(f, e, _)| (f, e));
+        let mut list = column![].width(Length::Fill);
+        for (i, (item, gap)) in items.iter().enumerate().take(end).skip(first) {
+            if i > first && *gap > 0.0 {
+                list = list.push(space().height(*gap));
+            }
+            list = list.push(column_button(strip, bus_ids, can_sync, learn, *item));
+        }
+        let Some((first, _, max_first)) = window else { return list.into() };
+        let to = |offset: usize| InputStripMessage::ButtonsScrolled { strip_id: strip.id.clone(), offset };
+        let up = (first > 0).then(|| to(first - 1));
+        let down = (first < max_first).then(|| to(first + 1));
+        let area = column![
+            scroll_arrow(true, up),
+            container(list).height(Length::Fill).padding(Padding { top: ARROW_GAP, bottom: ARROW_GAP, ..Padding::ZERO }),
+            scroll_arrow(false, down),
+        ]
+        .width(Length::Fill)
+        .height(Length::Fill);
+        let id = strip.id.clone();
+        mouse_area(area)
+            .on_scroll(move |delta| {
+                let y = match delta {
+                    iced::mouse::ScrollDelta::Lines { y, .. } => y,
+                    iced::mouse::ScrollDelta::Pixels { y, .. } => y / BUTTON_HEIGHT,
+                };
+                // Rad hoch = Inhalt nach oben = frühere Knöpfe.
+                let offset = if y > 0.0 {
+                    first.saturating_sub(1)
+                } else if y < 0.0 {
+                    (first + 1).min(max_first)
+                } else {
+                    first
+                };
+                InputStripMessage::ButtonsScrolled { strip_id: id.clone(), offset }
+            })
+            .into()
+    })
+    .into()
+}
+
+/// Ein Knopf der Spalte, im MIDI-Lernmodus mit seinem Ziel.
+fn column_button<'a>(
+    strip: &'a Strip,
+    bus_ids: &'a [String],
+    can_sync: bool,
+    learn: Option<midi_learn::Learn<'a>>,
+    item: ButtonItem,
+) -> Element<'a, InputStripMessage> {
+    let sid: lm_protocol::StripId = strip.id.parse().unwrap_or_default();
+    let on_strip = |c: MidiControl| MidiTarget::strip(c, sid);
+    let (element, zone): (Element<'a, InputStripMessage>, Option<MidiTarget>) = match item {
+        ButtonItem::Route(i) => {
+            let bus = &bus_ids[i];
+            let active = strip.routes.iter().any(|route| route.bus_id == *bus && route.enabled);
+            let element = routing_toggle_group::route_button(
+                bus,
+                active,
+                routing_toggle_group::RoutingToggleMessage::Toggle { bus_id: bus.clone(), enabled: !active },
+            )
+            .map(move |message| match message {
+                routing_toggle_group::RoutingToggleMessage::Toggle { bus_id, enabled } => {
+                    InputStripMessage::RouteChanged { strip_id: strip.id.clone(), bus_id, enabled }
+                }
+            });
+            (element, BusId::parse(bus).map(|b| MidiTarget::route(sid, b)))
+        }
+        ButtonItem::Mute => (
+            mute_solo_buttons::mute_button(strip.mute)
+                .map(move |_| InputStripMessage::MuteChanged { strip_id: strip.id.clone(), muted: !strip.mute }),
+            Some(on_strip(MidiControl::Mute)),
+        ),
+        ButtonItem::Solo => (
+            mute_solo_buttons::solo_button(strip.solo)
+                .map(move |_| InputStripMessage::SoloChanged { strip_id: strip.id.clone(), solo: !strip.solo }),
+            Some(on_strip(MidiControl::Solo)),
+        ),
+        ButtonItem::Sync => {
+            let on = strip.sync;
+            let element = button(label("SYNC").size(8).width(Length::Fill).height(Length::Fill).center())
+                .width(Length::Fill)
+                .height(BUTTON_HEIGHT)
+                .padding(0)
+                .style(crate::theme::style::filled(move |_t: &Theme, status| sync_button_style(on, can_sync, status)))
+                .on_press_maybe(can_sync.then(|| InputStripMessage::SyncChanged { strip_id: strip.id.clone(), on: !on }))
+                .into();
+            (element, Some(on_strip(MidiControl::Sync)))
+        }
+    };
+    midi_learn::wrap(element, learn, zone.map(Zone::whole).into_iter().collect(), InputStripMessage::Midi)
+}
+
+/// Pfeil über/unter der Knopfspalte; ohne Ziel (Ende erreicht) gedämpft.
+fn scroll_arrow<'a>(up: bool, on_press: Option<InputStripMessage>) -> Element<'a, InputStripMessage> {
+    let enabled = on_press.is_some();
+    button(text(if up { "▲" } else { "▼" }).size(8).width(Length::Fill).height(Length::Fill).center())
+        .width(Length::Fill)
+        .height(ARROW_HEIGHT)
+        .padding(0)
+        .style(move |_t: &Theme, status| button::Style {
+            background: None,
+            text_color: if !enabled {
+                ColorWithOpacity::apply(t().text_3, 0.4)
+            } else if matches!(status, button::Status::Hovered | button::Status::Pressed) {
+                t().text_1
+            } else {
+                t().text_2
+            },
+            ..button::Style::default()
+        })
+        .on_press_maybe(on_press)
+        .into()
+}
+
+/// Was SYNC gerade tut (verzögerter Ausgang und Zeit in ms); nur bei
+/// eingeschaltetem SYNC.
+fn sync_info<'a>(strip: &'a Strip, can_sync: bool) -> Option<Element<'a, InputStripMessage>> {
+    if strip.kind == "hardware" || !strip.sync || !can_sync {
+        return None;
+    }
+    let lines: Vec<String> = if strip.sync_delays.is_empty() { vec!["±0".to_owned()] } else { strip.sync_delays.clone() };
+    let mut info = column![].spacing(1).align_x(iced::Alignment::End);
+    for line in lines {
+        info = info.push(text(line).size(8).color(crate::theme::t().accent));
+    }
+    Some(info.into())
+}
+
+/// Zeile der dB-Anzeige; die SYNC-Angabe liegt darin rechts, unter der
+/// Knopfspalte (scrollt nicht mit).
+fn readout_row<'a>(
+    readout: Element<'a, InputStripMessage>,
+    info: Option<Element<'a, InputStripMessage>>,
+) -> Element<'a, InputStripMessage> {
+    match info {
+        None => readout,
+        Some(info) => iced::widget::stack![readout, container(info).width(Length::Fill).align_x(iced::Alignment::End)].into(),
     }
 }
 
@@ -748,4 +887,41 @@ fn hint<'a>(content: Element<'a, InputStripMessage>, tip: &'static str) -> Eleme
         iced::widget::tooltip::Position::Top,
     )
     .into()
+}
+
+#[cfg(test)]
+mod button_area_tests {
+    use super::*;
+
+    /// Vier Busse, M, S, SYNC: 4·22 + 3·4 + 10 + 22 + 4 + 22 + 10 + 22 = 190 px.
+    #[test]
+    fn everything_fits_without_arrows() {
+        let items = button_items(4, true);
+        assert_eq!(items.len(), 7);
+        assert_eq!(span(&items, 0, items.len()), 190.0);
+        assert_eq!(button_window(&items, 190.0, 0), None);
+        assert_eq!(button_window(&items, 400.0, 3), None);
+    }
+
+    /// Zu wenig Platz: Pfeile (2 · 14 px) gehen ab, der Ausschnitt beginnt
+    /// beim gescrollten Knopf und endet beim letzten, der ganz passt.
+    #[test]
+    fn a_window_scrolls_one_button_at_a_time_and_stops_at_the_end() {
+        let items = button_items(8, true); // 11 Knöpfe
+        // 128 px − 28 = 100 px: vier Bus-Knöpfe (4·22 + 3·4 = 100).
+        assert_eq!(button_window(&items, 128.0, 0), Some((0, 4, 8)));
+        assert_eq!(button_window(&items, 128.0, 1), Some((1, 5, 8)));
+        // Am Ende: M, S, SYNC = 80 px; mit B8 davor 112 > 100 → ab M.
+        let (first, end, max_first) = button_window(&items, 128.0, 99).unwrap();
+        assert_eq!((first, end), (max_first, items.len()));
+        assert!(span(&items, max_first, items.len()) <= 100.0);
+        assert!(span(&items, max_first - 1, items.len()) > 100.0);
+    }
+
+    /// Hardware-Kanäle haben kein SYNC.
+    #[test]
+    fn hardware_strips_have_no_sync_button() {
+        assert!(!button_items(2, false).iter().any(|(i, _)| *i == ButtonItem::Sync));
+        assert_eq!(button_items(0, false)[0], (ButtonItem::Mute, 0.0));
+    }
 }

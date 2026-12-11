@@ -69,6 +69,8 @@ pub struct StripEdit<'a> {
     pub bus_remove_armed: Option<&'a str>,
     /// MIDI-Lernmodus an: Verknüpfungen und wartendes Ziel.
     pub midi: Option<crate::components::midi_learn::Learn<'a>>,
+    /// Gescrollte Knopfspalten: Kanal → erster sichtbarer Knopf.
+    pub button_scroll: Option<&'a HashMap<String, usize>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -294,7 +296,7 @@ fn input_group<'a>(
             let target = is_virtual
                 && edit.dragging_from.is_some_and(|from| from != strip.id)
                 && edit.drop_hover == Some(strip.id.as_str());
-            let element = input_strip::view(strip, devices, bus_ids, snapshot, pad, remove, rename, edit.enabled, target, edit.compact, edit.midi)
+            let element = input_strip::view(strip, devices, bus_ids, snapshot, pad, remove, rename, edit.enabled, target, edit.compact, edit.midi, edit.button_scroll.and_then(|m| m.get(&strip.id)).copied().unwrap_or(0))
                 .map(RackMessage::InputStrip);
             // Ablageziele nur während des Ziehens (sonst kostet jedes
             // Überfahren eine Nachricht).
