@@ -85,6 +85,44 @@ pub struct Format {
     pub can_auto: bool,
     /// Format des zugeordneten Geräts laut Ports, falls bekannt.
     pub device: Option<lm_protocol::ChannelLayout>,
+    /// Formate, die das Hardware-Gerät bedienen kann (Bit = Index in
+    /// `ChannelLayout::ALL`); 0 = keine Einschränkung (virtuelle Kanäle,
+    /// B-Busse, Programme, unbekanntes Gerät). Siehe [`supported_layouts`].
+    pub supported: u16,
+}
+
+/// Formate, die ein Hardware-Gerät bedient, als Bitmaske über
+/// `ChannelLayout::ALL`: Mono immer (nimmt den ersten Kanal bzw. verteilt sich
+/// auf alle); bei bekanntem Gerätelayout jedes Format, dessen Kanäle alle am
+/// Gerät vorkommen (5.1-Gerät: Stereo, 2.1, 4.0, 4.1, 5.1, nicht 5.1 Side);
+/// sonst nach Kanalzahl. 0 (alles) für Programme und unbekannte Geräte.
+pub fn supported_layouts(device: Option<&lm_protocol::DeviceInfo>) -> u16 {
+    use lm_protocol::ChannelLayout;
+    let Some(d) = device.filter(|d| !d.program) else { return 0 };
+    let fits = |l: ChannelLayout| match d.layout {
+        Some(dev) => l.positions().iter().all(|p| dev.positions().contains(p)),
+        None => d.channels > 0 && l.channels() <= d.channels as usize,
+    };
+    if d.layout.is_none() && d.channels == 0 {
+        return 0;
+    }
+    ChannelLayout::ALL
+        .iter()
+        .enumerate()
+        .filter(|(_, l)| **l == ChannelLayout::Mono || fits(**l))
+        .fold(0, |m, (i, _)| m | 1 << i)
+}
+
+impl Format {
+    /// Die wählbaren festen Formate (Formatknopf).
+    pub fn choices(&self) -> Vec<lm_protocol::ChannelLayout> {
+        lm_protocol::ChannelLayout::ALL
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| self.supported == 0 || self.supported & (1 << i) != 0)
+            .map(|(_, l)| *l)
+            .collect()
+    }
 }
 
 /// Ein Programm in der App-Liste eines virtuellen Kanals.
@@ -182,4 +220,34 @@ pub struct NetBadge {
     pub targets: Vec<String>,
     /// Netzwerk-Audio ist im Einstellungsdialog ausgeschaltet.
     pub master_off: bool,
+}
+
+#[cfg(test)]
+mod format_tests {
+    use super::*;
+    use lm_protocol::{ChannelLayout as L, DeviceInfo};
+
+    fn dev(channels: u32, layout: Option<L>, program: bool) -> DeviceInfo {
+        DeviceInfo { node_name: "x".into(), description: "x".into(), media_class: "Audio/Sink".into(), serial: 0, channels, layout, program }
+    }
+
+    fn choices(d: Option<&DeviceInfo>) -> Vec<L> {
+        Format { supported: supported_layouts(d), ..Default::default() }.choices()
+    }
+
+    /// Hardware zeigt nur, was ihre Kanäle tragen; Programme und unbekannte
+    /// Geräte alles.
+    #[test]
+    fn hardware_offers_only_layouts_its_channels_carry() {
+        assert_eq!(choices(Some(&dev(2, Some(L::Stereo), false))), [L::Mono, L::Stereo]);
+        assert_eq!(choices(Some(&dev(1, Some(L::Mono), false))), [L::Mono]);
+        assert_eq!(
+            choices(Some(&dev(6, Some(L::S5_1), false))),
+            [L::Mono, L::Stereo, L::S2_1, L::Quad, L::S4_1, L::S5_1]
+        );
+        assert_eq!(choices(Some(&dev(5, None, false))), [L::Mono, L::Stereo, L::S2_1, L::Quad, L::S4_1]);
+        assert_eq!(choices(Some(&dev(2, Some(L::Stereo), true))), L::ALL);
+        assert_eq!(choices(Some(&dev(0, None, false))), L::ALL);
+        assert_eq!(choices(None), L::ALL);
+    }
 }

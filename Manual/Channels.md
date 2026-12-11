@@ -296,7 +296,10 @@ profiles do not change.
 | 7.1    | 8        | FL FR FC LFE RL RR SL SR                   |
 | 7.2    | 9        | like 7.1 + a second subwoofer              |
 
-- **Click the format** to open the list.
+- **Click the format** to open the list. Hardware inputs and A buses list only the formats their
+  device can carry: Mono always, otherwise those whose speakers the device has (a stereo device:
+  Mono and Stereo; a 5.1 device: up to 5.1, not 5.1S); without a known speaker layout, by channel
+  count. Virtual channels, B buses and other programs offer every format.
 - **Auto** (hardware inputs and A buses only): the format follows the device. The button then shows
   e.g. **A 5.1**. If you change the device, the format adapts by itself, e.g. from 5.1 to Stereo for
   headphones. A surround sound card usually only delivers 5.1 when its profile in the system's

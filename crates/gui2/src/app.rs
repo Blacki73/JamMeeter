@@ -3381,6 +3381,10 @@ impl App {
                         StripKind::Hardware => self.device_layout(strip.hw_key.as_deref()),
                         StripKind::Virtual => None,
                     },
+                    supported: match strip.kind {
+                        StripKind::Hardware => crate::state::mixer::supported_layouts(self.device_info(strip.hw_key.as_deref())),
+                        StripKind::Virtual => 0,
+                    },
                 },
             })
             .collect()
@@ -3409,6 +3413,8 @@ impl App {
                     auto: bus.layout_auto,
                     can_auto: bus.target_hw_key.is_some(),
                     device: self.device_layout(bus.target_hw_key.as_deref()),
+                    // Nur A-Busse haben ein Ziel; B-Busse bleiben frei.
+                    supported: crate::state::mixer::supported_layouts(self.device_info(bus.target_hw_key.as_deref())),
                 },
                 upmix: bus.upmix,
                 net: self.net_badge(bus.id),
@@ -3506,6 +3512,11 @@ impl App {
     }
 
     /// Format eines Geräts laut seinen Ports (Engine: `DeviceInfo.layout`).
+    fn device_info(&self, node_name: Option<&str>) -> Option<&lm_protocol::DeviceInfo> {
+        let node_name = node_name?;
+        self.devices.iter().find(|d| d.node_name == node_name)
+    }
+
     fn device_layout(&self, node_name: Option<&str>) -> Option<lm_protocol::ChannelLayout> {
         let node_name = node_name?;
         self.devices.iter().find(|d| d.node_name == node_name).and_then(|d| d.layout)

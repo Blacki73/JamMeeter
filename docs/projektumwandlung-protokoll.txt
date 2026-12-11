@@ -5619,3 +5619,20 @@ Betroffene Komponenten: Manual/themes/vintage-console.toml, Manual/themes/vintag
 knob-back-lit-blue.svg, crates/gui2/src/theme/user.rs; Manual/Themes.md, Manual/de/Themes.md.
 Tests: gui2 142 grün; Sichttest unter Xvfb: Vintage mit 45 px orange, Testtheme mit der blauen
 Datei: eingeschaltet kräftig blau, ausgeschaltet gedämpft.
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-11
+Anlass: „können wir die auswahl der chanels pro kanal auf unterstütze modes beschränken, nur bei
+hardware geräten und hardware bussen also mono, stereo, 4.1 alles was nicht supportet wird
+ausblenden. virtuelle kanäle und B Busse bleiben so wie sie sind.“
+Lösung: gui2 state/mixer.rs: `Format.supported` (Bitmaske über ChannelLayout::ALL, 0 = alles) und
+`supported_layouts(&DeviceInfo)`: Mono immer; bei bekanntem Gerätelayout jedes Format, dessen
+Positionen alle am Gerät vorkommen (5.1-Gerät: Mono … 5.1, ohne 5.1S/7.x); ohne Layout nach
+Kanalzahl; Programme und unbekannte Geräte (0 Kanäle): alles. app.rs setzt es für
+Hardware-Kanäle und A-Busse (B-Busse haben kein Ziel → alles), strip_header::format_select listet
+`Format::choices()`. Pro-Audio-Geräte (AUX) mit erkanntem Layout bekommen dieselbe Teilmenge;
+5.1S auf einem AUX-6-Gerät würde dort zwar laufen, ist aber ausgeblendet (bewusst vorsichtig).
+Betroffene Komponenten: crates/gui2/src/state/mixer.rs, app.rs, components/strip_header.rs;
+Manual/Channels.md, Manual/de/Kanalbedienung.md, CLAUDE.md.
+Tests: gui2 143 grün (neu: hardware_offers_only_layouts_its_channels_carry); Sichttest unter Xvfb:
+A1 auf dem Stereo-Testgerät listet Auto/Mono/Stereo, B1 alle Formate.

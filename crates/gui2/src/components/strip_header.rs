@@ -219,7 +219,8 @@ fn format_select<'a>(format: &Format) -> Element<'a, StripHeaderMessage> {
     if format.can_auto {
         options.push(FormatOption(None));
     }
-    options.extend(ChannelLayout::ALL.into_iter().map(|l| FormatOption(Some(l))));
+    // Hardware: nur Formate, die das Gerät trägt (`Format::choices`).
+    options.extend(format.choices().into_iter().map(|l| FormatOption(Some(l))));
     let dropdown = pick_list(options, None::<FormatOption>, |o: FormatOption| StripHeaderMessage::FormatChanged(o.0)).font(crate::theme::font_or_default())
         .placeholder("")
         .text_size(10)
@@ -291,7 +292,7 @@ mod tests {
     use super::*;
 
     fn fmt(layout: ChannelLayout, auto: bool) -> Format {
-        Format { layout, auto, can_auto: true, device: None }
+        Format { layout, auto, can_auto: true, device: None, supported: 0 }
     }
 
     #[test]

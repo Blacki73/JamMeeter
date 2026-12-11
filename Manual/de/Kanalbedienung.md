@@ -301,7 +301,11 @@ bestehende Profile ändern sich nicht.
 | 7.1    | 8      | FL FR FC LFE RL RR SL SR                    |
 | 7.2    | 9      | wie 7.1 + zweiter Subwoofer                 |
 
-- **Klick auf das Format** öffnet die Liste.
+- **Klick auf das Format** öffnet die Liste. Hardware-Eingänge und A-Busse bieten nur die Formate
+  an, die ihr Gerät trägt: Mono immer, sonst die, deren Lautsprecher das Gerät hat (ein
+  Stereo-Gerät: Mono und Stereo; ein 5.1-Gerät: bis 5.1, nicht 5.1S); ohne bekannte
+  Lautsprecherbelegung nach Kanalzahl. Virtuelle Kanäle, B-Busse und andere Programme bieten alle
+  Formate.
 - **Auto** (nur Hardware-Eingänge und A-Busse): Das Format folgt dem Gerät. Der Knopf zeigt
   dann z. B. **A 5.1**. Wechselt man das Gerät, passt sich das Format von selbst an, z. B. von
   5.1 auf Stereo für Kopfhörer. Eine Surround-Soundkarte liefert 5.1 meist erst, wenn in den
