@@ -53,8 +53,9 @@ Profiles are stored in `~/.config/jammeeter/profiles/<name>.toml`.
 - The setting belongs to the profile and is applied again at start.
 - If the first virtual channel is removed, the next one takes over; without any virtual channel,
   the previous default output applies again.
-- After quitting, the channel no longer exists; the system then plays on another device. Which one
-  is decided by WirePlumber (presumably the one set before; not checked on all systems).
+- **Quitting** with DEFAULT OUT on hands everything back first, as switching it off would: the
+  previous default output is restored and all applications move back to it. DEFAULT OUT itself
+  stays on, so the next start takes the sound over again.
 
 ## AUTOSTART
 

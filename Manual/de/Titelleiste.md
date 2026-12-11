@@ -54,9 +54,9 @@ Gespeichert sind die Profile unter `~/.config/jammeeter/profiles/<Name>.toml`.
 - Die Einstellung gehört zum Profil und wird beim Start wieder angewendet.
 - Wird der erste virtuelle Kanal entfernt, übernimmt der nächste; ohne virtuellen Kanal gilt
   wieder die vorherige Standardausgabe.
-- Nach dem Beenden gibt es den Kanal nicht mehr; das System spielt dann auf einem anderen Gerät.
-  Welches, entscheidet WirePlumber (vermutlich das zuvor eingestellte; nicht bei allen
-  Systemen geprüft).
+- **Beenden** bei eingeschaltetem DEFAULT OUT gibt vorher alles zurück wie das Ausschalten: Die
+  vorherige Standardausgabe wird wiederhergestellt, alle Programme wechseln zu ihr zurück. DEFAULT
+  OUT selbst bleibt an, der nächste Start übernimmt den Ton wieder.
 
 ## AUTOSTART
 

@@ -72,6 +72,8 @@ struct Engine {
     /// Keep metadata proxy + listener alive.
     metadata: Option<(Metadata, Box<dyn ProxyListener>)>,
     default_sink: Option<String>,
+    /// `Shutdown` waits for this `core.sync` (default output handed back).
+    shutdown_sync: Option<pipewire::spa::utils::result::AsyncSeq>,
     default_source: Option<String>,
     built: bool,
     dirty: bool,
@@ -2442,7 +2444,7 @@ impl Engine {
         if on {
             self.app_release.clear();
         } else {
-            self.release_default_streams();
+            self.release_default_streams("default output off");
         }
         let Some((md, _)) = &self.metadata else {
             tracing::warn!("no default metadata bound; cannot set default output");
@@ -2466,18 +2468,7 @@ impl Engine {
             );
             tracing::info!("default output -> {system}");
         } else {
-            // Restore the remembered hardware default, or clear so the
-            // session manager picks the best available device.
-            match &self.default_sink {
-                Some(hw) => md.set_property(
-                    0,
-                    "default.configured.audio.sink",
-                    Some("Spa:String:JSON"),
-                    Some(&format!("{{\"name\":\"{hw}\"}}")),
-                ),
-                None => md.set_property(0, "default.configured.audio.sink", None, None),
-            }
-            tracing::info!("default output restored to {:?}", self.default_sink);
+            self.restore_default_sink();
         }
         self.app.take_default_output = on;
         if on {
@@ -2489,13 +2480,70 @@ impl Engine {
         }
     }
 
+    /// Restore the remembered hardware default, or clear it so the session
+    /// manager picks the best available device.
+    fn restore_default_sink(&self) {
+        let Some((md, _)) = &self.metadata else { return };
+        match &self.default_sink {
+            Some(hw) => md.set_property(
+                0,
+                "default.configured.audio.sink",
+                Some("Spa:String:JSON"),
+                Some(&format!("{{\"name\":\"{hw}\"}}")),
+            ),
+            None => md.set_property(0, "default.configured.audio.sink", None, None),
+        }
+        tracing::info!("default output restored to {:?}", self.default_sink);
+    }
+
+    /// Quitting with DEFAULT OUT on: hand the streams and the default output
+    /// back as switching it off would, but keep the setting (the profile is
+    /// already saved); the next start takes them over again.
+    /// `true` if something was sent (then the caller waits for a `core.sync`
+    /// before quitting: metadata writes still queued are lost at exit).
+    fn hand_back_default_output(&mut self) -> bool {
+        if !self.app.take_default_output || self.metadata.is_none() {
+            return false;
+        }
+        self.release_default_streams("quitting");
+        self.restore_default_sink();
+        true
+    }
+
+    /// Last step of `Shutdown`: graph, plugins and modules go while the core
+    /// is still connected, so no lm.* node outlives us even briefly.
+    fn teardown(&mut self) {
+        self.uis.clear();
+        self.clap_uis.clear();
+        if let Some(c) = self.clap.as_mut() {
+            c.close_all_windows();
+        }
+        self.net_modules.clear();
+        self.net_guards.clear();
+        self.midi_node = None;
+        self.mixer = None;
+        // Plugins are freed (also the chains a mailbox still held):
+        // from here on a crash is not theirs.
+        self.live_inserts.clear();
+        self.insert_queue.clear();
+        // CLAP instances live in their host: freed now that no chain
+        // holds them.
+        if let Some(c) = self.clap.as_mut() {
+            c.collect();
+        }
+        self.clap = None;
+        if self.marker_set {
+            crate::persist::set_plugins_marker(false);
+        }
+    }
+
     /// DEFAULT OUT off: the user's strip assignments no longer count. Every
     /// stream playing into a virtual strip gets its `target.object` cleared
     /// (-1), so it follows the restored default again (BUG-027). A stream
     /// that has a target – written by us, by a desktop's volume applet or by
     /// WirePlumber's `state-stream` restoring the app's last move – follows
     /// no default change; -1 also clears WirePlumber's stored target.
-    fn release_default_streams(&mut self) {
+    fn release_default_streams(&mut self, why: &str) {
         self.app_pending.clear();
         self.fresh_streams.clear();
         let ids: Vec<u32> = self
@@ -2506,7 +2554,7 @@ impl Engine {
             .flat_map(|s| streams_into(&self.model, &s.node_base()))
             .collect();
         for id in ids {
-            self.release_stream(id, "default output off");
+            self.release_stream(id, why);
         }
     }
 
@@ -3810,6 +3858,7 @@ fn run(
         links: LinkManager::default(),
         metadata: None,
         default_sink: None,
+        shutdown_sync: None,
         default_source: None,
         built: false,
         dirty: false,
@@ -4037,9 +4086,18 @@ fn run(
     // --- initial enumeration done -> build graph ---
     let _core_listener = {
         let engine = engine.clone();
+        let ml = mainloop.clone();
         core.add_listener_local()
-            .done(move |_id, _seq| {
-                engine.borrow_mut().build_graph();
+            .done(move |_id, seq| {
+                let mut e = engine.borrow_mut();
+                if e.shutdown_sync == Some(seq) {
+                    tracing::info!("default output handed back, shutting down");
+                    e.teardown();
+                    drop(e);
+                    ml.quit();
+                    return;
+                }
+                e.build_graph();
             })
             .register()
     };
@@ -4050,33 +4108,25 @@ fn run(
         let engine = engine.clone();
         let ml = mainloop.clone();
         cmd_rx.attach(mainloop.loop_(), move |cmd| {
+            if engine.borrow().shutdown_sync.is_some() {
+                return; // shutting down: waiting for the server's `done`
+            }
             if matches!(cmd, EngineCommand::Shutdown) {
                 let mut e = engine.borrow_mut();
                 e.save_now();
-                e.uis.clear();
-                e.clap_uis.clear();
-                if let Some(c) = e.clap.as_mut() {
-                    c.close_all_windows();
+                // DEFAULT OUT on: streams and default output back to the
+                // hardware first (the setting stays); the rest follows once
+                // the server has them (`done` below).
+                if e.hand_back_default_output() {
+                    match e.core.sync(0) {
+                        Ok(seq) => {
+                            e.shutdown_sync = Some(seq);
+                            return;
+                        }
+                        Err(err) => tracing::warn!("core sync before shutdown failed: {err}"),
+                    }
                 }
-                e.net_modules.clear();
-                e.net_guards.clear();
-                // Tear the graph down while the core is still connected, so
-                // no lm.* node outlives us even briefly.
-                e.midi_node = None;
-                e.mixer = None;
-                // Plugins are freed (also the chains a mailbox still held):
-                // from here on a crash is not theirs.
-                e.live_inserts.clear();
-                e.insert_queue.clear();
-                // CLAP instances live in their host: freed now that no chain
-                // holds them.
-                if let Some(c) = e.clap.as_mut() {
-                    c.collect();
-                }
-                e.clap = None;
-                if e.marker_set {
-                    crate::persist::set_plugins_marker(false);
-                }
+                e.teardown();
                 drop(e);
                 ml.quit();
                 return;
