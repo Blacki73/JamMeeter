@@ -5433,3 +5433,11 @@ BUGS.md, Manual/TitleBar.md, Manual/de/Titelleiste.md, Manual/Channels.md,
 Manual/de/Kanalbedienung.md, CLAUDE.md.
 Tests: lm-engine-Unit-Tests 158 grün; Ablauf mit Testdaemon + WirePlumber 0.5.8 in acht Schritten
 geprüft (siehe BUGS.md BUG-027), alle wie gewünscht.
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-11
+Anlass: „mach 0.14.9“
+Lösung: Version 0.14.9 (Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock), Tag v0.14.9. Enthält den
+DEFAULT-OUT-Fix (BUG-027, 8fc839f) und den scrollbaren Knopfbereich der Eingangskanäle (67fc657).
+Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
+Tests: cargo check --workspace.
