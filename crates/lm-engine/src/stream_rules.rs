@@ -138,6 +138,11 @@ impl StreamRules {
         }
     }
 
+    /// Whether a stream of `app` has a rule (running or not).
+    pub fn knows(&self, app: &str) -> bool {
+        self.rules.iter().any(|r| r.app == app)
+    }
+
     /// Whether a new stream of `app` could take over a rule: then its
     /// placement waits for its title.
     pub fn waiting(&self, app: &str) -> bool {
@@ -222,6 +227,17 @@ mod tests {
         // The new stream is followed now.
         r.ended(11, at(t0, 70));
         assert_eq!(r.place(FF, 12, Some("Soul With Me - YouTube"), at(t0, 71)), Some(MUSIC));
+    }
+
+    /// `knows`: an application has a rule, also after its stream ended.
+    #[test]
+    fn knows_applications_with_rules() {
+        let mut r = StreamRules::default();
+        assert!(!r.knows(FF));
+        r.moved(FF, 10, Some("A"), MUSIC, Some(SYSTEM));
+        r.ended(10, Instant::now());
+        assert!(r.knows(FF));
+        assert!(!r.knows("Rhythmbox"));
     }
 
     /// Another page in the same tab: new title, but it plays right away.

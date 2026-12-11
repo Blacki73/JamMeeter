@@ -1011,3 +1011,52 @@
   Gegenstelle kennt ihn). Die internen Knotennamen (`lm.strip.1`, `lm.bus.b1`, `lm.engine` …)
   bleiben: Sie sind die feste Kennung, unter der WirePlumber Zuordnungen und das Standardgerät
   speichert.
+
+## BUG-027 - DEFAULT OUT aus: Programme bleiben auf dem System-Kanal
+
+- Status: Behoben (2026-12-11), Bestätigung durch den Nutzer steht aus.
+- Priorität: Offen (nicht angegeben)
+- Beschreibung (Nutzer): „Das deaktivieren des default out buttons stellt zwar das standard audio
+  gerät wieder zurück, gibt abder die audio streams nicht zurück an das standard audio gerät.“
+- Reproduktion (Testdaemon mit WirePlumber 0.5.8, `make graph` + `default 0|1`):
+  - Stream ohne Ziel: wechselt bei an/aus korrekt hin und zurück (kein Fehler).
+  - Stream mit `target.object` = Seriennummer von lm.strip.1: bleibt nach „aus“ auf lm.strip.1 –
+    das Fehlerbild.
+- Ursache: Ein Stream mit festem Ziel (`target.object` im `default`-Metadatum) folgt keinem
+  Standardwechsel. WirePlumber (`node/state-stream.lua`, `node.stream.restore-target`) speichert
+  jedes geschriebene Ziel pro Anwendung und setzt es bei jedem neuen Stream der Anwendung wieder.
+  Wer die Ziele beim Nutzer geschrieben hat (Verschieben in JAMMeeter, Lautstärkeregler des
+  Desktops, WirePlumber-Wiederherstellung), ist **unbestätigt** – vgl. BUG-010 (gleiche Ursache in
+  Gegenrichtung).
+- Lösung: `Engine::release_default_streams` beim Ausschalten: Jeder Stream, der in den
+  System-Kanal spielt und dort nicht vom Nutzer platziert wurde (`app_strips`, Einzelregel
+  `StreamRules::strip_of`), bekommt `target.object` und `target.node` = -1. Er folgt damit wieder
+  dem Standard; -1 löscht auch das bei WirePlumber gespeicherte Ziel. Geprüft: gepinnter Stream
+  wechselt danach auf das wiederhergestellte Gerät.
+- Erweiterung (Nutzer, 2026-12-11): „JamMeeter soll die audio streams der Anwendungen nur
+  übernehmen wenn default out aktiviert ist. Wenn JamMeeter die audio streams übernimmt dann sollen
+  sie anhand der, vom benutzer festgelegten, kanalzuweisung auf die entsprechenden kanäle gebunden
+  werden. wird default out wieder deaktiviert soll diese JamMeeter interne zuweisung keine relevanz
+  mehr haben und wieder die standard zuweisung gelten.“
+  - Zuordnungen (`app_strips`, Einzelregeln) wirken nur noch bei eingeschaltetem DEFAULT OUT
+    (`queue_app_move`); beim Einschalten werden auch laufende Streams zugeordnet.
+  - Ausschalten gibt **alle** Streams in virtuellen Kanälen frei (keine Ausnahme mehr für
+    selbst zugeordnete; `StreamRules::strip_of` ersetzt durch `knows`).
+  - Bei ausgeschaltetem DEFAULT OUT werden neue Streams zugeordneter Programme 3 s beobachtet
+    (`app_release`): Stellt WirePlumber ein früher von uns gesetztes Ziel auf einen virtuellen
+    Kanal wieder her (Programm lief beim Ausschalten nicht), wird es freigegeben. Der Stream
+    spielt dabei kurz (Bruchteile einer Sekunde) im virtuellen Kanal.
+  - Verschieben per Ziehen im Kanal wirkt weiterhin sofort, auch bei ausgeschaltetem DEFAULT OUT
+    (ausdrückliche Handlung); ab dem nächsten Start des Programms gilt dann wieder die
+    Systemzuordnung.
+  - Geprüft (Testdaemon + WirePlumber, `make graph` mit neuem Kommando `move`): aus → Hardware;
+    an → System; verschoben → Music; Programm neu gestartet → Music; aus → Hardware; an + neu →
+    Music; aus + neu gestartet → WirePlumber stellt Music wieder her, Engine gibt frei →
+    Hardware; an bei laufendem Programm → Music.
+- Betroffene Komponenten: crates/lm-engine/src/engine.rs (`apply_default_output`,
+  `release_default_streams`, `streams_into`), stream_rules.rs (`knows`),
+  examples/graph.rs (Kommandos `default 0|1`, `move`), Manual/TitleBar.md,
+  Manual/de/Titelleiste.md, Manual/Channels.md, Manual/de/Kanalbedienung.md, CLAUDE.md.
+- Tests: Unit-Tests `streams_into` (in apps_tests), `knows_applications_with_rules`;
+  manuell gegen privaten PipeWire-Daemon mit WirePlumber (s. o.). Kein automatischer Audiotest
+  (`make test-audio` läuft ohne Sitzungsverwalter, ohne `default`-Metadatum).

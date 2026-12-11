@@ -9,6 +9,9 @@
 //!   layout <strip|bus> <fmt>  channel format: 1.0 2.0 2.1 4.0 4.1 5.1 5.1-side
 //!                            7.1 7.2, or auto (e.g. `layout a1 5.1`, `layout 1 auto`)
 //!   upmix <bus> <method>     off copy simple psd
+//!   default 0|1              DEFAULT OUT: System strip as the default output
+//!   move <stream> <strip>    move a playback stream (global id) to a virtual
+//!                            strip and remember its application there
 //!   meters 0|1               print peak levels once a second
 //!   q                        quit (the engine removes every lm.* node)
 //!
@@ -70,6 +73,11 @@ fn parse(line: &str) -> Result<Option<EngineCommand>, String> {
             Some(EngineCommand::SetRoute { strip: strip(1)?, bus, on: flag(3)? })
         }
         ["gain", _, _] => Some(EngineCommand::SetGain { target: Target::Strip { strip: strip(1)? }, db: num(2)? }),
+        ["move", id, _] => {
+            let id = id.parse::<u32>().map_err(|_| "stream id expected")?;
+            Some(EngineCommand::MoveStreams { streams: vec![id], strip: strip(2)?, remember: true })
+        }
+        ["default", _] => Some(EngineCommand::SetDefaultOutput { on: flag(1)? }),
         ["mute", _, _] => Some(EngineCommand::SetMute { target: Target::Strip { strip: strip(1)? }, mute: flag(2)? }),
         ["layout", t, f] => {
             let layout = match *f {
@@ -114,7 +122,7 @@ fn main() {
     let mut state: Option<AppState> = None;
     let mut meters = false;
     let mut last_print = Instant::now();
-    println!("commands: state | route <strip> <bus> 0|1 | gain <strip> <dB> | mute <strip> 0|1 | meters 0|1 | q");
+    println!("commands: state | route <strip> <bus> 0|1 | gain <strip> <dB> | mute <strip> 0|1 | default 0|1 | move <stream> <strip> | meters 0|1 | q");
     loop {
         while let Ok(ev) = engine.evt_rx.try_recv() {
             match ev {

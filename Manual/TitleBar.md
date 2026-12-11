@@ -44,9 +44,12 @@ Profiles are stored in `~/.config/jammeeter/profiles/<name>.toml`.
 
 - **Lit (on):** The first virtual channel ("System" out of the box) becomes the **system's
   default output**. All applications without their own device choice then play into the mixer, so
-  all desktop sound runs through JAMMeeter.
+  all desktop sound runs through JAMMeeter. Applications you assigned to a channel (see
+  [Channels](Channels.md)) go to that channel, also those already playing.
 - **Off:** The previous default output (e.g. the speakers) is restored. If JAMMeeter did not know
-  one, the system picks a device itself.
+  one, the system picks a device itself. All applications playing into a virtual channel move back
+  to it. Your channel assignments are kept in the profile but apply only while DEFAULT OUT is on;
+  until then the system's own assignment applies.
 - The setting belongs to the profile and is applied again at start.
 - If the first virtual channel is removed, the next one takes over; without any virtual channel,
   the previous default output applies again.

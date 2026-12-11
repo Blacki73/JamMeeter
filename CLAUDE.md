@@ -730,7 +730,13 @@ manages the window) and sent with `.check()` (without the round trip it was some
   rebuilds the whole UI, a resize step alone only needs iced's relayout.
 - Default-output takeover writes the `default.configured.audio.sink` metadata key. The
   metadata listener deliberately ignores values starting with `lm.` so the remembered
-  hardware default (used for restore) survives while we are the default.
+  hardware default (used for restore) survives while we are the default. The user's app
+  assignments (`app_strips`, `stream_rules`) apply only while it is on (`queue_app_move`; switching
+  on queues every running stream). Switching it off sets `target.object`/`target.node` = -1 on
+  every stream linked into a virtual strip (`release_default_streams`, BUG-027): a stream with a
+  target follows no default change, and WirePlumber's `state-stream` stores every written target
+  per app (-1 clears it). While off, new streams of assigned apps are watched for 3 s
+  (`app_release`) and released if WirePlumber restores an old target onto a virtual strip.
 - Reference platform is **Ubuntu 26.04 LTS** (PipeWire 1.6, WirePlumber 0.5); the
   `Containerfile` builds that environment (`ARG UBUNTU=26.04`) for development and tests.
   Release packages are built on **Ubuntu 24.04** (glibc 2.39, PipeWire 1.0.5) in the same

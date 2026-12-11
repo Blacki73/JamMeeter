@@ -115,6 +115,10 @@ struct Engine {
     stream_rules: crate::stream_rules::StreamRules,
     /// New streams whose placement waits for their title (ticks waited).
     fresh_streams: HashMap<u32, u8>,
+    /// DEFAULT OUT off: new streams of applications with a strip assignment
+    /// (ticks waited). WirePlumber may restore the target we once set for
+    /// them; if one lands on a virtual strip it is released (BUG-027).
+    app_release: HashMap<u32, u8>,
     /// LV2 host for user plugins, loaded on a background thread (full scan,
     /// ~2 s) so nothing waits for it.
     host: Option<lm_host::Host>,
@@ -237,6 +241,9 @@ const FRESH_TITLE_TICKS: u8 = 15;
 const APP_MOVE_ATTEMPTS: u8 = 5;
 /// First look after the stream appears (~100 ms), then between attempts (~0.5 s).
 const APP_MOVE_FIRST_WAIT: u8 = 3;
+/// How long (30 Hz ticks) a new stream is watched for a restored target on a
+/// virtual strip while DEFAULT OUT is off.
+const APP_RELEASE_TICKS: u8 = 90;
 
 /// Ticks (30 Hz) a detected device layout must hold before an Auto strip or
 /// bus follows it (ports arrive one by one).
@@ -466,6 +473,7 @@ impl Engine {
         let is_virtual = self.app.strips.iter().any(|s| s.id == strip && s.kind == StripKind::Virtual);
         for id in streams {
             self.app_pending.remove(id);
+            self.app_release.remove(id);
             let Some(n) = self.model.nodes.get(id) else { continue };
             if is_virtual && n.media_class.starts_with("Stream/Output/Audio") {
                 let app = app_key(n);
@@ -517,6 +525,14 @@ impl Engine {
             return;
         }
         let app = app_key(n);
+        // The user's assignments count only while JAMMeeter is the default
+        // output; otherwise the system's own assignment applies.
+        if !self.app.take_default_output {
+            if self.app_strips.contains_key(&app) || self.stream_rules.knows(&app) {
+                self.app_release.insert(id, 0);
+            }
+            return;
+        }
         if self.stream_rules.waiting(&app) {
             // Maybe a moved tab reloaded: decide once its title is known.
             self.fresh_streams.insert(id, 0);
@@ -2203,6 +2219,7 @@ impl Engine {
                     for &id in &streams {
                         self.app_pending.remove(&id);
                         self.fresh_streams.remove(&id);
+                        self.app_release.remove(&id);
                         let Some(n) = self.model.nodes.get(&id) else { continue };
                         let app = app_key(n);
                         let title = self.stream_title.borrow().get(&id).cloned();
@@ -2422,6 +2439,11 @@ impl Engine {
     }
 
     fn apply_default_output(&mut self, on: bool) {
+        if on {
+            self.app_release.clear();
+        } else {
+            self.release_default_streams();
+        }
         let Some((md, _)) = &self.metadata else {
             tracing::warn!("no default metadata bound; cannot set default output");
             return;
@@ -2458,6 +2480,75 @@ impl Engine {
             tracing::info!("default output restored to {:?}", self.default_sink);
         }
         self.app.take_default_output = on;
+        if on {
+            // Applications already playing: onto their assigned strips.
+            let streams: Vec<u32> = self.model.nodes.keys().copied().collect();
+            for id in streams {
+                self.queue_app_move(id);
+            }
+        }
+    }
+
+    /// DEFAULT OUT off: the user's strip assignments no longer count. Every
+    /// stream playing into a virtual strip gets its `target.object` cleared
+    /// (-1), so it follows the restored default again (BUG-027). A stream
+    /// that has a target – written by us, by a desktop's volume applet or by
+    /// WirePlumber's `state-stream` restoring the app's last move – follows
+    /// no default change; -1 also clears WirePlumber's stored target.
+    fn release_default_streams(&mut self) {
+        self.app_pending.clear();
+        self.fresh_streams.clear();
+        let ids: Vec<u32> = self
+            .app
+            .strips
+            .iter()
+            .filter(|s| s.kind == StripKind::Virtual)
+            .flat_map(|s| streams_into(&self.model, &s.node_base()))
+            .collect();
+        for id in ids {
+            self.release_stream(id, "default output off");
+        }
+    }
+
+    /// Clear a stream's target: it follows the default output again.
+    fn release_stream(&self, id: u32, why: &str) {
+        let Some((md, _)) = &self.metadata else { return };
+        let app = self.model.nodes.get(&id).map(app_key).unwrap_or_default();
+        tracing::info!(target: "lm_diag", "{why}: stream {id} ({app}) follows the default again");
+        md.set_property(id, "target.object", Some("Spa:Id"), Some("-1"));
+        md.set_property(id, "target.node", Some("Spa:Id"), Some("-1"));
+    }
+
+    /// 30 Hz, DEFAULT OUT off: a watched new stream (`app_release`) that
+    /// lands on a virtual strip – WirePlumber restored the target we set while
+    /// DEFAULT OUT was on – is released.
+    fn release_restored_streams(&mut self) {
+        if self.app_release.is_empty() {
+            return;
+        }
+        let sinks: Vec<u32> = self
+            .app
+            .strips
+            .iter()
+            .filter(|s| s.kind == StripKind::Virtual)
+            .filter_map(|s| self.model.node_by_name(&s.node_base()).map(|n| n.id))
+            .collect();
+        let mut release = Vec::new();
+        let model = &self.model;
+        self.app_release.retain(|&id, ticks| {
+            if !model.nodes.contains_key(&id) {
+                return false;
+            }
+            if model.links.values().any(|l| l.output_node == id && sinks.contains(&l.input_node)) {
+                release.push(id);
+                return false;
+            }
+            *ticks += 1;
+            *ticks < APP_RELEASE_TICKS
+        });
+        for id in release {
+            self.release_stream(id, "restored target while default output is off");
+        }
     }
 
     // ---- metering -----------------------------------------------------------
@@ -3746,6 +3837,7 @@ fn run(
         auto_layout_wait: HashMap::new(),
         stream_rules: Default::default(),
         fresh_streams: HashMap::new(),
+        app_release: HashMap::new(),
         host: None,
         host_rx: None,
         retired_hosts: Vec::new(),
@@ -4018,6 +4110,7 @@ fn run(
                 e.plugin_tick();
                 e.place_fresh_streams();
                 e.apply_app_moves();
+                e.release_restored_streams();
                 if e.apply_auto_layouts() {
                     e.send_state();
                 }
@@ -4372,6 +4465,22 @@ fn app_key(n: &crate::registry::NodeInfo) -> String {
     n.app_name.clone().filter(|a| !a.is_empty()).unwrap_or_else(|| n.description.clone())
 }
 
+/// Playback streams (`Stream/Output/Audio`) linked into the sink `sink_name`,
+/// each once, sorted.
+fn streams_into(model: &GraphModel, sink_name: &str) -> Vec<u32> {
+    let Some(sink) = model.node_by_name(sink_name) else { return Vec::new() };
+    let mut ids: Vec<u32> = model
+        .links
+        .values()
+        .filter(|l| l.input_node == sink.id)
+        .filter(|l| model.nodes.get(&l.output_node).is_some_and(|n| n.media_class.starts_with("Stream/Output/Audio")))
+        .map(|l| l.output_node)
+        .collect();
+    ids.sort_unstable();
+    ids.dedup();
+    ids
+}
+
 /// Applications playing into the sink `sink_name`: every `Stream/Output/Audio`
 /// node linked into it, grouped by application name (sorted, streams by id).
 fn strip_apps(model: &GraphModel, sink_name: &str) -> Vec<StripApp> {
@@ -4449,6 +4558,8 @@ mod apps_tests {
             ]
         );
         assert!(strip_apps(&m, "lm.strip.9").is_empty());
+        assert_eq!(streams_into(&m, "lm.strip.2"), vec![20, 21, 30]);
+        assert!(streams_into(&m, "lm.strip.9").is_empty());
     }
 
     #[test]

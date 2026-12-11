@@ -91,7 +91,7 @@ This is the same as moving it in the system's volume control (e.g. pavucontrol):
 manager (WirePlumber) reconnects the stream.
 
 **JAMMeeter remembers the choice** in the profile, per application (under the name shown in the
-channel). It routes the application back to that channel:
+channel). While **DEFAULT OUT** is on, it routes the application back to that channel:
 
 - when it plays again later,
 - when it opens more streams,
@@ -103,6 +103,10 @@ forgets the applications that belonged to it.
 
 Moves made in pavucontrol are **not** remembered by JAMMeeter. A stream started later then lands
 on the remembered channel again.
+
+With DEFAULT OUT off, the assignments stay in the profile but do nothing: applications play
+where the system sends them, and when DEFAULT OUT is switched off, those in virtual channels move
+back to the system's default output.
 
 ### Expanding groups: single streams
 

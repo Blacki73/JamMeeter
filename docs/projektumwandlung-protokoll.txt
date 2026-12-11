@@ -5374,3 +5374,39 @@ Manual/TitleBar.md und Titelleiste.md: Plasma 6.4–6.6 nur mit dem Schalter. Ve
 Betroffene Komponenten: README.md, README.de.md, Manual/TitleBar.md, Manual/de/Titelleiste.md,
 Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
 Tests: cargo check; gui2-Tests vorher grün (133).
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-11
+Anlass: „Ich habe neuen BUGs. Das deaktivieren des default out buttons stellt zwar das standard
+audio gerät wieder zurück, gibt abder die audio streams nicht zurück an das standard audio gerät.“
+Analyse: Nachgestellt mit privatem PipeWire-Daemon + WirePlumber 0.5.8 und der Engine-Konsole.
+Streams ohne Ziel wechseln korrekt; ein Stream mit `target.object` auf lm.strip.1 bleibt dort.
+WirePlumber speichert jedes geschriebene Ziel pro Anwendung (state-stream.lua). Wer die Ziele beim
+Nutzer gesetzt hat, ist unbestätigt.
+Lösung: BUG-027. Beim Ausschalten setzt `release_default_streams` `target.object`/`target.node`
+= -1 für alle Streams im System-Kanal, die der Nutzer nicht selbst dorthin gelegt hat
+(Anwendungszuordnung, Einzelregel). Engine-Konsole (`make graph`): neues Kommando `default 0|1`.
+Betroffene Komponenten: crates/lm-engine/src/engine.rs, stream_rules.rs, examples/graph.rs;
+BUGS.md, Manual/TitleBar.md, Manual/de/Titelleiste.md, CLAUDE.md.
+Tests: lm-engine-Unit-Tests 158 grün (inkl. der neuen); manueller Test gegen Testdaemon: gepinnter Stream
+wechselt nach „aus“ auf das wiederhergestellte Gerät.
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-11
+Anlass: „JamMeeter soll die audio streams der Anwendungen nur übernehmen wenn default out
+aktiviert ist. Wenn JamMeeter die audio streams übernimmt dann sollen sie anhand der, vom benutzer
+festgelegten, kanalzuweisung auf die entsprechenden kanäle gebunden werden. wird default out
+wieder deaktiviert soll diese JamMeeter interne zuweisung keine relevanz mehr haben und wieder die
+standard zuweisung gelten.“
+Lösung (Erweiterung BUG-027): `queue_app_move` ordnet nur bei eingeschaltetem DEFAULT OUT zu;
+Einschalten reiht alle laufenden Streams ein. Ausschalten gibt alle Streams in virtuellen Kanälen
+frei (target.object/target.node = -1), leert app_pending/fresh_streams. Bei ausgeschaltetem
+DEFAULT OUT beobachtet `app_release` neue Streams zugeordneter Programme 3 s und gibt sie frei,
+wenn WirePlumber (state-stream) ein altes Ziel auf einen virtuellen Kanal wiederherstellt.
+`StreamRules::knows` statt `strip_of`. Engine-Konsole: Kommando `move <stream> <strip>`.
+Ziehen im Kanal verschiebt weiterhin sofort (auch bei aus).
+Betroffene Komponenten: crates/lm-engine/src/engine.rs, stream_rules.rs, examples/graph.rs;
+BUGS.md, Manual/TitleBar.md, Manual/de/Titelleiste.md, Manual/Channels.md,
+Manual/de/Kanalbedienung.md, CLAUDE.md.
+Tests: lm-engine-Unit-Tests 158 grün; Ablauf mit Testdaemon + WirePlumber 0.5.8 in acht Schritten
+geprüft (siehe BUGS.md BUG-027), alle wie gewünscht.

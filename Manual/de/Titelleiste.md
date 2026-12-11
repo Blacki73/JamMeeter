@@ -45,9 +45,12 @@ Gespeichert sind die Profile unter `~/.config/jammeeter/profiles/<Name>.toml`.
 
 - **Leuchtet (an):** Der erste virtuelle Kanal (ab Werk „System“) wird zur **Standardausgabe des
   Systems**. Alle Programme ohne eigene Geräteauswahl spielen dann in den Mixer, der ganze
-  Desktop-Ton läuft also durch JAMMeeter.
+  Desktop-Ton läuft also durch JAMMeeter. Programme, die du einem Kanal zugeordnet hast (siehe
+  [Kanalbedienung](Kanalbedienung.md)), landen auf diesem Kanal, auch die schon laufenden.
 - **Aus:** Die vorherige Standardausgabe (z. B. die Lautsprecher) wird wiederhergestellt. Kannte
-  JAMMeeter keine, wählt das System selbst ein Gerät.
+  JAMMeeter keine, wählt das System selbst ein Gerät. Alle Programme, die in einen virtuellen Kanal
+  spielen, wechseln mit dorthin zurück. Deine Kanalzuordnungen bleiben im Profil, gelten aber nur
+  bei eingeschaltetem DEFAULT OUT; bis dahin gilt die Zuordnung des Systems.
 - Die Einstellung gehört zum Profil und wird beim Start wieder angewendet.
 - Wird der erste virtuelle Kanal entfernt, übernimmt der nächste; ohne virtuellen Kanal gilt
   wieder die vorherige Standardausgabe.

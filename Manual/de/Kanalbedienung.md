@@ -93,7 +93,7 @@ Das entspricht dem Verschieben in der Lautstärkeregelung des Systems (z. B. pav
 Der Session-Manager (WirePlumber) verbindet den Stream um.
 
 **JAMMeeter merkt sich die Wahl** im Profil, pro Programm (unter dem Namen, der im Kanal
-steht). Es leitet das Programm zurück auf diesen Kanal:
+steht). Solange **DEFAULT OUT** an ist, leitet es das Programm zurück auf diesen Kanal:
 
 - wenn es später erneut abspielt,
 - wenn es weitere Streams öffnet,
@@ -105,6 +105,10 @@ vergisst JAMMeeter die Programme, die dorthin gehörten.
 
 Verschieben in pavucontrol merkt sich JAMMeeter **nicht**. Ein später neu gestarteter Stream
 landet dann wieder auf dem gemerkten Kanal.
+
+Bei ausgeschaltetem DEFAULT OUT bleiben die Zuordnungen im Profil, wirken aber nicht: Programme
+spielen dorthin, wohin das System sie schickt, und beim Ausschalten wechseln die Programme aus den
+virtuellen Kanälen zurück auf die Standardausgabe des Systems.
 
 ### Gruppen aufklappen: einzelne Streams
 
