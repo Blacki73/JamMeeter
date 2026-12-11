@@ -403,10 +403,21 @@ fn draw_well(frame: &mut Frame, size: Size) {
 /// wie in Eingangskanälen (mittig in der breiteren Fläche), sonst sähen sie
 /// verschieden groß aus. Ohne Skala bekommen alle deren Breite dazu.
 /// Breite der Fader-Fläche: `base` (Eingang/Bus, ohne Skala schon breiter),
-/// mindestens so breit wie eine eingestellte Mulde (`fader_well_width`).
+/// mindestens so breit wie eine eingestellte Mulde (`fader_well_width`) und
+/// eine Kappe, die über die Mulde hinausragt (`fader_cap_width`).
 pub fn widget_width(base: f32) -> f32 {
     let s = crate::theme::s();
-    if s.fader_well && s.fader_well_width > 0.0 { base.max(s.fader_well_width) } else { base }
+    if !s.fader_well {
+        return base;
+    }
+    let well = if s.fader_well_width > 0.0 { s.fader_well_width } else { 0.0 };
+    base.max(well).max(s.fader_cap_width)
+}
+
+/// Mit Mulde: Breite der Zeichenfläche bei einer Mulde von `well` px – die
+/// Kappe darf breiter sein als die Mulde (sie ragt dann seitlich heraus).
+fn well_region(well: f32) -> f32 {
+    well.max(crate::theme::s().fader_cap_width)
 }
 
 fn draw_fader(frame: &mut Frame, size: Size, value: f32) {
@@ -417,14 +428,15 @@ fn draw_fader(frame: &mut Frame, size: Size, value: f32) {
     } else {
         INPUT_WIDTH + if s.fader_scale { 0.0 } else { super::scale::freed_width(super::input_strip::METER_FADER_SPACING) }
     };
-    if uniform && size.width > narrow + 0.5 {
-        let x = ((size.width - narrow) / 2.0).round();
+    let region = if s.fader_well { well_region(narrow) } else { narrow };
+    if uniform && size.width > region + 0.5 {
+        let x = ((size.width - region) / 2.0).round();
         frame.with_save(|f| {
             f.translate(iced::Vector::new(x, 0.0));
-            draw_fader_sized(f, Size::new(narrow, size.height), value);
+            draw_fader_sized(f, Size::new(region, size.height), value, narrow);
         });
     } else {
-        draw_fader_sized(frame, size, value);
+        draw_fader_sized(frame, size, value, narrow.min(size.width));
     }
 }
 
@@ -434,11 +446,21 @@ fn cap_width(default: f32, room: f32) -> f32 {
     if set > 0.0 { set.min(room) } else { default }
 }
 
-fn draw_fader_sized(frame: &mut Frame, size: Size, value: f32) {
+/// `well`: Breite der Mulde, mittig in `size` (die Fläche ist breiter, wenn
+/// die Kappe über die Mulde hinausragt).
+fn draw_fader_sized(frame: &mut Frame, size: Size, value: f32, well: f32) {
     if crate::theme::s().fader_well {
-        draw_well(frame, size);
+        let well = well.min(size.width);
+        let well_x = ((size.width - well) / 2.0).round();
+        frame.with_save(|f| {
+            f.translate(iced::Vector::new(well_x, 0.0));
+            draw_well(f, Size::new(well, size.height));
+        });
         let (top, span) = travel(size.height);
-        let inner = Rectangle::new(Point::new(WELL_INSET, top), Size::new((size.width - 2.0 * WELL_INSET).max(1.0), span));
+        // Bahn und Kappe: innen in der Mulde; eine breitere Kappe bekommt
+        // ihre ganze Breite (mittig, über den Muldenrand hinaus).
+        let width = (well - 2.0 * WELL_INSET).max(crate::theme::s().fader_cap_width).min(size.width).max(1.0);
+        let inner = Rectangle::new(Point::new(((size.width - width) / 2.0).round(), top), Size::new(width, span));
         // Verschieben statt `with_clip`: in einem Clip-Teilrahmen kamen die
         // Verläufe der Kappe nicht an (Kappe unsichtbar).
         frame.with_save(|f| {

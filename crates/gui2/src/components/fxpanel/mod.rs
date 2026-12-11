@@ -821,7 +821,7 @@ fn enbtn(active: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
             text_color: if disabled {
                 t().panel_border
             } else if active {
-                t().accent
+                t().accent_text
             } else {
                 t().panel_text_2
             },

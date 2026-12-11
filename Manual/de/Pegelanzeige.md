@@ -115,8 +115,10 @@ Wie die Anzeige aussieht, legt das Theme fest (Feld `meter_style`, siehe
 | Blöcke | große Blöcke mit schmalen Fugen, die Kette oben und unten rund (Starship Console) |
 
 Auch die Breite der Anzeige (`meter_width`) und die Farben der drei Pegelbereiche und der
-Clip-Anzeige (`meter_low`, `meter_mid`, `meter_high`, `meter_clip`) kann ein Theme ändern. Die
-Grenzen −18 und −6 dBFS bleiben immer gleich.
+Clip-Anzeige (`meter_low`, `meter_mid`, `meter_high`, `meter_clip`), den Hintergrund (`meter_bg`)
+und wie kräftig der blasse Spitzenbereich ist (seine Deckkraft oder eigene Farben, siehe
+[Themes](Themes.md#formen-abschnitt-shape)) kann ein Theme ändern. Die Grenzen −18 und −6 dBFS
+bleiben immer gleich.
 
 ## Praxis
 

@@ -53,7 +53,7 @@ pub fn route_button<'a>(
                     t().surface
                 })),
                 text_color: if active {
-                    t().control
+                    t().control_text
                 } else if hovered {
                     t().text_2
                 } else {

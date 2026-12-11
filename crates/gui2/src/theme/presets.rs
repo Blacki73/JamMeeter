@@ -9,7 +9,7 @@
 use iced::Color;
 
 use super::shapes::{
-    ButtonStyle, CapStyle, FontStyle, FrameStyle, HeaderStyle, KnobStyle, MeterStyle, Shapes, TabStyle, SHAPES_DEFAULT,
+    ButtonStyle, CapStyle, FontStyle, FrameStyle, HeaderStyle, KnobStyle, MeterPeak, MeterStyle, Shapes, TabStyle, SHAPES_DEFAULT,
 };
 use super::tokens::{hex, hexa, Tokens, DARK_AMBER};
 
@@ -27,7 +27,7 @@ pub const BUILTIN: &[Builtin] = &[
     Builtin { id: "dark-amber", name: "Dark Amber", tokens: &DARK_AMBER, shapes: &SHAPES_DEFAULT },
     Builtin { id: "dark-blue", name: "Dark Blue", tokens: &DARK_BLUE, shapes: &SHAPES_DEFAULT },
     Builtin { id: "graphite-green", name: "Graphite Green", tokens: &GRAPHITE_GREEN, shapes: &SHAPES_DEFAULT },
-    Builtin { id: "light", name: "Light", tokens: &LIGHT, shapes: &SHAPES_DEFAULT },
+    Builtin { id: "light", name: "Light", tokens: &LIGHT, shapes: &LIGHT_SHAPES },
     Builtin { id: "high-contrast", name: "High Contrast", tokens: &HIGH_CONTRAST, shapes: &SHAPES_DEFAULT },
     Builtin { id: "starship-console", name: "Starship Console", tokens: &STARSHIP_CONSOLE, shapes: &STARSHIP_SHAPES },
     Builtin { id: "studio", name: "Studio", tokens: &STUDIO, shapes: &STUDIO_SHAPES },
@@ -56,6 +56,7 @@ pub const DARK_BLUE: Tokens = Tokens {
     field_off_text: hex(0x38393D),
     control: hex(0x3DD6C6),
     control_glow: hex(0x173B3A),
+    control_text: hex(0x3DD6C6),
     alert: hex(0xF07070),
     ok: hex(0x5CC87A),
     logo: hex(0xFB6125),
@@ -75,6 +76,8 @@ pub const DARK_BLUE: Tokens = Tokens {
     button_border: hex(0x44444C),
     mute: hex(0xB84248),
     solo: hex(0xD6A036),
+    mute_text: hex(0x1A0804),
+    solo_text: hex(0x1A0804),
     text_on_color: hex(0x1A0804),
     panel_deep: hex(0x0A0B0D),
     panel_side: hex(0x121317),
@@ -87,6 +90,7 @@ pub const DARK_BLUE: Tokens = Tokens {
     panel_text_3: hex(0x5C616B),
     accent: hex(0x4DA3FF),
     accent_glow: hexa(0x4DA3FF, 0.16),
+    accent_text: hex(0x4DA3FF),
     error: hex(0xFF5C5C),
     danger: hex(0xFF6B5B),
     warn: hex(0xE8A33D),
@@ -100,6 +104,11 @@ pub const DARK_BLUE: Tokens = Tokens {
     meter_mid: hex(0xF5B800),
     meter_high: hex(0xFF453A),
     meter_clip: hex(0xFF2E43),
+    meter_bg: hex(0x0A0B0D),
+    meter_peak_low: hex(0x16532E),
+    meter_peak_mid: hex(0x5C4808),
+    meter_peak_high: hex(0x601F1D),
+    meter_peak_clip: hex(0x601720),
     ink: hex(0xFFFFFF),
     graph_ref: hex(0x9EA6B2),
     base_bg: hex(0x2B2D31),
@@ -127,6 +136,7 @@ pub const GRAPHITE_GREEN: Tokens = Tokens {
     field_off_text: hex(0x303030),
     control: hex(0xE6C46A),
     control_glow: hex(0x3D3524),
+    control_text: hex(0xE6C46A),
     alert: hex(0xF27C7C),
     ok: hex(0x6BD48A),
     logo: hex(0xFB6125),
@@ -146,6 +156,8 @@ pub const GRAPHITE_GREEN: Tokens = Tokens {
     button_border: hex(0x525252),
     mute: hex(0xC64A50),
     solo: hex(0xD9B042),
+    mute_text: hex(0x161616),
+    solo_text: hex(0x161616),
     text_on_color: hex(0x161616),
     panel_deep: hex(0x121212),
     panel_side: hex(0x1A1A1A),
@@ -158,6 +170,7 @@ pub const GRAPHITE_GREEN: Tokens = Tokens {
     panel_text_3: hex(0x7A7A7A),
     accent: hex(0x4CD07D),
     accent_glow: hexa(0x4CD07D, 0.16),
+    accent_text: hex(0x4CD07D),
     error: hex(0xFF6B6B),
     danger: hex(0xFF7A6B),
     warn: hex(0xE8A84A),
@@ -171,6 +184,11 @@ pub const GRAPHITE_GREEN: Tokens = Tokens {
     meter_mid: hex(0xE8C200),
     meter_high: hex(0xFF5040),
     meter_clip: hex(0xFF2E43),
+    meter_bg: hex(0x121212),
+    meter_peak_low: hex(0x1E5145),
+    meter_peak_mid: hex(0x5D500C),
+    meter_peak_high: hex(0x652822),
+    meter_peak_clip: hex(0x651C23),
     ink: hex(0xFFFFFF),
     graph_ref: hex(0xA8A8A8),
     base_bg: hex(0x2A2A2A),
@@ -198,6 +216,7 @@ pub const LIGHT: Tokens = Tokens {
     field_off_text: hex(0x5E6673),
     control: hex(0x1A63C4),
     control_glow: hex(0xD3E3F8),
+    control_text: hex(0x1A63C4),
     alert: hex(0xC62828),
     ok: hex(0x237A43),
     logo: hex(0xFB6125),
@@ -217,6 +236,8 @@ pub const LIGHT: Tokens = Tokens {
     button_border: hex(0xB4BBC6),
     mute: hex(0xE25C62),
     solo: hex(0xE8B030),
+    mute_text: hex(0x111111),
+    solo_text: hex(0x111111),
     text_on_color: hex(0x111111),
     panel_deep: hex(0xE1E5EA),
     panel_side: hex(0xE6E9EE),
@@ -229,6 +250,7 @@ pub const LIGHT: Tokens = Tokens {
     panel_text_3: hex(0x646C78),
     accent: hex(0xA85F00),
     accent_glow: hexa(0xC77700, 0.16),
+    accent_text: hex(0xA85F00),
     error: hex(0xC62828),
     danger: hex(0xB83A0C),
     warn: hex(0x9A5C00),
@@ -242,6 +264,11 @@ pub const LIGHT: Tokens = Tokens {
     meter_mid: hex(0x9A7400),
     meter_high: hex(0xD23125),
     meter_clip: hex(0xB0001A),
+    meter_bg: hex(0xE1E5EA),
+    meter_peak_low: hex(0x9AC5AE),
+    meter_peak_mid: hex(0xC8BD98),
+    meter_peak_high: hex(0xDCA6A5),
+    meter_peak_clip: hex(0xD095A1),
     ink: hex(0x000000),
     graph_ref: hex(0x5E6673),
     base_bg: hex(0xF5F6F8),
@@ -268,6 +295,7 @@ pub const HIGH_CONTRAST: Tokens = Tokens {
     field_off_text: hex(0xD6D6D6),
     control: hex(0x00E5FF),
     control_glow: hex(0x00363D),
+    control_text: hex(0x00E5FF),
     alert: hex(0xFF6464),
     ok: hex(0x4CFF88),
     logo: hex(0xFB6125),
@@ -287,6 +315,8 @@ pub const HIGH_CONTRAST: Tokens = Tokens {
     button_border: hex(0xFFFFFF),
     mute: hex(0xFF3B3B),
     solo: hex(0xFFD600),
+    mute_text: hex(0x000000),
+    solo_text: hex(0x000000),
     text_on_color: hex(0x000000),
     panel_deep: hex(0x000000),
     panel_side: hex(0x000000),
@@ -299,6 +329,7 @@ pub const HIGH_CONTRAST: Tokens = Tokens {
     panel_text_3: hex(0xD6D6D6),
     accent: hex(0xFFD600),
     accent_glow: hexa(0xFFD600, 0.22),
+    accent_text: hex(0xFFD600),
     error: hex(0xFF6464),
     danger: hex(0xFF8A50),
     warn: hex(0xFFB000),
@@ -312,6 +343,11 @@ pub const HIGH_CONTRAST: Tokens = Tokens {
     meter_mid: hex(0xFFD600),
     meter_high: hex(0xFF3B3B),
     meter_clip: hex(0xFF0033),
+    meter_bg: hex(0x000000),
+    meter_peak_low: hex(0x005924),
+    meter_peak_mid: hex(0x594B00),
+    meter_peak_high: hex(0x591515),
+    meter_peak_clip: hex(0x590012),
     ink: hex(0xFFFFFF),
     graph_ref: hex(0xC8C8C8),
     base_bg: hex(0x000000),
@@ -342,6 +378,7 @@ pub const STARSHIP_CONSOLE: Tokens = Tokens {
     field_off_text: hex(0xB9A6C9),
     control: hex(0x99CCFF),
     control_glow: hex(0x2A3440),
+    control_text: hex(0x99CCFF),
     alert: hex(0xFF6666),
     ok: hex(0x99CC99),
     logo: hex(0xFB6125),
@@ -361,6 +398,8 @@ pub const STARSHIP_CONSOLE: Tokens = Tokens {
     button_border: hex(0xCC99CC),
     mute: hex(0xCC6666),
     solo: hex(0xFFCC66),
+    mute_text: hex(0x000000),
+    solo_text: hex(0x000000),
     text_on_color: hex(0x000000),
     panel_deep: hex(0x141414),
     panel_side: hex(0x252525),
@@ -373,6 +412,7 @@ pub const STARSHIP_CONSOLE: Tokens = Tokens {
     panel_text_3: hex(0x9A8AA8),
     accent: hex(0xFF9900),
     accent_glow: hexa(0xFF9900, 0.18),
+    accent_text: hex(0xFF9900),
     error: hex(0xFF6666),
     danger: hex(0xFF5555),
     warn: hex(0xFFCC66),
@@ -386,6 +426,11 @@ pub const STARSHIP_CONSOLE: Tokens = Tokens {
     meter_mid: hex(0xFF9900),
     meter_high: hex(0xCC6666),
     meter_clip: hex(0xFF3333),
+    meter_bg: hex(0x141414),
+    meter_peak_low: hex(0x434366),
+    meter_peak_mid: hex(0x66430D),
+    meter_peak_high: hex(0x543131),
+    meter_peak_clip: hex(0x661F1F),
     ink: hex(0xFFFFFF),
     graph_ref: hex(0x9999CC),
     base_bg: hex(0x333333),
@@ -410,6 +455,9 @@ pub const STARSHIP_SHAPES: Shapes = Shapes {
     knob: KnobStyle::Bar,
     fader_cap: CapStyle::Track,
     meter: MeterStyle::Blocks,
+    meter_peak: MeterPeak::Opacity,
+    meter_peak_opacity: 0.35,
+    meter_unlit_opacity: 0.16,
     meter_width: 14.0,
     strip_width: 120.0,
     bus_width: 120.0,
@@ -423,6 +471,7 @@ pub const STARSHIP_SHAPES: Shapes = Shapes {
     fader_well: false,
     fader_well_width: 0.0,
     fader_cap_width: 0.0,
+    knob_size: 28.0,
     tabs: TabStyle::Blocks,
 };
 
@@ -444,6 +493,7 @@ pub const STUDIO: Tokens = Tokens {
     field_off_text: hex(0x6A655D),
     control: hex(0x35924D),
     control_glow: hex(0xD7EAD9),
+    control_text: hex(0x35924D),
     alert: hex(0xB8322A),
     ok: hex(0x2F8346),
     logo: hex(0xFB6125),
@@ -463,6 +513,8 @@ pub const STUDIO: Tokens = Tokens {
     button_border: hex(0xB5AFA4),
     mute: hex(0xE06A50),
     solo: hex(0xE3A62F),
+    mute_text: hex(0x141210),
+    solo_text: hex(0x141210),
     text_on_color: hex(0x141210),
     panel_deep: hex(0x23211E),
     panel_side: hex(0xDDD9D1),
@@ -475,6 +527,7 @@ pub const STUDIO: Tokens = Tokens {
     panel_text_3: hex(0x6A655D),
     accent: hex(0xD2561E),
     accent_glow: hexa(0xD2561E, 0.14),
+    accent_text: hex(0xD2561E),
     error: hex(0xB8322A),
     danger: hex(0xA83A14),
     warn: hex(0x8F5A00),
@@ -488,6 +541,11 @@ pub const STUDIO: Tokens = Tokens {
     meter_mid: hex(0xF2C230),
     meter_high: hex(0xFF5A40),
     meter_clip: hex(0xFF3B4E),
+    meter_bg: hex(0x23211E),
+    meter_peak_low: hex(0x2D5E39),
+    meter_peak_mid: hex(0x6B5924),
+    meter_peak_high: hex(0x70352A),
+    meter_peak_clip: hex(0x702A2F),
     ink: hex(0x000000),
     graph_ref: hex(0x6A655D),
     base_bg: hex(0xF2F0EB),
@@ -496,6 +554,10 @@ pub const STUDIO: Tokens = Tokens {
     base_warning: hex(0x8F5A00),
     base_danger: hex(0xB8322A),
 };
+
+/// Formen von Light: wie die klassischen, aber der Bereich zwischen RMS und
+/// Spitze deckender (35 % der Zonenfarbe waren auf hellem Grund blass).
+pub const LIGHT_SHAPES: Shapes = Shapes { meter_peak_opacity: 0.6, ..SHAPES_DEFAULT };
 
 /// Formen von Studio: leuchtende Pillen-Knöpfe, Kuppel-Regler, Griff-Kappe,
 /// etwas rundere Kästen; Pegel als LED-Kette in dunkler Rinne.
@@ -529,8 +591,11 @@ mod tests {
         (&["panel_text_3"], &["panel_bg", "panel_surface"], 2.5),
         (&["accent", "error"], &["panel_bg", "panel_surface"], 3.0),
         (&["control"], &["strip_bg", "surface"], 3.0),
-        (&["text_on_color"], &["mute", "solo"], 3.0),
-        (&["meter_low", "meter_mid", "meter_high", "meter_clip"], &["panel_deep"], 3.0),
+        (&["mute_text"], &["mute"], 3.0),
+        (&["solo_text"], &["solo"], 3.0),
+        (&["control_text"], &["control_glow"], 3.0),
+        (&["accent_text"], &["panel_surface"], 3.0),
+        (&["meter_low", "meter_mid", "meter_high", "meter_clip"], &["meter_bg"], 3.0),
         (&["knob_accent", "knob_label"], &["strip_bg"], 3.0),
         (&["base_text"], &["base_bg"], 7.0),
     ];
@@ -638,9 +703,11 @@ mod tests {
     fn classic_themes_keep_the_default_shapes() {
         assert_eq!(by_id("starship-console").unwrap().shapes.frame, FrameStyle::Elbow);
         assert_eq!(by_id("studio").unwrap().shapes.knob, KnobStyle::Dome);
-        for id in ["dark-amber", "dark-blue", "graphite-green", "light", "high-contrast"] {
+        for id in ["dark-amber", "dark-blue", "graphite-green", "high-contrast"] {
             assert_eq!(*by_id(id).unwrap().shapes, SHAPES_DEFAULT, "{id}");
         }
+        // Light: nur der Peak-Bereich der Pegel ist deckender.
+        assert_eq!(*by_id("light").unwrap().shapes, Shapes { meter_peak_opacity: 0.6, ..SHAPES_DEFAULT });
     }
 
     #[test]

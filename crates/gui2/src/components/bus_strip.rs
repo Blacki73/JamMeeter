@@ -393,7 +393,7 @@ fn upmix_button_style(active: bool, status: iced::widget::button::Status) -> ice
             t().surface
         })),
         text_color: if active {
-            crate::theme::t().accent
+            crate::theme::t().accent_text
         } else if hovered {
             t().text_1
         } else {

@@ -81,10 +81,10 @@ files in [`themes/vintage-console/`](themes/vintage-console/), glowing orange bu
 
 **All of them are already in the theme folder:** JAMMeeter puts them into `~/.config/jammeeter/themes/` at
 first start, so they show up under **USER THEMES** right away; examples added in a later version
-arrive with the next start. Each only once: an edited file is
-never overwritten, a deleted one does not come back (the list is kept in the hidden file `.bundled`
-in the folder). To get them back, delete `.bundled` and restart JAMMeeter; existing files with the
-same name stay untouched.
+arrive with the next start, and an example you did not change is replaced by its newer version. An
+edited file is never overwritten, a deleted one does not come back by itself (the list and a
+checksum of each file are kept in the hidden file `.bundled` in the folder). **EXAMPLES** next to
+RELOAD brings deleted examples back (and updates unchanged ones); edited files stay untouched.
 
 ### File format
 
@@ -132,6 +132,9 @@ border = 0
 | `knob` | knobs: "arc", "bar", "ring" (full ring with a dot; colored as soon as it is turned) or "dome" (raised dome in `knob_body` with a notch in `knob_accent`) |
 | `fader_cap` | fader: "classic", "pill", "round" (wide track, round knob with the dB value) or "track" (wide track rounded at top and bottom, filled in `control` from the bottom up to the value; the top rounding of the fill is the knob) or "grip" (narrow groove in `fader_slot`, raised cap in `fader_cap` with grip ridges) |
 | `meter_style` | level meter: "bar" (continuous bar; hardware inputs still show LEDs), "led" (LED chain, default), "led_framed" (larger LEDs in a dark, rounded frame), "led_round" (LEDs with round corners), "gradient" (bar with a smooth color gradient), "line" (only a bright line at the level), "blocks" (large blocks with narrow gaps, the chain rounded at top and bottom, no trough). The older field `meter_segmented` (true = "led", false = "bar") is still read |
+| `meter_peak` | the faint area between average (RMS) and peak: "opacity" (the range color with `meter_peak_opacity`, default) or "colors" (own colors `meter_peak_low` … `meter_peak_clip`) |
+| `meter_peak_opacity` | opacity of that area with `meter_peak = "opacity"` (0.05–1, default 0.35; Light: 0.6) |
+| `meter_unlit_opacity` | opacity of unlit LEDs, in the range color (0–1, default 0.16) |
 | `meter_width` | width of a stereo level meter (px, 6–30, default 10) |
 | `header` | dialog title: "line" (text) or "bar" (color bar) |
 | `frame` | frame: "box" or "elbow" (color bars, name in the bar) |
@@ -141,7 +144,8 @@ border = 0
 | `fader_scale` | dB scale next to the fader (true/false). `false`: no scale, the fader gets wider by its width; the channel width stays |
 | `fader_well` | sunken frame around the fader (true/false): a recess over the fader's whole width, darker than the channel, shadow on the top and left edge, light edge bottom and right; the fader sits inside it and the scale moves along. Works with every `fader_cap` and with a cap graphic. With the well, `grip` or a cap graphic, bus faders are drawn as wide as those of the input channels |
 | `fader_well_width` | width of the sunken frame in px: 0 = as wide as the input channels' fader (24 px; default), otherwise 12–60. Wider than the fader: the fader area grows, the buttons next to it get narrower (`strip_width` makes up for it) |
-| `fader_cap_width` | width of the fader cap in px with `classic`, `pill`, `grip` and a cap graphic: 0 = the style's default, otherwise 6–60; never wider than the room (inside the well: its width minus 8 px) |
+| `fader_cap_width` | width of the fader cap in px with `classic`, `pill`, `grip` and a cap graphic: 0 = the style's default, otherwise 6–60; never wider than the room. With `fader_well` the cap may be wider than the well: it then sticks out on both sides (like a console fader in a narrow slot), and the fader area grows with it |
+| `knob_size` | diameter of the knobs GATE, COMP, LIM and DELAY in px, 20–48 (default 28). Arc, body, pointer and `[images]` pictures grow with it; the strips stay as wide, the faders get a little shorter. |
 | `fader_readout` | dB value below the fader (true/false). `false` leaves the line empty, matching `fader_cap = "round"`, which shows the value in the knob |
 | `strip_width` | width of an input channel (px, 100–200, default 120); the window adapts |
 | `bus_width` | width of a bus (px, 100–200, default 120) |
@@ -153,14 +157,39 @@ wider or narrower accordingly when the theme is chosen, unless ↔ is off), `met
 
 The colors of the level ranges are under `[colors]`: `meter_low` (up to −18 dB), `meter_mid` (up to
 −6 dB), `meter_high` (up to 0 dBFS) and `meter_clip` (clipping and clip indicator). They apply to
-every style; `gradient` blends smoothly between them.
+every style; `gradient` blends smoothly between them. `meter_bg` is the meter's background.
+
+The faint area above the average (peak) is drawn in one of two ways, switched by `meter_peak`
+under `[shape]`:
+
+- **`"opacity"`** (default): the range color, made transparent by `meter_peak_opacity`. On a light
+  background a low value looks pale; Light therefore uses 0.6.
+- **`"colors"`:** fixed colors from `[colors]`: `meter_peak_low`, `meter_peak_mid`,
+  `meter_peak_high`, `meter_peak_clip`.
+
+```toml
+[shape]
+meter_peak = "colors"
+
+[colors]
+meter_bg        = "#D0D6DE"
+meter_peak_low  = "#6CC48C"
+meter_peak_mid  = "#D9B64C"
+meter_peak_high = "#E5807A"
+meter_peak_clip = "#E5606E"
+```
+
+If a theme file changes `panel_deep` or a range color but does not set `meter_bg` or the
+`meter_peak_*` colors, they follow: `meter_bg` takes `panel_deep`, each peak color is its range
+color at 35 % on `meter_bg`.
 
 Notes on how shapes and colors work together:
 
 - **`button = "filled"`:** a button's border color becomes its fill, so inactive buttons use
   `border` (main window), `panel_border` (dialogs) and `button_border` (M/S), active ones `control`
   or `accent`. JAMMeeter picks the text color itself: `text_on_color` or `text_1`, whichever is more
-  readable.
+  readable. The text roles of active buttons (`control_text`, `accent_text`, `mute_text`,
+  `solo_text`) therefore apply to `button = "outline"` (and to dialog buttons that are not filled).
 - **`button = "glow"`:** a button counts as switched on when its border color is colorful
   (`control`, `accent`, `mute`, `solo` …); it is then filled in that color and glows, with the
   text chosen like for "filled". Gray borders stay unlit buttons on their own background. The
@@ -179,20 +208,24 @@ an entry replaces the drawn part, whatever `[shape]` says:
 
 ```toml
 [images]
-knob_back = "my-theme/knob-back.svg"  # stands still under the knob (scale, shadow, rim)
-knob      = "my-theme/knob.svg"       # turned with the value
-fader_cap = "my-theme/fader-cap.svg"  # the fader cap
+knob_back     = "my-theme/knob-back.svg"      # stands still under the knob (scale, shadow, rim)
+knob_back_lit = "my-theme/knob-back-lit.svg"  # lit version of knob_back, up to the value (LED ring)
+knob          = "my-theme/knob.svg"           # turned with the value
+fader_cap     = "my-theme/fader-cap.svg"      # the fader cap
 ```
 
 | Field | Drawn |
 |---|---|
-| `knob` | square, 28 × 28 px on screen; turned around its middle: drawn pointing up = middle of the range, the range runs from −135° to +135°. Dimmed when the effect is off. |
+| `knob` | square, 28 × 28 px on screen (`knob_size`); turned around its middle: drawn pointing up = middle of the range, the range runs from −135° to +135°. Dimmed when the effect is off. |
 | `knob_back` | square like `knob`, below it, not turned. Light and shadow belong here, so they stay in place while the knob turns. |
+| `knob_back_lit` | the lit version of `knob_back`: same size and position, e.g. with the LEDs of a ring switched on. It is shown only in the pie slice from the start of the range (−135°) up to the current value, on top of `knob_back`; knobs that run from the middle (± values) light from the top. Dimmed while the effect is off, like the knob. Needs a `viewBox` (or `width` and `height`). |
 | `fader_cap` | as wide as the fader (at most 34 px), the height from the SVG's aspect ratio (8–60 px); its middle sits on the value. The groove is drawn as with `grip`, in `fader_slot`. |
 
 Draw them larger (e.g. 100 × 100) — they are scaled down sharply. A missing or unreadable file is
 reported under **USER THEMES** with its line, and the drawn shape stays. The colors of the
-pictures are their own: they do not follow `[colors]`. EXPORT writes the `[images]` entries of the
+pictures are their own: they do not follow `[colors]`. The example theme **Vintage Console** shows
+an LED ring with `knob_back` and `knob_back_lit` (and `knob_size = 45`); `knob-back-lit-blue.svg` in
+its folder is the same ring in blue, for `knob_back_lit` instead of the orange one. EXPORT writes the `[images]` entries of the
 current theme (without them, commented examples); the SVG files themselves stay where they are.
 
 ### Errors
@@ -234,6 +267,7 @@ all roles with their current values.
 - `field_off_text`
 - `control` – accent of the controls: routing A1…B2, knobs, color pad, bus short names, fill of the fader with `fader_cap = "track"`.
 - `control_glow` – muted background of an active control button.
+- `control_text` – text of an active control button (routing A1 …, EQ/DYN/FX, title bar buttons).
 - `alert` – warning in the channel (no link, confirm removal).
 - `ok` – positive / fine (additional delay > 0).
 - `logo` – logo and lettering (title bar, About); brand color orange.
@@ -256,7 +290,8 @@ all roles with their current values.
 - `button_border`
 - `mute` – M on.
 - `solo` – S on.
-- `text_on_color` – text on `mute` / `solo`.
+- `mute_text`, `solo_text` – text on an active M / S.
+- `text_on_color` – text on color blocks (elbow frames, tab blocks, filled buttons).
 
 **Dialogs**
 
@@ -271,6 +306,8 @@ all roles with their current values.
 - `panel_text_3`
 - `accent` – main accent: active function, focus, main buttons.
 - `accent_glow` – muted background of an active accent button.
+- `accent_text` – text of an active accent button (SYNC, UPMIX, switches in the dialogs, the selected
+  settings tab).
 - `error` – error.
 - `danger` – dangerous action, plugin error.
 - `warn` – note.
@@ -286,6 +323,9 @@ all roles with their current values.
 - `meter_mid`
 - `meter_high`
 - `meter_clip`
+- `meter_bg` – background of the level meters.
+- `meter_peak_low`, `meter_peak_mid`, `meter_peak_high`, `meter_peak_clip` – the area between
+  average and peak with `meter_peak = "colors"`.
 - `ink` – base color for grids, ticks, axes, peak hold (used with alpha): white in dark themes,
   black in light ones.
 - `graph_ref` – reference curve (spectrum before the EQ, input histogram).

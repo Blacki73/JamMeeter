@@ -155,7 +155,7 @@ pub fn view<'a>(
                 .width(Length::Fill)
                 .height(Length::Fill)
                 .center()
-                .color(if state.compact { t().control } else { t().text_3 }),
+                .color(if state.compact { t().control_text } else { t().text_3 }),
         )
         .width(28)
         .height(24)
@@ -188,7 +188,7 @@ pub fn view<'a>(
                 .width(Length::Fill)
                 .height(Length::Fill)
                 .center()
-                .color(if state.auto_width { t().control } else { t().text_3 }),
+                .color(if state.auto_width { t().control_text } else { t().text_3 }),
         )
         .width(28)
         .height(24)
@@ -268,7 +268,7 @@ pub fn view<'a>(
 
 /// MIDI-Knopf: Klick schaltet den Lernmodus; an = wie ein aktiver Schalter.
 fn midi_view(learning: bool) -> Element<'static, TopBarMessage> {
-    let color = crate::theme::style::label_color(if learning { t().control } else { t().text_3 });
+    let color = crate::theme::style::label_color(if learning { t().control_text } else { t().text_3 });
     let symbol = button(text("MIDI").size(10).height(Length::Fill).center().color_maybe(color))
         .height(24)
         .padding(Padding::from([0, 8]))
@@ -282,7 +282,7 @@ fn midi_view(learning: bool) -> Element<'static, TopBarMessage> {
                 } else {
                     t().surface
                 })),
-                text_color: if learning { t().control } else { t().text_3 },
+                text_color: if learning { t().control_text } else { t().text_3 },
                 border: Border {
                     color: if learning { t().control } else { t().border },
                     width: crate::theme::s().border,
@@ -319,7 +319,7 @@ const VBAN_GAP: f32 = 10.0;
 fn vban_view(badge: VbanBadge) -> Element<'static, TopBarMessage> {
     // Gleicher Stil wie die aktiven Schalter (DEFAULT OUT, AUTOSTART).
     let active = badge.active;
-    let color = crate::theme::style::label_color(if active { t().control } else { t().text_3 });
+    let color = crate::theme::style::label_color(if active { t().control_text } else { t().text_3 });
     let symbol = button(
         row![
             label("⇄").size(13).color_maybe(color),
@@ -341,7 +341,7 @@ fn vban_view(badge: VbanBadge) -> Element<'static, TopBarMessage> {
             } else {
                 t().surface
             })),
-            text_color: if active { t().control } else { t().text_3 },
+            text_color: if active { t().control_text } else { t().text_3 },
             border: Border {
                 color: if active { t().control } else { t().border },
                 width: crate::theme::s().border,
@@ -384,7 +384,7 @@ fn toggle_button(
             .height(Length::Fill)
             .center()
             .color_maybe(crate::theme::style::label_color(if active {
-                t().control
+                t().control_text
             } else {
                 t().text_3
             })),
@@ -405,7 +405,7 @@ fn toggle_button(
                 },
             )),
             text_color: if active {
-                t().control
+                t().control_text
             } else if hovered {
                 t().text_2
             } else {

@@ -113,8 +113,9 @@ How the meter looks is set by the theme (field `meter_style`, see
 | Blocks | large blocks with narrow gaps, the chain rounded at top and bottom (Starship Console) |
 
 A theme can also change the width of the meter (`meter_width`) and the colors of the three level
-ranges and of the clip indicator (`meter_low`, `meter_mid`, `meter_high`, `meter_clip`). The
-boundaries −18 and −6 dBFS always stay the same.
+ranges and of the clip indicator (`meter_low`, `meter_mid`, `meter_high`, `meter_clip`), the
+background (`meter_bg`) and how strong the faint peak area is (its opacity or own colors, see
+[Themes](Themes.md#shapes-the-shape-section)). The boundaries −18 and −6 dBFS always stay the same.
 
 ## In practice
 

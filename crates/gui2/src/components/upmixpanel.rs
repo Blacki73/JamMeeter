@@ -365,7 +365,7 @@ fn enbtn_button(active: bool) -> impl Fn(&Theme, button::Status) -> button::Styl
         let hovered = matches!(status, button::Status::Hovered);
         button::Style {
             background: Some(iced::Background::Color(if hovered && !active { t().panel_hover } else { t().panel_surface })),
-            text_color: if active { t().accent } else { t().panel_text_3 },
+            text_color: if active { t().accent_text } else { t().panel_text_3 },
             border: Border {
                 color: if active { t().accent } else { t().panel_border },
                 width: crate::theme::s().border,

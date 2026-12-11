@@ -19,7 +19,7 @@ use iced::Color;
 
 use super::presets::{self, BUILTIN};
 use super::shapes::{
-    ButtonStyle, CapStyle, FontStyle, FrameStyle, HeaderStyle, KnobStyle, MeterStyle, Shapes, TabStyle, SHAPES_DEFAULT,
+    ButtonStyle, CapStyle, FontStyle, FrameStyle, HeaderStyle, KnobStyle, MeterPeak, MeterStyle, Shapes, TabStyle, SHAPES_DEFAULT,
 };
 use super::tokens::Tokens;
 use lm_i18n::tr;
@@ -74,41 +74,114 @@ pub const BUNDLED: &[(&str, &str)] = &[
 /// Grafiken der mitgelieferten Themes (`[images]`), abgelegt wie [`BUNDLED`].
 pub const BUNDLED_FILES: &[(&str, &str)] = &[
     ("vintage-console/knob-back.svg", include_str!("../../../../Manual/themes/vintage-console/knob-back.svg")),
+    ("vintage-console/knob-back-lit.svg", include_str!("../../../../Manual/themes/vintage-console/knob-back-lit.svg")),
+    ("vintage-console/knob-back-lit-blue.svg", include_str!("../../../../Manual/themes/vintage-console/knob-back-lit-blue.svg")),
     ("vintage-console/knob.svg", include_str!("../../../../Manual/themes/vintage-console/knob.svg")),
     ("vintage-console/fader-cap.svg", include_str!("../../../../Manual/themes/vintage-console/fader-cap.svg")),
 ];
 
-/// Merkliste im Theme-Ordner: welche mitgelieferten Themes schon einmal
-/// abgelegt wurden (eine Datei pro Zeile).
+/// Merkliste im Theme-Ordner: welche mitgelieferten Dateien schon einmal
+/// abgelegt wurden, eine pro Zeile: `datei<TAB>fnv` (Prüfsumme der
+/// abgelegten Fassung; ältere Merklisten: nur der Name).
 const BUNDLED_RECORD: &str = ".bundled";
 
-/// Legt die mitgelieferten Themes in `dir` ab: beim ersten Start alle, später
-/// nur neu hinzugekommene. Jedes nur einmal – eine gelöschte Datei kommt nicht
-/// wieder, eine vorhandene gleichen Namens wird nie überschrieben (Merkliste
-/// [`BUNDLED_RECORD`]). Gibt die abgelegten Dateinamen zurück.
+/// Frühere Fassungen der mitgelieferten Dateien (FNV-1a 64, aus der
+/// Git-Geschichte), aus der Zeit, als die Merkliste noch keine Prüfsummen
+/// trug: eine Datei mit einer davon ist unverändert und darf ersetzt werden.
+/// Neue Fassungen brauchen hier keinen Eintrag mehr (die Merkliste kennt sie).
+const FORMER: &[(&str, u64)] = &[
+    ("voicemeeter-style.toml", 0x524313e012499a0d),
+    ("voicemeeter-style.toml", 0x773b17264d88457d),
+    ("voicemeeter-style.toml", 0xc657140df4fdda2a),
+    ("voicemeeter-style.toml", 0xe01a514b7ff06f63),
+    ("voicemeeter-style.toml", 0x58ca62c707d5813e),
+    ("voicemeeter-style.toml", 0x44ddf80856564845),
+    ("voicemeeter-style.toml", 0x5c487ebdc9910094),
+    ("starship-console.toml", 0x2173491ff3bf2656),
+    ("starship-console.toml", 0x764f0b99994a1ccf),
+    ("starship-console.toml", 0x01f9f0682b26d063),
+    ("starship-console.toml", 0xf0defa0660ead679),
+    ("starship-console.toml", 0xd90280d8106df673),
+    ("starship-console.toml", 0x3f8cbf9fa9f2e3c6),
+    ("vintage-console.toml", 0x36eb3ec087162d8e),
+    ("vintage-console.toml", 0x970968f369e70dba),
+    ("vintage-console/knob-back.svg", 0x3b57dfff9fc5ad29),
+    ("vintage-console/knob.svg", 0x75b84a47c327b310),
+];
+
+/// FNV-1a 64: stabil über Rust-Versionen (anders als `DefaultHasher`).
+fn fnv(data: &[u8]) -> u64 {
+    data.iter().fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ u64::from(*b)).wrapping_mul(0x0100_0000_01b3))
+}
+
+/// Legt die mitgelieferten Themes beim Start in `dir` ab: beim ersten Start
+/// alle, später neu hinzugekommene. Unveränderte ältere Fassungen werden durch
+/// die neue ersetzt; eine bearbeitete Datei wird nie überschrieben, eine
+/// gelöschte kommt nicht wieder (dafür [`restore_bundled`]). Gibt die
+/// abgelegten Dateinamen zurück.
 pub fn install_bundled(dir: &Path) -> std::io::Result<Vec<&'static str>> {
+    sync_bundled(dir, false)
+}
+
+/// Wie [`install_bundled`], legt aber auch gelöschte Beispiele wieder an
+/// (Knopf auf der Themes-Seite). Bearbeitete bleiben, wie sie sind.
+pub fn restore_bundled(dir: &Path) -> std::io::Result<Vec<&'static str>> {
+    sync_bundled(dir, true)
+}
+
+fn sync_bundled(dir: &Path, restore_deleted: bool) -> std::io::Result<Vec<&'static str>> {
     let record = dir.join(BUNDLED_RECORD);
-    let done = std::fs::read_to_string(&record).unwrap_or_default();
-    let done: Vec<&str> = done.lines().map(str::trim).collect();
-    let new: Vec<&(&str, &str)> = BUNDLED.iter().chain(BUNDLED_FILES).filter(|(file, _)| !done.contains(file)).collect();
-    if new.is_empty() {
-        return Ok(Vec::new());
-    }
-    std::fs::create_dir_all(dir)?;
+    let old = std::fs::read_to_string(&record).unwrap_or_default();
+    // Datei → Prüfsumme der abgelegten Fassung (None: alte Merkliste).
+    let mut known: Vec<(String, Option<u64>)> = old
+        .lines()
+        .filter_map(|l| {
+            let mut parts = l.trim().splitn(2, '\t');
+            let file = parts.next().filter(|f| !f.is_empty())?;
+            let hash = parts.next().and_then(|h| u64::from_str_radix(h.trim(), 16).ok());
+            Some((file.to_string(), hash))
+        })
+        .collect();
     let mut installed = Vec::new();
-    for (file, content) in &new {
+    for (file, content) in BUNDLED.iter().chain(BUNDLED_FILES) {
+        let want = fnv(content.as_bytes());
         let path = dir.join(file);
-        if !path.exists() {
+        let entry = known.iter().position(|(f, _)| f == file);
+        let recorded = entry.and_then(|i| known[i].1);
+        let write = match std::fs::read(&path) {
+            // Fehlt: neu, oder gelöscht (nur beim Wiederherstellen).
+            Err(_) => entry.is_none() || restore_deleted,
+            Ok(have) => {
+                let have = fnv(&have);
+                // Unverändert (abgelegte oder frühere Fassung), aber veraltet.
+                have != want && (recorded == Some(have) || FORMER.contains(&(*file, have)))
+            }
+        };
+        if write {
             if let Some(parent) = path.parent() {
                 std::fs::create_dir_all(parent)?;
             }
             std::fs::write(&path, content)?;
             installed.push(*file);
         }
+        // Merken: die Fassung auf der Platte, wenn es unsere aktuelle ist.
+        let now = std::fs::read(&path).ok().map(|d| fnv(&d)).filter(|h| *h == want).or(recorded);
+        match entry {
+            Some(i) => known[i].1 = now,
+            None => known.push((file.to_string(), now)),
+        }
     }
-    let mut list: Vec<&str> = done.into_iter().filter(|l| !l.is_empty()).collect();
-    list.extend(new.iter().map(|(file, _)| *file));
-    std::fs::write(&record, list.join("\n") + "\n")?;
+    let text: String = known
+        .iter()
+        .map(|(f, h)| match h {
+            Some(h) => format!("{f}\t{h:016x}\n"),
+            None => format!("{f}\n"),
+        })
+        .collect();
+    if text != old {
+        std::fs::create_dir_all(dir)?;
+        std::fs::write(&record, text)?;
+    }
     Ok(installed)
 }
 
@@ -253,11 +326,53 @@ pub fn parse(text: &str) -> Parsed {
                     _ => errors.push(format!("{line}{role}: {}", tr!("color expected as \"#RRGGBB\" or \"#RRGGBBAA\""))),
                 }
             }
+            derive_roles(&mut tokens, |role| colors.contains_key(role));
         }
         Some(_) => errors.push(format!("{}{}", at(key_line(None, "colors")), tr!("colors must be a table ([colors])"))),
     }
 
     Parsed { name, tokens: Some(tokens), shapes, images, errors }
+}
+
+/// Rollen, die ein eigenes Theme nicht setzt, aber aus gesetzten ableiten
+/// soll (statt sie von `base` zu erben): die Schrift aktiver Knöpfe aus
+/// `control`/`accent`/`text_on_color`, `meter_bg` = `panel_deep`, die
+/// Peak-Farben = Zonenfarbe zu 35 % auf `meter_bg` (wie `meter_peak = "opacity"`
+/// mit dem Standardwert), wenn die Datei Zonenfarbe oder Grund ändert.
+fn derive_roles(t: &mut Tokens, set: impl Fn(&str) -> bool) {
+    // Schrift aktiver Knöpfe: folgt der Farbe, aus der sie in allen
+    // eingebauten Themes besteht.
+    for (role, from) in [
+        ("control_text", "control"),
+        ("accent_text", "accent"),
+        ("mute_text", "text_on_color"),
+        ("solo_text", "text_on_color"),
+    ] {
+        if !set(role) && set(from) {
+            let c = t.get(from).unwrap_or(Color::BLACK);
+            if let Some(slot) = t.get_mut(role) {
+                *slot = c;
+            }
+        }
+    }
+    if !set("meter_bg") && set("panel_deep") {
+        t.meter_bg = t.panel_deep;
+    }
+    let zones = [
+        ("meter_low", "meter_peak_low"),
+        ("meter_mid", "meter_peak_mid"),
+        ("meter_high", "meter_peak_high"),
+        ("meter_clip", "meter_peak_clip"),
+    ];
+    let bg_changed = set("meter_bg") || set("panel_deep");
+    for (zone, peak) in zones {
+        if !set(peak) && (set(zone) || bg_changed) {
+            let c = super::mix(t.meter_bg, t.get(zone).unwrap_or(t.meter_bg), SHAPES_DEFAULT.meter_peak_opacity);
+            if let Some(slot) = t.get_mut(peak) {
+                *slot = Color { a: 1.0, ..c };
+            }
+        }
+    }
 }
 
 /// Die Felder von `[shape]`: Name, Beschreibung (für EXPORT und
@@ -273,6 +388,9 @@ pub const SHAPE_FIELDS: &[(&str, &str)] = &[
     ("knob", "Regler: \"arc\" (Bogen), \"bar\" (Balken), \"ring\" (voller Ring mit Punkt) oder \"dome\" (plastische Kuppel mit Zeigerkerbe)"),
     ("fader_cap", "Fader: \"classic\", \"pill\", \"round\" (breite Bahn, runder Knopf mit dB-Wert) \"track\" (breite Bahn bis zum Wert gefüllt, Knopf = obere Rundung) oder \"grip\" (vertiefte Rinne, plastische Kappe mit Griffrillen)"),
     ("meter_style", "Pegelanzeige: \"bar\" (Balken), \"led\" (LED-Kette), \"led_framed\" (LEDs im Rahmen), \"led_round\" (runde LEDs), \"gradient\" (Farbverlauf), \"line\" (nur Linie), \"blocks\" (große Blöcke, Enden rund)"),
+    ("meter_peak", "Pegelbereich zwischen RMS und Spitze: \"opacity\" (Zonenfarbe mit meter_peak_opacity) oder \"colors\" (Farben meter_peak_low/mid/high/clip)"),
+    ("meter_peak_opacity", "Deckkraft dieses Bereichs bei meter_peak = \"opacity\" (0.05–1)"),
+    ("meter_unlit_opacity", "Deckkraft nicht leuchtender LEDs (0–1)"),
     ("meter_width", "Breite einer Stereo-Pegelanzeige (px, 6–30)"),
     ("header", "Dialogtitel: \"line\" (Text) oder \"bar\" (Farbbalken)"),
     ("frame", "Rahmen: \"box\" (Kasten) oder \"elbow\" (Farbbalken, Name im Balken)"),
@@ -282,7 +400,8 @@ pub const SHAPE_FIELDS: &[(&str, &str)] = &[
     ("fader_scale", "dB-Skala neben dem Fader (true/false; false: breiterer Fader statt Skala)"),
     ("fader_well", "versunkener Rahmen um den Fader (true/false)"),
     ("fader_well_width", "Breite des versunkenen Rahmens (px, 0 = wie der Eingangs-Fader, sonst 12–60)"),
-    ("fader_cap_width", "Breite der Fader-Kappe bei classic, pill, grip und Kappen-Grafik (px, 0 = Standard, sonst 6–60)"),
+    ("fader_cap_width", "Breite der Fader-Kappe bei classic, pill, grip und Kappen-Grafik (px, 0 = Standard, sonst 6–60; darf breiter sein als fader_well_width)"),
+    ("knob_size", "Durchmesser der Drehregler GATE, COMP, LIM, DELAY (px, 20–48, Standard 28; Grafiken wachsen mit)"),
     ("fader_readout", "dB-Wert unter dem Fader (true/false; false passt zu fader_cap = \"round\")"),
     ("tabs", "Reiter der Einstellungen: \"list\" (Liste) oder \"blocks\" (Farbblöcke, Farben tab_block/tab_block_active)"),
     ("strip_width", "Breite eines Eingangskanals (px, 100–200)"),
@@ -336,6 +455,9 @@ fn set_shape(sh: &mut Shapes, field: &str, value: &toml::Value) -> Result<(), St
         "meter_style" => sh.meter = choice(field, value, METERS)?,
         // Älteres Feld (bis 2026-12-05): true = LED-Kette, false = Balken.
         "meter_segmented" => sh.meter = if flag(field, value)? { MeterStyle::Led } else { MeterStyle::Bar },
+        "meter_peak" => sh.meter_peak = choice(field, value, PEAKS)?,
+        "meter_peak_opacity" => sh.meter_peak_opacity = range(field, value, 0.05, 1.0)?,
+        "meter_unlit_opacity" => sh.meter_unlit_opacity = range(field, value, 0.0, 1.0)?,
         "meter_width" => sh.meter_width = range(field, value, 6.0, 30.0)?,
         "strip_width" => sh.strip_width = range(field, value, 100.0, 200.0)?,
         "bus_width" => sh.bus_width = range(field, value, 100.0, 200.0)?,
@@ -349,6 +471,7 @@ fn set_shape(sh: &mut Shapes, field: &str, value: &toml::Value) -> Result<(), St
         "fader_well" => sh.fader_well = flag(field, value)?,
         "fader_well_width" => sh.fader_well_width = auto_or(field, value, 12.0, 60.0)?,
         "fader_cap_width" => sh.fader_cap_width = auto_or(field, value, 6.0, 60.0)?,
+        "knob_size" => sh.knob_size = range(field, value, 20.0, 48.0)?,
         "tabs" => sh.tabs = choice(field, value, TABS)?,
         _ => {
             let best = SHAPE_FIELDS.iter().map(|(n, _)| (edit_distance(field, n), *n)).min();
@@ -384,6 +507,7 @@ const METERS: &[(&str, MeterStyle)] = &[
     ("line", MeterStyle::Line),
     ("blocks", MeterStyle::Blocks),
 ];
+const PEAKS: &[(&str, MeterPeak)] = &[("opacity", MeterPeak::Opacity), ("colors", MeterPeak::Colors)];
 const TABS: &[(&str, TabStyle)] = &[("list", TabStyle::List), ("blocks", TabStyle::Blocks)];
 const FONTS: &[(&str, FontStyle)] = &[("system", FontStyle::System), ("condensed", FontStyle::Condensed)];
 
@@ -404,6 +528,9 @@ fn shape_value(sh: &Shapes, field: &str) -> String {
         "knob" => name(KNOBS, sh.knob),
         "fader_cap" => name(CAPS, sh.fader_cap),
         "meter_style" => name(METERS, sh.meter),
+        "meter_peak" => name(PEAKS, sh.meter_peak),
+        "meter_peak_opacity" => num(sh.meter_peak_opacity),
+        "meter_unlit_opacity" => num(sh.meter_unlit_opacity),
         "meter_width" => num(sh.meter_width),
         "strip_width" => num(sh.strip_width),
         "bus_width" => num(sh.bus_width),
@@ -417,6 +544,7 @@ fn shape_value(sh: &Shapes, field: &str) -> String {
         "fader_well" => sh.fader_well.to_string(),
         "fader_well_width" => num(sh.fader_well_width),
         "fader_cap_width" => num(sh.fader_cap_width),
+        "knob_size" => num(sh.knob_size),
         "tabs" => name(TABS, sh.tabs),
         _ => String::new(),
     }
@@ -668,10 +796,23 @@ mod tests {
         let vintage = themes.iter().find(|u| u.id == "user:vintage-console").expect("installed");
         assert!(vintage.errors.is_empty(), "{:?}", vintage.errors);
         assert!(vintage.images.knob.is_some() && vintage.images.knob_back.is_some() && vintage.images.fader_cap.is_some());
+        assert!(vintage.images.knob_back_lit.is_some());
         let text = export("x", "dark-amber", vintage.tokens.unwrap(), vintage.shapes, vintage.images);
-        assert!(text.contains("knob_back = \"vintage-console/knob-back.svg\""), "{text}");
+        assert!(text.lines().any(|l| l.starts_with("knob_back ") && l.contains("\"vintage-console/knob-back.svg\"")), "{text}");
+        assert!(text.lines().any(|l| l.starts_with("knob_back_lit ") && l.contains("\"vintage-console/knob-back-lit.svg\"")), "{text}");
         assert!(parse(&text).errors.is_empty());
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// `knob_size` gilt zwischen 20 und 48 px und wird wieder exportiert.
+    #[test]
+    fn knob_size_parses_within_its_range() {
+        let p = parse("[shape]\nknob_size = 40\n");
+        assert!(p.errors.is_empty(), "{:?}", p.errors);
+        assert_eq!(p.shapes.knob_size, 40.0);
+        assert_eq!(shape_value(&p.shapes, "knob_size"), "40");
+        assert_eq!(parse("").shapes.knob_size, 28.0);
+        assert!(!parse("[shape]\nknob_size = 60\n").errors.is_empty());
     }
 
     /// Die plastischen Stile lassen sich in jedem Theme wählen und werden
@@ -724,6 +865,48 @@ mod tests {
             let (x, y) = (t.get(role).unwrap(), b.tokens.get(role).unwrap());
             assert_eq!(format_color(x), format_color(y), "{role}");
         }
+    }
+
+    #[test]
+    fn meter_peak_mode_and_opacities() {
+        let p = parse("[shape]\nmeter_peak = \"colors\"\nmeter_peak_opacity = 0.7\nmeter_unlit_opacity = 0\n[colors]\nmeter_bg = \"#FFFFFF\"\nmeter_peak_low = \"#80C080\"\n");
+        assert!(p.errors.is_empty(), "{:?}", p.errors);
+        assert_eq!(p.shapes.meter_peak, MeterPeak::Colors);
+        assert_eq!((p.shapes.meter_peak_opacity, p.shapes.meter_unlit_opacity), (0.7, 0.0));
+        let t = p.tokens.unwrap();
+        assert_eq!(t.meter_bg, Color::WHITE);
+        assert_eq!(format_color(t.meter_peak_low), "#80C080");
+        assert!(!parse("[shape]\nmeter_peak = \"pastel\"\n").errors.is_empty());
+        assert!(!parse("[shape]\nmeter_peak_opacity = 0\n").errors.is_empty());
+    }
+
+    /// Schrift aktiver Knöpfe folgt einer geänderten Grundfarbe, eigene
+    /// Werte gelten.
+    #[test]
+    fn active_text_roles_follow_their_colors() {
+        let t = parse("base = \"dark-amber\"\n[colors]\ncontrol = \"#FF0000\"\ntext_on_color = \"#000000\"\naccent_text = \"#00FF00\"\n").tokens.unwrap();
+        assert_eq!(format_color(t.control_text), "#FF0000");
+        assert_eq!(format_color(t.mute_text), "#000000");
+        assert_eq!(format_color(t.solo_text), "#000000");
+        assert_eq!(format_color(t.accent_text), "#00FF00");
+        let t = parse("base = \"dark-amber\"\n[colors]\ntext_1 = \"#FFFFFF\"\n").tokens.unwrap();
+        assert_eq!(t.control_text, crate::theme::DARK_AMBER.control_text);
+    }
+
+    /// Ein Theme, das Grund oder Zonenfarben ändert, aber die neuen Rollen
+    /// nicht setzt, leitet sie davon ab statt sie von `base` zu erben.
+    #[test]
+    fn meter_roles_follow_panel_deep_and_zone_colors() {
+        let t = parse("base = \"dark-amber\"\n[colors]\npanel_deep = \"#202020\"\nmeter_low = \"#00FF00\"\n").tokens.unwrap();
+        assert_eq!(format_color(t.meter_bg), "#202020");
+        assert_eq!(format_color(t.meter_peak_low), "#156E15"); // 35 % von #00FF00 auf #202020
+        // Ohne Änderung an Grund oder Zonen: wie base.
+        let t = parse("base = \"dark-amber\"\n[colors]\ntext_1 = \"#FFFFFF\"\n").tokens.unwrap();
+        assert_eq!(t.meter_bg, crate::theme::DARK_AMBER.meter_bg);
+        assert_eq!(t.meter_peak_low, crate::theme::DARK_AMBER.meter_peak_low);
+        // Gesetzt gilt der eigene Wert.
+        let t = parse("[colors]\npanel_deep = \"#202020\"\nmeter_bg = \"#FFFFFF\"\n").tokens.unwrap();
+        assert_eq!(t.meter_bg, Color::WHITE);
     }
 
     #[test]
@@ -793,6 +976,26 @@ mod tests {
         std::fs::remove_file(themes.join(BUNDLED_RECORD)).unwrap();
         assert_eq!(install_bundled(&themes).unwrap(), ["starship-console.toml"]);
         assert_eq!(std::fs::read_to_string(themes.join("voicemeeter-style.toml")).unwrap(), "name = \"Mine\"");
+        // Unverändert abgelegte, inzwischen veraltete Fassung: wird ersetzt;
+        // bearbeitete nicht.
+        let old = "name = \"Old Tube\"";
+        std::fs::write(themes.join("tube-amp.toml"), old).unwrap();
+        let rec = std::fs::read_to_string(themes.join(BUNDLED_RECORD)).unwrap();
+        let rec: String = rec
+            .lines()
+            .map(|l| if l.starts_with("tube-amp.toml") { format!("tube-amp.toml\t{:016x}\n", fnv(old.as_bytes())) } else { format!("{l}\n") })
+            .collect();
+        std::fs::write(themes.join(BUNDLED_RECORD), rec).unwrap();
+        assert_eq!(install_bundled(&themes).unwrap(), ["tube-amp.toml"]);
+        assert_ne!(std::fs::read_to_string(themes.join("tube-amp.toml")).unwrap(), old);
+        // Wiederherstellen: gelöschte kommen zurück, bearbeitete bleiben.
+        std::fs::remove_file(themes.join("neon-night.toml")).unwrap();
+        std::fs::remove_dir_all(themes.join("vintage-console")).unwrap();
+        assert!(install_bundled(&themes).unwrap().is_empty());
+        let back = restore_bundled(&themes).unwrap();
+        assert!(back.contains(&"neon-night.toml") && back.contains(&"vintage-console/knob.svg"), "{back:?}");
+        assert_eq!(std::fs::read_to_string(themes.join("voicemeeter-style.toml")).unwrap(), "name = \"Mine\"");
+        assert!(restore_bundled(&themes).unwrap().is_empty());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

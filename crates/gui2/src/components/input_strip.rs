@@ -325,9 +325,11 @@ pub fn view<'a>(
         .spacing(8)
         .padding(Padding::from([0, 2]));
 
-    let knobs = row![gate, compressor]
-        .spacing(8)
-        .align_y(iced::Alignment::Start)
+    // Mittig, auch in breiteren Kanälen (`strip_width`): die Regler haben
+    // eine feste Breite.
+    let knobs = container(row![gate, compressor].spacing(8).align_y(iced::Alignment::Start))
+        .width(Length::Fill)
+        .center_x(Length::Fill)
         .padding(Padding::from([0, 2]));
 
     let color = color_pad::view(pad).map(move |message| match message {
@@ -438,7 +440,7 @@ fn panel_button(
                     t().surface
                 })),
                 text_color: if active {
-                    t().control
+                    t().control_text
                 } else if hovered {
                     t().text_2
                 } else {
@@ -689,7 +691,7 @@ fn sync_button_style(on: bool, enabled: bool, status: button::Status) -> button:
     let hovered = matches!(status, button::Status::Hovered);
     let text_color = match (enabled, on) {
         (false, _) => t().text_3,
-        (true, true) => crate::theme::t().accent,
+        (true, true) => crate::theme::t().accent_text,
         (true, false) => t().text_2,
     };
     button::Style {
@@ -860,7 +862,7 @@ pub fn app_chip_style(_theme: &Theme) -> container::Style {
 /// Tooltip im Stil der Oberfläche (wie `bus_strip::hint`).
 /// Wert (Drehknopf) und An/Aus (Beschriftung) eines Reglers als Lernzonen.
 pub(crate) fn knob_zones(value: MidiTarget, switch: MidiTarget) -> Vec<Zone> {
-    vec![Zone::band(0.0, knob::LEARN_SPLIT, value), Zone::below(knob::LEARN_SPLIT, switch)]
+    vec![Zone::band(0.0, knob::learn_split(), value), Zone::below(knob::learn_split(), switch)]
 }
 
 /// Im Lernmodus die Lernhülle (mit eigenem Tooltip), sonst der Hinweis.

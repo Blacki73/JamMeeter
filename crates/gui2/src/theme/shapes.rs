@@ -26,6 +26,13 @@ pub struct Shapes {
     pub fader_cap: CapStyle,
     /// Stil der Pegelanzeigen (`components/meter.rs`).
     pub meter: MeterStyle,
+    /// Bereich zwischen RMS und Spitze: Zonenfarbe mit Deckkraft oder eigene
+    /// Farben (`meter_peak_*`).
+    pub meter_peak: MeterPeak,
+    /// Deckkraft dieses Bereichs bei `MeterPeak::Opacity` (0…1).
+    pub meter_peak_opacity: f32,
+    /// Deckkraft nicht leuchtender LEDs (Zonenfarbe, 0…1).
+    pub meter_unlit_opacity: f32,
     /// Breite einer Stereo-Pegelanzeige in px (Mehrkanal: mindestens so breit).
     pub meter_width: f32,
     /// Breite eines Eingangskanals in px (Fenster passt sich an).
@@ -60,6 +67,9 @@ pub struct Shapes {
     /// Breite der Fader-Kappe in px bei `classic`, `pill`, `grip` und
     /// Kappen-Grafik (0 = Standard des Stils); höchstens so breit wie der Platz.
     pub fader_cap_width: f32,
+    /// Durchmesser der Drehregler in px (GATE, COMP, LIM, DELAY; Standard 28):
+    /// Bogen, Körper, Zeiger und `[images]`-Grafiken wachsen mit.
+    pub knob_size: f32,
     /// Reiter der Einstellungen (Audio, Oberfläche …).
     pub tabs: TabStyle,
 }
@@ -144,6 +154,15 @@ pub enum MeterStyle {
     Blocks,
 }
 
+/// Farbe des Bereichs zwischen RMS und Spitze einer Pegelanzeige.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MeterPeak {
+    /// Zonenfarbe (`meter_low` …) mit `meter_peak_opacity`.
+    Opacity,
+    /// Eigene Farben `meter_peak_low` … `meter_peak_clip`.
+    Colors,
+}
+
 /// Rahmen von Kanälen, Bussen und Dialogen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FrameStyle {
@@ -185,6 +204,9 @@ pub const SHAPES_DEFAULT: Shapes = Shapes {
     fader_cap: CapStyle::Classic,
     // LED-Kette in allen Kanälen und Bussen (vorher nur Hardware-Eingänge).
     meter: MeterStyle::Led,
+    meter_peak: MeterPeak::Opacity,
+    meter_peak_opacity: 0.35,
+    meter_unlit_opacity: 0.16,
     meter_width: 10.0,
     strip_width: 120.0,
     bus_width: 120.0,
@@ -198,5 +220,6 @@ pub const SHAPES_DEFAULT: Shapes = Shapes {
     fader_well: false,
     fader_well_width: 0.0,
     fader_cap_width: 0.0,
+    knob_size: 28.0,
     tabs: TabStyle::List,
 };

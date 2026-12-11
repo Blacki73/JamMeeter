@@ -1,7 +1,9 @@
 # Vintage Console: dark wood-brown desk with chrome knobs and fader caps drawn
 # as SVG ([images], files in the folder vintage-console/ next to this file).
 # The knob body (knob_back) stands still, only the pointer (knob) turns, so the
-# light on the chrome stays where it is.
+# light on the chrome stays where it is. Around it an LED ring: knob_back_lit is
+# the same picture with the LEDs lit, shown from the start of the range up to the
+# value.
 name = "Vintage Console"
 base = "dark-amber"
 
@@ -27,8 +29,11 @@ pill = true
 radius_large = 6
 fader_well = true
 meter_style = "led_framed"
+knob_size = 45
 
 [images]
 knob_back = "vintage-console/knob-back.svg"
+knob_back_lit = "vintage-console/knob-back-lit.svg"
+# Blue LEDs instead: knob_back_lit = "vintage-console/knob-back-lit-blue.svg"
 knob = "vintage-console/knob.svg"
 fader_cap = "vintage-console/fader-cap.svg"

@@ -5441,3 +5441,181 @@ Lösung: Version 0.14.9 (Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock), Tag v0
 DEFAULT-OUT-Fix (BUG-027, 8fc839f) und den scrollbaren Knopfbereich der Eingangskanäle (67fc657).
 Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
 Tests: cargo check --workspace.
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-11
+Anlass: Frage „sind die farben des normalen meters, des rms meters und des meter hintergrunds in
+den themes seperat einstellbar? Bei hellen themes wirkt der normale meter sehr blass.“ – Antwort:
+nein (Peak-Bereich = Zonenfarbe mit fest 35 %, Hintergrund = panel_deep). Dann: „ich möchte gerne
+beide varianten unterstützen. durch eine theme option kann man zwischen opacity und festen
+farbwerten umschalten.“
+Lösung: Neue Farbrollen `meter_bg`, `meter_peak_low/mid/high/clip` (in jedem eingebauten Theme:
+meter_bg = panel_deep, Peak-Farben = Zonenfarbe zu 35 % auf meter_bg, also wie bisher). Neue
+[shape]-Felder `meter_peak` ("opacity" | "colors", `MeterPeak`), `meter_peak_opacity` (0.05–1,
+Standard 0.35), `meter_unlit_opacity` (0–1, Standard 0.16). meter.rs: `palette(peak)` liefert die
+Zonenfarben für RMS oder Peak-Bereich in allen Stilen (Balken, LEDs, Verlauf, Linie). Light bekommt
+`LIGHT_SHAPES` mit meter_peak_opacity 0.6 (vorher blass). Eigene Themes, die panel_deep oder eine
+Zonenfarbe ändern, aber die neuen Rollen nicht setzen, leiten sie ab (`derive_meter_roles`), statt
+sie von base zu erben (sonst passte z. B. arctic-light nicht mehr). Theme-Kachel: Meter-Grund
+meter_bg. Kontrastregel der Meterfarben jetzt gegen meter_bg.
+Betroffene Komponenten: crates/gui2/src/components/meter.rs, theme_settings.rs, theme/tokens.rs,
+presets.rs, shapes.rs, user.rs, mod.rs; Manual/Themes.md, Manual/de/Themes.md, Manual/Meters.md,
+Manual/de/Pegelanzeige.md, CLAUDE.md.
+Tests: gui2 139 grün (neu: peak_area_uses_opacity_or_own_colors, meter_peak_mode_and_opacities,
+meter_roles_follow_panel_deep_and_zone_colors). Sichttest unter Xvfb mit Rauschsignal: Light
+(0.6) kräftiger, Testtheme im Farbmodus mit eigenen Farben, Dark Amber unverändert. Gebaut in ein
+eigenes Zielverzeichnis, weil target/debug/gui2 vom Nutzer-Build (glibc 2.43) stammte.
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-11
+Anlass: „wenn ich es richtig sehe ist es nicht möglich die fader_well_width kleiner als die
+fader_cap_width einzustellen so wass der fadergriff selbst immer innerhalb des versunkenen Rahmen
+um den Fader liegt … Es soll aber möglich sein den versunkenen Rahmen kleiner als den griff zu
+gestalten. um näher an das beispiel theme zu kommen das ich dir gab.“
+Lösung: fader.rs: Mit Mulde ist die Zeichenfläche so breit wie das Breitere von Mulde und Kappe
+(`well_region`), die Mulde mittig darin; Bahn und Kappe bekommen innen mindestens
+`fader_cap_width` (ragt dann seitlich über die Mulde). `widget_width` berücksichtigt die Kappe.
+Ohne breitere Kappe unverändert.
+Betroffene Komponenten: crates/gui2/src/components/fader.rs, theme/user.rs (Feldbeschreibung);
+Manual/Themes.md, Manual/de/Themes.md, CLAUDE.md.
+Tests: gui2 grün; Sichttest unter Xvfb: Studio unverändert, Mulde 14 px/Grip 36 px und Mulde
+12 px/classic 30 px ragen heraus.
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-11
+Anlass: „wenn buttons eine aktiv farbe haben brauchen sie auch eine aktiv schriftfarbe im theme“
+Lösung: Neue Rollen `control_text` (aktive Bedienknöpfe: Routing, EQ/DYN/FX, Titelleiste: MIDI,
+DEFAULT OUT, AUTOSTART, ↕, ↔), `accent_text` (aktive Akzentknöpfe: SYNC, UPMIX, Schalter in EQ/DYN/
+Upmix/FX, FX-Umschalter, gewählter Reiter der Einstellungen), `mute_text`, `solo_text` (Schrift auf
+aktivem M/S). Werte in allen eingebauten Themes = bisherige Farbe (control, accent, text_on_color),
+Aussehen unverändert. Eigene Themes leiten sie aus control/accent/text_on_color ab, wenn diese
+gesetzt sind und die neuen Rollen nicht (`derive_roles`). Kontrastregeln: mute_text/mute,
+solo_text/solo, control_text/control_glow, accent_text/panel_surface (je ≥ 3). Bei
+button = "filled"/"glow" wählt die Füllung die Schrift weiterhin selbst (dokumentiert).
+Betroffene Komponenten: crates/gui2/src/theme/tokens.rs, presets.rs, user.rs; components/
+routing_toggle_group.rs, input_strip.rs, top_bar.rs, bus_strip.rs, mute_solo_buttons.rs,
+settings_dialog.rs, dynpanel/mod.rs, upmixpanel.rs, eqpanel/mod.rs, fxpanel/mod.rs,
+fx_switcher.rs; Manual/Themes.md, Manual/de/Themes.md, CLAUDE.md.
+Tests: gui2 140 grün (neu: active_text_roles_follow_their_colors).
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-11
+Anlass: „die regler gate und comp scheinen nicht mittig ausgerichtet zu sein wenn ich das panel
+breiter mache sind sie mehr links ausgerichtet.“
+Ursache: Die Reglerzeile (feste Reglerbreite) lag ohne Zentrierung im Kanal (Length::Fill).
+Lösung: input_strip.rs: Zeile in einem Container mit `center_x(Length::Fill)`, wie beim LIM-Regler
+des Busses.
+Betroffene Komponenten: crates/gui2/src/components/input_strip.rs.
+Tests: Sichttest unter Xvfb: strip_width 120 unverändert, 180 mittig.
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-11
+Anlass: „Ist es möglich, wenn ich die knopf grafik in 2 varianten anbiete, normal und hilighted dass
+der ring um den knopf den aktuell eingestellten wert als differenz dieser beiden knöpfe darstellt?“
+Dann: „ja, setz es so um“
+Lösung: Neues [images]-Feld `knob_back_lit`: leuchtende Fassung von knob_back, gezeichnet über ihr
+nur im Kreisausschnitt vom Anfang des Reglerwegs (−135°; bipolare Regler: von oben, 0°) bis zum
+Wert, nicht bei ausgeschaltetem Effekt. Umsetzung ohne Rastergrafik (iced-Canvas ohne
+image-Feature): `images::clip_sector` umhüllt den SVG-Inhalt mit einem clipPath (Kreissektor um
+die Mitte der viewBox), `Image::sector` speichert je Gradpaar und Theme-Generation einen Griff
+(iced rastert ihn einmal). Beim Laden geprüft (viewBox oder width/height nötig, sonst Fehler,
+übersetzt in allen Sprachen). Vintage Console: Knopfkörper und Zeiger auf 80 % verkleinert, außen
+ein Kranz aus 19 LED-Punkten (knob-back.svg unbeleuchtet, neu knob-back-lit.svg leuchtend).
+Hinweis: Bereits installierte Kopien von Vintage Console werden nicht überschrieben
+(install_bundled); die neue Datei knob-back-lit.svg wird ergänzt, die Theme-Datei bleibt alt.
+Betroffene Komponenten: crates/gui2/src/theme/images.rs, theme/user.rs (BUNDLED_FILES, Test),
+components/knob.rs; crates/lm-i18n/locales/*.toml; Manual/themes/vintage-console.toml und
+vintage-console/*.svg; Manual/Themes.md, Manual/de/Themes.md, CLAUDE.md.
+Tests: gui2 141 grün (neu: sector_clips_the_whole_content); Sichttest unter Xvfb mit Vintage
+Console: eingeschaltete Regler leuchten bis zum Zeiger, ausgeschaltete nur unbeleuchtet.
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-11
+Anlass: „bei den reglern lim und delay scheint es zu gehen auch wenn die grafiken anscheinend nicht
+ganz genau übereinander passen. bei gate und comp sehe ich nichts von dem effekt.“
+Analyse: Der Kranz leuchtet nur bei eingeschaltetem Effekt (so festgelegt); GATE/COMP sind im
+Werksprofil aus – vermutlich die Ursache (unbestätigt, beim Nutzer nicht geprüft). Der Versatz:
+knob-back-lit.svg enthielt den ganzen Knopfkörper noch einmal; passt die installierte
+knob-back.svg nicht genau dazu (z. B. alte Fassung), erscheinen im Ausschnitt zwei Körper.
+Lösung: knob-back-lit.svg enthält nur noch die leuchtenden LED-Punkte (gleiche Lage wie die
+unbeleuchteten in knob-back.svg, Schein r 3.6 statt 4.6).
+Betroffene Komponenten: Manual/themes/vintage-console/knob-back-lit.svg.
+Tests: gui2 grün; Sichttest unter Xvfb: leuchtende Punkte decken die unbeleuchteten genau.
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-11
+Anlass: „ok, bei den knöpfen gate und comp geht es immer noch nicht. Aßerdem müssen wir die
+knopfgröße im theme anpassen können.“
+Analyse: GATE/COMP und LIM/DELAY laufen durch denselben Code (knob.rs paint); unterschiedlich ist nur
+der Zustand: Der Kranz wurde bei ausgeschaltetem Effekt gar nicht gezeigt, GATE/COMP sind im
+Werksprofil aus. Bei eingeschaltetem GATE/COMP leuchtet der Kranz unter Xvfb. Dass das beim Nutzer
+die Ursache ist, ist unbestätigt.
+Lösung: (1) knob_back_lit wird bei ausgeschaltetem Effekt gedämpft gezeigt (Deckkraft 0.35), damit
+der Wert immer sichtbar ist. (2) Neue Form-Option `knob_size` ([shape], 20–48 px, Standard 28):
+knob.rs rechnet Durchmesser, Radien von Bogen und Körper, Zeiger und Punkt mit
+knob_size/28; Widget-Breite = max(46, knob_size + 4); MIDI-Lernzonen über knob::learn_split().
+Betroffene Komponenten: crates/gui2/src/components/knob.rs, components/input_strip.rs,
+theme/shapes.rs, theme/presets.rs, theme/user.rs; Manual/Themes.md, Manual/de/Themes.md, CLAUDE.md.
+Tests: gui2 142 grün (neu: knob_size_parses_within_its_range); Sichttest unter Xvfb mit
+Vintage-Grafiken und knob_size = 40: Kranz bei COMP (an) hell, bei GATE (aus) gedämpft; LIM/DELAY
+ebenso groß; Layout hält (Fader etwas kürzer, Knopfspalte scrollt).
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-11
+Anlass: „beim beenden des mixers sollte die standard außgabe der audio streams vor dem beenden wieder
+an die standard ausgabe übergeben werden. ähnlich wie beim deaktivieren des dafault out. default out
+soll aber seine einstellung behalten.“
+Analyse: Shutdown stellte nichts zurück; default.configured.audio.sink blieb auf lm.strip.1 und die
+Streams behielten ihr target.object (Streams wanderten nur, weil der Sink verschwand). Ein erster
+Versuch, Metadaten direkt vor ml.quit() zu schreiben, kam nicht beim Server an (Test: Werte
+unverändert) – die Nachrichten standen noch in der Warteschlange.
+Lösung: engine.rs: `hand_back_default_output` (nur bei eingeschaltetem DEFAULT OUT:
+release_default_streams + neues restore_default_sink, das auch apply_default_output(false)
+nutzt); die Einstellung bleibt, das Profil ist vorher gespeichert. Danach core.sync(0), die Folge
+in `shutdown_sync`; der done-Listener des Cores erkennt sie und ruft `teardown` (der bisherige
+Abbau, herausgezogen) und ml.quit(). Weitere Befehle werden währenddessen ignoriert.
+release_default_streams nimmt den Grund für das Log mit.
+Betroffene Komponenten: crates/lm-engine/src/engine.rs; Manual/TitleBar.md, Manual/de/Titelleiste.md,
+CLAUDE.md.
+Tests: lm-engine lib 158 grün. Ablauf mit privatem Daemon + WirePlumber (examples/graph, Dauerstream
+„probe“): DEFAULT OUT an, probe auf Kanal 1 verschoben, `q` → default.configured.audio.sink =
+alsa_output.lm-test-sink, target.object/target.node = -1, probe an der Hardware, Profil
+take_default_output = true, keine lm.*-Objekte; Neustart → Default wieder lm.strip.1, probe auf
+Kanal 1. Mit gui2 (200 ms Wartezeit beim Beenden) nicht eigens geprüft; der Rundlauf dauerte im
+Test ~1 ms.
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-11
+Anlass: „das theme vintage-console wird nicht mehr angelegt“
+Analyse: install_bundled legt jedes Beispiel nur einmal ab; die Merkliste `.bundled` hält gelöschte
+Dateien fest, damit sie nicht wiederkommen. Nach dem Löschen der alten Vintage-Console-Dateien kam
+das Theme daher nicht zurück, solange die Zeilen in `.bundled` standen (unter Xvfb nachgestellt).
+Was der Nutzer genau gelöscht/bearbeitet hat, ist unbestätigt. Grundproblem: Neue Fassungen
+mitgelieferter Themes erreichten bestehende Installationen nie.
+Lösung: theme/user.rs: Merkliste mit Prüfsumme (FNV-1a 64, `datei<TAB>hex`; alte Zeilen ohne
+Prüfsumme werden weiter gelesen). Beim Start wird eine unveränderte Datei (Prüfsumme wie
+gemerkt, oder eine frühere Fassung aus der Git-Geschichte: `FORMER`) durch die neue ersetzt; eine
+bearbeitete nie; eine gelöschte bleibt gelöscht. Neuer Knopf BEISPIELE/EXAMPLES auf der
+Themes-Seite (`ThemeMsg::Restore` → `restore_bundled`): legt auch gelöschte Beispiele wieder an,
+meldet die Dateien. Übersetzungen in allen Sprachen.
+Betroffene Komponenten: crates/gui2/src/theme/user.rs, components/theme_settings.rs, app.rs;
+crates/lm-i18n/locales/*.toml; Manual/Themes.md, Manual/de/Themes.md, CLAUDE.md.
+Tests: gui2 142 grün (bundled_themes_are_installed_once_and_never_overwrite erweitert: veraltete
+unveränderte Datei wird ersetzt, bearbeitete bleibt, Wiederherstellen holt gelöschte zurück).
+Unter Xvfb: alte Vintage-Dateien (Stand HEAD) mit alter Merkliste → beim Start ersetzt, LED-Kranz
+sichtbar; Vintage gelöscht → Start legt nichts an, BEISPIELE legt Theme und Grafiken wieder an,
+Kachel erscheint.
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-11
+Anlass: „setze bei vintage-console die knob_size auf 45 und erstelle eine zusätzliche
+knob-back-lit.svg mit einem satten leuchtenden blau“
+Lösung: Manual/themes/vintage-console.toml: `knob_size = 45` unter [shape]; neue Datei
+vintage-console/knob-back-lit-blue.svg (gleiche LED-Lage, Schein #1F6FFF 45 %, Kern #7AB8FF, Rand
+#0047FF), in der Theme-Datei als auskommentierte Alternative zu knob-back-lit.svg; mitgeliefert
+über user::BUNDLED_FILES (bestehende Installationen bekommen sie beim nächsten Start, die
+unveränderte Theme-Datei wird ersetzt).
+Betroffene Komponenten: Manual/themes/vintage-console.toml, Manual/themes/vintage-console/
+knob-back-lit-blue.svg, crates/gui2/src/theme/user.rs; Manual/Themes.md, Manual/de/Themes.md.
+Tests: gui2 142 grün; Sichttest unter Xvfb: Vintage mit 45 px orange, Testtheme mit der blauen
+Datei: eingeschaltet kräftig blau, ausgeschaltet gedämpft.

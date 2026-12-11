@@ -2,7 +2,7 @@
 //! eine Kachel pro Theme, jede in den Farben ihres eigenen Themes gezeichnet;
 //! ein Klick wählt es (sofort sichtbar, gespeichert in `window.json`).
 //! Darunter die eigenen Themes aus `~/.config/jammeeter/themes/` (Phase 4)
-//! mit RELOAD, EXPORT und OPEN FOLDER.
+//! mit RELOAD, EXAMPLES (gelöschte Beispiel-Themes zurückholen), EXPORT und OPEN FOLDER.
 
 use iced::widget::{button, column, container, row, Space};
 use iced::{Alignment, Background, Border, Element, Length, Padding, Theme};
@@ -23,6 +23,7 @@ const MAX_ERRORS: usize = 3;
 pub enum ThemeMsg {
     Select(String),
     Reload,
+    Restore,
     Export,
     OpenFolder,
 }
@@ -49,6 +50,7 @@ pub fn view(current: &str, users: Vec<UserTheme>, note: Option<String>) -> Eleme
             label(tr!("USER THEMES")).size(12),
             Space::new().width(Length::Fill),
             action(tr!("RELOAD"), ThemeMsg::Reload),
+            action(tr!("EXAMPLES"), ThemeMsg::Restore),
             action(tr!("EXPORT"), ThemeMsg::Export),
             action(tr!("OPEN FOLDER"), ThemeMsg::OpenFolder),
         ]
@@ -204,7 +206,7 @@ fn preview(k: &'static Tokens, sh: &'static Shapes) -> Element<'static, ThemeMsg
         .padding(1)
         .height(Length::Fill)
         .align_y(Alignment::End)
-        .style(fill(k.panel_deep));
+        .style(fill(k.meter_bg));
     let fader = column![container(Space::new().width(2).height(Length::Fill)).style(fill(k.fader_slot))]
         .align_x(Alignment::Center)
         .width(10);

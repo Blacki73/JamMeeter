@@ -40,7 +40,7 @@ pub fn mute_button(mute: bool) -> Element<'static, MuteSoloMessage> {
                     background: Some(iced::Background::Color(
                         crate::theme::t().mute,
                     )),
-                    text_color: crate::theme::t().text_on_color,
+                    text_color: crate::theme::t().mute_text,
                     border: iced::Border {
                         color: crate::theme::t().mute,
                         width: crate::theme::s().border,
@@ -79,7 +79,7 @@ pub fn solo_button(solo: bool) -> Element<'static, MuteSoloMessage> {
                         background: Some(iced::Background::Color(
                             crate::theme::t().solo,
                         )),
-                        text_color: crate::theme::t().text_on_color,
+                        text_color: crate::theme::t().solo_text,
                         border: iced::Border {
                             color: crate::theme::t().solo,
                             width: crate::theme::s().border,

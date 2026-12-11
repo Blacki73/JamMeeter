@@ -1176,6 +1176,14 @@ impl App {
                         crate::theme::reload_user();
                         self.theme_note = Some(tr!("{count} user themes read", count = crate::theme::user_themes().len()));
                     }
+                    theme_settings::ThemeMsg::Restore => {
+                        self.theme_note = Some(match user::restore_bundled(&user::dir()) {
+                            Ok(files) if files.is_empty() => tr!("All example themes are there.").to_string(),
+                            Ok(files) => tr!("Example themes restored: {files}", files = files.join(", ")),
+                            Err(e) => tr!("Restoring the example themes failed: {error}", error = e),
+                        });
+                        crate::theme::reload_user();
+                    }
                     theme_settings::ThemeMsg::Export => {
                         let dir = user::dir();
                         let id = crate::theme::current_id();

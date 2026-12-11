@@ -7,12 +7,33 @@ use iced::widget::canvas::{self as canvas_mod, Frame, Geometry, Path, Program, S
 use iced::widget::canvas;
 use iced::{Color, Element, Font, Length, Point, Rectangle, Renderer, Size, Theme};
 
-const KNOB_SIZE: f32 = 28.0;
+/// Durchmesser des Reglers ohne Theme-Vorgabe; Radien und Zeiger sind
+/// darauf bemessen und wachsen mit `Shapes::knob_size`.
+const DEFAULT_KNOB_SIZE: f32 = 28.0;
+/// Durchmesser des Reglers im aktiven Theme.
+fn knob_size() -> f32 {
+    crate::theme::s().knob_size
+}
+/// Maßstab gegenüber `DEFAULT_KNOB_SIZE`.
+fn scale() -> f32 {
+    knob_size() / DEFAULT_KNOB_SIZE
+}
 /// Grenze zwischen Drehknopf (Wert) und Beschriftung (An/Aus), für den
 /// MIDI-Lernmodus (`midi_learn::Zone`).
-pub const LEARN_SPLIT: f32 = KNOB_SIZE;
-const KNOB_RADIUS: f32 = 8.5;
-const ARC_RADIUS: f32 = 12.0;
+pub fn learn_split() -> f32 {
+    knob_size()
+}
+fn knob_radius() -> f32 {
+    8.5 * scale()
+}
+fn arc_radius() -> f32 {
+    12.0 * scale()
+}
+/// Breite des Widgets: mindestens `WIDGET_WIDTH` (Wertanzeige), bei großen
+/// Reglern der Regler plus Rand.
+fn widget_width() -> f32 {
+    WIDGET_WIDTH.max(knob_size() + 4.0)
+}
 const START_ANGLE: f32 = -135.0;
 const SWEEP_ANGLE: f32 = 270.0;
 const DRAG_PIXELS: f32 = 150.0;
@@ -238,8 +259,8 @@ impl<Message: Clone + 'static> Knob<Message> {
             enabled: self.enabled,
             bipolar: self.bipolar,
         })
-        .width(Length::Fixed(WIDGET_WIDTH))
-        .height(Length::Fixed(KNOB_SIZE + LABEL_GAP + LABEL_HEIGHT))
+        .width(Length::Fixed(widget_width()))
+        .height(Length::Fixed(knob_size() + LABEL_GAP + LABEL_HEIGHT))
         .into()
     }
 
@@ -302,7 +323,7 @@ struct KnobCanvas<Message> {
 
 /// Liegt der Punkt (relativ zum Canvas) in der Beschriftungszeile?
 fn in_label(position: Point) -> bool {
-    position.y > KNOB_SIZE
+    position.y > knob_size()
 }
 
 impl<Message> KnobCanvas<Message> {
@@ -310,7 +331,7 @@ impl<Message> KnobCanvas<Message> {
     /// ist (oder gezogen wird), stattdessen der formatierte Wert.
     fn draw_label(&self, frame: &mut Frame, state: &KnobState, size: Size) {
         let show_value = state.hovered || state.dragging;
-        let y_mid = KNOB_SIZE + LABEL_GAP + LABEL_HEIGHT / 2.0;
+        let y_mid = knob_size() + LABEL_GAP + LABEL_HEIGHT / 2.0;
 
         let (content, font, text_size) = if show_value {
             (self.value_text.clone(), Font::MONOSPACE, VALUE_SIZE)
@@ -323,7 +344,7 @@ impl<Message> KnobCanvas<Message> {
         if toggle_hovered {
             let width = (content.chars().count() as f32 * text_size * 0.62 + 6.0).min(size.width);
             let bg = Path::rounded_rectangle(
-                Point::new((size.width - width) / 2.0, KNOB_SIZE + LABEL_GAP),
+                Point::new((size.width - width) / 2.0, knob_size() + LABEL_GAP),
                 Size::new(width, LABEL_HEIGHT),
                 crate::theme::s().radius_small.into(),
             );
@@ -358,7 +379,7 @@ impl<Message> KnobCanvas<Message> {
         const H: f32 = 10.0;
         let x0 = 3.0;
         let w = (size.width - 2.0 * x0).max(1.0);
-        let y = (KNOB_SIZE - H) / 2.0;
+        let y = (knob_size() - H) / 2.0;
         let pill = |x: f32, w: f32| Path::rounded_rectangle(Point::new(x, y), Size::new(w.max(0.0), H), (H / 2.0).into());
         frame.fill(&pill(x0, w), self.colors.track);
         let t = self.t.clamp(0.0, 1.0);
@@ -397,12 +418,12 @@ impl<Message> KnobCanvas<Message> {
                 None => self.colors.accent,
             }
         };
-        let ring = Path::circle(center, ARC_RADIUS);
+        let ring = Path::circle(center, arc_radius());
         frame.fill(&ring, self.colors.body);
         frame.stroke(&ring, Stroke::default().with_color(ring_color).with_width(2.0));
 
         let angle = START_ANGLE + SWEEP_ANGLE * t;
-        let dot = Path::circle(polar(center, ARC_RADIUS - 4.5, angle), 2.2);
+        let dot = Path::circle(polar(center, arc_radius() - 4.5 * scale(), angle), 2.2 * scale());
         frame.fill(&dot, self.colors.pointer);
     }
 }
@@ -415,7 +436,7 @@ impl<Message> KnobCanvas<Message> {
     fn draw_dome(&self, frame: &mut Frame, center: Point) {
         use super::plastic::{linear, shade};
         let body = self.colors.body;
-        let r = ARC_RADIUS;
+        let r = arc_radius();
         // Schatten: zwei weiche Kreise nach unten rechts.
         frame.fill(&Path::circle(Point::new(center.x + 0.6, center.y + 1.4), r + 0.6), crate::theme::alpha(Color::BLACK, 0.16));
         frame.fill(&Path::circle(Point::new(center.x + 0.3, center.y + 0.8), r), crate::theme::alpha(Color::BLACK, 0.22));
@@ -450,14 +471,24 @@ impl<Message> KnobCanvas<Message> {
     /// Regler und Beschriftung in `frame` (über `KnobState::cache`).
     fn paint(&self, frame: &mut Frame, state: &KnobState, size: Size) {
         // Regler oben im Canvas, darunter die Beschriftungszeile.
-        let center = Point::new(size.width / 2.0, KNOB_SIZE / 2.0);
+        let center = Point::new(size.width / 2.0, knob_size() / 2.0);
 
         // Grafiken des Themes (`[images]`): Hintergrund still, Regler gedreht.
         let images = crate::theme::images();
-        if images.knob.is_some() || images.knob_back.is_some() {
-            let square = Rectangle::new(Point::new(center.x - KNOB_SIZE / 2.0, 0.0), Size::new(KNOB_SIZE, KNOB_SIZE));
+        if images.knob.is_some() || images.knob_back.is_some() || images.knob_back_lit.is_some() {
+            let square = Rectangle::new(Point::new(center.x - knob_size() / 2.0, 0.0), Size::new(knob_size(), knob_size()));
             if let Some(back) = &images.knob_back {
                 frame.draw_svg(square, iced::advanced::svg::Svg::new(back.handle.clone()));
+            }
+            // Leuchtende Fassung im Ausschnitt bis zum Wert (LED-Kranz);
+            // ausgeschaltet gedämpft, wie der Zeiger.
+            if let Some(lit) = &images.knob_back_lit {
+                let to = (START_ANGLE + SWEEP_ANGLE * self.t.clamp(0.0, 1.0)).round() as i32;
+                let from = if self.bipolar.is_some() { 0 } else { START_ANGLE as i32 };
+                if let Some(handle) = lit.sector(from, to) {
+                    let svg = iced::advanced::svg::Svg::new(handle).opacity(if self.bypassed { 0.35_f32 } else { 1.0 });
+                    frame.draw_svg(square, svg);
+                }
             }
             if let Some(knob) = &images.knob {
                 let angle = START_ANGLE + SWEEP_ANGLE * self.t.clamp(0.0, 1.0);
@@ -488,7 +519,7 @@ impl<Message> KnobCanvas<Message> {
             return;
         }
 
-        let track = arc_path(center, ARC_RADIUS, START_ANGLE, START_ANGLE + SWEEP_ANGLE);
+        let track = arc_path(center, arc_radius(), START_ANGLE, START_ANGLE + SWEEP_ANGLE);
 
         frame.stroke(
             &track,
@@ -511,12 +542,12 @@ impl<Message> KnobCanvas<Message> {
                     positive
                 };
                 frame.stroke(
-                    &arc_path(center, ARC_RADIUS, zero, angle),
+                    &arc_path(center, arc_radius(), zero, angle),
                     Stroke::default().with_color(color).with_width(2.0),
                 );
             }
         } else if self.t > 0.004 {
-            let value_arc = arc_path(center, ARC_RADIUS, START_ANGLE, angle);
+            let value_arc = arc_path(center, arc_radius(), START_ANGLE, angle);
 
             frame.stroke(
                 &value_arc,
@@ -530,7 +561,7 @@ impl<Message> KnobCanvas<Message> {
             );
         }
 
-        let body = Path::circle(center, KNOB_RADIUS);
+        let body = Path::circle(center, knob_radius());
         frame.fill(&body, self.colors.body);
         frame.stroke(
             &body,
@@ -539,8 +570,8 @@ impl<Message> KnobCanvas<Message> {
                 .with_width(1.0),
         );
 
-        let pointer_start = polar(center, 2.5, angle);
-        let pointer_end = polar(center, 7.0, angle);
+        let pointer_start = polar(center, 2.5 * scale(), angle);
+        let pointer_end = polar(center, 7.0 * scale(), angle);
 
         frame.stroke(
             &Path::line(pointer_start, pointer_end),

@@ -88,6 +88,9 @@ tokens! {
     control,
     /// Gedämpfter Grund eines aktiven Control-Knopfs.
     control_glow,
+    /// Schrift eines aktiven Control-Knopfs (Routing, EQ/DYN/FX, Titelleiste);
+    /// bei `button = "filled"`/`"glow"` wählt die Füllung die Schrift selbst.
+    control_text,
     /// Warnung im Kanal (kein Link, Entfernen bestätigen).
     alert,
     /// Positiv / in Ordnung (Zusatz-Verzögerung > 0).
@@ -126,6 +129,9 @@ tokens! {
     mute,
     /// S an.
     solo,
+    /// Schrift auf aktivem M bzw. S.
+    mute_text,
+    solo_text,
     /// Text auf `mute` / `solo`.
     text_on_color,
 
@@ -149,6 +155,9 @@ tokens! {
     accent,
     /// Gedämpfter Grund eines aktiven Akzent-Knopfs.
     accent_glow,
+    /// Schrift eines aktiven Akzent-Knopfs (SYNC, UPMIX, Schalter in den
+    /// Dialogen, gewählter Reiter).
+    accent_text,
     /// Fehler.
     error,
     /// Gefährliche Aktion, Plugin-Fehler.
@@ -172,6 +181,14 @@ tokens! {
     meter_mid,
     meter_high,
     meter_clip,
+    /// Hintergrund der Pegelanzeigen.
+    meter_bg,
+    /// Bereich zwischen RMS und Spitze bei `meter_peak = "colors"`, je Zone
+    /// (sonst die Zonenfarbe mit `meter_peak_opacity`).
+    meter_peak_low,
+    meter_peak_mid,
+    meter_peak_high,
+    meter_peak_clip,
     /// Grundfarbe für Raster, Ticks, Achsen, Peak-Hold (mit Alpha benutzt):
     /// weiß in dunklen Themes, schwarz in hellen.
     ink,
@@ -203,6 +220,7 @@ pub const DARK_AMBER: Tokens = Tokens {
     field_off_text: hex(0x38393D),
     control: hex(0x71B8FF),
     control_glow: hex(0x253448),
+    control_text: hex(0x71B8FF),
     alert: hex(0xF07070),
     ok: hex(0x5CC87A),
     logo: hex(0xFB6125),
@@ -223,6 +241,8 @@ pub const DARK_AMBER: Tokens = Tokens {
     button_border: hex(0x44444C),
     mute: hex(0xB84248),
     solo: hex(0xD6A036),
+    mute_text: hex(0x1A0804),
+    solo_text: hex(0x1A0804),
     text_on_color: hex(0x1A0804),
 
     panel_deep: hex(0x0A0B0D),
@@ -236,6 +256,7 @@ pub const DARK_AMBER: Tokens = Tokens {
     panel_text_3: hex(0x5C616B),
     accent: hex(0xFFB020),
     accent_glow: hexa(0xFFB020, 0.14),
+    accent_text: hex(0xFFB020),
     error: hex(0xFF5C5C),
     danger: hex(0xFF6B5B),
     warn: hex(0xE09A3A),
@@ -250,6 +271,11 @@ pub const DARK_AMBER: Tokens = Tokens {
     meter_mid: hex(0xF5B800),
     meter_high: hex(0xFF453A),
     meter_clip: hex(0xFF2E43),
+    meter_bg: hex(0x0A0B0D),
+    meter_peak_low: hex(0x16532E),
+    meter_peak_mid: hex(0x5C4808),
+    meter_peak_high: hex(0x601F1D),
+    meter_peak_clip: hex(0x601720),
     ink: hex(0xFFFFFF),
     graph_ref: hex(0x9EA6B2),
 

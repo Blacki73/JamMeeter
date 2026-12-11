@@ -6,7 +6,7 @@ use iced::widget::canvas::{self, Canvas, Frame, Geometry, Path};
 use iced::widget::container;
 use iced::{Color, Element, Length, Point, Rectangle, Renderer, Size, Theme};
 
-use crate::theme::MeterStyle;
+use crate::theme::{MeterPeak, MeterStyle};
 use crate::utils::db::{db_to_pos, pos_to_db, FADER_MAX_DB};
 
 /// Kanäle eines Snapshots (so viele, wie ein Format höchstens hat).
@@ -25,18 +25,41 @@ const BAR_MIN_DB: f32 = -60.0;
 
 
 
-/// Deckkraft des Bereichs zwischen RMS und Peak (BUG-005).
-const PEAK_FILL_ALPHA: f32 = 0.35;
+/// Farben der Zonen (low, mid, high, clip): RMS (`peak` = false) oder der
+/// Bereich zwischen RMS und Spitze (BUG-005), je nach Theme die Zonenfarbe
+/// mit `meter_peak_opacity` oder eigene Farben (`meter_peak_*`).
+fn palette(peak: bool) -> [Color; 4] {
+    palette_for(t(), crate::theme::s(), peak)
+}
 
+fn palette_for(t: &crate::theme::Tokens, sh: &crate::theme::Shapes, peak: bool) -> [Color; 4] {
+    let rms = [t.meter_low, t.meter_mid, t.meter_high, t.meter_clip];
+    if !peak {
+        return rms;
+    }
+    match sh.meter_peak {
+        MeterPeak::Colors => [t.meter_peak_low, t.meter_peak_mid, t.meter_peak_high, t.meter_peak_clip],
+        MeterPeak::Opacity => rms.map(|c| alpha(c, sh.meter_peak_opacity)),
+    }
+}
 
-/// Pegelzonen (von dB, bis dB, Farbe) – gleiche Grenzen wie `zone_color`.
-fn zones() -> [(f32, f32, Color); 4] {
-    [
-        (-60.0, -18.0, t().meter_low),
-        (-18.0, -6.0, t().meter_mid),
-        (-6.0, 0.0, t().meter_high),
-        (0.0, FADER_MAX_DB, t().meter_clip),
-    ]
+/// Zone eines Pegels: 0 low, 1 mid, 2 high, 3 clip.
+fn zone_index(db: f32) -> usize {
+    if db > 0.0 {
+        3
+    } else if db >= -6.0 {
+        2
+    } else if db >= -18.0 {
+        1
+    } else {
+        0
+    }
+}
+
+/// Pegelzonen (von dB, bis dB, Farbe) – gleiche Grenzen wie `zone_index`.
+fn zones(peak: bool) -> [(f32, f32, Color); 4] {
+    let c = palette(peak);
+    [(-60.0, -18.0, c[0]), (-18.0, -6.0, c[1]), (-6.0, 0.0, c[2]), (0.0, FADER_MAX_DB, c[3])]
 }
 
 /// Momentaufnahme der Messwerte eines Meters: ein Balken pro Kanal des
@@ -210,30 +233,24 @@ impl canvas::Program<MeterMessage> for MeterCanvas {
 }
 
 fn zone_color(db: f32) -> Color {
-    if db > 0.0 {
-        t().meter_clip
-    } else if db >= -6.0 {
-        t().meter_high
-    } else if db >= -18.0 {
-        t().meter_mid
-    } else {
-        t().meter_low
-    }
+    palette(false)[zone_index(db)]
+}
+
+/// Farbe des Bereichs zwischen RMS und Spitze bei diesem Pegel.
+fn peak_color(db: f32) -> Color {
+    palette(true)[zone_index(db)]
 }
 
 /// Unbeleuchtete LED: die Zonenfarbe stark abgedunkelt (auf hellem Grund
 /// aufgehellt), damit die Segmente in jedem Theme als LED-Kette sichtbar sind.
 fn unlit_segment(db: f32) -> Color {
-    alpha(zone_color(db), UNLIT_ALPHA)
+    alpha(zone_color(db), crate::theme::s().meter_unlit_opacity)
 }
 
 /// Leuchtet ein Segment bei diesem Pegel? Stille (Skalenende) nie.
 fn segment_lit(level: f32, segment_db: f32) -> bool {
     level > BAR_MIN_DB && level >= segment_db
 }
-
-/// Deckkraft unbeleuchteter LED-Segmente.
-const UNLIT_ALPHA: f32 = 0.16;
 
 fn clamp_db(db: f32) -> f32 {
     if db.is_finite() {
@@ -266,7 +283,7 @@ fn draw_meter(
     let framed = style == MeterStyle::LedFramed;
     if framed {
         let tub = Path::rounded_rectangle(Point::ORIGIN, Size::new(width, height), 3.0.into());
-        frame.fill(&tub, t().panel_deep);
+        frame.fill(&tub, t().meter_bg);
         let rim = Path::rounded_rectangle(Point::new(0.5, 0.5), Size::new(width - 1.0, height - 1.0), 3.0.into());
         frame.stroke(&rim, canvas::Stroke::default().with_color(alpha(t().ink, 0.14)).with_width(1.0));
     } else if style != MeterStyle::Blocks {
@@ -275,7 +292,7 @@ fn draw_meter(
             Point::ORIGIN,
             Size::new(width, height),
         );
-        frame.fill(&background, t().panel_deep);
+        frame.fill(&background, t().meter_bg);
     }
     let inset = if framed { FRAME_INSET } else { 0.0 };
 
@@ -326,8 +343,8 @@ fn draw_meter(
                 draw_leds(frame, x, bar, height - inset, bar_top + inset, rms, peak, Leds::FRAMED)
             }
             MeterStyle::Gradient => {
-                fill_gradient(frame, x, bar, peak, height, PEAK_FILL_ALPHA);
-                fill_gradient(frame, x, bar, rms, height, 0.95);
+                fill_gradient(frame, x, bar, peak, height, true, 1.0);
+                fill_gradient(frame, x, bar, rms, height, false, 0.95);
             }
             MeterStyle::Line => {
                 // Zarte Spur, darauf eine 2 px Linie am RMS-Pegel und eine
@@ -336,7 +353,7 @@ fn draw_meter(
                 frame.fill(&track, alpha(t().ink, 0.04));
                 if peak > BAR_MIN_DB {
                     let y = y_for(peak, height).round() - 1.0;
-                    frame.fill(&Path::rectangle(Point::new(x, y), Size::new(bar, 2.0)), alpha(zone_color(peak), 0.45));
+                    frame.fill(&Path::rectangle(Point::new(x, y), Size::new(bar, 2.0)), peak_color(peak));
                 }
                 if rms > BAR_MIN_DB {
                     let y = y_for(rms, height).round() - 1.0;
@@ -347,10 +364,10 @@ fn draw_meter(
                 // BUG-005: Peak-Bereich gedimmt hinter dem RMS-Balken, damit der
                 // Ausschlag bis zur Peak-Markierung reicht (im Original blieb
                 // zwischen RMS und Peak eine schwarze Lücke).
-                fill_zones(frame, x, bar, peak, height, PEAK_FILL_ALPHA);
+                fill_zones(frame, x, bar, peak, height, true, 1.0);
 
                 // Gefüllte RMS-Anzeige mit drei Pegelzonen.
-                fill_zones(frame, x, bar, rms, height, 0.9);
+                fill_zones(frame, x, bar, rms, height, false, 0.9);
 
                 // Peak-Markierung.
                 if peak > BAR_MIN_DB {
@@ -432,10 +449,7 @@ fn draw_leds(frame: &mut Frame, x: f32, bar: f32, bottom: f32, top: f32, rms: f3
             zone_color(segment_db)
         } else if segment_lit(peak, segment_db) {
             // BUG-005: Bereich zwischen RMS und Peak gedimmt füllen.
-            Color {
-                a: PEAK_FILL_ALPHA,
-                ..zone_color(segment_db)
-            }
+            peak_color(segment_db)
         } else {
             unlit_segment(segment_db)
         };
@@ -477,11 +491,12 @@ mod round_led_tests {
 
 /// Farbe im Verlauf-Stil: weich von `meter_low` (bis -24 dB) über `meter_mid`
 /// (-12 dB) nach `meter_high` (-3 dB), über 0 dBFS `meter_clip`.
-fn gradient_color(db: f32) -> Color {
-    let t = t();
-    let stops = [(-24.0, t.meter_low), (-12.0, t.meter_mid), (-3.0, t.meter_high)];
+/// `peak`: in den Farben des Bereichs zwischen RMS und Spitze.
+fn gradient_color(db: f32, peak: bool) -> Color {
+    let c = palette(peak);
+    let stops = [(-24.0, c[0]), (-12.0, c[1]), (-3.0, c[2])];
     if db > 0.0 {
-        return t.meter_clip;
+        return c[3];
     }
     if db <= stops[0].0 {
         return stops[0].1;
@@ -492,11 +507,12 @@ fn gradient_color(db: f32) -> Color {
             return crate::theme::mix(ca, cb, (db - a) / (b - a));
         }
     }
-    t.meter_high
+    c[2]
 }
 
 /// Balken bis `level` im Farbverlauf, in 2-px-Streifen.
-fn fill_gradient(frame: &mut Frame, x: f32, bar: f32, level: f32, height: f32, opacity: f32) {
+#[allow(clippy::too_many_arguments)]
+fn fill_gradient(frame: &mut Frame, x: f32, bar: f32, level: f32, height: f32, peak: bool, opacity: f32) {
     if level <= BAR_MIN_DB {
         return;
     }
@@ -505,7 +521,7 @@ fn fill_gradient(frame: &mut Frame, x: f32, bar: f32, level: f32, height: f32, o
     while y > top {
         let y0 = (y - 2.0).max(top);
         let db = pos_to_db(1.0 - (y0 + y) / 2.0 / height);
-        frame.fill(&Path::rectangle(Point::new(x, y0), Size::new(bar, y - y0)), alpha(gradient_color(db), opacity));
+        frame.fill(&Path::rectangle(Point::new(x, y0), Size::new(bar, y - y0)), fade(gradient_color(db, peak), opacity));
         y = y0;
     }
 }
@@ -517,9 +533,10 @@ fn fill_zones(
     bar: f32,
     level: f32,
     height: f32,
-    alpha: f32,
+    peak: bool,
+    opacity: f32,
 ) {
-    for (low, high, color) in zones() {
+    for (low, high, color) in zones(peak) {
         let top = high.min(level);
 
         if top > low {
@@ -531,9 +548,14 @@ fn fill_zones(
                 Size::new(bar, (y_bottom - y_top).max(0.0)),
             );
 
-            frame.fill(&zone, Color { a: alpha, ..color });
+            frame.fill(&zone, fade(color, opacity));
         }
     }
+}
+
+/// Farbe mit zusätzlich verringerter Deckkraft (eigene Deckkraft bleibt).
+fn fade(c: Color, opacity: f32) -> Color {
+    Color { a: c.a * opacity, ..c }
 }
 
 fn draw_clip(frame: &mut Frame, width: f32, clipped: bool, inset: f32) {
@@ -615,12 +637,30 @@ mod tests {
     #[test]
     fn gradient_runs_from_low_to_high_and_clips_above_zero() {
         let k = t();
-        assert_eq!(gradient_color(-50.0), k.meter_low);
-        assert_eq!(gradient_color(-12.0), k.meter_mid);
-        assert_eq!(gradient_color(-3.0), k.meter_high);
-        assert_eq!(gradient_color(0.5), k.meter_clip);
-        let between = gradient_color(-18.0);
+        assert_eq!(gradient_color(-50.0, false), k.meter_low);
+        assert_eq!(gradient_color(-12.0, false), k.meter_mid);
+        assert_eq!(gradient_color(-3.0, false), k.meter_high);
+        assert_eq!(gradient_color(0.5, false), k.meter_clip);
+        let between = gradient_color(-18.0, false);
         assert!(between != k.meter_low && between != k.meter_mid);
+    }
+
+    /// Bereich zwischen RMS und Spitze: Zonenfarbe mit der Deckkraft des
+    /// Themes oder dessen eigene Farben; RMS bleibt in beiden Fällen gleich.
+    #[test]
+    fn peak_area_uses_opacity_or_own_colors() {
+        use crate::theme::{Shapes, SHAPES_DEFAULT};
+        let k = crate::theme::DARK_AMBER;
+        let opacity = Shapes { meter_peak_opacity: 0.6, ..SHAPES_DEFAULT };
+        let p = palette_for(&k, &opacity, true);
+        assert_eq!(p[0], Color { a: 0.6, ..k.meter_low });
+        assert_eq!(p[3], Color { a: 0.6, ..k.meter_clip });
+        let colors = Shapes { meter_peak: MeterPeak::Colors, ..SHAPES_DEFAULT };
+        assert_eq!(palette_for(&k, &colors, true), [k.meter_peak_low, k.meter_peak_mid, k.meter_peak_high, k.meter_peak_clip]);
+        for sh in [&opacity, &colors] {
+            assert_eq!(palette_for(&k, sh, false), [k.meter_low, k.meter_mid, k.meter_high, k.meter_clip]);
+        }
+        assert_eq!([zone_index(-30.0), zone_index(-10.0), zone_index(-1.0), zone_index(0.5)], [0, 1, 2, 3]);
     }
 
     #[test]

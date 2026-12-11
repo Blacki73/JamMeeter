@@ -158,7 +158,7 @@ fn fx_button(status: button::Status, active: bool) -> button::Style {
     let (bg, fg) = match status {
         button::Status::Disabled => (t().panel_surface, t().panel_text_3),
         button::Status::Hovered => (t().panel_hover, t().panel_text_1),
-        _ if active => (t().accent_glow, t().accent),
+        _ if active => (t().accent_glow, t().accent_text),
         _ => (t().panel_surface, t().panel_text_2),
     };
     button::Style {

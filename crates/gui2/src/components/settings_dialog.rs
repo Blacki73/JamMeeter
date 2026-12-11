@@ -188,7 +188,7 @@ fn tab_button(active: bool) -> impl Fn(&Theme, button::Status) -> button::Style 
             } else {
                 t().panel_side
             })),
-            text_color: if active { t().accent } else { t().panel_text_2 },
+            text_color: if active { t().accent_text } else { t().panel_text_2 },
             border: Border {
                 color: if active { t().accent } else { iced::Color::TRANSPARENT },
                 width: crate::theme::s().border,

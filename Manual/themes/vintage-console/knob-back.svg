@@ -1,5 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
-  <!-- JAMMeeter example theme "Vintage Console": static knob body (does not rotate). -->
+  <!-- JAMMeeter example theme "Vintage Console": static knob body (does not rotate) with an unlit LED ring;
+       knob-back-lit.svg is the same with the LEDs lit (shown up to the value). -->
   <defs>
     <radialGradient id="shadow" cx="54%" cy="58%" r="50%">
       <stop offset="70%" stop-color="#000" stop-opacity="0.55"/>
@@ -22,10 +23,32 @@
       <stop offset="1" stop-color="#8a8d92"/>
     </radialGradient>
   </defs>
+  <g transform="translate(50 50) scale(0.8) translate(-50 -50)">
   <circle cx="51" cy="53" r="49" fill="url(#shadow)"/>
   <circle cx="50" cy="50" r="46" fill="url(#skirt)"/>
   <!-- knurled edge -->
   <circle cx="50" cy="50" r="43" fill="none" stroke="#0c0c0d" stroke-width="5" stroke-dasharray="2 2.5"/>
   <circle cx="50" cy="50" r="38" fill="url(#chrome)" stroke="#3a3c40" stroke-width="1.5"/>
   <circle cx="50" cy="50" r="27" fill="url(#cap)" stroke="#ffffff" stroke-opacity="0.5" stroke-width="1"/>
+  </g>
+  <!-- LED ring: 19 dots from -135° to +135° -->
+  <circle cx="17.47" cy="82.53" r="2.6" fill="#5a4232" stroke="#120d0a" stroke-width="0.8"/>
+  <circle cx="10.16" cy="73.00" r="2.6" fill="#5a4232" stroke="#120d0a" stroke-width="0.8"/>
+  <circle cx="5.57" cy="61.91" r="2.6" fill="#5a4232" stroke="#120d0a" stroke-width="0.8"/>
+  <circle cx="4.00" cy="50.00" r="2.6" fill="#5a4232" stroke="#120d0a" stroke-width="0.8"/>
+  <circle cx="5.57" cy="38.09" r="2.6" fill="#5a4232" stroke="#120d0a" stroke-width="0.8"/>
+  <circle cx="10.16" cy="27.00" r="2.6" fill="#5a4232" stroke="#120d0a" stroke-width="0.8"/>
+  <circle cx="17.47" cy="17.47" r="2.6" fill="#5a4232" stroke="#120d0a" stroke-width="0.8"/>
+  <circle cx="27.00" cy="10.16" r="2.6" fill="#5a4232" stroke="#120d0a" stroke-width="0.8"/>
+  <circle cx="38.09" cy="5.57" r="2.6" fill="#5a4232" stroke="#120d0a" stroke-width="0.8"/>
+  <circle cx="50.00" cy="4.00" r="2.6" fill="#5a4232" stroke="#120d0a" stroke-width="0.8"/>
+  <circle cx="61.91" cy="5.57" r="2.6" fill="#5a4232" stroke="#120d0a" stroke-width="0.8"/>
+  <circle cx="73.00" cy="10.16" r="2.6" fill="#5a4232" stroke="#120d0a" stroke-width="0.8"/>
+  <circle cx="82.53" cy="17.47" r="2.6" fill="#5a4232" stroke="#120d0a" stroke-width="0.8"/>
+  <circle cx="89.84" cy="27.00" r="2.6" fill="#5a4232" stroke="#120d0a" stroke-width="0.8"/>
+  <circle cx="94.43" cy="38.09" r="2.6" fill="#5a4232" stroke="#120d0a" stroke-width="0.8"/>
+  <circle cx="96.00" cy="50.00" r="2.6" fill="#5a4232" stroke="#120d0a" stroke-width="0.8"/>
+  <circle cx="94.43" cy="61.91" r="2.6" fill="#5a4232" stroke="#120d0a" stroke-width="0.8"/>
+  <circle cx="89.84" cy="73.00" r="2.6" fill="#5a4232" stroke="#120d0a" stroke-width="0.8"/>
+  <circle cx="82.53" cy="82.53" r="2.6" fill="#5a4232" stroke="#120d0a" stroke-width="0.8"/>
 </svg>

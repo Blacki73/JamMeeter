@@ -82,10 +82,11 @@ SVG-Dateien in [`themes/vintage-console/`](../themes/vintage-console/), leuchten
 
 **Alle liegen schon im Theme-Ordner:** JAMMeeter legt sie beim ersten Start nach
 `~/.config/jammeeter/themes/`, sie erscheinen also gleich unter **EIGENE THEMES**; Beispiele, die
-eine spätere Version mitbringt, kommen beim nächsten Start dazu. Jedes nur einmal:
-Eine bearbeitete Datei wird nie überschrieben, eine gelöschte kommt nicht wieder (die Liste dazu
-steht in der versteckten Datei `.bundled` im Ordner). Wer sie zurückhaben will, löscht `.bundled`
-und startet JAMMeeter neu; vorhandene Dateien gleichen Namens bleiben dabei unangetastet.
+eine spätere Version mitbringt, kommen beim nächsten Start dazu, und ein Beispiel, das du nicht
+verändert hast, wird durch seine neue Fassung ersetzt. Eine bearbeitete Datei wird nie
+überschrieben, eine gelöschte kommt nicht von selbst wieder (die Liste samt Prüfsumme jeder Datei
+steht in der versteckten Datei `.bundled` im Ordner). **BEISPIELE** neben NEU LADEN holt gelöschte
+Beispiele zurück (und bringt unveränderte auf den neuen Stand); bearbeitete bleiben unangetastet.
 
 ### Dateiformat
 
@@ -133,6 +134,9 @@ border = 0
 | `knob` | Regler: "arc" (Bogen), "bar" (Balken), "ring" (voller Ring mit Punkt; farbig, sobald verstellt) oder "dome" (plastische Kuppel in `knob_body` mit Kerbe in `knob_accent`) |
 | `fader_cap` | Fader: "classic", "pill", "round" (breite Bahn, runder Knopf mit dB-Wert) oder "track" (breite Bahn, oben und unten rund, von unten bis zum Wert in `control` gefüllt; die obere Rundung der Füllung ist der Knopf) oder "grip" (schmale Rinne in `fader_slot`, plastische Kappe in `fader_cap` mit Griffrillen) |
 | `meter_style` | Pegelanzeige: "bar" (durchgehender Balken; Hardware-Eingänge zeigen trotzdem LEDs), "led" (LED-Kette, Standard), "led_framed" (größere LEDs in dunklem, gerundetem Rahmen), "led_round" (LEDs mit runden Ecken), "gradient" (Balken mit weichem Farbverlauf), "line" (nur eine leuchtende Linie am Pegel), "blocks" (große Blöcke mit schmalen Fugen, Kette oben und unten rund, ohne Wanne). Das ältere Feld `meter_segmented` (true = "led", false = "bar") wird weiter gelesen |
+| `meter_peak` | der blasse Bereich zwischen Durchschnitt (RMS) und Spitze: "opacity" (Bereichsfarbe mit `meter_peak_opacity`, Standard) oder "colors" (eigene Farben `meter_peak_low` … `meter_peak_clip`) |
+| `meter_peak_opacity` | Deckkraft dieses Bereichs bei `meter_peak = "opacity"` (0.05–1, Standard 0.35; Light: 0.6) |
+| `meter_unlit_opacity` | Deckkraft nicht leuchtender LEDs, in der Bereichsfarbe (0–1, Standard 0.16) |
 | `meter_width` | Breite einer Stereo-Pegelanzeige (px, 6–30, Standard 10) |
 | `header` | Dialogtitel: "line" (Text) oder "bar" (Farbbalken) |
 | `frame` | Rahmen: "box" (Kasten) oder "elbow" (Farbbalken, Name im Balken) |
@@ -142,7 +146,8 @@ border = 0
 | `fader_scale` | dB-Skala neben dem Fader (true/false). `false`: keine Skala, der Fader wird um ihre Breite breiter; die Kanalbreite bleibt |
 | `fader_well` | versunkener Rahmen um den Fader (true/false): eine Mulde über die ganze Faderbreite, dunkler als der Kanal, Schatten an Ober- und linker Kante, Lichtkante unten und rechts; der Fader liegt darin, die Skala rückt mit. Geht mit jedem `fader_cap` und mit einer Kappen-Grafik. Mit Mulde, `grip` oder Kappen-Grafik sind Bus-Fader so breit gezeichnet wie die der Eingangskanäle |
 | `fader_well_width` | Breite des versunkenen Rahmens in px: 0 = so breit wie der Fader der Eingangskanäle (24 px; Standard), sonst 12–60. Breiter als der Fader: Die Fader-Fläche wächst mit, die Knöpfe daneben werden schmaler (`strip_width` gleicht das aus) |
-| `fader_cap_width` | Breite der Fader-Kappe in px bei `classic`, `pill`, `grip` und Kappen-Grafik: 0 = Standard des Stils, sonst 6–60; nie breiter als der Platz (in der Mulde: deren Breite minus 8 px) |
+| `fader_cap_width` | Breite der Fader-Kappe in px bei `classic`, `pill`, `grip` und Kappen-Grafik: 0 = Standard des Stils, sonst 6–60; nie breiter als der Platz. Mit `fader_well` darf die Kappe breiter sein als die Mulde: Sie ragt dann zu beiden Seiten heraus (wie ein Pultfader im schmalen Schlitz), die Fader-Fläche wächst mit |
+| `knob_size` | Durchmesser der Drehregler GATE, COMP, LIM und DELAY in px, 20–48 (Standard 28). Bogen, Körper, Zeiger und `[images]`-Grafiken wachsen mit; die Kanäle bleiben so breit, die Fader werden etwas kürzer. |
 | `fader_readout` | dB-Wert unter dem Fader (true/false). `false` lässt die Zeile leer, passend zu `fader_cap = "round"`, das den Wert im Knopf zeigt |
 | `strip_width` | Breite eines Eingangskanals (px, 100–200, Standard 120); das Fenster passt sich an |
 | `bus_width` | Breite eines Busses (px, 100–200, Standard 120) |
@@ -154,14 +159,41 @@ beim Wählen des Themes entsprechend breiter oder schmaler, außer ↔ ist aus),
 
 Die Farben der Pegelbereiche stehen unter `[colors]`: `meter_low` (bis −18 dB), `meter_mid` (bis
 −6 dB), `meter_high` (bis 0 dBFS) und `meter_clip` (Übersteuerung und Clip-Anzeige). Sie gelten
-für jeden Stil; `gradient` blendet weich zwischen ihnen über.
+für jeden Stil; `gradient` blendet weich zwischen ihnen über. `meter_bg` ist der Hintergrund der
+Anzeige.
+
+Der blasse Bereich über dem Durchschnitt (Spitze) wird auf eine von zwei Arten gezeichnet,
+umgeschaltet mit `meter_peak` unter `[shape]`:
+
+- **`"opacity"`** (Standard): die Bereichsfarbe, durchsichtig gemacht mit `meter_peak_opacity`. Auf
+  hellem Grund wirkt ein kleiner Wert blass; Light nutzt deshalb 0.6.
+- **`"colors"`:** feste Farben aus `[colors]`: `meter_peak_low`, `meter_peak_mid`,
+  `meter_peak_high`, `meter_peak_clip`.
+
+```toml
+[shape]
+meter_peak = "colors"
+
+[colors]
+meter_bg        = "#D0D6DE"
+meter_peak_low  = "#6CC48C"
+meter_peak_mid  = "#D9B64C"
+meter_peak_high = "#E5807A"
+meter_peak_clip = "#E5606E"
+```
+
+Ändert eine Theme-Datei `panel_deep` oder eine Bereichsfarbe, setzt aber `meter_bg` oder die
+`meter_peak_*`-Farben nicht, folgen diese: `meter_bg` übernimmt `panel_deep`, jede Spitzenfarbe ist
+ihre Bereichsfarbe zu 35 % auf `meter_bg`.
 
 Hinweise zum Zusammenspiel mit den Farben:
 
 - **`button = "filled"`:** Die Randfarbe eines Knopfs wird zu seiner Füllung, inaktive Knöpfe
   also in `border` (Hauptfenster), `panel_border` (Dialoge) und `button_border` (M/S), aktive in
   `control` bzw. `accent`. Die Schrift wählt JAMMeeter selbst: `text_on_color` oder `text_1`,
-  je nachdem, was besser lesbar ist.
+  je nachdem, was besser lesbar ist. Die Schriftrollen aktiver Knöpfe (`control_text`, `accent_text`,
+  `mute_text`, `solo_text`) gelten deshalb bei `button = "outline"` (und für Dialogknöpfe, die nicht
+  gefüllt werden).
 - **`button = "glow"`:** Ein Knopf gilt als eingeschaltet, wenn seine Randfarbe bunt ist
   (`control`, `accent`, `mute`, `solo` …); dann wird er in dieser Farbe gefüllt und leuchtet, die
   Schrift wählt JAMMeeter wie bei "filled". Graue Ränder bleiben unbeleuchtete Knöpfe auf ihrem
@@ -180,20 +212,25 @@ Theme-Datei; ein Eintrag ersetzt den gezeichneten Teil, egal was `[shape]` sagt:
 
 ```toml
 [images]
-knob_back = "mein-theme/knob-back.svg"  # steht still unter dem Regler (Skala, Schatten, Rand)
-knob      = "mein-theme/knob.svg"       # wird mit dem Wert gedreht
-fader_cap = "mein-theme/fader-cap.svg"  # die Fader-Kappe
+knob_back     = "mein-theme/knob-back.svg"      # steht still unter dem Regler (Skala, Schatten, Rand)
+knob_back_lit = "mein-theme/knob-back-lit.svg"  # leuchtende Fassung von knob_back, bis zum Wert (LED-Kranz)
+knob          = "mein-theme/knob.svg"           # wird mit dem Wert gedreht
+fader_cap     = "mein-theme/fader-cap.svg"      # die Fader-Kappe
 ```
 
 | Feld | Gezeichnet |
 |---|---|
-| `knob` | quadratisch, 28 × 28 px auf dem Bildschirm; um seine Mitte gedreht: mit dem Zeiger nach oben gezeichnet = Mitte des Bereichs, der Bereich reicht von −135° bis +135°. Abgeblendet, wenn der Effekt aus ist. |
+| `knob` | quadratisch, 28 × 28 px auf dem Bildschirm (`knob_size`); um seine Mitte gedreht: mit dem Zeiger nach oben gezeichnet = Mitte des Bereichs, der Bereich reicht von −135° bis +135°. Abgeblendet, wenn der Effekt aus ist. |
 | `knob_back` | quadratisch wie `knob`, darunter, nicht gedreht. Licht und Schatten gehören hierher, dann bleiben sie stehen, während der Regler dreht. |
+| `knob_back_lit` | die leuchtende Fassung von `knob_back`: gleiche Größe und Lage, z. B. mit eingeschalteten LEDs eines Kranzes. Gezeigt wird sie nur im Kreisausschnitt vom Anfang des Bereichs (−135°) bis zum aktuellen Wert, über `knob_back`; Regler, die von der Mitte aus laufen (±-Werte), leuchten von oben aus. Abgeblendet, solange der Effekt aus ist, wie der Regler. Braucht eine `viewBox` (oder `width` und `height`). |
 | `fader_cap` | so breit wie der Fader (höchstens 34 px), die Höhe nach dem Seitenverhältnis des SVG (8–60 px); seine Mitte steht auf dem Wert. Die Rinne wird wie bei `grip` gezeichnet, in `fader_slot`. |
 
 Größer zeichnen (z. B. 100 × 100) – sie werden scharf verkleinert. Eine fehlende oder unlesbare
 Datei wird unter **EIGENE THEMES** mit ihrer Zeile gemeldet, dann bleibt die gezeichnete Form. Die
-Farben der Bilder sind ihre eigenen: Sie folgen nicht `[colors]`. EXPORT schreibt die
+Farben der Bilder sind ihre eigenen: Sie folgen nicht `[colors]`. Das Beispiel-Theme **Vintage
+Console** zeigt einen LED-Kranz mit `knob_back` und `knob_back_lit` (und `knob_size = 45`);
+`knob-back-lit-blue.svg` in seinem Ordner ist derselbe Kranz in Blau, für `knob_back_lit` statt des
+orangen. EXPORT schreibt die
 `[images]`-Einträge des aktiven Themes (ohne sie auskommentierte Beispiele); die SVG-Dateien
 selbst bleiben, wo sie sind.
 
@@ -237,6 +274,7 @@ Datei enthält alle Rollen mit ihren aktuellen Werten.
 - `field_off_text`
 - `control` – Akzent der Bedienung: Routing A1…B2, Regler, Color-Pad, Bus-Kürzel, Füllung des Faders bei `fader_cap = "track"`.
 - `control_glow` – Gedämpfter Grund eines aktiven Control-Knopfs.
+- `control_text` – Schrift eines aktiven Control-Knopfs (Routing A1 …, EQ/DYN/FX, Knöpfe der Titelleiste).
 - `alert` – Warnung im Kanal (kein Link, Entfernen bestätigen).
 - `ok` – Positiv / in Ordnung (Zusatz-Verzögerung > 0).
 - `logo` – Logo und Schriftzug (Titelleiste, About); Markenfarbe Orange.
@@ -259,7 +297,8 @@ Datei enthält alle Rollen mit ihren aktuellen Werten.
 - `button_border`
 - `mute` – M an.
 - `solo` – S an.
-- `text_on_color` – Text auf `mute` / `solo`.
+- `mute_text`, `solo_text` – Schrift auf aktivem M / S.
+- `text_on_color` – Text auf Farbflächen (Ellbogen-Rahmen, Reiter als Blöcke, gefüllte Knöpfe).
 
 **Dialoge**
 
@@ -274,6 +313,8 @@ Datei enthält alle Rollen mit ihren aktuellen Werten.
 - `panel_text_3`
 - `accent` – Hauptakzent: aktive Funktion, Fokus, Hauptknöpfe.
 - `accent_glow` – Gedämpfter Grund eines aktiven Akzent-Knopfs.
+- `accent_text` – Schrift eines aktiven Akzent-Knopfs (SYNC, UPMIX, Schalter in den Dialogen, gewählter
+  Reiter der Einstellungen).
 - `error` – Fehler.
 - `danger` – Gefährliche Aktion, Plugin-Fehler.
 - `warn` – Hinweis.
@@ -289,6 +330,9 @@ Datei enthält alle Rollen mit ihren aktuellen Werten.
 - `meter_mid`
 - `meter_high`
 - `meter_clip`
+- `meter_bg` – Hintergrund der Pegelanzeigen.
+- `meter_peak_low`, `meter_peak_mid`, `meter_peak_high`, `meter_peak_clip` – der Bereich zwischen
+  Durchschnitt und Spitze bei `meter_peak = "colors"`.
 - `ink` – Grundfarbe für Raster, Ticks, Achsen, Peak-Hold (mit Alpha benutzt): weiß in dunklen Themes, schwarz in hellen.
 - `graph_ref` – Vergleichskurve (Spektrum vor dem EQ, Eingangs-Histogramm).
 

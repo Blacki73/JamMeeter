@@ -651,7 +651,8 @@ manages the window) and sent with `.check()` (without the round trip it was some
   a component; a new role needs a value in every theme (`docs/PlanThemes.md`). `DARK_AMBER` is the
   default and the former look; the other built-in themes are in `theme/presets.rs` (`BUILTIN`,
   ids `dark-amber`, `dark-blue`, `graphite-green`, `light`, `high-contrast`, `starship-console`,
-  `studio` — the only two with their own `Shapes`, `STARSHIP_SHAPES` and `STUDIO_SHAPES`), each held to WCAG
+  `studio` — with their own `Shapes`, `STARSHIP_SHAPES` and `STUDIO_SHAPES`; `LIGHT_SHAPES` only raises
+  `meter_peak_opacity`), each held to WCAG
   contrast rules by its tests. The choice is the ⚙ dialog's Themes tab
   (`components/theme_settings.rs`, tiles drawn in each theme's own tokens), saved globally as
   `window.json` `theme`, set before the first frame (`theme::apply_startup`; unknown id → Dark
@@ -659,8 +660,10 @@ manages the window) and sent with `.check()` (without the round trip it was some
   `~/.config/jammeeter/themes/*.toml` (`theme/user.rs`: `name`, `base`, `[colors]` role =
   `#RRGGBB[AA]`, partial files fill from `base`; errors per line, only a TOML syntax error makes
   a file unusable), id `user:<file stem>`; the examples in `Manual/themes/` are embedded
-  (`user::BUNDLED`) and copied there once each at start (`install_bundled`, record `themes/.bundled`,
-  never overwrites, a deleted one stays deleted), read at start, on opening the tab and by RELOAD;
+  (`user::BUNDLED`) and copied there at start (`install_bundled`, record `themes/.bundled` = file + FNV-1a
+  hash of the installed version; an unchanged file — recorded hash or `user::FORMER` — is replaced
+  by a newer bundled one, an edited one never, a deleted one stays deleted; the Themes tab's
+  EXAMPLES button = `restore_bundled` also brings deleted ones back), read at start, on opening the tab and by RELOAD;
   EXPORT writes the current theme complete (`Tokens::DOCS` as comments, plus `[shape]` from
   `SHAPE_FIELDS`). `[shape]` sets single `Shapes` fields over the base's (`set_shape`, errors
   list the allowed values). Manual: `Manual/Themes.md` (German `Manual/de/Themes.md`).
@@ -670,14 +673,21 @@ manages the window) and sent with `.check()` (without the round trip it was some
   classic look plus LED meters everywhere (`meter: MeterStyle::Led`), every classic theme uses
   it). Shapes change no geometry (paddings, heights) except the declared size fields:
   `strip_width`/`bus_width` (100–200 px, default 120; `strip_rack` sizes the window from them,
-  `App` resizes on theme select/reload), `meter_width` (stereo meter, default 10), `fader_well_width` and
-  `fader_scale = false` (scale width goes to the fader inside the strip). `fader_well` (Studio) draws a
+  `App` resizes on theme select/reload), `meter_width` (stereo meter, default 10), `knob_size` (20–48, default 28: `knob.rs` scales
+  radii and pointer by `knob_size / 28`, widget width ≥ 46, `knob::learn_split()`), `fader_well_width` and
+  `fader_scale = false` (scale width goes to the fader inside the strip). Meters: background
+  `meter_bg`; the area between RMS and peak is the zone color at `Shapes::meter_peak_opacity`
+  (`MeterPeak::Opacity`) or the roles `meter_peak_low/mid/high/clip` (`MeterPeak::Colors`,
+  `meter.rs::palette`); unlit LEDs `meter_unlit_opacity`. A user theme that sets `panel_deep` or a
+  zone color but not these roles derives them (`user::derive_roles`, likewise `control_text`/`accent_text`/`mute_text`/`solo_text` from `control`/`accent`/`text_on_color`). `fader_well` (Studio) draws a
   sunken frame (`fader::draw_well`) and the fader inside it, `WELL_INSET` shorter; `fader::travel`
   is the value ↔ y mapping shared by fader, click handling and `scale.rs`. With the well, `grip` or a
   cap image, bus faders draw at `fader::INPUT_WIDTH` (centered), so all faders look the same size.
   `fader_well_width` (0 = that width) sets the well's width and widens the fader widget if needed
   (`fader::widget_width`; buttons beside it shrink); `fader_cap_width` (0 = style default) sets the
-  `classic`/`pill`/`grip`/image cap width (`fader::cap_width`, clamped to the room).
+  `classic`/`pill`/`grip`/image cap width (`fader::cap_width`, clamped to the room); with the well it
+  may exceed `fader_well_width`: the drawing area is the wider of both (`fader::well_region`), the well
+  centered in it, the cap sticking out.
   Text: never `iced::widget::text` — use `crate::theme::text` (theme font; pure symbols such as
   × + ⚙ stay in the system font) and `crate::theme::label` for fixed captions (upper case when
   `Shapes::uppercase`; names, paths, messages stay as they are). `pick_list`/`text_input`/
@@ -688,7 +698,9 @@ manages the window) and sent with `.check()` (without the round trip it was some
   `theme::style::filled(..)` (`filled_block` for tall tiles) — unchanged for `ButtonStyle::Outline`,
   for `Filled` the outline's border color becomes the fill; `pill` rounds them.
   `[images]` (`theme/images.rs`, user themes only): SVGs relative to the theme file, `knob` (rotated
-  by `Svg::rotation`, pointer up = middle), `knob_back` (static), `fader_cap` (fader width, height
+  by `Svg::rotation`, pointer up = middle), `knob_back` (static), `knob_back_lit` (static, shown only in the pie slice from the range start —
+  bipolar knobs: from the top — to the value, dimmed while bypassed: `Image::sector` wraps the SVG in a
+  `clipPath`, one handle per degree pair and theme generation), `fader_cap` (fader width, height
   from the aspect ratio); loaded and checked with usvg in `user::scan`, active ones via
   `theme::images()`; they override `[shape]`. Bundled SVGs: `user::BUNDLED_FILES`
   (`Manual/themes/vintage-console/`, installed like `BUNDLED`).
@@ -741,6 +753,10 @@ manages the window) and sent with `.check()` (without the round trip it was some
   target follows no default change, and WirePlumber's `state-stream` stores every written target
   per app (-1 clears it). While off, new streams of assigned apps are watched for 3 s
   (`app_release`) and released if WirePlumber restores an old target onto a virtual strip.
+  `Shutdown` with it on does the same (`hand_back_default_output`: release streams, restore the
+  hardware default; the setting stays) and quits only after a `core.sync` round trip
+  (`Engine::shutdown_sync`, matched in the core `done` listener → `teardown`): metadata writes
+  still queued when the loop quits never reach the server.
 - Reference platform is **Ubuntu 26.04 LTS** (PipeWire 1.6, WirePlumber 0.5); the
   `Containerfile` builds that environment (`ARG UBUNTU=26.04`) for development and tests.
   Release packages are built on **Ubuntu 24.04** (glibc 2.39, PipeWire 1.0.5) in the same
