@@ -5636,3 +5636,74 @@ Betroffene Komponenten: crates/gui2/src/state/mixer.rs, app.rs, components/strip
 Manual/Channels.md, Manual/de/Kanalbedienung.md, CLAUDE.md.
 Tests: gui2 143 grün (neu: hardware_offers_only_layouts_its_channels_carry); Sichttest unter Xvfb:
 A1 auf dem Stereo-Testgerät listet Auto/Mono/Stereo, B1 alle Formate.
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-16
+Anlass: „Es gibt neue Bugs“ / „ich habe sie in die BUGS.md eingetragen“ – BUG-028 bis BUG-036
+(Wortlaut und Analyse je Fehler in BUGS.md).
+Lösung/Analyse:
+- BUG-036 Logo: Titelleiste zeigt Assets/TitlebarLogoText.svg allein; brand.rs färbt nur das
+  Markenorange in die Theme-Rolle `logo` um (blaues Leuchten bleibt), Seitenverhältnis aus der
+  viewBox. Build: include_bytes! übersetzt bei Änderung neu, `make build` rendert die Icons jedes
+  Mal – keine Änderung am Build nötig.
+- BUG-034 Profilauswahl: Knopf fest 190 px, langer Name abgeschnitten.
+- BUG-032 Autostart: Knopf aus der Titelleiste entfernt, Häkchen im ⚙-Reiter Oberfläche.
+- BUG-035 MIDI-Lernen: GATE/COMP/LIM haben wie DELAY nur noch eine Lernzone (Wert); Ein/Aus ist
+  nicht mehr neu anlernbar, bestehende Zuordnungen wirken weiter.
+- BUG-031 Clip-Anzeige: Busse (Messung hinter dem Limiter) zeigen Clipping erst über 0 dBFS,
+  Eingangskanäle weiter ab −0,3 dBFS.
+- BUG-033 Ansicht: Knopf ↓ schaltet reihum normal → kompakt → ultrakompakt (nur Name, Pegel,
+  Fader); Symbol ↓ grau / ↓ Bedienfarbe / ⇊ Bedienfarbe; `window.json` bekommt `ultra_compact`.
+- BUG-028 Fader: neue Formoption `fader_travel_inset` ("auto" = bisher; px = Kappenmitte immer
+  auf dem Wert, darf über Bahn/Mulde ragen, Marken um die halbe Kappenhöhe nach innen).
+- BUG-029 External Insert: LinkManager paarte MIDI-Ports mit (Carla: events-in/out neben
+  audio-in/out) → bei ungleicher Anzahl keine Verbindung. Jetzt Audio mit Audio, MIDI mit MIDI
+  (`links::pair_ports`). Ursache aus dem Code abgeleitet, mit Carla nicht nachgestellt
+  (unbestätigt; Carla im Container nicht installierbar). Fragen des Nutzers im Handbuch
+  beantwortet: ein Insert je Kanal; Carla im Rack-Modus hat ein Stereo-Paar, für verschiedene
+  Effekte je Kanal ein Carla pro Kanal oder Patchbay-Modus mit „Von Hand“.
+- BUG-030 Knopf-Themes: eigene Themes können `[buttons_target]`, `[buttons_control]`,
+  `[buttons_function]` setzen: Ausrichtung, Schriftgröße, Schriftfarben aktiv/inaktiv/Hover,
+  Grafiken aktiv/inaktiv/Hover (Text darüber, Hover über eine Zeichenfläche nach Mausposition).
+- BUGS.md: Die Datei war durch einen Formatierer an älteren Einträgen beschädigt (`*`/`_` in
+  Codebezeichnern, Einrückungen). Wiederhergestellt aus Git, die neuen Einträge wortgleich
+  angehängt und um Status/Ursache/Lösung/Tests ergänzt.
+Betroffene Komponenten: crates/gui2/src/brand.rs, components/top_bar.rs, ui_settings.rs,
+input_strip.rs, bus_strip.rs, strip_header.rs, strip_rack.rs, fader.rs, knob.rs, midi_learn.rs,
+routing_toggle_group.rs, mute_solo_buttons.rs, state/meters.rs, services/window_prefs.rs, app.rs,
+main.rs, theme/buttons.rs (neu), theme/mod.rs, theme/user.rs, theme/shapes.rs, theme/presets.rs;
+crates/lm-engine/src/links.rs; crates/lm-i18n/locales/*.toml; Manual/TitleBar.md, Themes.md,
+Meters.md, Midi.md, Plugins.md, README.md und die deutschen Gegenstücke; CLAUDE.md; BUGS.md.
+Tests: gui2 148 grün, lm-engine (lib) 159 grün, lm-i18n grün; `make test-audio` Teilmenge
+External Insert/Programme/MIDI 4 grün. Sichttests unter Xvfb: Logo, Profilknopf,
+Autostart-Häkchen, drei Ansichten (670/400/342 px), Vintage Console mit fader_travel_inset = 4,
+Test-Theme mit Knopfgrafiken inkl. Hover.
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-16
+Anlass: „erstelle noch eine weitere version des themes vintage-console, trage dabei alle
+verfügbaren optionen in die Config datei ein mit beschreibungen, nicht genutzte optionen als
+auskommentierte zeilen.“
+Lösung: Neues Beispiel Manual/themes/vintage-console-full.toml („Vintage Console (all options)“):
+alle Farbrollen, alle [shape]-Felder, alle [images]-Felder und die drei [buttons_…]-Abschnitte,
+jede Zeile mit englischer Beschreibung (die Beispiel-Themes sind englisch kommentiert). Aktiv sind
+nur die Zeilen, die vintage-console.toml setzt; alle anderen auskommentiert mit dem Wert, der ohne
+sie gilt (aus EXPORT des geladenen Themes erzeugt, also aus `base` bzw. abgeleitet). Nutzt die
+Grafiken in vintage-console/. Mitgeliefert über user::BUNDLED.
+Betroffene Komponenten: Manual/themes/vintage-console-full.toml, crates/gui2/src/theme/user.rs;
+Manual/Themes.md, Manual/de/Themes.md.
+Tests: gui2 149 grün; neu full_vintage_example_lists_every_option_and_matches_the_short_one
+(jede Option steht in der Datei, Ergebnis gleich vintage-console.toml – schlägt fehl, wenn eine
+neue Option nicht nachgetragen wird); bundled_themes_… um die Datei erweitert.
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-16
+Anlass: „erhöhe die version auf 0.15.0“
+Lösung: Version 0.14.11 → 0.15.0 in Cargo.toml (Workspace) und crates/gui2/Cargo.toml,
+Cargo.lock folgt. Noch kein Commit und kein Tag (erst auf Wunsch). Nebenbei: Der Nutzer hat in
+Manual/themes/vintage-console-full.toml `align = "right"` unter [buttons_target] aktiviert; der
+Test full_vintage_example_… verlangt daher nur noch gleiche Farben, Formen und Grafiken wie
+vintage-console.toml, die Knopfgruppen dürfen abweichen.
+Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock,
+crates/gui2/src/theme/user.rs (Test), CLAUDE.md.
+Tests: make test grün (gui2 149).

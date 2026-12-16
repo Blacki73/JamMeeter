@@ -120,6 +120,8 @@ pub enum Message {
 
 pub struct App {
     pub top_bar: TopBarState,
+    /// Autostart-Eintrag vorhanden (⚙ Oberfläche, BUG-032).
+    autostart: bool,
 
     /// Source-of-Truth: der Zustand der Engine (lm-protocol-Typen).
     pub strips: Vec<ProtoStrip>,
@@ -560,7 +562,8 @@ impl App {
 
         let prefs = crate::services::window_prefs::load();
         let mut app = Self {
-            top_bar: TopBarState { auto_width: prefs.auto_width, compact: prefs.compact, ..TopBarState::default() },
+            top_bar: TopBarState { auto_width: prefs.auto_width, density: prefs.density(), ..TopBarState::default() },
+            autostart: false,
             window_prefs: prefs,
             window_prefs_dirty: None,
             window_scale: 1.0,
@@ -647,7 +650,7 @@ impl App {
             app_volume_drag: None,
             expanded_apps: Default::default(),
         };
-        app.top_bar.autostart = autostart::enabled();
+        app.autostart = autostart::enabled();
 
         // `--minimized` (Autostart): mit Symbol im Infobereich gar kein
         // Fenster, sonst minimiert öffnen.
@@ -676,7 +679,7 @@ impl App {
         let min = if self.view_buses.is_empty() {
             STARTUP_MIN_SIZE.get().copied().unwrap_or(strip_rack::MIN_WINDOW_SIZE)
         } else {
-            strip_rack::min_window_size(self.window_prefs.compact, self.view_buses.len())
+            strip_rack::min_window_size(self.window_prefs.density(), self.view_buses.len())
         };
         // Gemerkte Position, falls noch sichtbar; sonst eine vergleichbare.
         let position = if crate::services::window_position::supported() {
@@ -852,6 +855,12 @@ impl App {
                     tray::stop();
                     self.tray = tray::TrayStatus::Off;
                 }
+            }
+            ui_settings::UiMsg::Autostart(on) => {
+                // Eigene Datei (services::autostart), nicht window.json.
+                self.autostart = on;
+                autostart::set(on);
+                return Task::none();
             }
             ui_settings::UiMsg::SkipTaskbar(on) => self.window_prefs.skip_taskbar = on,
             ui_settings::UiMsg::CloseToTray(on) => self.window_prefs.close_to_tray = on,
@@ -1191,7 +1200,7 @@ impl App {
                         let name = tr!("{name} (own)", name = crate::theme::current_name());
                         let path = user::free_path(&dir, &name);
                         let res = std::fs::create_dir_all(&dir)
-                            .and_then(|_| std::fs::write(&path, user::export(&name, &base, crate::theme::t(), crate::theme::s(), crate::theme::images())));
+                            .and_then(|_| std::fs::write(&path, user::export(&name, &base, crate::theme::t(), crate::theme::s(), crate::theme::images(), crate::theme::buttons())));
                         self.theme_note = Some(match res {
                             Ok(()) => tr!("Saved: {path}", path = path.display()),
                             Err(e) => tr!("Export failed: {path}: {error}", path = path.display(), error = e),
@@ -1756,7 +1765,7 @@ impl App {
                 renaming: self.renaming.as_ref().map(|(id, text)| (id.as_str(), text.as_str())),
                 latency_edit: self.latency_edit.as_ref().map(|(id, text)| (id.as_str(), text.as_str())),
                 dragging_from: self.app_drag.as_ref().map(|d| d.from.as_str()),
-                compact: self.window_prefs.compact,
+                density: self.window_prefs.density(),
                 bus_remove_armed: self.remove_armed.as_deref(),
                 drop_hover: self.drop_hover.as_deref(),
                 midi: midi_learn,
@@ -1899,6 +1908,7 @@ impl App {
                         self.audio_settings.view(device_count).map(Message::AudioSettings)
                     }
                     SettingsTab::Ui => ui_settings::view(ui_settings::UiView {
+                        autostart: self.autostart,
                         tray: self.window_prefs.tray,
                         skip_taskbar: self.window_prefs.skip_taskbar,
                         close_to_tray: self.window_prefs.close_to_tray,
@@ -2028,20 +2038,22 @@ impl App {
             }
 
             TopBarMessage::ToggleCompact => {
-                let on = !self.window_prefs.compact;
-                self.window_prefs.compact = on;
-                self.top_bar.compact = on;
+                // Reihum: normal → kompakt → ultrakompakt (BUG-033).
+                let from = self.window_prefs.density();
+                let to = from.next();
+                self.window_prefs.set_density(to);
+                self.top_bar.density = to;
                 self.save_window_prefs();
-                let target = strip_rack::window_size(&self.view_strips, &self.view_buses, on);
+                let target = strip_rack::window_size(&self.view_strips, &self.view_buses, to);
                 self.window_target = Some(target);
                 let Some(id) = self.window_id else { return Task::none() };
                 // Höhe um den aus-/eingeblendeten Teil ändern; eine selbst
                 // gezogene Höhe bleibt so relativ erhalten, die Breite bleibt.
                 let current = self.window_size.unwrap_or(target);
-                let delta = if on { -strip_rack::COMPACT_HIDDEN_HEIGHT } else { strip_rack::COMPACT_HIDDEN_HEIGHT };
-                let min = strip_rack::min_window_size(on, self.view_buses.len());
+                let delta = from.height_change(to, self.view_buses.len());
+                let min = strip_rack::min_window_size(to, self.view_buses.len());
                 let size = Size::new(current.width, (current.height + delta).max(min.height));
-                tracing::info!("compact view {on}: resize to {size:?}");
+                tracing::info!("view {to:?}: resize to {size:?}");
                 Task::batch(vec![
                     iced::window::set_min_size::<Message>(id, Some(min)),
                     iced::window::resize::<Message>(id, size),
@@ -2076,12 +2088,6 @@ impl App {
                 engine::send(EngineCommand::SetDefaultOutput {
                     on: self.top_bar.take_default_output,
                 });
-                Task::none()
-            }
-
-            TopBarMessage::ToggleAutostart => {
-                self.top_bar.autostart = !self.top_bar.autostart;
-                autostart::set(self.top_bar.autostart);
                 Task::none()
             }
 
@@ -3550,9 +3556,9 @@ impl App {
     /// Fenstergröße an die Rack-Größe anpassen (nicht skalierbar, selbst dimensioniert).
     fn resize_window(&mut self) -> Task<Message> {
         // Inhaltsgröße: der ganze Rack ohne Scrollen sichtbar.
-        let compact = self.window_prefs.compact;
-        let target = strip_rack::window_size(&self.view_strips, &self.view_buses, compact);
-        let min = strip_rack::min_window_size(compact, self.view_buses.len());
+        let density = self.window_prefs.density();
+        let target = strip_rack::window_size(&self.view_strips, &self.view_buses, density);
+        let min = strip_rack::min_window_size(density, self.view_buses.len());
 
         // Jeder Engine-State (z. B. nach Auswahl einer Audioquelle) landet hier.
         // Ändert sich die Anzahl der Strips/Busse nicht, bleibt das Fenster, wie

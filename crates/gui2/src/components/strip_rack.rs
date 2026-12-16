@@ -21,6 +21,60 @@ const WINDOW_HEIGHT: f32 = 566.0;
 /// GATE/COMP, Color-Pad, Programmliste – der höchste Teil). Der Fader bleibt
 /// so lang wie in der normalen Ansicht.
 pub const COMPACT_HIDDEN_HEIGHT: f32 = 270.0;
+/// Ultrakompakt fällt zusätzlich die Geräte-/Formatzeile im Kopf und die
+/// dB-Zeile weg (BUG-033); die Knopfspalte auch, daher wächst die Höhe dort
+/// nicht mit der Buszahl.
+pub const ULTRA_EXTRA_HIDDEN_HEIGHT: f32 = 58.0;
+
+/// Ansicht der Kanäle (Knopf ↓ in der Titelleiste, reihum).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Density {
+    #[default]
+    Normal,
+    /// Alles unter Fader und dB-Anzeige fällt weg.
+    Compact,
+    /// Nur Kanalname, Pegelanzeige und Fader.
+    Ultra,
+}
+
+impl Density {
+    /// Kompakt oder ultrakompakt: der untere Teil fehlt.
+    pub fn compact(self) -> bool {
+        self != Density::Normal
+    }
+
+    pub fn ultra(self) -> bool {
+        self == Density::Ultra
+    }
+
+    /// Nächste Stufe: normal → kompakt → ultrakompakt → normal.
+    pub fn next(self) -> Density {
+        match self {
+            Density::Normal => Density::Compact,
+            Density::Compact => Density::Ultra,
+            Density::Ultra => Density::Normal,
+        }
+    }
+
+    /// Ausgeblendete Höhe gegenüber der normalen Ansicht (ohne Buszuschlag).
+    pub fn hidden_height(self) -> f32 {
+        match self {
+            Density::Normal => 0.0,
+            Density::Compact => COMPACT_HIDDEN_HEIGHT,
+            Density::Ultra => COMPACT_HIDDEN_HEIGHT + ULTRA_EXTRA_HIDDEN_HEIGHT,
+        }
+    }
+
+    /// Zuschlag für mehr als vier Busse (Knopfspalte); ultrakompakt keiner.
+    fn bus_height(self, bus_count: usize) -> f32 {
+        if self.ultra() { 0.0 } else { extra_bus_height(bus_count) }
+    }
+
+    /// Gesamthöhe, um die sich das Fenster beim Wechsel `self` → `to` ändert.
+    pub fn height_change(self, to: Density, bus_count: usize) -> f32 {
+        (self.hidden_height() - self.bus_height(bus_count)) - (to.hidden_height() - to.bus_height(bus_count))
+    }
+}
 const RACK_PADDING: f32 = 16.0;
 const GROUP_GAP: f32 = 16.0;
 const STRIP_GAP: f32 = 8.0;
@@ -64,7 +118,7 @@ pub struct StripEdit<'a> {
     /// Kanal unter der Maus beim Ziehen.
     pub drop_hover: Option<&'a str>,
     /// Kompaktansicht: nur Kopf, Fader, Pegel und Ausgänge.
-    pub compact: bool,
+    pub density: Density,
     /// Bus, der auf die Bestätigung des Entfernens wartet („A3“).
     pub bus_remove_armed: Option<&'a str>,
     /// MIDI-Lernmodus an: Verknüpfungen und wartendes Ziel.
@@ -84,7 +138,7 @@ pub struct RackSize {
 ///
 /// Die Höhe ist fest ([`WINDOW_HEIGHT`]; das Fenster startet 670 px hoch),
 /// mehr als vier Busse machen sie höher ([`extra_bus_height`]).
-pub fn desired_size(strips: &[Strip], buses: &[BusState], compact: bool) -> RackSize {
+pub fn desired_size(strips: &[Strip], buses: &[BusState], density: Density) -> RackSize {
     let hardware_count = strips
         .iter()
         .filter(|strip| strip.kind == "hardware")
@@ -95,11 +149,11 @@ pub fn desired_size(strips: &[Strip], buses: &[BusState], compact: bool) -> Rack
         .filter(|strip| strip.kind == "virtual")
         .count();
 
-    size_for_counts(hardware_count, virtual_count, buses.len(), compact)
+    size_for_counts(hardware_count, virtual_count, buses.len(), density)
 }
 
 /// Rack-Größe allein aus den Kanalzahlen (Hardware-, virtuelle Strips, Busse).
-pub fn size_for_counts(hardware_count: usize, virtual_count: usize, bus_count: usize, compact: bool) -> RackSize {
+pub fn size_for_counts(hardware_count: usize, virtual_count: usize, bus_count: usize, density: Density) -> RackSize {
     let group_widths = [
         // Kanalbreiten aus dem Theme (`Shapes::strip_width`/`bus_width`).
         group_width(hardware_count, crate::theme::s().strip_width),
@@ -111,10 +165,9 @@ pub fn size_for_counts(hardware_count: usize, virtual_count: usize, bus_count: u
     // 16 px Padding links/rechts sowie 16 px zwischen Gruppen.
     let width = RACK_PADDING * 2.0 + group_widths.iter().sum::<f32>() + GROUP_GAP * 2.0;
 
-    let base = if compact { WINDOW_HEIGHT - COMPACT_HIDDEN_HEIGHT } else { WINDOW_HEIGHT };
     RackSize {
         width,
-        height: base + extra_bus_height(bus_count),
+        height: WINDOW_HEIGHT - density.hidden_height() + density.bus_height(bus_count),
     }
 }
 
@@ -144,9 +197,8 @@ const MIN_WINDOW_HEIGHT: f32 = 600.0;
 /// Kleinste Fenstergröße der jeweiligen Ansicht (kompakt: um die
 /// ausgeblendete Höhe niedriger; mehr als vier Busse: höher, damit die
 /// Knopfspalte sichtbar bleibt).
-pub fn min_window_size(compact: bool, bus_count: usize) -> iced::Size {
-    let base = if compact { MIN_WINDOW_HEIGHT - COMPACT_HIDDEN_HEIGHT } else { MIN_WINDOW_HEIGHT };
-    iced::Size::new(MIN_WINDOW_WIDTH, base + extra_bus_height(bus_count))
+pub fn min_window_size(density: Density, bus_count: usize) -> iced::Size {
+    iced::Size::new(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT - density.hidden_height() + density.bus_height(bus_count))
 }
 
 /// Reserve der Fensterbreite für die Rundung auf Bildschirmpixel: Bei
@@ -158,14 +210,14 @@ pub fn min_window_size(compact: bool, bus_count: usize) -> iced::Size {
 const WIDTH_ROUNDING_SLACK: f32 = 1.0;
 
 /// Fenstergröße, bei der der ganze Rack ohne Scrollen sichtbar ist.
-pub fn window_size(strips: &[Strip], buses: &[BusState], compact: bool) -> iced::Size {
-    let rack = desired_size(strips, buses, compact);
+pub fn window_size(strips: &[Strip], buses: &[BusState], density: Density) -> iced::Size {
+    let rack = desired_size(strips, buses, density);
     iced::Size::new(rack.width + WIDTH_ROUNDING_SLACK, rack.height + WINDOW_EXTRA_HEIGHT)
 }
 
 /// Fenstergröße aus den Kanalzahlen; Gegenstück zu [`window_size`].
-pub fn window_size_for_counts(hardware_count: usize, virtual_count: usize, bus_count: usize, compact: bool) -> iced::Size {
-    let rack = size_for_counts(hardware_count, virtual_count, bus_count, compact);
+pub fn window_size_for_counts(hardware_count: usize, virtual_count: usize, bus_count: usize, density: Density) -> iced::Size {
+    let rack = size_for_counts(hardware_count, virtual_count, bus_count, density);
     iced::Size::new(rack.width + WIDTH_ROUNDING_SLACK, rack.height + WINDOW_EXTRA_HEIGHT)
 }
 
@@ -175,8 +227,8 @@ mod size_tests {
 
     #[test]
     fn window_is_wider_than_the_rack_so_pixel_rounding_never_scrolls() {
-        let rack = size_for_counts(0, 3, 4, false);
-        let win = window_size_for_counts(0, 3, 4, false);
+        let rack = size_for_counts(0, 3, 4, Density::Normal);
+        let win = window_size_for_counts(0, 3, 4, Density::Normal);
         // Bei jedem üblichen Skalierungsfaktor bleibt nach dem Runden auf
         // Bildschirmpixel mindestens die Rack-Breite übrig.
         for scale in [1.0_f32, 1.1, 1.2, 1.25, 1.333, 1.4, 1.5, 1.667, 1.75, 2.0, 2.25, 2.5, 3.0] {
@@ -188,24 +240,37 @@ mod size_tests {
 
     #[test]
     fn window_starts_670_high_and_above_the_minimum() {
-        let s = window_size_for_counts(1, 3, 4, false);
+        let s = window_size_for_counts(1, 3, 4, Density::Normal);
         assert_eq!(s.height, 670.0);
         assert!(s.height >= MIN_WINDOW_SIZE.height);
     }
 
     #[test]
     fn compact_view_is_lower_by_the_hidden_part_and_keeps_the_width() {
-        let (full, compact) = (window_size_for_counts(1, 3, 4, false), window_size_for_counts(1, 3, 4, true));
+        let (full, compact) = (window_size_for_counts(1, 3, 4, Density::Normal), window_size_for_counts(1, 3, 4, Density::Compact));
         assert_eq!(compact.width, full.width);
         assert_eq!(full.height - compact.height, COMPACT_HIDDEN_HEIGHT);
-        assert!(compact.height >= min_window_size(true, 4).height);
-        assert!(min_window_size(true, 4).height < MIN_WINDOW_SIZE.height);
-        assert_eq!(min_window_size(false, 4), MIN_WINDOW_SIZE);
+        assert!(compact.height >= min_window_size(Density::Compact, 4).height);
+        // Ultrakompakt: noch niedriger, unabhängig von der Buszahl.
+        let ultra = window_size_for_counts(1, 3, 4, Density::Ultra);
+        assert_eq!(compact.height - ultra.height, ULTRA_EXTRA_HIDDEN_HEIGHT);
+        assert_eq!(window_size_for_counts(1, 3, 8, Density::Ultra).height, ultra.height);
+        assert!(ultra.height >= min_window_size(Density::Ultra, 8).height);
+        // Der Wechsel ändert die Höhe genau um den Unterschied.
+        for (a, b) in [(Density::Normal, Density::Compact), (Density::Compact, Density::Ultra), (Density::Ultra, Density::Normal)] {
+            assert_eq!(a.next(), b);
+            for buses in [2, 4, 7] {
+                let (ha, hb) = (window_size_for_counts(1, 3, buses, a).height, window_size_for_counts(1, 3, buses, b).height);
+                assert_eq!(hb - ha, a.height_change(b, buses), "{a:?} → {b:?}, {buses} buses");
+            }
+        }
+        assert!(min_window_size(Density::Compact, 4).height < MIN_WINDOW_SIZE.height);
+        assert_eq!(min_window_size(Density::Normal, 4), MIN_WINDOW_SIZE);
     }
 
     #[test]
     fn more_than_four_buses_add_one_route_button_each() {
-        for compact in [false, true] {
+        for compact in [Density::Normal, Density::Compact] {
             let four = window_size_for_counts(1, 3, 4, compact);
             let six = window_size_for_counts(1, 3, 6, compact);
             assert_eq!(six.height - four.height, 2.0 * ROUTE_BUTTON_PITCH);
@@ -296,7 +361,7 @@ fn input_group<'a>(
             let target = is_virtual
                 && edit.dragging_from.is_some_and(|from| from != strip.id)
                 && edit.drop_hover == Some(strip.id.as_str());
-            let element = input_strip::view(strip, devices, bus_ids, snapshot, pad, remove, rename, edit.enabled, target, edit.compact, edit.midi, edit.button_scroll.and_then(|m| m.get(&strip.id)).copied().unwrap_or(0))
+            let element = input_strip::view(strip, devices, bus_ids, snapshot, pad, remove, rename, edit.enabled, target, edit.density, edit.midi, edit.button_scroll.and_then(|m| m.get(&strip.id)).copied().unwrap_or(0))
                 .map(RackMessage::InputStrip);
             // Ablageziele nur während des Ziehens (sonst kostet jedes
             // Überfahren eine Nachricht).
@@ -347,7 +412,7 @@ fn bus_group<'a>(
             let latency = edit.latency_edit.filter(|(id, _)| *id == bus.id.as_str()).map(|(_, t)| t);
             let rename = edit.renaming.filter(|(id, _)| *id == bus.id.as_str()).map(|(_, v)| v);
             let remove = (edit.enabled && can_remove).then(|| edit.bus_remove_armed == Some(bus.id.as_str()));
-            bus_strip::view(bus, devices, snapshot, latency, rename, remove, edit.compact, edit.midi).map(RackMessage::BusStrip)
+            bus_strip::view(bus, devices, snapshot, latency, rename, remove, edit.density, edit.midi).map(RackMessage::BusStrip)
         })
         .collect::<Vec<_>>();
 
@@ -461,13 +526,13 @@ mod tests {
         let (strips, buses, _) = App::demo_data();
         let hw = strips.iter().filter(|s| s.kind == "hardware").count();
         let virt = strips.iter().filter(|s| s.kind == "virtual").count();
-        for compact in [false, true] {
+        for compact in [Density::Normal, Density::Compact, Density::Ultra] {
             assert_eq!(window_size(&strips, &buses, compact), window_size_for_counts(hw, virt, buses.len(), compact));
         }
     }
 
     #[test]
     fn a_fourth_strip_widens_the_window() {
-        assert!(window_size_for_counts(1, 3, 4, false).width > window_size_for_counts(1, 2, 4, false).width);
+        assert!(window_size_for_counts(1, 3, 4, Density::Normal).width > window_size_for_counts(1, 2, 4, Density::Normal).width);
     }
 }

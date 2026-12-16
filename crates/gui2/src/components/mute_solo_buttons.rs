@@ -2,6 +2,7 @@
 use iced::widget::{button, row};
 use iced::{Element, Length};
 use crate::theme::label;
+use crate::theme::buttons::{self as look, Group};
 
 /// Höhe eines Knopfs und Abstand (auch für die Lernzonen, `midi_learn`).
 pub const BUTTON_HEIGHT: f32 = 22.0;
@@ -30,11 +31,11 @@ pub fn view(
 
 /// Der M-Knopf allein (Knopfspalte des Input-Strips).
 pub fn mute_button(mute: bool) -> Element<'static, MuteSoloMessage> {
-    button(label("M").size(10).width(Length::Fill).height(Length::Fill).center())
+    button(look::face(Group::Control, mute, label("M").size(look::font_size(Group::Control, 10.0))))
         .width(Length::Fill)
         .height(BUTTON_HEIGHT)
         .padding(0)
-        .style(crate::theme::style::filled(move |_theme: &iced::Theme, _status| {
+        .style(look::style(Group::Control, mute, crate::theme::style::filled(move |_theme: &iced::Theme, _status| {
             if mute {
                 iced::widget::button::Style {
                     background: Some(iced::Background::Color(
@@ -62,18 +63,18 @@ pub fn mute_button(mute: bool) -> Element<'static, MuteSoloMessage> {
                     ..iced::widget::button::Style::default()
                 }
             }
-        }))
+        })))
         .on_press(MuteSoloMessage::MuteToggled)
         .into()
 }
 
 /// Der S-Knopf allein.
 pub fn solo_button(solo: bool) -> Element<'static, MuteSoloMessage> {
-        button(label("S").size(10).width(Length::Fill).height(Length::Fill).center())
+        button(look::face(Group::Control, solo, label("S").size(look::font_size(Group::Control, 10.0))))
             .width(Length::Fill)
             .height(BUTTON_HEIGHT)
             .padding(0)
-            .style(crate::theme::style::filled(move |_theme: &iced::Theme, _status| {
+            .style(look::style(Group::Control, solo, crate::theme::style::filled(move |_theme: &iced::Theme, _status| {
                 if solo {
                     iced::widget::button::Style {
                         background: Some(iced::Background::Color(
@@ -101,7 +102,7 @@ pub fn solo_button(solo: bool) -> Element<'static, MuteSoloMessage> {
                         ..iced::widget::button::Style::default()
                     }
                 }
-            }))
+            })))
             .on_press(MuteSoloMessage::SoloToggled)
             .into()
 }

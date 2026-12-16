@@ -314,5 +314,12 @@ documentation.
 4. "Return connected" appears. Click **MEASURE** so that SYNC knows the round trip.
 5. Move the entry in the chain to the place where the effects should act, e.g. after the EQ.
 
+**Several channels, different effects.** Carla in rack mode has exactly one stereo pair of inputs
+and outputs for the whole rack. If several channels send to the same Carla, their sound is mixed
+in Carla and its output goes back to every one of them. For different effects per channel, start
+one Carla per channel (each with its own client name, so the lists can tell them apart), or use
+Carla's patchbay mode, choose **By hand (patchbay)** for send and return and wire each channel
+yourself.
+
 So far this has been tested with `pw-loopback` and a test host standing in for the program; a
 test with Carla itself is still to be done.

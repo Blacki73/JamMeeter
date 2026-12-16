@@ -11,6 +11,7 @@ use lm_i18n::tr;
 
 #[derive(Debug, Clone)]
 pub enum UiMsg {
+    Autostart(bool),
     Tray(bool),
     SkipTaskbar(bool),
     CloseToTray(bool),
@@ -55,6 +56,8 @@ impl std::fmt::Display for LangChoice {
 }
 
 pub struct UiView<'a> {
+    /// Autostart-Eintrag vorhanden (`services::autostart`).
+    pub autostart: bool,
     pub tray: bool,
     pub skip_taskbar: bool,
     pub close_to_tray: bool,
@@ -117,6 +120,7 @@ pub fn view(v: UiView<'_>) -> Element<'_, UiMsg> {
         language,
         note(tr!("Without a translation for the system language, JAMMeeter is shown in English."), t().panel_text_3),
         Space::new().height(6),
+        option(v.autostart, tr!("Start JAMMeeter when logging in (autostart)"), true, UiMsg::Autostart),
         option(v.tray, tr!("Show tray icon"), true, UiMsg::Tray),
         sub,
         status,

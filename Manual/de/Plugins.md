@@ -327,5 +327,12 @@ eigene Dokumentation.
 5. Den Eintrag in der Kette an die Stelle schieben, an der die Effekte wirken sollen, z. B. nach
    dem EQ.
 
+**Mehrere Kanäle, verschiedene Effekte.** Carla hat im Rack-Modus genau ein Stereo-Paar Ein- und
+Ausgänge für den ganzen Rack. Schicken mehrere Kanäle an denselben Carla, wird ihr Ton dort
+gemischt und sein Ausgang geht an jeden von ihnen zurück. Für verschiedene Effekte je Kanal einen
+Carla pro Kanal starten (jeweils mit eigenem Client-Namen, damit die Listen sie unterscheiden)
+oder Carlas Patchbay-Modus nutzen, bei Senden und Rückweg **Von Hand (Patchbay)** wählen und jeden
+Kanal selbst verbinden.
+
 Getestet ist das bisher mit `pw-loopback` und einem Test-Host an Stelle des Programms; ein Test mit
 Carla selbst steht noch aus.

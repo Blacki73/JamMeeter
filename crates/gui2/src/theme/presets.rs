@@ -472,6 +472,7 @@ pub const STARSHIP_SHAPES: Shapes = Shapes {
     fader_well_width: 0.0,
     fader_cap_width: 0.0,
     knob_size: 28.0,
+    fader_travel_inset: -1.0,
     tabs: TabStyle::Blocks,
 };
 

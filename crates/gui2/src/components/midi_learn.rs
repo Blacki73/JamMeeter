@@ -83,16 +83,6 @@ impl Zone {
     pub fn whole(target: MidiTarget) -> Self {
         Self { top: 0.0, bottom: None, target }
     }
-
-    /// Streifen `top..bottom`.
-    pub fn band(top: f32, bottom: f32, target: MidiTarget) -> Self {
-        Self { top, bottom: Some(bottom), target }
-    }
-
-    /// Ab `top` bis unten.
-    pub fn below(top: f32, target: MidiTarget) -> Self {
-        Self { top, bottom: None, target }
-    }
 }
 
 /// Name der Art, für Tooltip und Einstellungen.

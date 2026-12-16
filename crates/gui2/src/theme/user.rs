@@ -39,6 +39,8 @@ pub struct UserTheme {
     pub shapes: &'static Shapes,
     /// Grafiken aus `[images]` (geladen relativ zur Datei).
     pub images: &'static super::images::ThemeImages,
+    /// Knopfgruppen (`[buttons_target]` …, BUG-030).
+    pub buttons: &'static super::buttons::Buttons,
     /// „Zeile n: …“
     pub errors: Vec<String>,
 }
@@ -51,6 +53,8 @@ pub struct Parsed {
     pub shapes: Shapes,
     /// `[images]`: (Feld, Dateiname), noch nicht geladen (`scan` lädt sie).
     pub images: Vec<(String, String)>,
+    /// `[buttons_…]`, Grafiken noch nicht geladen.
+    pub buttons: super::buttons::Parsed,
     pub errors: Vec<String>,
 }
 
@@ -69,6 +73,7 @@ pub const BUNDLED: &[(&str, &str)] = &[
     ("arctic-light.toml", include_str!("../../../../Manual/themes/arctic-light.toml")),
     ("neon-night.toml", include_str!("../../../../Manual/themes/neon-night.toml")),
     ("vintage-console.toml", include_str!("../../../../Manual/themes/vintage-console.toml")),
+    ("vintage-console-full.toml", include_str!("../../../../Manual/themes/vintage-console-full.toml")),
 ];
 
 /// Grafiken der mitgelieferten Themes (`[images]`), abgelegt wie [`BUNDLED`].
@@ -201,12 +206,17 @@ pub fn scan(dir: &Path) -> Vec<UserTheme> {
             let text = std::fs::read_to_string(&file);
             let mut parsed = match &text {
                 Ok(text) => parse(text),
-                Err(e) => Parsed { name: None, tokens: None, shapes: SHAPES_DEFAULT, images: Vec::new(), errors: vec![e.to_string()] },
+                Err(e) => Parsed { name: None, tokens: None, shapes: SHAPES_DEFAULT, images: Vec::new(), buttons: Default::default(), errors: vec![e.to_string()] },
             };
             let dir = file.parent().unwrap_or(Path::new("."));
             let (images, image_errors) = super::images::load_all(dir, &parsed.images);
             for (field, e) in image_errors {
                 let line = text.as_deref().ok().and_then(|t| find_key_line(t, Some("images"), &field));
+                parsed.errors.push(format!("{}{e}", line.map(|l| tr!("Line {line}: ", line = l)).unwrap_or_default()));
+            }
+            let (buttons, button_errors) = super::buttons::load(dir, &parsed.buttons);
+            for (section, field, e) in button_errors {
+                let line = text.as_deref().ok().and_then(|t| find_key_line(t, Some(section), &field));
                 parsed.errors.push(format!("{}{e}", line.map(|l| tr!("Line {line}: ", line = l)).unwrap_or_default()));
             }
             UserTheme {
@@ -218,6 +228,7 @@ pub fn scan(dir: &Path) -> Vec<UserTheme> {
                 tokens: parsed.tokens.map(|t| &*Box::leak(Box::new(t))),
                 shapes: Box::leak(Box::new(parsed.shapes)),
                 images: Box::leak(Box::new(images)),
+                buttons: Box::leak(Box::new(buttons)),
                 errors: parsed.errors,
             }
         })
@@ -235,6 +246,7 @@ pub fn parse(text: &str) -> Parsed {
                 tokens: None,
                 shapes: SHAPES_DEFAULT,
                 images: Vec::new(),
+                buttons: Default::default(),
                 errors: vec![format!("{at}{}", e.message())],
             };
         }
@@ -273,11 +285,11 @@ pub fn parse(text: &str) -> Parsed {
         Some(_) => errors.push(format!("{}{}", at(key_line(None, "base")), tr!("base must be a text"))),
     }
 
-    for (key, _) in table.iter().filter(|(k, _)| !matches!(k.as_str(), "name" | "base" | "colors" | "shape" | "images")) {
+    for (key, _) in table.iter().filter(|(k, _)| !matches!(k.as_str(), "name" | "base" | "colors" | "shape" | "images" | "buttons_target" | "buttons_control" | "buttons_function")) {
         errors.push(format!(
             "{}{}",
             at(key_line(None, key)),
-            tr!("unknown entry \"{key}\" (allowed: name, base, [colors], [shape], [images])", key = key)
+            tr!("unknown entry \"{key}\" (allowed: name, base, [colors], [shape], [images], [buttons_target], [buttons_control], [buttons_function])", key = key)
         ));
     }
 
@@ -298,6 +310,20 @@ pub fn parse(text: &str) -> Parsed {
             }
         }
         Some(_) => errors.push(format!("{}{}", at(key_line(None, "images")), tr!("images must be a table ([images])"))),
+    }
+
+    let mut buttons = super::buttons::Parsed::default();
+    for g in super::buttons::Group::ALL {
+        let section = g.section();
+        match table.get(section) {
+            None => {}
+            Some(toml::Value::Table(fields)) => {
+                for (field, e) in super::buttons::parse_section(&mut buttons, g, fields) {
+                    errors.push(format!("{}{e}", at(key_line(Some(section), &field))));
+                }
+            }
+            Some(_) => errors.push(format!("{}{}", at(key_line(None, section)), tr!("{key} must be a table ([{key}])", key = section))),
+        }
     }
 
     match table.get("shape") {
@@ -331,7 +357,7 @@ pub fn parse(text: &str) -> Parsed {
         Some(_) => errors.push(format!("{}{}", at(key_line(None, "colors")), tr!("colors must be a table ([colors])"))),
     }
 
-    Parsed { name, tokens: Some(tokens), shapes, images, errors }
+    Parsed { name, tokens: Some(tokens), shapes, images, buttons, errors }
 }
 
 /// Rollen, die ein eigenes Theme nicht setzt, aber aus gesetzten ableiten
@@ -401,6 +427,7 @@ pub const SHAPE_FIELDS: &[(&str, &str)] = &[
     ("fader_well", "versunkener Rahmen um den Fader (true/false)"),
     ("fader_well_width", "Breite des versunkenen Rahmens (px, 0 = wie der Eingangs-Fader, sonst 12–60)"),
     ("fader_cap_width", "Breite der Fader-Kappe bei classic, pill, grip und Kappen-Grafik (px, 0 = Standard, sonst 6–60; darf breiter sein als fader_well_width)"),
+    ("fader_travel_inset", "Abstand der äußersten Wertmarke (Kappenmitte bei Minimum/Maximum) zum Ende von Bahn bzw. Mulde: \"auto\" (Kappe bleibt in der Bahn) oder px 0–60; gesetzt steht die Kappenmitte immer auf dem Wert und ragt über das Ende der Bahn"),
     ("knob_size", "Durchmesser der Drehregler GATE, COMP, LIM, DELAY (px, 20–48, Standard 28; Grafiken wachsen mit)"),
     ("fader_readout", "dB-Wert unter dem Fader (true/false; false passt zu fader_cap = \"round\")"),
     ("tabs", "Reiter der Einstellungen: \"list\" (Liste) oder \"blocks\" (Farbblöcke, Farben tab_block/tab_block_active)"),
@@ -472,6 +499,12 @@ fn set_shape(sh: &mut Shapes, field: &str, value: &toml::Value) -> Result<(), St
         "fader_well_width" => sh.fader_well_width = auto_or(field, value, 12.0, 60.0)?,
         "fader_cap_width" => sh.fader_cap_width = auto_or(field, value, 6.0, 60.0)?,
         "knob_size" => sh.knob_size = range(field, value, 20.0, 48.0)?,
+        "fader_travel_inset" => {
+            sh.fader_travel_inset = match value.as_str() {
+                Some("auto") => -1.0,
+                _ => number(field, value, 60.0).map_err(|_| format!("{field}: {}", tr!("\"auto\" or a number 0–60 expected")))?,
+            }
+        }
         "tabs" => sh.tabs = choice(field, value, TABS)?,
         _ => {
             let best = SHAPE_FIELDS.iter().map(|(n, _)| (edit_distance(field, n), *n)).min();
@@ -545,6 +578,7 @@ fn shape_value(sh: &Shapes, field: &str) -> String {
         "fader_well_width" => num(sh.fader_well_width),
         "fader_cap_width" => num(sh.fader_cap_width),
         "knob_size" => num(sh.knob_size),
+        "fader_travel_inset" => if sh.fader_travel_inset < 0.0 { "\"auto\"".into() } else { num(sh.fader_travel_inset) },
         "tabs" => name(TABS, sh.tabs),
         _ => String::new(),
     }
@@ -573,7 +607,7 @@ pub fn format_color(c: Color) -> String {
 
 /// Vollständige Theme-Datei: jede Rolle mit Beschreibung; Vorlage für
 /// eigene Themes.
-pub fn export(name: &str, base: &str, tokens: &Tokens, shapes: &Shapes, images: &super::images::ThemeImages) -> String {
+pub fn export(name: &str, base: &str, tokens: &Tokens, shapes: &Shapes, images: &super::images::ThemeImages, buttons: &super::buttons::Buttons) -> String {
     let mut out = format!(
         "# JAMMeeter-Theme. Fehlende Rollen kommen aus `base`\n\
          # (dark-amber, dark-blue, graphite-green, light, high-contrast, starship-console, studio);\n\
@@ -611,6 +645,7 @@ pub fn export(name: &str, base: &str, tokens: &Tokens, shapes: &Shapes, images: 
             None => out.push_str(&format!("# {field}{pad} = \"{field}.svg\"  # {doc}\n")),
         }
     }
+    out.push_str(&super::buttons::export(buttons));
     out
 }
 
@@ -736,7 +771,7 @@ mod tests {
     #[test]
     fn export_round_trips_every_builtin() {
         for b in BUILTIN {
-            let text = export(b.name, "dark-amber", b.tokens, b.shapes, &crate::theme::images::ThemeImages::NONE);
+            let text = export(b.name, "dark-amber", b.tokens, b.shapes, &crate::theme::images::ThemeImages::NONE, &crate::theme::buttons::Buttons::NONE);
             let p = parse(&text);
             assert!(p.errors.is_empty(), "{}: {:?}", b.id, p.errors);
             assert_eq!(p.name.as_deref(), Some(b.name));
@@ -778,7 +813,7 @@ mod tests {
 
     #[test]
     fn every_shape_field_is_exported() {
-        let text = export("x", "dark-amber", &DARK_AMBER, &SHAPES_DEFAULT, &crate::theme::images::ThemeImages::NONE);
+        let text = export("x", "dark-amber", &DARK_AMBER, &SHAPES_DEFAULT, &crate::theme::images::ThemeImages::NONE, &crate::theme::buttons::Buttons::NONE);
         for (field, _) in SHAPE_FIELDS {
             assert!(text.contains(&format!("\n{field} ")), "{field}");
             assert!(!shape_value(&SHAPES_DEFAULT, field).is_empty(), "{field}");
@@ -797,11 +832,60 @@ mod tests {
         assert!(vintage.errors.is_empty(), "{:?}", vintage.errors);
         assert!(vintage.images.knob.is_some() && vintage.images.knob_back.is_some() && vintage.images.fader_cap.is_some());
         assert!(vintage.images.knob_back_lit.is_some());
-        let text = export("x", "dark-amber", vintage.tokens.unwrap(), vintage.shapes, vintage.images);
+        let text = export("x", "dark-amber", vintage.tokens.unwrap(), vintage.shapes, vintage.images, vintage.buttons);
         assert!(text.lines().any(|l| l.starts_with("knob_back ") && l.contains("\"vintage-console/knob-back.svg\"")), "{text}");
         assert!(text.lines().any(|l| l.starts_with("knob_back_lit ") && l.contains("\"vintage-console/knob-back-lit.svg\"")), "{text}");
         assert!(parse(&text).errors.is_empty());
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// `vintage-console-full.toml` nennt jede Option (Farbrolle, Formfeld,
+    /// Grafik, Knopffeld), gesetzt oder auskommentiert, und hat dieselben
+    /// Farben, Formen und Grafiken wie `vintage-console.toml`. Fehlt nach einer neuen Option hier
+    /// eine Zeile, schlägt der Test fehl.
+    #[test]
+    fn full_vintage_example_lists_every_option_and_matches_the_short_one() {
+        let full = BUNDLED.iter().find(|(f, _)| *f == "vintage-console-full.toml").unwrap().1;
+        let short = BUNDLED.iter().find(|(f, _)| *f == "vintage-console.toml").unwrap().1;
+        let (pf, ps) = (parse(full), parse(short));
+        assert!(pf.errors.is_empty(), "{:?}", pf.errors);
+        assert_eq!(pf.tokens, ps.tokens);
+        assert_eq!(pf.shapes, ps.shapes);
+        assert_eq!(pf.images, ps.images);
+        // Die Knopfgruppen darf die lange Fassung zeigen (z. B. `align`).
+        let mut section = String::new();
+        let mut seen = std::collections::HashSet::new();
+        for line in full.lines() {
+            let l = line.trim_start_matches('#').trim();
+            if let Some(name) = l.strip_prefix('[').and_then(|l| l.strip_suffix(']')) {
+                section = name.to_string();
+            } else if let Some((key, _)) = l.split_once('=') {
+                seen.insert(format!("{section}.{}", key.trim()));
+            }
+        }
+        let mut wanted: Vec<String> = Tokens::NAMES.iter().map(|r| format!("colors.{r}")).collect();
+        wanted.extend(SHAPE_FIELDS.iter().map(|(f, _)| format!("shape.{f}")));
+        wanted.extend(super::super::images::IMAGE_FIELDS.iter().map(|(f, _)| format!("images.{f}")));
+        for g in super::super::buttons::Group::ALL {
+            wanted.extend(super::super::buttons::FIELDS.iter().map(|(f, _)| format!("{}.{f}", g.section())));
+        }
+        let missing: Vec<_> = wanted.iter().filter(|w| !seen.contains(*w)).collect();
+        assert!(missing.is_empty(), "vintage-console-full.toml lacks {missing:?}");
+    }
+
+    /// `fader_travel_inset`: "auto" oder 0–60 px, beim Export wieder so.
+    #[test]
+    fn fader_travel_inset_parses_auto_and_pixels() {
+        let p = parse("[shape]\nfader_travel_inset = 6\n");
+        assert!(p.errors.is_empty(), "{:?}", p.errors);
+        assert_eq!(p.shapes.fader_travel_inset, 6.0);
+        assert_eq!(shape_value(&p.shapes, "fader_travel_inset"), "6");
+        let a = parse("[shape]\nfader_travel_inset = \"auto\"\n");
+        assert!(a.errors.is_empty() && a.shapes.fader_travel_inset < 0.0);
+        assert_eq!(shape_value(&a.shapes, "fader_travel_inset"), "\"auto\"");
+        assert!(parse("").shapes.fader_travel_inset < 0.0);
+        assert!(!parse("[shape]\nfader_travel_inset = 99\n").errors.is_empty());
+        assert!(!parse("[shape]\nfader_travel_inset = \"x\"\n").errors.is_empty());
     }
 
     /// `knob_size` gilt zwischen 20 und 48 px und wird wieder exportiert.
@@ -954,6 +1038,7 @@ mod tests {
                 "user:neon-night",
                 "user:starship-console",
                 "user:tube-amp",
+                "user:vintage-console-full",
                 "user:vintage-console",
                 "user:voicemeeter-style"
             ]

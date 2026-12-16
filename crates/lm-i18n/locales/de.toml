@@ -21,8 +21,9 @@
 "Not connected – used again as soon as the device is back" = "Nicht verbunden – wird wieder verwendet, sobald das Gerät da ist"
 
 # Titelleiste (top_bar.rs)
-"Compact view: faders and meters only (on)" = "Kompaktansicht: nur Fader und Pegel (an)"
-"Compact view: faders and meters only (off)" = "Kompaktansicht: nur Fader und Pegel (aus)"
+"View: normal. Click: compact (faders and meters only)" = "Ansicht: normal. Klick: kompakt (nur Fader und Pegel)"
+"View: compact. Click: ultra compact (name, meter, fader)" = "Ansicht: kompakt. Klick: ultrakompakt (Name, Pegel, Fader)"
+"View: ultra compact. Click: normal" = "Ansicht: ultrakompakt. Klick: normal"
 "Width adapts automatically to all channels (on)" = "Breite passt sich automatisch an alle Kanäle an (an)"
 "Width stays as dragged (automatic: off)" = "Breite bleibt, wie sie gezogen wurde (automatisch: aus)"
 
@@ -35,6 +36,7 @@
 "Takes effect after restarting JAMMeeter: Wayland has no such setting, JAMMeeter then runs through XWayland." = "Wirkt nach einem Neustart von JAMMeeter: Wayland kennt diese Angabe nicht, JAMMeeter läuft dann über XWayland."
 "Closing hides the window in the tray instead of quitting" = "Schließen versteckt das Fenster im Infobereich, statt zu beenden"
 "USER INTERFACE" = "OBERFLÄCHE"
+"Start JAMMeeter when logging in (autostart)" = "JAMMeeter beim Anmelden starten (Autostart)"
 "Show tray icon" = "Symbol im Infobereich (Tray) anzeigen"
 "Clicking the icon shows or hides the window, right-clicking opens the menu with “Quit”. KDE and Cinnamon show the icon out of the box, GNOME needs the extension “AppIndicator and KStatusNotifierItem Support” (preinstalled on Ubuntu). With the icon, autostart starts in the tray." = "Klick auf das Symbol zeigt oder versteckt das Fenster, Rechtsklick öffnet das Menü mit „Beenden“. KDE und Cinnamon zeigen das Symbol ab Werk, GNOME braucht die Erweiterung „AppIndicator and KStatusNotifierItem Support“ (bei Ubuntu vorinstalliert). Mit Symbol startet der Autostart im Infobereich."
 
@@ -218,7 +220,9 @@
 "name must be a text" = "name muss ein Text sein"
 "base \"{id}\" unknown (known: {known}); using dark-amber" = "base \"{id}\" unbekannt (bekannt: {known}); nehme dark-amber"
 "base must be a text" = "base muss ein Text sein"
-"unknown entry \"{key}\" (allowed: name, base, [colors], [shape], [images])" = "unbekannter Eintrag \"{key}\" (erlaubt: name, base, [colors], [shape], [images])"
+"unknown entry \"{key}\" (allowed: name, base, [colors], [shape], [images], [buttons_target], [buttons_control], [buttons_function])" = "unbekannter Eintrag \"{key}\" (erlaubt: name, base, [colors], [shape], [images], [buttons_target], [buttons_control], [buttons_function])"
+"unknown button field \"{key}\" (allowed: {known})" = "unbekanntes Knopffeld \"{key}\" (erlaubt: {known})"
+"{key} must be a table ([{key}])" = "{key} muss eine Tabelle sein ([{key}])"
 "shape must be a table ([shape])" = "shape muss eine Tabelle sein ([shape])"
 "unknown role \"{role}\"" = "unbekannte Rolle \"{role}\""
 "color expected as \"#RRGGBB\" or \"#RRGGBBAA\"" = "Farbe als \"#RRGGBB\" oder \"#RRGGBBAA\" erwartet"
@@ -226,6 +230,7 @@
 "number expected ({min}–{max})" = "Zahl erwartet ({min}–{max})"
 "{value} is not within {min}–{max}" = "{value} liegt nicht in {min}–{max}"
 "true or false expected" = "true oder false erwartet"
+"\"auto\" or a number 0–60 expected" = "„auto“ oder eine Zahl 0–60 erwartet"
 "allowed are {values}" = "erlaubt sind {values}"
 "did you mean \"{name}\"?" = "meinten Sie \"{name}\"?"
 "unknown shape field \"{field}\"" = "unbekanntes Formfeld \"{field}\""

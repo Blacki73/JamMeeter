@@ -21,8 +21,9 @@
 "Not connected – used again as soon as the device is back" = "Non connecté – utilisé à nouveau dès le retour de l’appareil"
 
 # Titelleiste (top_bar.rs)
-"Compact view: faders and meters only (on)" = "Vue compacte : faders et vumètres seulement (activée)"
-"Compact view: faders and meters only (off)" = "Vue compacte : faders et vumètres seulement (désactivée)"
+"View: normal. Click: compact (faders and meters only)" = "Vue : normale. Clic : compacte (faders et vumètres seulement)"
+"View: compact. Click: ultra compact (name, meter, fader)" = "Vue : compacte. Clic : ultra-compacte (nom, vumètre, fader)"
+"View: ultra compact. Click: normal" = "Vue : ultra-compacte. Clic : normale"
 "Width adapts automatically to all channels (on)" = "La largeur s’adapte automatiquement à tous les canaux (activé)"
 "Width stays as dragged (automatic: off)" = "La largeur reste celle choisie (automatique : désactivé)"
 
@@ -35,6 +36,7 @@
 "Takes effect after restarting JAMMeeter: Wayland has no such setting, JAMMeeter then runs through XWayland." = "Prend effet après le redémarrage de JAMMeeter : Wayland ne connaît pas ce réglage, JAMMeeter passe alors par XWayland."
 "Closing hides the window in the tray instead of quitting" = "Fermer masque la fenêtre dans la zone de notification au lieu de quitter"
 "USER INTERFACE" = "INTERFACE"
+"Start JAMMeeter when logging in (autostart)" = "Démarrer JAMMeeter à l’ouverture de session (démarrage automatique)"
 "Show tray icon" = "Afficher l’icône dans la zone de notification"
 "Clicking the icon shows or hides the window, right-clicking opens the menu with “Quit”. KDE and Cinnamon show the icon out of the box, GNOME needs the extension “AppIndicator and KStatusNotifierItem Support” (preinstalled on Ubuntu). With the icon, autostart starts in the tray." = "Un clic sur l’icône affiche ou masque la fenêtre, un clic droit ouvre le menu avec « Quitter ». KDE et Cinnamon affichent l’icône d’office, GNOME a besoin de l’extension « AppIndicator and KStatusNotifierItem Support » (préinstallée sur Ubuntu). Avec l’icône, le démarrage automatique se fait dans la zone de notification."
 
@@ -218,7 +220,9 @@
 "name must be a text" = "name doit être un texte"
 "base \"{id}\" unknown (known: {known}); using dark-amber" = "base \"{id}\" inconnu (connus : {known}) ; dark-amber utilisé"
 "base must be a text" = "base doit être un texte"
-"unknown entry \"{key}\" (allowed: name, base, [colors], [shape], [images])" = "entrée inconnue \"{key}\" (autorisées : name, base, [colors], [shape], [images])"
+"unknown entry \"{key}\" (allowed: name, base, [colors], [shape], [images], [buttons_target], [buttons_control], [buttons_function])" = "entrée inconnue \"{key}\" (autorisées : name, base, [colors], [shape], [images], [buttons_target], [buttons_control], [buttons_function])"
+"unknown button field \"{key}\" (allowed: {known})" = "champ de bouton inconnu « {key} » (autorisés : {known})"
+"{key} must be a table ([{key}])" = "{key} doit être une table ([{key}])"
 "shape must be a table ([shape])" = "shape doit être une table ([shape])"
 "unknown role \"{role}\"" = "rôle inconnu \"{role}\""
 "color expected as \"#RRGGBB\" or \"#RRGGBBAA\"" = "couleur attendue au format \"#RRGGBB\" ou \"#RRGGBBAA\""
@@ -226,6 +230,7 @@
 "number expected ({min}–{max})" = "nombre attendu ({min}–{max})"
 "{value} is not within {min}–{max}" = "{value} n’est pas compris entre {min} et {max}"
 "true or false expected" = "true ou false attendu"
+"\"auto\" or a number 0–60 expected" = "« auto » ou un nombre de 0 à 60 attendu"
 "allowed are {values}" = "valeurs autorisées : {values}"
 "did you mean \"{name}\"?" = "vouliez-vous dire \"{name}\" ?"
 "unknown shape field \"{field}\"" = "champ de forme inconnu \"{field}\""

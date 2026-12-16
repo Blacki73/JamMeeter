@@ -218,10 +218,81 @@ pub const WELL_INSET: f32 = 4.0;
 /// Weg des Faders in einer Höhe `height`: (oben, Länge). Mit Mulde um
 /// [`WELL_INSET`] kürzer; die Skala (`scale.rs`) rechnet genauso.
 pub fn travel(height: f32) -> (f32, f32) {
+    // `fader_travel_inset` gesetzt: die Wertmarke rückt um die halbe
+    // Kappenhöhe nach innen, damit die Kappe ganz sichtbar bleibt; Bahn und
+    // Mulde enden `fader_travel_inset` dahinter (`track_span`).
+    if crate::theme::s().fader_travel_inset >= 0.0 {
+        let m = cap_half().min(height / 2.0 - 0.5).max(0.0);
+        return (m, (height - 2.0 * m).max(1.0));
+    }
     if crate::theme::s().fader_well {
         (WELL_INSET, (height - 2.0 * WELL_INSET).max(1.0))
     } else {
         (0.0, height)
+    }
+}
+
+/// Bahn bzw. Mulde mit `fader_travel_inset`: von `fader_travel_inset` px über
+/// der obersten bis so weit unter der untersten Wertmarke (oben, Höhe).
+fn track_span(height: f32) -> (f32, f32) {
+    let (top, span) = travel(height);
+    let inset = crate::theme::s().fader_travel_inset.max(0.0);
+    let y0 = (top - inset).max(0.0);
+    let y1 = (top + span + inset).min(height);
+    (y0, (y1 - y0).max(1.0))
+}
+
+/// Breite der Fader-Fläche eines Eingangskanals (Mulde bzw. Fader), ohne
+/// eine darüber hinausragende Kappe.
+fn narrow_width() -> f32 {
+    let s = crate::theme::s();
+    if s.fader_well && s.fader_well_width > 0.0 {
+        s.fader_well_width
+    } else {
+        INPUT_WIDTH + if s.fader_scale { 0.0 } else { super::scale::freed_width(super::input_strip::METER_FADER_SPACING) }
+    }
+}
+
+/// Halbe Höhe der Kappe im aktiven Theme (Eingangskanal; mit Mulde, Grip und
+/// Kappengrafik sind alle Fader gleich breit). Wie die Formen sie zeichnen.
+fn cap_half() -> f32 {
+    let s = crate::theme::s();
+    let narrow = narrow_width();
+    let w = if s.fader_well { (narrow - 2.0 * WELL_INSET).max(s.fader_cap_width).min(well_region(narrow)) } else { narrow };
+    if let Some(cap) = &crate::theme::images().fader_cap {
+        let cw = cap_width(w.min(34.0), w);
+        return (cw * cap.aspect).clamp(8.0, 60.0) / 2.0;
+    }
+    match s.fader_cap {
+        crate::theme::CapStyle::Grip => 13.0,
+        crate::theme::CapStyle::Round => (w - 2.0).min(30.0).max((w * 0.7).min(40.0)) / 2.0,
+        crate::theme::CapStyle::Track => (w * 0.6).round().clamp(8.0, 22.0) / 2.0,
+        _ => HANDLE_HEIGHT / 2.0,
+    }
+}
+
+/// Zuordnung Wert → y beim Zeichnen, in den Koordinaten der Zeichenfläche
+/// einer Kappenform. Standard: über die ganze Fläche, die Kappe bleibt darin
+/// (ihre Mitte steht an den Enden dann nicht mehr ganz auf dem Wert). Mit
+/// `fader_travel_inset`: der Weg aus [`travel`], die Kappenmitte steht immer
+/// auf dem Wert und darf über Bahn und Mulde hinausragen (BUG-028).
+#[derive(Debug, Clone, Copy)]
+struct Map {
+    top: f32,
+    span: f32,
+    clamp: bool,
+}
+
+impl Map {
+    fn full(height: f32) -> Map {
+        Map { top: 0.0, span: height, clamp: true }
+    }
+
+    /// Mitte einer Kappe der halben Höhe `half` für `db` in einer Fläche der
+    /// Höhe `height`.
+    fn y(&self, db: f32, half: f32, height: f32) -> f32 {
+        let y = self.top + (1.0 - db_to_pos(db)) * self.span;
+        if self.clamp { y.clamp(half, (height - half).max(half)) } else { y }
     }
 }
 
@@ -239,7 +310,7 @@ fn position_to_gain(position: Point, size: Size) -> f32 {
 /// darüber nur umrandet; runder Knopf mit Ring in `fader_slot` und dem dB-Wert
 /// auf einem dunklen Schild. Die Wertzuordnung (Mitte des Knopfs = `db_to_pos`)
 /// ist die der anderen Formen.
-fn draw_round(frame: &mut Frame, size: Size, value: f32) {
+fn draw_round(frame: &mut Frame, size: Size, value: f32, map: Map) {
     let t = t();
     // Schmal wie bisher neben der Skala; ohne Skala (breiter Fader) wächst die
     // Bahn bis 22 px und der Knopf bis 40 px mit.
@@ -247,7 +318,7 @@ fn draw_round(frame: &mut Frame, size: Size, value: f32) {
     let x = (size.width - track_w) / 2.0;
     let d = (size.width - 2.0).min(30.0).max((size.width * 0.7).min(40.0));
     let r = d / 2.0;
-    let cy = ((1.0 - db_to_pos(value)) * size.height).clamp(r, (size.height - r).max(r));
+    let cy = map.y(value, r, size.height);
 
     // Umriss der ganzen Bahn, Füllung vom Knopf bis unten.
     let outline = Path::rounded_rectangle(
@@ -294,7 +365,7 @@ fn draw_round(frame: &mut Frame, size: Size, value: f32) {
 /// `CapStyle::Track`: breite Bahn in `fader_slot`, oben und unten rund; von
 /// unten bis zum Wert in `control` gefüllt. Die obere Rundung der Füllung ist
 /// der Knopf, ihr Mittelpunkt steht auf dem Wert (wie bei den anderen Formen).
-fn draw_track(frame: &mut Frame, size: Size, value: f32) {
+fn draw_track(frame: &mut Frame, size: Size, value: f32, map: Map) {
     let t = t();
     // Eingangskanal (24 px): 14 px Bahn, Bus (34 px): 20 px, ohne Skala bis 22.
     let track_w = (size.width * 0.6).round().clamp(8.0, 22.0);
@@ -303,7 +374,7 @@ fn draw_track(frame: &mut Frame, size: Size, value: f32) {
     let radius = iced::border::Radius::from(r);
     let track = Path::rounded_rectangle(Point::new(x, 0.0), Size::new(track_w, size.height), radius);
     frame.fill(&track, t.fader_slot);
-    let cy = ((1.0 - db_to_pos(value)) * size.height).clamp(r, (size.height - r).max(r));
+    let cy = map.y(value, r, size.height);
     let top = cy - r;
     let filled = Path::rounded_rectangle(Point::new(x, top), Size::new(track_w, (size.height - top).max(track_w)), radius);
     frame.fill(&filled, t.control);
@@ -313,7 +384,7 @@ fn draw_track(frame: &mut Frame, size: Size, value: f32) {
 /// plastische Kappe in `fader_cap` (Verlauf, Rand in `fader_border`,
 /// Schatten) mit Griffrillen und einer dunklen Mittellinie. Die Mitte der
 /// Kappe steht auf dem Wert, wie bei den anderen Formen.
-fn draw_grip(frame: &mut Frame, size: Size, value: f32) {
+fn draw_grip(frame: &mut Frame, size: Size, value: f32, map: Map) {
     use super::plastic::{linear, shade};
     use iced::Color;
     let t = t();
@@ -323,7 +394,7 @@ fn draw_grip(frame: &mut Frame, size: Size, value: f32) {
     let slot = Path::rounded_rectangle(Point::new(sx, 0.0), Size::new(slot_w, size.height), (slot_w / 2.0).into());
     frame.fill(&slot, linear(Point::new(sx, 0.0), Point::new(sx + slot_w, 0.0), &[shade(t.fader_slot, -0.35), t.fader_slot, shade(t.fader_slot, 0.15)]));
     // Unity-Markierung wie Classic.
-    let unity_y = (1.0 - db_to_pos(0.0)) * size.height;
+    let unity_y = map.y(0.0, 0.0, size.height);
     frame.stroke(
         &Path::line(Point::new(sx - 4.0, unity_y), Point::new(sx + slot_w + 4.0, unity_y)),
         Stroke::default().with_color(t.scale_tick).with_width(1.0),
@@ -333,7 +404,7 @@ fn draw_grip(frame: &mut Frame, size: Size, value: f32) {
     const H: f32 = 26.0;
     let w = cap_width((size.width - 2.0).min(30.0), size.width);
     let x = ((size.width - w) / 2.0).round();
-    let cy = ((1.0 - db_to_pos(value)) * size.height).clamp(H / 2.0, (size.height - H / 2.0).max(H / 2.0));
+    let cy = map.y(value, H / 2.0, size.height);
     let top = (cy - H / 2.0).round();
     let radius: iced::border::Radius = 3.0.into();
     let shadow = Path::rounded_rectangle(Point::new(x + 0.5, top + 1.5), Size::new(w, H), radius);
@@ -357,7 +428,7 @@ fn draw_grip(frame: &mut Frame, size: Size, value: f32) {
 /// Kappe als Grafik des Themes (`[images] fader_cap`): die Rinne wie bei
 /// `Grip`, darauf das SVG so breit wie der Fader (höchstens 34 px), Höhe nach
 /// seinem Seitenverhältnis (8–60 px), Mitte auf dem Wert.
-fn draw_image_cap(frame: &mut Frame, size: Size, value: f32, cap: &crate::theme::images::Image) {
+fn draw_image_cap(frame: &mut Frame, size: Size, value: f32, cap: &crate::theme::images::Image, map: Map) {
     use super::plastic::{linear, shade};
     let t = t();
     let slot_w = (size.width * 0.18).round().clamp(4.0, 6.0);
@@ -366,7 +437,7 @@ fn draw_image_cap(frame: &mut Frame, size: Size, value: f32, cap: &crate::theme:
     frame.fill(&slot, linear(Point::new(sx, 0.0), Point::new(sx + slot_w, 0.0), &[shade(t.fader_slot, -0.35), t.fader_slot, shade(t.fader_slot, 0.15)]));
     let w = cap_width(size.width.min(34.0), size.width);
     let h = (w * cap.aspect).clamp(8.0, 60.0);
-    let cy = ((1.0 - db_to_pos(value)) * size.height).clamp(h / 2.0, (size.height - h / 2.0).max(h / 2.0));
+    let cy = map.y(value, h / 2.0, size.height);
     let bounds = Rectangle::new(Point::new((size.width - w) / 2.0, cy - h / 2.0), Size::new(w, h));
     frame.draw_svg(bounds, iced::advanced::svg::Svg::new(cap.handle.clone()));
 }
@@ -423,11 +494,7 @@ fn well_region(well: f32) -> f32 {
 fn draw_fader(frame: &mut Frame, size: Size, value: f32) {
     let s = crate::theme::s();
     let uniform = s.fader_well || s.fader_cap == crate::theme::CapStyle::Grip || crate::theme::images().fader_cap.is_some();
-    let narrow = if s.fader_well && s.fader_well_width > 0.0 {
-        s.fader_well_width
-    } else {
-        INPUT_WIDTH + if s.fader_scale { 0.0 } else { super::scale::freed_width(super::input_strip::METER_FADER_SPACING) }
-    };
+    let narrow = narrow_width();
     let region = if s.fader_well { well_region(narrow) } else { narrow };
     if uniform && size.width > region + 0.5 {
         let x = ((size.width - region) / 2.0).round();
@@ -449,38 +516,50 @@ fn cap_width(default: f32, room: f32) -> f32 {
 /// `well`: Breite der Mulde, mittig in `size` (die Fläche ist breiter, wenn
 /// die Kappe über die Mulde hinausragt).
 fn draw_fader_sized(frame: &mut Frame, size: Size, value: f32, well: f32) {
+    let explicit = crate::theme::s().fader_travel_inset >= 0.0;
+    // Bahn bzw. Mulde: ganze Höhe, mit `fader_travel_inset` nur `track_span`.
+    let (y0, h) = if explicit { track_span(size.height) } else { (0.0, size.height) };
+    let (mark_top, mark_span) = travel(size.height);
     if crate::theme::s().fader_well {
         let well = well.min(size.width);
         let well_x = ((size.width - well) / 2.0).round();
         frame.with_save(|f| {
-            f.translate(iced::Vector::new(well_x, 0.0));
-            draw_well(f, Size::new(well, size.height));
+            f.translate(iced::Vector::new(well_x, y0));
+            draw_well(f, Size::new(well, h));
         });
-        let (top, span) = travel(size.height);
+        let (top, span) = (y0 + WELL_INSET, (h - 2.0 * WELL_INSET).max(1.0));
         // Bahn und Kappe: innen in der Mulde; eine breitere Kappe bekommt
         // ihre ganze Breite (mittig, über den Muldenrand hinaus).
         let width = (well - 2.0 * WELL_INSET).max(crate::theme::s().fader_cap_width).min(size.width).max(1.0);
         let inner = Rectangle::new(Point::new(((size.width - width) / 2.0).round(), top), Size::new(width, span));
+        // Mit `fader_travel_inset` steht die Kappenmitte genau auf der Marke
+        // (in den Koordinaten der Mulde) und ragt über ihre Enden.
+        let map = if explicit { Map { top: mark_top - top, span: mark_span, clamp: false } } else { Map::full(span) };
         // Verschieben statt `with_clip`: in einem Clip-Teilrahmen kamen die
         // Verläufe der Kappe nicht an (Kappe unsichtbar).
         frame.with_save(|f| {
             f.translate(iced::Vector::new(inner.x, inner.y));
-            draw_fader_in(f, inner.size(), value);
+            draw_fader_in(f, inner.size(), value, map);
+        });
+    } else if explicit {
+        frame.with_save(|f| {
+            f.translate(iced::Vector::new(0.0, y0));
+            draw_fader_in(f, Size::new(size.width, h), value, Map { top: mark_top - y0, span: mark_span, clamp: false });
         });
     } else {
-        draw_fader_in(frame, size, value);
+        draw_fader_in(frame, size, value, Map::full(size.height));
     }
 }
 
-fn draw_fader_in(frame: &mut Frame, size: Size, value: f32) {
+fn draw_fader_in(frame: &mut Frame, size: Size, value: f32, map: Map) {
     let t = t();
     if let Some(cap) = &crate::theme::images().fader_cap {
-        return draw_image_cap(frame, size, value, cap);
+        return draw_image_cap(frame, size, value, cap, map);
     }
     match crate::theme::s().fader_cap {
-        crate::theme::CapStyle::Round => return draw_round(frame, size, value),
-        crate::theme::CapStyle::Track => return draw_track(frame, size, value),
-        crate::theme::CapStyle::Grip => return draw_grip(frame, size, value),
+        crate::theme::CapStyle::Round => return draw_round(frame, size, value, map),
+        crate::theme::CapStyle::Track => return draw_track(frame, size, value, map),
+        crate::theme::CapStyle::Grip => return draw_grip(frame, size, value, map),
         _ => {}
     }
     let bg_0 = t.fader_slot;
@@ -501,7 +580,7 @@ fn draw_fader_in(frame: &mut Frame, size: Size, value: f32) {
     frame.fill(&track, bg_0);
 
     // Unity-Gain-Markierung
-    let unity_y = (1.0 - db_to_pos(0.0)) * size.height;
+    let unity_y = map.y(0.0, 0.0, size.height);
 
     let unity = Path::line(
         Point::new(track_x - 3.0, unity_y),
@@ -516,11 +595,7 @@ fn draw_fader_in(frame: &mut Frame, size: Size, value: f32) {
     );
 
     // Handle
-    let normalized = db_to_pos(value);
-
-    let handle_top = ((1.0 - normalized) * size.height
-        - HANDLE_HEIGHT / 2.0)
-        .clamp(0.0, (size.height - HANDLE_HEIGHT).max(0.0));
+    let handle_top = map.y(value, HANDLE_HEIGHT / 2.0, size.height) - HANDLE_HEIGHT / 2.0;
 
     // Breite der Kappe (`fader_cap_width`), mittig; Standard: ganze Breite.
     if crate::theme::s().fader_cap == crate::theme::CapStyle::Pill {

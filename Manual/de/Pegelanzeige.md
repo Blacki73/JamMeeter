@@ -89,6 +89,9 @@ Der kurze Streifen ganz oben wird **rot**, sobald eine Spitze −0,3 dBFS erreic
 die Obergrenze. Er bleibt rot, auch wenn das Signal danach wieder leiser ist, damit eine kurze
 Übersteuerung nicht übersehen wird.
 
+Bei den **Bussen** wird er erst **über 0 dBFS** rot: Ihre Anzeige misst hinter dem Limiter, und ein
+Limiter auf 0 dB lässt Spitzen bis genau 0 dBFS durch, ohne dass etwas übersteuert.
+
 - **Klick** auf die Pegelanzeige: setzt die Clip-Anzeige dieses Kanals zurück.
 - **Alt + Klick**: setzt die Clip-Anzeigen aller Kanäle zurück.
 
@@ -138,7 +141,7 @@ bleiben immer gleich.
 | Spitze (Peak) | steigt sofort, fällt mit 40 dB/s |
 | Durchschnitt (RMS) | Leistung über etwa 120 ms gemittelt, fällt nach Stille mit etwa 36 dB/s |
 | Peak-Hold | 1,5 s halten, danach Abfall mit 12 dB/s |
-| Clip-Schwelle | −0,3 dBFS, bleibt bis zum Zurücksetzen |
+| Clip-Schwelle | −0,3 dBFS (Busse: über 0 dBFS), bleibt bis zum Zurücksetzen |
 | Anzeigebereich | −60 bis 0 dBFS |
 
 *dBFS* (Dezibel bezogen auf Vollaussteuerung): 0 dBFS ist der größte Wert, den ein digitales

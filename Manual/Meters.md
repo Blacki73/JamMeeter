@@ -87,6 +87,9 @@ The short strip at the very top turns **red** as soon as a peak reaches −0.3 d
 ceiling. It stays red even if the signal gets quieter afterwards, so that a brief overload is not
 missed.
 
+On the **buses**, it turns red only **above 0 dBFS**: their meter measures behind the limiter, and
+a limiter set to 0 dB lets peaks up to exactly 0 dBFS through without anything clipping.
+
 - **Click** on the level meter: resets this channel's clip indicator.
 - **Alt + click**: resets the clip indicators of all channels.
 
@@ -134,7 +137,7 @@ background (`meter_bg`) and how strong the faint peak area is (its opacity or ow
 | Peak | rises immediately, falls at 40 dB/s |
 | Average (RMS) | power averaged over about 120 ms, falls at about 36 dB/s after silence |
 | Peak hold | held for 1.5 s, then falls at 12 dB/s |
-| Clip threshold | −0.3 dBFS, stays until reset |
+| Clip threshold | −0.3 dBFS (buses: above 0 dBFS), stays until reset |
 | Display range | −60 to 0 dBFS |
 
 *dBFS* (decibels relative to full scale): 0 dBFS is the largest value a digital signal can take;

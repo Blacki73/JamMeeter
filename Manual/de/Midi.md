@@ -60,11 +60,14 @@ Pads). Auf kleinen Knöpfen füllt die Marke den Knopf und lässt Leerzeichen we
 | Eingangskanal | Fader | Fader oder Regler |
 | | A1 … B… (Routing), **M**, **S**, **SYNC** | Taste oder Pad |
 | | **EQ**, **DYN** (Gate und Kompressor zusammen), **FX** (eigene Plugins, an = nicht überbrückt) | Taste oder Pad |
-| | **GATE**, **COMP**: der Drehknopf selbst = Schwelle, die Beschriftung darunter = an/aus | Regler, für die Beschriftung eine Taste |
+| | **GATE**, **COMP**: Drehknopf und Beschriftung zusammen = Schwelle | Regler |
 | Bus | Fader | Fader oder Regler |
 | | **M** | Taste oder Pad |
-| | **LIM**: Drehknopf = Schwelle (Obergrenze), Beschriftung = an/aus | Regler, für die Beschriftung eine Taste |
+| | **LIM**: Drehknopf und Beschriftung zusammen = Schwelle (Obergrenze) | Regler |
 | | **DELAY** (A-Busse) | Regler |
+
+Mit einer älteren Version angelernte Verknüpfungen zum Ein-/Ausschalten von GATE, COMP oder LIM
+wirken weiter; neu anlernen lassen sie sich nicht mehr.
 
 Noch nicht: die Regler in den Fenstern EQ, DYN, FX und Upmix, Parameter eigener Plugins,
 Profilwechsel.

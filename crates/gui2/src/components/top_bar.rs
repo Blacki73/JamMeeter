@@ -12,19 +12,18 @@ use lm_i18n::tr;
 
 /// Höhe des Logos: wie die Knöpfe der Leiste.
 const LOGO_HEIGHT: f32 = 24.0;
-/// Schriftgröße von „Meeter“ neben dem Logo.
-const MEETER_SIZE: f32 = 19.0;
+/// Breite des Profilknopfs (BUG-034): lange Namen passen, Pfeil rechts.
+const PROFILE_WIDTH: f32 = 190.0;
 
 /// Zustand, den die TopBar zum Rendern benötigt.
 #[derive(Debug, Clone)]
 pub struct TopBarState {
     pub profile_name: String,
     pub take_default_output: bool,
-    pub autostart: bool,
     /// Fensterbreite folgt automatisch dem Inhalt.
     pub auto_width: bool,
-    /// Kompaktansicht an.
-    pub compact: bool,
+    /// Ansicht der Kanäle (normal, kompakt, ultrakompakt).
+    pub density: crate::components::strip_rack::Density,
     /// MIDI-Knopf: `None` = MIDI aus (kein Knopf), sonst ob der Lernmodus läuft.
     pub midi_learn: Option<bool>,
 }
@@ -34,9 +33,8 @@ impl Default for TopBarState {
         Self {
             profile_name: "Default".to_owned(),
             take_default_output: false,
-            autostart: false,
             auto_width: true,
-            compact: false,
+            density: Default::default(),
             midi_learn: None,
         }
     }
@@ -66,7 +64,6 @@ pub enum VbanLine {
 pub enum TopBarMessage {
     ProfilePressed,
     ToggleDefaultOutput,
-    ToggleAutostart,
     OpenSettings,
     /// VBAN-Symbol: Einstellungen auf der Netzwerkseite öffnen.
     OpenNetwork,
@@ -90,18 +87,19 @@ pub fn view<'a>(
     state: &'a TopBarState,
     vban: Option<VbanBadge>,
 ) -> Element<'a, TopBarMessage> {
-    // Wortmarke links: Logo „jam|“ (so hoch wie die Knöpfe) plus „Meeter“.
-    let wordmark = row![
-        crate::brand::titlebar_logo(LOGO_HEIGHT),
-        text("Meeter").size(MEETER_SIZE).color(t().logo),
-    ]
-    .spacing(0)
-    .align_y(iced::Alignment::Center);
+    // Wortmarke links: „JAM|Meeter“ (Assets/TitlebarLogoText.svg), so hoch
+    // wie die Knöpfe.
+    let wordmark = crate::brand::titlebar_logo(LOGO_HEIGHT);
 
     // Profil-Button
     let profile = button(
         row![
-            text(state.profile_name.as_str()).size(12).height(Length::Fill).center(),
+            text(state.profile_name.as_str())
+                .size(12)
+                .height(Length::Fill)
+                .width(Length::Fill)
+                .align_y(iced::alignment::Vertical::Center)
+                .wrapping(iced::widget::text::Wrapping::None),
             label("⌄")
                 .size(12)
                 .height(Length::Fill)
@@ -113,6 +111,8 @@ pub fn view<'a>(
         .align_y(iced::Alignment::Center),
     )
     .height(24)
+    .width(Length::Fixed(PROFILE_WIDTH))
+    .clip(true)
     .padding(Padding::from([0, 8]))
     .style(crate::theme::style::filled(chip_style))
     .on_press(TopBarMessage::ProfilePressed);
@@ -124,17 +124,9 @@ pub fn view<'a>(
         TopBarMessage::ToggleDefaultOutput,
     );
 
-    // Autostart-Schalter
-    let autostart = toggle_button(
-        "AUTOSTART",
-        state.autostart,
-        TopBarMessage::ToggleAutostart,
-    );
-
     let center_controls = row![
         profile,
         default_output,
-        autostart,
     ]
     .spacing(6)
     .align_y(iced::Alignment::Center);
@@ -147,27 +139,22 @@ pub fn view<'a>(
         .style(icon_button_style)
         .on_press(TopBarMessage::OpenSettings);
 
-    // Kompaktansicht (an = Akzentfarbe)
+    // Ansicht reihum: normal (↓ grau), kompakt (↓ aktiv), ultrakompakt (⇊ aktiv).
+    use crate::components::strip_rack::Density;
+    let (symbol, color, hint) = match state.density {
+        Density::Normal => ("↓", t().text_3, tr!("View: normal. Click: compact (faders and meters only)")),
+        Density::Compact => ("↓", t().control_text, tr!("View: compact. Click: ultra compact (name, meter, fader)")),
+        Density::Ultra => ("⇊", t().control_text, tr!("View: ultra compact. Click: normal")),
+    };
     let compact = iced::widget::tooltip(
-        button(
-            label("↕")
-                .size(15)
-                .width(Length::Fill)
-                .height(Length::Fill)
-                .center()
-                .color(if state.compact { t().control_text } else { t().text_3 }),
-        )
+        button(label(symbol).size(15).width(Length::Fill).height(Length::Fill).center().color(color))
         .width(28)
         .height(24)
         .padding(0)
         .style(icon_button_style)
         .on_press(TopBarMessage::ToggleCompact),
         container(
-            text(if state.compact {
-                tr!("Compact view: faders and meters only (on)")
-            } else {
-                tr!("Compact view: faders and meters only (off)")
-            })
+            text(hint)
             .size(10)
             .color(t().text_1),
         )

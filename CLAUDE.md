@@ -172,6 +172,8 @@ computes the full wanted set and diffs — it does not apply incremental deltas,
 port arrival is racy. Links are created with `object.linger=false`, so dropping the proxy
 tears the link down.
 
+`pair_ports` matches audio ports with audio and MIDI with MIDI (a JACK program such as Carla has
+`events-in/out` beside `audio-in/out`, BUG-029), each through `match_ports`.
 `match_ports` is channel-strict (FL→FL) with two deliberate fallbacks: pairing in channel
 order when no channel matches (one side `UNK` before format negotiation, or a "Pro Audio"
 device with AUX0/AUX1: `channel_order` = speaker position or AUX number, then the
@@ -207,7 +209,7 @@ plus ticks were two full redraws per 33 ms and the meters lagged in tall windows
 thread in `engine.rs` queues them (`take_meter_frames`, ≤ 16, dropped when the strip/bus list
 changes) and the tick ingests them into `state::meters::MeterManager` (`ingest_frame`); the 33 ms
 `Message::Tick` advances the ballistics (peak fall, RMS smoothing, 1.5 s peak hold, clip
-latch at −0.3 dBFS; movement judged against `EPSILON_DB` 0.1 dB) and the strips draw
+latch at −0.3 dBFS, buses only above 0 dBFS (`BUS_CLIP_DB`: their meter sits after the limiter); movement judged against `EPSILON_DB` 0.1 dB) and the strips draw
 `MeterSnapshot`s (up to `MAX_CHANNELS` bars; stereo stays 10 px, more channels widen the meter to
 at most `METER_MAX_WIDTH`, 17 px in input strips, 26 px in buses). `EngineCommand::SetMetersEnabled` gates the engine's 30 Hz drain; audio is
 unaffected either way — the accumulators keep filling, which is why re-enabling drains and
@@ -507,7 +509,8 @@ Branch `feature/midi-learn`, phases 0–4 done except the test on real hardware.
       the waiting frame blinks in `accent`), right click = `Clear` (`ClearMidiBindings`).
     - It draws frames and badges on its own layer (`with_layer`, so the canvases stay
       underneath).
-    - `Zone`s split an element: GATE/COMP/LIM are value above `knob::LEARN_SPLIT`, on/off below.
+    - `Zone`s split an element; knobs (GATE/COMP/LIM/DELAY) are one zone = value (`knob_zones`,
+      BUG-035: their on/off is no longer learnable, existing bindings still apply).
       Routing and M/S columns use the components' `BUTTON_HEIGHT`/`SPACING`.
     - Small zones (≤ 24 px) are filled by the badge (`fit_badge` shortens it).
   - Strips get the `Learn` through `StripEdit.midi`.
@@ -586,10 +589,13 @@ gui2's own window settings live in `window.json` (`services/window_prefs.rs`): `
 (↔ in the title bar; off = `resize_window` never resizes, the dragged width is kept and used
 at start; dragging the width while on switches it off: a `Resized` more than 2 px away from
 `App::auto_width_expect`, outside the 700 ms after our own resize/open/rescale, and not maximized
-(`window::is_maximized` → `Message::WindowWidthChanged`)) and that width, and `compact` (↕: input and bus strips drop everything below fader
-and dB readout; the rack is `strip_rack::COMPACT_HIDDEN_HEIGHT` 270 px lower, `min_window_size`
-too; toggling resizes the window by that amount). The start height is fixed
-(`strip_rack::WINDOW_HEIGHT` 566 + 104 = 670 px, compact 400).
+(`window::is_maximized` → `Message::WindowWidthChanged`)) and that width, and `compact` + `ultra_compact` = `strip_rack::Density` (`WindowPrefs::density`;
+title-bar ↓ cycles Normal → Compact → Ultra: compact = input and bus strips drop everything below
+fader and dB readout, the rack is `COMPACT_HIDDEN_HEIGHT` 270 px lower; ultra = additionally no
+device/format row in the header (`strip_header::view(.., device_row)`), no button column, dB
+readout or route warning, `ULTRA_EXTRA_HIDDEN_HEIGHT` 58 px lower and no `extra_bus_height`;
+`min_window_size` alike; switching resizes by `Density::height_change`). The start height is fixed
+(`strip_rack::WINDOW_HEIGHT` 566 + 104 = 670 px, compact 400, ultra 342).
 `position` (`services/window_position.rs`, X11/XWayland only — `supported()`): the last top-left
 corner from `window::Event::Moved` (logical, plus scale and the RandR monitor it was on, filled in
 `App::save_window_prefs`); `open_window` passes `place(..)` as `Position::Specific`: kept if fully on a
@@ -603,6 +609,9 @@ process (id from `window.json` `wayland_session`, saved in the tick when it chan
 `restore_toplevel` under its creation title before the first commit; its handle is destroyed in
 `Window::drop` before the toplevel (KWin raises `name_in_use` while a handle with the name lives;
 a name already live is not registered).
+The ⚙ page "Oberfläche" also has the autostart checkbox (`UiMsg::Autostart` → `autostart::set`,
+`App::autostart`; no title-bar button since BUG-032). The profile button is `top_bar::PROFILE_WIDTH`
+190 px, long names clipped.
 Tray (⚙ page "Oberfläche", `components/ui_settings.rs`; `window.json` `tray`, `skip_taskbar`,
 `close_to_tray`, the latter two only with `tray`): `services/tray.rs` is a StatusNotifierItem
 (`ksni`, blocking, own thread; KDE, Cinnamon, GNOME with the AppIndicator extension), click =
@@ -689,7 +698,10 @@ manages the window) and sent with `.check()` (without the round trip it was some
   (`fader::widget_width`; buttons beside it shrink); `fader_cap_width` (0 = style default) sets the
   `classic`/`pill`/`grip`/image cap width (`fader::cap_width`, clamped to the room); with the well it
   may exceed `fader_well_width`: the drawing area is the wider of both (`fader::well_region`), the well
-  centered in it, the cap sticking out.
+  centered in it, the cap sticking out. `fader_travel_inset` (< 0 = "auto": the cap is clamped into
+  the track, its middle stops short of the end marks) set to px: `travel` moves the end marks in by
+  half the cap height (`cap_half`), the cap middle always sits on the value (`fader::Map`, no clamp)
+  and sticks out over track/well, which end that many px beyond the marks (`track_span`, BUG-028).
   Text: never `iced::widget::text` — use `crate::theme::text` (theme font; pure symbols such as
   × + ⚙ stay in the system font) and `crate::theme::label` for fixed captions (upper case when
   `Shapes::uppercase`; names, paths, messages stay as they are). `pick_list`/`text_input`/
@@ -706,6 +718,17 @@ manages the window) and sent with `.check()` (without the round trip it was some
   from the aspect ratio); loaded and checked with usvg in `user::scan`, active ones via
   `theme::images()`; they override `[shape]`. Bundled SVGs: `user::BUNDLED_FILES`
   (`Manual/themes/vintage-console/`, installed like `BUNDLED`).
+  `Manual/themes/vintage-console-full.toml` lists every option (all roles, `[shape]`, `[images]`,
+  `[buttons_…]`; unused ones commented with the value that applies); a test fails when a new option
+  is missing there or its colors/shapes/images stop matching `vintage-console.toml`.
+  Button groups (`theme/buttons.rs`, user themes only, BUG-030): `[buttons_target]` (A1 … B2),
+  `[buttons_control]` (M, S, SYNC; bus UPMIX, NET, M), `[buttons_function]` (EQ, DYN, FX), each
+  `align`, `font_size`, `text_active/inactive/hover`, `image_active/inactive/hover` (SVG stretched
+  to the button; hover → inactive fallback). Buttons build their content with
+  `buttons::face(group, active, caption)` (alignment; with images a `Canvas` underneath picks the
+  variant from the cursor) and wrap the style as `buttons::style(group, active, style::filled(..))`
+  (text colors; with images no background/border/shadow); size via `buttons::font_size(group, default)`.
+  Active set via `theme::buttons()`; EXPORT appends the sections.
   `ButtonStyle::Glow` (`style::glow`): raised gradient + drop shadow; a button whose outline
   border is colorful (chroma ≥ `LIT_CHROMA`) counts as on, is filled in that color and glows
   (colored `Shadow`). Raised canvas styles `KnobStyle::Dome`, `CapStyle::Grip` shade theme colors
@@ -726,8 +749,9 @@ manages the window) and sent with `.check()` (without the round trip it was some
   `components::cached::Cached` (redraw only when their key, `theme::generation()` or the size
   changes); meters redraw every tick.
 - Branding: `Assets/` holds the vector originals, all one fill (`#fb6125`, `brand::SVG_ORANGE`):
-  `TitlebarLogo.svg` (instrument + "jam|"; the title bar adds "Meeter" as text, 24 px = button
-  height), `Logo.svg` (About page, READMEs, manuals), `Icon.svg` (program icon;
+  `TitlebarLogoText.svg` (the whole title-bar wordmark "jam|meeter" with a blue glow, 24 px =
+  button height; `brand::recolor` swaps only the orange for `logo`, `brand::aspect` reads the
+  viewBox; `TitlebarLogo.svg` is no longer used), `Logo.svg` (About page, READMEs, manuals), `Icon.svg` (program icon;
   `make icons` renders `packaging/icons/*.png` from it), `Taskicon.svg` (tray). gui2 embeds them
   (`crate::brand`) and tints them with the theme role `logo` (brand orange in every built-in theme).
 - Input strips' button column (routes, M, S, SYNC; `input_strip::button_area`, `responsive`) shows

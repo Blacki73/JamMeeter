@@ -4,8 +4,8 @@
 
 **English** | [Deutsch](de/Titelleiste.md)
 
-From left to right: the logo (**JAM|Meeter**, in the theme's `logo` color), **profile**, **DEFAULT OUT**, **AUTOSTART**, on the right **MIDI**
-(only while MIDI is on), **⇄ VBAN** (only while network audio is on), **↕** (compact view), **↔** (window width), **⚙** (settings, see
+From left to right: the logo (**JAM|Meeter**, in the theme's `logo` color), **profile**, **DEFAULT OUT**, on the right **MIDI**
+(only while MIDI is on), **⇄ VBAN** (only while network audio is on), **↓** (view: normal, compact, ultra compact), **↔** (window width), **⚙** (settings, see
 [below](#settings-)) and the window buttons.
 
 ## Profiles
@@ -19,7 +19,7 @@ A profile stores all mixer settings:
 
 Changes are saved continuously into the active profile; there is no save button.
 
-Clicking the profile name opens the list:
+Clicking the profile name opens the list (a long name is cut off on the button):
 
 | Action | How |
 |---|---|
@@ -57,19 +57,6 @@ Profiles are stored in `~/.config/jammeeter/profiles/<name>.toml`.
   previous default output is restored and all applications move back to it. DEFAULT OUT itself
   stays on, so the next start takes the sound over again.
 
-## AUTOSTART
-
-- **Lit (on):** JAMMeeter starts by itself when you log in to the desktop. For this it creates
-  `~/.config/autostart/jammeeter.desktop` with the path of the currently running program; for the
-  AppImage, the path of the `.AppImage` file.
-- **Off:** The file is deleted.
-- On automatic start (option `--minimized` in the entry), the window stays in the system tray if
-  the tray icon is switched on (see [User interface](#user-interface)); otherwise it opens
-  minimized.
-- If the program in the entry no longer exists (e.g. the AppImage was moved), JAMMeeter corrects
-  the entry the next time you start it by hand. If you have several copies (package and AppImage),
-  switch AUTOSTART off and on once in the copy that should start.
-
 ## MIDI learn mode (MIDI)
 
 The button appears only while MIDI is switched on (⚙ → MIDI).
@@ -91,20 +78,27 @@ The badge appears only while network audio is switched on (⚙ → Network (VBAN
   active (e.g. no address).
 - **Click:** opens the settings on the Network (VBAN) page. More in [Network](Network.md).
 
-## Compact view (↕)
+## View (↓): normal, compact, ultra compact
 
-- **↕ lit (on):** Everything below each fader and its dB readout is hidden:
+Each click switches to the next view: normal → compact → ultra compact → normal.
+
+- **↓ gray: normal** (default).
+- **↓ lit: compact.** Everything below each fader and its dB readout is hidden:
   - in the input channels EQ/DYN/FX, GATE/COMP, the color pad and the application list,
   - in the buses the latency line, LIM/DELAY and M.
 
   Header (name, device), level meter, fader and the buttons beside it (A1–B2, M/S, SYNC) remain
   visible. The window gets lower by that part (270 pixels); the faders of the input channels keep
   their length.
-- **↕ gray (off, default):** normal view; the window gets taller again by the same amount.
-- The width does not change. A height you dragged yourself is kept relative (270 pixels lower in
-  compact view). In compact view the window may be as low as 330 instead of 600 pixels.
-- Open windows (EQ, DYN, FX) stay open. They cannot be opened in compact view because their
+- **⇊ lit: ultra compact.** Only the channel name, the level meter and the fader remain: the
+  device/format line in the header, the buttons beside the fader (A1–B2, M/S, SYNC) and the dB
+  readout are hidden too. The window gets another 58 pixels lower, however many buses there are.
+- Back to normal, the window gets taller again by the same amount.
+- The width does not change. A height you dragged yourself is kept relative. The window may be as
+  low as 330 pixels in compact view and 272 in ultra compact view (normal: 600).
+- Open windows (EQ, DYN, FX) stay open. They cannot be opened in the compact views because their
   buttons are hidden.
+- Mouse over the button: the current view and what the next click does.
 
 The setting applies to the app, not per profile, and is kept after a restart
 (`~/.config/jammeeter/window.json`).
@@ -124,7 +118,7 @@ The setting applies to the app, not per profile (`~/.config/jammeeter/window.jso
 
 ## Window height
 
-The window starts 670 pixels high (400 in compact view). Dragged taller, only the faders get more
+The window starts 670 pixels high (400 in compact view, 342 in ultra compact view). Dragged taller, only the faders get more
 room; the height is kept until you quit.
 
 ## Window position
@@ -168,6 +162,7 @@ or **X** closes them.
 | Setting | Meaning |
 |---|---|
 | Language | **System language** (default; the list shows which one that is), **English**, **Deutsch**, **Français**, **Español**, **Italiano** or **Dansk**. The system language comes from `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` or `LANG`; without a translation for it, JAMMeeter is shown in English. Takes effect at once, also in the tray menu; stored in `window.json`. Messages that are already shown keep their language. |
+| Start JAMMeeter when logging in (autostart) | JAMMeeter starts by itself when you log in to the desktop. For this it creates `~/.config/autostart/jammeeter.desktop` with the path of the currently running program; for the AppImage, the path of the `.AppImage` file. Unticked, the file is deleted. On automatic start (option `--minimized` in the entry), the window stays in the system tray if the tray icon is switched on; otherwise it opens minimized. If the program in the entry no longer exists (e.g. the AppImage was moved), JAMMeeter corrects the entry the next time you start it by hand. With several copies (package and AppImage), untick and tick it once in the copy that should start. |
 | Show tray icon | JAMMeeter icon in the panel's system tray. **Click** shows or hides the window, **right click** opens a menu with "Show window"/"Hide window", **Effect switcher** (see [Plugins → Effect switcher](Plugins.md#effect-switcher)) and **Quit**. |
 | Icon | Look of the icon: **Colored** (the instrument icon in orange), **Monochrome light (for dark panels)** or **Monochrome dark (for light panels)**. The monochrome variants show the same icon in one light or dark color, like the other icons in the tray. Takes effect at once. |
 | Hide from the window list (taskbar) | The open window does not appear in the taskbar or in Alt+Tab; you reach it through the tray icon. Only available with the tray icon. |

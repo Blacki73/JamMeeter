@@ -79,6 +79,11 @@ Vier weitere zeigen andere Darstellungen der Pegelanzeige (`meter_style`, siehe
 [`themes/vintage-console.toml`](../themes/vintage-console.toml) (Vintage Console) zeigt Grafiken
 (`[images]`, siehe unten): dunkles Holzbraun mit Chrom-Reglern und Chrom-Fader-Kappen als
 SVG-Dateien in [`themes/vintage-console/`](../themes/vintage-console/), leuchtende orange Knöpfe.
+[`themes/vintage-console-full.toml`](../themes/vintage-console-full.toml) („Vintage Console (all
+options)“) ist dasselbe Theme mit **allen Optionen**, die eine Theme-Datei kennt, jede mit kurzer
+Beschreibung (englisch): Die Zeilen, die Vintage Console setzt, sind aktiv, alle anderen sind
+auskommentiert und zeigen den Wert, der ohne sie gilt. Das `#` vor einer Zeile entfernen, um eine
+Option auszuprobieren; eine gute Vorlage für ein eigenes Theme.
 
 **Alle liegen schon im Theme-Ordner:** JAMMeeter legt sie beim ersten Start nach
 `~/.config/jammeeter/themes/`, sie erscheinen also gleich unter **EIGENE THEMES**; Beispiele, die
@@ -147,6 +152,7 @@ border = 0
 | `fader_well` | versunkener Rahmen um den Fader (true/false): eine Mulde über die ganze Faderbreite, dunkler als der Kanal, Schatten an Ober- und linker Kante, Lichtkante unten und rechts; der Fader liegt darin, die Skala rückt mit. Geht mit jedem `fader_cap` und mit einer Kappen-Grafik. Mit Mulde, `grip` oder Kappen-Grafik sind Bus-Fader so breit gezeichnet wie die der Eingangskanäle |
 | `fader_well_width` | Breite des versunkenen Rahmens in px: 0 = so breit wie der Fader der Eingangskanäle (24 px; Standard), sonst 12–60. Breiter als der Fader: Die Fader-Fläche wächst mit, die Knöpfe daneben werden schmaler (`strip_width` gleicht das aus) |
 | `fader_cap_width` | Breite der Fader-Kappe in px bei `classic`, `pill`, `grip` und Kappen-Grafik: 0 = Standard des Stils, sonst 6–60; nie breiter als der Platz. Mit `fader_well` darf die Kappe breiter sein als die Mulde: Sie ragt dann zu beiden Seiten heraus (wie ein Pultfader im schmalen Schlitz), die Fader-Fläche wächst mit |
+| `fader_travel_inset` | Abstand der äußersten Wertmarken (Kappenmitte bei Maximum und Minimum) zu den Enden von Bahn bzw. Mulde in px: `"auto"` (Standard) = wie bisher, die Kappe bleibt ganz in der Bahn, ihre Mitte erreicht bei einer hohen Kappe die äußersten Marken also nicht; 0–60 = die Kappenmitte steht immer auf dem Wert und darf über die Enden von Bahn und Mulde hinausragen. Die Marken rücken dann um die halbe Kappenhöhe nach innen, Bahn/Mulde enden so viele px dahinter. Gedacht für Kappengrafiken und `fader_well`. |
 | `knob_size` | Durchmesser der Drehregler GATE, COMP, LIM und DELAY in px, 20–48 (Standard 28). Bogen, Körper, Zeiger und `[images]`-Grafiken wachsen mit; die Kanäle bleiben so breit, die Fader werden etwas kürzer. |
 | `fader_readout` | dB-Wert unter dem Fader (true/false). `false` lässt die Zeile leer, passend zu `fader_cap = "round"`, das den Wert im Knopf zeigt |
 | `strip_width` | Breite eines Eingangskanals (px, 100–200, Standard 120); das Fenster passt sich an |
@@ -233,6 +239,37 @@ Console** zeigt einen LED-Kranz mit `knob_back` und `knob_back_lit` (und `knob_s
 orangen. EXPORT schreibt die
 `[images]`-Einträge des aktiven Themes (ohne sie auskommentierte Beispiele); die SVG-Dateien
 selbst bleiben, wo sie sind.
+
+### Knöpfe: Abschnitte `[buttons_target]`, `[buttons_control]` und `[buttons_function]`
+
+Die Knöpfe der Kanäle sind in drei Gruppen eingeteilt, jede mit eigenem Abschnitt:
+
+| Abschnitt | Knöpfe |
+|---|---|
+| `[buttons_target]` | die Routing-Knöpfe A1 … B… neben dem Fader |
+| `[buttons_control]` | M, S und SYNC neben dem Fader; UPMIX, NET und M unter den Bus-Reglern |
+| `[buttons_function]` | EQ, DYN und FX über den Reglern |
+
+Alles ist freiwillig; ohne Eintrag sieht der Knopf aus wie in `base`:
+
+```toml
+[buttons_target]
+align          = "left"                  # Text: "left", "center" (Standard), "right"
+font_size      = 11                      # px, 6–20
+text_active    = "#FFFFFF"               # Schriftfarbe eingeschaltet
+text_inactive  = "#9A9A9A"               # Schriftfarbe ausgeschaltet
+text_hover     = "#FFD060"               # Schriftfarbe ausgeschaltet unter der Maus
+image_active   = "mein-theme/route-an.svg"     # Grafik eingeschaltet
+image_inactive = "mein-theme/route-aus.svg"    # Grafik ausgeschaltet
+image_hover    = "mein-theme/route-hover.svg"  # Grafik ausgeschaltet unter der Maus
+```
+
+- Die Grafiken (SVG, relativ zur Theme-Datei) werden auf die Größe des Knopfs gestreckt; der Text
+  liegt darüber. Mit Grafik zeichnet der Knopf keinen eigenen Grund, Rand oder Schatten.
+- Fehlt eine Variante, gilt eine andere: `image_hover` → `image_inactive`; gibt es nur eine von
+  `image_active` und `image_inactive`, gilt sie für beide Zustände.
+- Ein eingeschalteter Knopf behält unter der Maus Schriftfarbe und Grafik von „eingeschaltet“.
+- EXPORT schreibt die drei Abschnitte mit (nicht gesetzte Felder als auskommentierte Beispiele).
 
 ### Fehler
 

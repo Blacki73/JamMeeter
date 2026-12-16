@@ -78,6 +78,11 @@ Four more show other level meter styles (`meter_style`, see [Level meters](Meter
 [`themes/vintage-console.toml`](themes/vintage-console.toml) (Vintage Console) shows graphics
 (`[images]`, see below): dark wood brown with chrome knobs and chrome fader caps drawn as SVG
 files in [`themes/vintage-console/`](themes/vintage-console/), glowing orange buttons.
+[`themes/vintage-console-full.toml`](themes/vintage-console-full.toml) ("Vintage Console (all
+options)") is the same theme with **every option** a theme file knows, each with a short
+description: the lines Vintage Console sets are active, all others are commented out and show the
+value that applies without them. Remove the `#` in front of a line to try an option; a good
+template for your own theme.
 
 **All of them are already in the theme folder:** JAMMeeter puts them into `~/.config/jammeeter/themes/` at
 first start, so they show up under **USER THEMES** right away; examples added in a later version
@@ -145,6 +150,7 @@ border = 0
 | `fader_well` | sunken frame around the fader (true/false): a recess over the fader's whole width, darker than the channel, shadow on the top and left edge, light edge bottom and right; the fader sits inside it and the scale moves along. Works with every `fader_cap` and with a cap graphic. With the well, `grip` or a cap graphic, bus faders are drawn as wide as those of the input channels |
 | `fader_well_width` | width of the sunken frame in px: 0 = as wide as the input channels' fader (24 px; default), otherwise 12–60. Wider than the fader: the fader area grows, the buttons next to it get narrower (`strip_width` makes up for it) |
 | `fader_cap_width` | width of the fader cap in px with `classic`, `pill`, `grip` and a cap graphic: 0 = the style's default, otherwise 6–60; never wider than the room. With `fader_well` the cap may be wider than the well: it then sticks out on both sides (like a console fader in a narrow slot), and the fader area grows with it |
+| `fader_travel_inset` | distance of the outermost value marks (cap middle at maximum and minimum) from the ends of the track or well, in px: `"auto"` (default) = as before, the cap stays completely inside the track, so with a tall cap its middle stops short of the outermost marks; 0–60 = the cap's middle always sits on the value and may stick out over the ends of the track and well. The marks then move inwards by half the cap height, and the track/well ends this many px beyond them. Good for cap graphics and `fader_well`. |
 | `knob_size` | diameter of the knobs GATE, COMP, LIM and DELAY in px, 20–48 (default 28). Arc, body, pointer and `[images]` pictures grow with it; the strips stay as wide, the faders get a little shorter. |
 | `fader_readout` | dB value below the fader (true/false). `false` leaves the line empty, matching `fader_cap = "round"`, which shows the value in the knob |
 | `strip_width` | width of an input channel (px, 100–200, default 120); the window adapts |
@@ -227,6 +233,37 @@ pictures are their own: they do not follow `[colors]`. The example theme **Vinta
 an LED ring with `knob_back` and `knob_back_lit` (and `knob_size = 45`); `knob-back-lit-blue.svg` in
 its folder is the same ring in blue, for `knob_back_lit` instead of the orange one. EXPORT writes the `[images]` entries of the
 current theme (without them, commented examples); the SVG files themselves stay where they are.
+
+### Buttons: the `[buttons_target]`, `[buttons_control]` and `[buttons_function]` sections
+
+The buttons of the channels come in three groups, each with its own section:
+
+| Section | Buttons |
+|---|---|
+| `[buttons_target]` | the routing buttons A1 … B… beside the fader |
+| `[buttons_control]` | M, S and SYNC beside the fader; UPMIX, NET and M below the bus knobs |
+| `[buttons_function]` | EQ, DYN and FX above the knobs |
+
+Everything is optional; without an entry the button looks as in `base`:
+
+```toml
+[buttons_target]
+align          = "left"                  # text: "left", "center" (default), "right"
+font_size      = 11                      # px, 6–20
+text_active    = "#FFFFFF"               # text color when on
+text_inactive  = "#9A9A9A"               # text color when off
+text_hover     = "#FFD060"               # text color when off and under the mouse
+image_active   = "my-theme/route-on.svg"     # picture when on
+image_inactive = "my-theme/route-off.svg"    # picture when off
+image_hover    = "my-theme/route-hover.svg"  # picture when off and under the mouse
+```
+
+- The pictures (SVG, relative to the theme file) are stretched to the size of the button; the text
+  lies on top. With a picture the button draws no background, border or shadow of its own.
+- A missing variant falls back: `image_hover` → `image_inactive`; if only one of `image_active`
+  and `image_inactive` exists, it is used for both states.
+- A button that is on keeps its active text color and picture under the mouse.
+- EXPORT writes the three sections (unset fields as commented examples).
 
 ### Errors
 

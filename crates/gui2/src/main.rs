@@ -131,16 +131,16 @@ fn startup_window_size() -> (iced::Size, iced::Size) {
         Some(p) => {
             let hw = p.strips.iter().filter(|s| s.kind == StripKind::Hardware).count();
             let virt = p.strips.len() - hw;
-            (strip_rack::window_size_for_counts(hw, virt, p.buses.len(), prefs.compact), p.buses.len())
+            (strip_rack::window_size_for_counts(hw, virt, p.buses.len(), prefs.density()), p.buses.len())
         }
         None => {
             let (strips, buses, _devices) = App::demo_data();
-            (strip_rack::window_size(&strips, &buses, prefs.compact), buses.len())
+            (strip_rack::window_size(&strips, &buses, prefs.density()), buses.len())
         }
     };
     let size = prefs.startup_size(target, strip_rack::MIN_WINDOW_SIZE.width);
     tracing::info!("startup window {size:?}, content {target:?} (profile {name}, auto width {})", prefs.auto_width);
-    (size, strip_rack::min_window_size(prefs.compact, bus_count))
+    (size, strip_rack::min_window_size(prefs.density(), bus_count))
 }
 
 /// SIGTERM (Abmelden, `kill`), SIGINT (Strg+C) und SIGHUP beenden wie das

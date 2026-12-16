@@ -4,8 +4,8 @@
 
 [English](../TitleBar.md) | **Deutsch**
 
-Von links nach rechts: das Logo (**JAM|Meeter**, in der Farbe `logo` des Themes), **Profil**, **DEFAULT OUT**, **AUTOSTART**, rechts **MIDI** (nur bei eingeschaltetem MIDI), **⇄ VBAN** (nur bei eingeschaltetem
-Netzwerk-Audio), **↕** (Kompaktansicht),
+Von links nach rechts: das Logo (**JAM|Meeter**, in der Farbe `logo` des Themes), **Profil**, **DEFAULT OUT**, rechts **MIDI** (nur bei eingeschaltetem MIDI), **⇄ VBAN** (nur bei eingeschaltetem
+Netzwerk-Audio), **↓** (Ansicht: normal, kompakt, ultrakompakt),
 **↔** (Fensterbreite), **⚙** (Einstellungen, siehe [unten](#einstellungen-)) und die Fensterknöpfe.
 
 ## Profile
@@ -20,7 +20,7 @@ Ein Profil speichert alle Mixer-Einstellungen:
 
 Änderungen werden laufend im aktiven Profil gespeichert; es gibt keinen Speichern-Knopf.
 
-Ein Klick auf den Profilnamen öffnet die Liste:
+Ein Klick auf den Profilnamen öffnet die Liste (ein langer Name wird auf dem Knopf abgeschnitten):
 
 | Aktion | So geht es |
 |---|---|
@@ -58,20 +58,6 @@ Gespeichert sind die Profile unter `~/.config/jammeeter/profiles/<Name>.toml`.
   vorherige Standardausgabe wird wiederhergestellt, alle Programme wechseln zu ihr zurück. DEFAULT
   OUT selbst bleibt an, der nächste Start übernimmt den Ton wieder.
 
-## AUTOSTART
-
-- **Leuchtet (an):** JAMMeeter startet bei der Anmeldung am Desktop von selbst. Dafür legt es
-  `~/.config/autostart/jammeeter.desktop` an, mit dem Pfad des gerade laufenden Programms; beim
-  AppImage mit dem Pfad der `.AppImage`-Datei.
-- **Aus:** Die Datei wird gelöscht.
-- Beim automatischen Start (Option `--minimized` im Eintrag) bleibt das Fenster im Infobereich,
-  wenn dort das Symbol eingeschaltet ist (siehe [Oberfläche](#oberfläche)); sonst öffnet es
-  minimiert.
-- Gibt es das Programm aus dem Eintrag nicht mehr (z. B. weil das AppImage verschoben wurde),
-  berichtigt JAMMeeter den Eintrag beim nächsten Start von Hand. Hat man mehrere Ausgaben
-  (Paket und AppImage), AUTOSTART in der Ausgabe, die starten soll, einmal aus- und wieder
-  einschalten.
-
 ## MIDI-Lernmodus (MIDI)
 
 Der Knopf erscheint nur, wenn MIDI eingeschaltet ist (⚙ → MIDI).
@@ -94,20 +80,27 @@ Das Symbol erscheint nur, wenn Netzwerk-Audio eingeschaltet ist (⚙ → Netzwer
 - **Klick:** öffnet die Einstellungen auf der Seite Netzwerk (VBAN). Mehr dazu in
   [Netzwerk](Netzwerk.md).
 
-## Kompaktansicht (↕)
+## Ansicht (↓): normal, kompakt, ultrakompakt
 
-- **↕ leuchtet (an):** Unter jedem Fader und seiner dB-Anzeige wird alles ausgeblendet:
+Jeder Klick schaltet zur nächsten Ansicht: normal → kompakt → ultrakompakt → normal.
+
+- **↓ grau: normal** (Standard).
+- **↓ leuchtet: kompakt.** Unter jedem Fader und seiner dB-Anzeige wird alles ausgeblendet:
   - in den Eingangskanälen EQ/DYN/FX, GATE/COMP, das Color-Pad und die Programmliste,
   - in den Bussen die Latenzzeile, LIM/DELAY und M.
 
   Sichtbar bleiben Kopf (Name, Gerät), Pegel, Fader und die Knöpfe daneben (A1–B2, M/S, SYNC).
   Das Fenster wird um diesen Teil (270 Pixel) niedriger; die Fader der Eingangskanäle bleiben
   so lang wie vorher.
-- **↕ grau (aus, Standard):** normale Ansicht; das Fenster wird wieder um denselben Betrag höher.
-- Die Breite ändert sich nicht. Eine selbst gezogene Höhe bleibt relativ erhalten (kompakt
-  270 Pixel niedriger). Kompakt darf das Fenster bis 330 statt 600 Pixel niedrig werden.
-- Offene Fenster (EQ, DYN, FX) bleiben offen. Öffnen lassen sie sich in der Kompaktansicht nicht,
-  weil ihre Knöpfe ausgeblendet sind.
+- **⇊ leuchtet: ultrakompakt.** Nur Kanalname, Pegel und Fader bleiben: auch die Geräte-/
+  Formatzeile im Kopf, die Knöpfe neben dem Fader (A1–B2, M/S, SYNC) und die dB-Anzeige fallen
+  weg. Das Fenster wird um weitere 58 Pixel niedriger, egal wie viele Busse es gibt.
+- Zurück auf normal wird das Fenster wieder um denselben Betrag höher.
+- Die Breite ändert sich nicht. Eine selbst gezogene Höhe bleibt relativ erhalten. Kompakt darf
+  das Fenster bis 330 Pixel niedrig werden, ultrakompakt bis 272 (normal: 600).
+- Offene Fenster (EQ, DYN, FX) bleiben offen. Öffnen lassen sie sich in den kompakten Ansichten
+  nicht, weil ihre Knöpfe ausgeblendet sind.
+- Maus über dem Knopf: die aktuelle Ansicht und was der nächste Klick tut.
 
 Die Einstellung gilt für die App, nicht pro Profil, und bleibt nach einem Neustart erhalten
 (`~/.config/jammeeter/window.json`).
@@ -128,7 +121,7 @@ Die Einstellung gilt für die App, nicht pro Profil (`~/.config/jammeeter/window
 
 ## Fensterhöhe
 
-Das Fenster startet 670 Pixel hoch (in der Kompaktansicht 400). Höher gezogen bekommen nur die Fader mehr Platz; die
+Das Fenster startet 670 Pixel hoch (kompakt 400, ultrakompakt 342). Höher gezogen bekommen nur die Fader mehr Platz; die
 Höhe bleibt bis zum Beenden erhalten.
 
 ## Fensterposition
@@ -173,6 +166,7 @@ schließt sie.
 | Einstellung | Bedeutung |
 |---|---|
 | Sprache | **Systemsprache** (Standard; die Liste zeigt, welche das ist), **English**, **Deutsch**, **Français**, **Español**, **Italiano** oder **Dansk**. Die Systemsprache kommt aus `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` oder `LANG`; gibt es dafür keine Übersetzung, erscheint JAMMeeter auf Englisch. Wirkt sofort, auch im Menü des Symbols; gespeichert in `window.json`. Bereits angezeigte Meldungen behalten ihre Sprache. |
+| JAMMeeter beim Anmelden starten (Autostart) | JAMMeeter startet bei der Anmeldung am Desktop von selbst. Dafür legt es `~/.config/autostart/jammeeter.desktop` an, mit dem Pfad des gerade laufenden Programms; beim AppImage mit dem Pfad der `.AppImage`-Datei. Ohne Häkchen wird die Datei gelöscht. Beim automatischen Start (Option `--minimized` im Eintrag) bleibt das Fenster im Infobereich, wenn dort das Symbol eingeschaltet ist; sonst öffnet es minimiert. Gibt es das Programm aus dem Eintrag nicht mehr (z. B. weil das AppImage verschoben wurde), berichtigt JAMMeeter den Eintrag beim nächsten Start von Hand. Bei mehreren Ausgaben (Paket und AppImage) das Häkchen in der Ausgabe, die starten soll, einmal entfernen und wieder setzen. |
 | Symbol im Infobereich (Tray) anzeigen | JAMMeeter-Symbol im Infobereich der Kontrollleiste. **Klick** zeigt oder versteckt das Fenster, **Rechtsklick** öffnet ein Menü mit „Fenster anzeigen/verstecken“, **Effekt-Umschalter** (siehe [Plugins → Effekt-Umschalter](Plugins.md#effekt-umschalter)) und **Beenden**. |
 | Symbol | Aussehen des Symbols: **Farbig** (das Instrument-Symbol in Orange), **Einfarbig hell (für dunkle Leisten)** oder **Einfarbig dunkel (für helle Leisten)**. Die einfarbigen Varianten zeigen dasselbe Symbol in einer hellen oder dunklen Farbe, wie die übrigen Symbole im Infobereich. Wirkt sofort. |
 | In der Fensterliste (Taskleiste) verstecken | Das offene Fenster erscheint nicht in der Taskleiste und nicht bei Alt+Tab; erreichbar über das Symbol. Nur mit Symbol wählbar. |

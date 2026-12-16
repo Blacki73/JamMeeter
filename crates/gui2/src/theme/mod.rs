@@ -5,6 +5,7 @@
 //! Style-Funktionen gebraucht, die keinen Zugriff auf `App` haben. Gesetzt
 //! wird er nur auf dem GUI-Thread (`set`), gelesen über `t()`.
 
+pub mod buttons;
 pub mod images;
 pub mod presets;
 pub mod shapes;
@@ -22,6 +23,7 @@ pub use tokens::{alpha, mix, Tokens, DARK_AMBER};
 static CURRENT: RwLock<&'static Tokens> = RwLock::new(&DARK_AMBER);
 static CURRENT_SHAPES: RwLock<&'static Shapes> = RwLock::new(&SHAPES_DEFAULT);
 static CURRENT_IMAGES: RwLock<&'static images::ThemeImages> = RwLock::new(&images::ThemeImages::NONE);
+static CURRENT_BUTTONS: RwLock<&'static buttons::Buttons> = RwLock::new(&buttons::Buttons::NONE);
 /// Kennung des aktiven Themes (leer = Standard).
 static CURRENT_ID: RwLock<String> = RwLock::new(String::new());
 /// Zuletzt gelesene eigene Themes (`user::scan`).
@@ -45,6 +47,11 @@ pub fn images() -> &'static images::ThemeImages {
     *CURRENT_IMAGES.read().unwrap_or_else(|e| e.into_inner())
 }
 
+/// Die Knopfgruppen des aktiven Themes (`[buttons_…]`; eingebaute: keine).
+pub fn buttons() -> &'static buttons::Buttons {
+    *CURRENT_BUTTONS.read().unwrap_or_else(|e| e.into_inner())
+}
+
 /// Zählt jeden `set` hoch; zwischengespeicherte Zeichnungen
 /// (`components::cached`) zeichnen danach neu.
 static GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -66,12 +73,14 @@ pub fn set(tokens: &'static Tokens, shapes: &'static Shapes) {
     *CURRENT.write().unwrap_or_else(|e| e.into_inner()) = tokens;
     *CURRENT_SHAPES.write().unwrap_or_else(|e| e.into_inner()) = shapes;
     *CURRENT_IMAGES.write().unwrap_or_else(|e| e.into_inner()) = &images::ThemeImages::NONE;
+    *CURRENT_BUTTONS.write().unwrap_or_else(|e| e.into_inner()) = &buttons::Buttons::NONE;
 }
 
 /// Setzt die Grafiken (nach `set`, nur für eigene Themes).
-fn set_images(images: &'static images::ThemeImages) {
+fn set_images(images: &'static images::ThemeImages, buttons: &'static buttons::Buttons) {
     GENERATION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     *CURRENT_IMAGES.write().unwrap_or_else(|e| e.into_inner()) = images;
+    *CURRENT_BUTTONS.write().unwrap_or_else(|e| e.into_inner()) = buttons;
 }
 
 /// Setzt das Theme mit Kennung `id` (eingebaut oder `user:…`); unbekannt
@@ -88,10 +97,10 @@ pub fn select(id: &str) -> String {
         .unwrap_or_else(|e| e.into_inner())
         .iter()
         .find(|u| u.id == id)
-        .and_then(|u| u.tokens.map(|t| (t, u.shapes, u.images)));
-    if let Some((tokens, shapes, images)) = found {
+        .and_then(|u| u.tokens.map(|t| (t, u.shapes, u.images, u.buttons)));
+    if let Some((tokens, shapes, images, buttons)) = found {
         set(tokens, shapes);
-        set_images(images);
+        set_images(images, buttons);
         set_id(id);
         return id.to_string();
     }

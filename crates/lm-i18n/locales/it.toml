@@ -21,8 +21,9 @@
 "Not connected – used again as soon as the device is back" = "Non collegato – riutilizzato appena il dispositivo torna disponibile"
 
 # Titelleiste (top_bar.rs)
-"Compact view: faders and meters only (on)" = "Vista compatta: solo fader e misuratori (attiva)"
-"Compact view: faders and meters only (off)" = "Vista compatta: solo fader e misuratori (disattivata)"
+"View: normal. Click: compact (faders and meters only)" = "Vista: normale. Clic: compatta (solo fader e meter)"
+"View: compact. Click: ultra compact (name, meter, fader)" = "Vista: compatta. Clic: ultracompatta (nome, meter, fader)"
+"View: ultra compact. Click: normal" = "Vista: ultracompatta. Clic: normale"
 "Width adapts automatically to all channels (on)" = "La larghezza si adatta automaticamente a tutti i canali (attivo)"
 "Width stays as dragged (automatic: off)" = "La larghezza resta come trascinata (automatico: disattivato)"
 
@@ -35,6 +36,7 @@
 "Takes effect after restarting JAMMeeter: Wayland has no such setting, JAMMeeter then runs through XWayland." = "Ha effetto dopo il riavvio di JAMMeeter: Wayland non ha questa impostazione, JAMMeeter funziona allora tramite XWayland."
 "Closing hides the window in the tray instead of quitting" = "La chiusura nasconde la finestra nell’area di notifica invece di uscire"
 "USER INTERFACE" = "INTERFACCIA"
+"Start JAMMeeter when logging in (autostart)" = "Avvia JAMMeeter all’accesso (avvio automatico)"
 "Show tray icon" = "Mostra l’icona nell’area di notifica"
 "Clicking the icon shows or hides the window, right-clicking opens the menu with “Quit”. KDE and Cinnamon show the icon out of the box, GNOME needs the extension “AppIndicator and KStatusNotifierItem Support” (preinstalled on Ubuntu). With the icon, autostart starts in the tray." = "Un clic sull’icona mostra o nasconde la finestra, un clic destro apre il menu con «Esci». KDE e Cinnamon mostrano l’icona di serie, GNOME richiede l’estensione «AppIndicator and KStatusNotifierItem Support» (preinstallata su Ubuntu). Con l’icona, l’avvio automatico parte nell’area di notifica."
 
@@ -218,7 +220,9 @@
 "name must be a text" = "name deve essere un testo"
 "base \"{id}\" unknown (known: {known}); using dark-amber" = "base \"{id}\" sconosciuta (note: {known}); si usa dark-amber"
 "base must be a text" = "base deve essere un testo"
-"unknown entry \"{key}\" (allowed: name, base, [colors], [shape], [images])" = "voce sconosciuta \"{key}\" (consentite: name, base, [colors], [shape], [images])"
+"unknown entry \"{key}\" (allowed: name, base, [colors], [shape], [images], [buttons_target], [buttons_control], [buttons_function])" = "voce sconosciuta \"{key}\" (consentite: name, base, [colors], [shape], [images], [buttons_target], [buttons_control], [buttons_function])"
+"unknown button field \"{key}\" (allowed: {known})" = "campo pulsante sconosciuto «{key}» (consentiti: {known})"
+"{key} must be a table ([{key}])" = "{key} deve essere una tabella ([{key}])"
 "shape must be a table ([shape])" = "shape deve essere una tabella ([shape])"
 "unknown role \"{role}\"" = "ruolo sconosciuto \"{role}\""
 "color expected as \"#RRGGBB\" or \"#RRGGBBAA\"" = "colore atteso nel formato \"#RRGGBB\" o \"#RRGGBBAA\""
@@ -226,6 +230,7 @@
 "number expected ({min}–{max})" = "numero atteso ({min}–{max})"
 "{value} is not within {min}–{max}" = "{value} non è compreso tra {min} e {max}"
 "true or false expected" = "atteso true o false"
+"\"auto\" or a number 0–60 expected" = "atteso «auto» o un numero 0–60"
 "allowed are {values}" = "valori consentiti: {values}"
 "did you mean \"{name}\"?" = "forse intendevi \"{name}\"?"
 "unknown shape field \"{field}\"" = "campo di forma sconosciuto \"{field}\""

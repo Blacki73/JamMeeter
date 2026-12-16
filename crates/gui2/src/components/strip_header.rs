@@ -123,6 +123,7 @@ pub fn view<'a>(
     remove: Option<bool>,
     name_edit: NameEdit<'a>,
     format: Option<&Format>,
+    device_row: bool,
 ) -> Element<'a, StripHeaderMessage> {
     let mut name_row = row![];
     // Ellbogen-Theme: Die Namenszeile liegt im farbigen oberen Balken.
@@ -198,14 +199,12 @@ pub fn view<'a>(
         None => device,
     };
 
-    container(
-        column![
-            name_row,
-            device,
-        ]
-        .spacing(5)
-        .width(Length::Fill),
-    )
+    // Ultrakompakt (BUG-033): nur der Name.
+    let mut rows = column![name_row].spacing(5).width(Length::Fill);
+    if device_row {
+        rows = rows.push(device);
+    }
+    container(rows)
     .width(Length::Fill)
     .padding(Padding::ZERO)
     .style(|_theme: &Theme| container::Style::default())

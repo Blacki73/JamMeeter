@@ -21,7 +21,17 @@ const RMS_AVERAGE_SECS: f32 = 0.12;
 const FRAME_SECS: f32 = 1.0 / 30.0;
 const HOLD_TIME_MS: u64 = 1_500;
 const HOLD_FALL_DB_PER_SEC: f32 = 12.0;
+/// Eingänge: Vorwarnung knapp unter Vollaussteuerung (ein Hardware-Eingang
+/// kommt nie über 0 dBFS).
 const CLIP_THRESHOLD_DB: f32 = -0.3;
+/// Busse: nur echtes Übersteuern, über 0 dBFS. Ein Limiter auf 0 dB lässt
+/// nichts darüber und darf die Anzeige nicht auslösen (BUG-031).
+const BUS_CLIP_DB: f32 = 0.0;
+
+/// Löst `peak` (dBFS) die Clip-Anzeige aus?
+fn clips(peak: f32, bus: bool) -> bool {
+    if bus { peak > BUS_CLIP_DB } else { peak >= CLIP_THRESHOLD_DB }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum MeterKey {
@@ -210,13 +220,13 @@ impl MeterManager {
 
         let mut redraw = false;
 
-        for state in self.states.values_mut() {
+        for (key, state) in self.states.iter_mut() {
             if state.dirty {
                 redraw = true;
                 state.dirty = false;
             }
 
-            if advance(state, dt, now) {
+            if advance(state, dt, now, matches!(key, MeterKey::Bus(_))) {
                 redraw = true;
             }
         }
@@ -276,6 +286,7 @@ fn advance(
     state: &mut MeterState,
     dt: f32,
     now: Instant,
+    bus: bool,
 ) -> bool {
     let mut moved = false;
 
@@ -327,7 +338,7 @@ fn advance(
         }
 
         // Clip-Latch.
-        if state.peak[ch] >= CLIP_THRESHOLD_DB && !state.clip {
+        if clips(state.peak[ch], bus) && !state.clip {
             state.clip = true;
             moved = true;
         }
@@ -346,6 +357,14 @@ fn advance(
 mod tests {
     use super::*;
     use std::time::Duration;
+
+    /// Ein Bus hinter einem Limiter auf 0 dB (Spitze genau 0 dBFS) zeigt kein
+    /// Clipping, ein Eingang knapp darunter schon (Vorwarnung).
+    #[test]
+    fn buses_clip_only_above_full_scale() {
+        assert!(!clips(0.0, true) && !clips(-0.2, true) && clips(0.05, true));
+        assert!(clips(-0.3, false) && clips(0.0, false) && !clips(-0.4, false));
+    }
 
     fn frame(peak: f32, rms: f32) -> MeterFrame {
         MeterFrame { strips: vec![vec![peak, peak, rms, rms]], ..MeterFrame::default() }

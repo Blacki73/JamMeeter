@@ -13,8 +13,11 @@ pub struct WindowPrefs {
     pub auto_width: bool,
     /// Zuletzt selbst gezogene Breite; gilt nur bei `auto_width = false`.
     pub width: Option<f32>,
-    /// Kompaktansicht (Schalter ↕): nur Kopf, Fader, Pegel, Ausgänge.
+    /// Kompaktansicht (Knopf ↓): nur Kopf, Fader, Pegel, Ausgänge.
     pub compact: bool,
+    /// Mit `compact`: ultrakompakt, nur Name, Pegel und Fader (BUG-033).
+    /// Eigenes Feld, damit ältere `window.json` gültig bleiben.
+    pub ultra_compact: bool,
     /// Gewähltes Theme (Kennung, `theme::presets::BUILTIN`); unbekannt →
     /// Dark Amber (docs/PlanThemes.md).
     pub theme: String,
@@ -39,12 +42,30 @@ pub struct WindowPrefs {
     pub wayland_session: Option<String>,
 }
 
+impl WindowPrefs {
+    /// Gewählte Ansicht der Kanäle.
+    pub fn density(&self) -> crate::components::strip_rack::Density {
+        use crate::components::strip_rack::Density;
+        match (self.compact, self.ultra_compact) {
+            (false, _) => Density::Normal,
+            (true, false) => Density::Compact,
+            (true, true) => Density::Ultra,
+        }
+    }
+
+    pub fn set_density(&mut self, d: crate::components::strip_rack::Density) {
+        self.compact = d.compact();
+        self.ultra_compact = d.ultra();
+    }
+}
+
 impl Default for WindowPrefs {
     fn default() -> Self {
         Self {
             auto_width: true,
             width: None,
             compact: false,
+            ultra_compact: false,
             theme: crate::theme::DEFAULT_ID.to_string(),
             tray: false,
             skip_taskbar: false,

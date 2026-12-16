@@ -70,6 +70,12 @@ pub struct Shapes {
     /// Durchmesser der Drehregler in px (GATE, COMP, LIM, DELAY; Standard 28):
     /// Bogen, Körper, Zeiger und `[images]`-Grafiken wachsen mit.
     pub knob_size: f32,
+    /// Abstand der äußersten Wertmarken (Kappenmitte bei Minimum/Maximum) zu
+    /// den Enden von Bahn bzw. Mulde in px; < 0 = automatisch (die Kappe
+    /// bleibt ganz in der Bahn, wie bisher). Gesetzt steht die Kappenmitte
+    /// immer auf dem Wert, die Marken rücken um die halbe Kappenhöhe nach
+    /// innen und die Kappe ragt über die Enden der Bahn (BUG-028).
+    pub fader_travel_inset: f32,
     /// Reiter der Einstellungen (Audio, Oberfläche …).
     pub tabs: TabStyle,
 }
@@ -221,5 +227,6 @@ pub const SHAPES_DEFAULT: Shapes = Shapes {
     fader_well_width: 0.0,
     fader_cap_width: 0.0,
     knob_size: 28.0,
+    fader_travel_inset: -1.0,
     tabs: TabStyle::List,
 };

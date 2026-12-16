@@ -1,4 +1,5 @@
 use crate::theme::t;
+use crate::theme::buttons::{self as look, Group};
 use iced::widget::{button, column, container, mouse_area, row, space};
 use iced::{Background, Border, Element, Length, Padding, Theme};
 
@@ -77,7 +78,7 @@ pub fn view<'a>(
     latency_edit: Option<&'a str>,
     rename: Option<&'a str>,
     remove: Option<bool>,
-    compact: bool,
+    density: crate::components::strip_rack::Density,
     learn: Option<midi_learn::Learn<'_>>,
 ) -> Element<'a, BusStripMessage> {
     let is_virtual = bus.target_hw_key.is_none();
@@ -123,6 +124,7 @@ pub fn view<'a>(
             None => strip_header::NameEdit::Renamable,
         },
         Some(&bus.format),
+        !density.ultra(),
     )
     .map(move |message| BusStripMessage::Header(bus.id.clone(), message));
 
@@ -207,7 +209,7 @@ pub fn view<'a>(
     let limiter = midi_learn::wrap(
         limiter,
         learn,
-        crate::components::input_strip::knob_zones(on_bus(MidiControl::LimiterThreshold), on_bus(MidiControl::LimiterOn)),
+        crate::components::input_strip::knob_zones(on_bus(MidiControl::LimiterThreshold)),
         BusStripMessage::Midi,
     );
 
@@ -242,11 +244,11 @@ pub fn view<'a>(
     // UPMIX links neben M: Klick schaltet, Rechtsklick öffnet das Fenster.
     let upmix_on = bus.upmix.method != lm_protocol::UpmixMethod::Off;
     let upmix = mouse_area(
-        button(label("UPMIX").size(9).width(Length::Fill).height(Length::Fill).center())
+        button(look::face(Group::Control, upmix_on, label("UPMIX").size(look::font_size(Group::Control, 9.0))))
             .width(Length::Fill)
             .height(22)
             .padding(0)
-            .style(crate::theme::style::filled(move |_t: &Theme, status| upmix_button_style(upmix_on, status)))
+            .style(look::style(Group::Control, upmix_on, crate::theme::style::filled(move |_t: &Theme, status| upmix_button_style(upmix_on, status))))
             .on_press(BusStripMessage::ToggleUpmix { bus_id: bus.id.clone() }),
     )
     .on_right_press(BusStripMessage::OpenUpmix { bus_id: bus.id.clone() })
@@ -260,11 +262,11 @@ pub fn view<'a>(
     let net = bus.net.as_ref().map(|n| {
         let lit = n.active;
         let button = mouse_area(
-            button(label("NET").size(9).width(Length::Fill).height(Length::Fill).center())
+            button(look::face(Group::Control, lit, label("NET").size(look::font_size(Group::Control, 9.0))))
                 .width(Length::Fill)
                 .height(22)
                 .padding(0)
-                .style(crate::theme::style::filled(move |_t: &Theme, status| upmix_button_style(lit, status)))
+                .style(look::style(Group::Control, lit, crate::theme::style::filled(move |_t: &Theme, status| upmix_button_style(lit, status))))
                 .on_press(BusStripMessage::ToggleNet { bus_id: bus.id.clone() }),
         )
         .on_right_press(BusStripMessage::OpenNet)
@@ -291,24 +293,26 @@ pub fn view<'a>(
 
     let mut content = column![header,].spacing(CONTENT_GAP);
 
-    if let Some(warning) = route_warning {
+    if let Some(warning) = route_warning.filter(|_| !density.ultra()) {
         content = content.push(warning);
     }
 
-    content = content
-        .push(
-            container(meter_fader)
-                .padding(Padding {
-                    top: 8.0,
-                    right: 0.0,
-                    bottom: 0.0,
-                    left: 0.0,
-                })
-                .height(Length::Fill),
-        )
-        .push(readout);
+    content = content.push(
+        container(meter_fader)
+            .padding(Padding {
+                top: 8.0,
+                right: 0.0,
+                bottom: 0.0,
+                left: 0.0,
+            })
+            .height(Length::Fill),
+    );
+    // Ultrakompakt: ohne dB-Zeile.
+    if !density.ultra() {
+        content = content.push(readout);
+    }
     // Kompaktansicht: alles unter Fader und dB-Anzeige fällt weg.
-    let content = if compact {
+    let content = if density.compact() {
         content
     } else {
         bus_strip_lower(content, bus, latency_edit, is_virtual, limiter, delay, mute_solo)

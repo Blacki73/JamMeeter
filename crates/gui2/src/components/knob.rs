@@ -18,11 +18,6 @@ fn knob_size() -> f32 {
 fn scale() -> f32 {
     knob_size() / DEFAULT_KNOB_SIZE
 }
-/// Grenze zwischen Drehknopf (Wert) und Beschriftung (An/Aus), für den
-/// MIDI-Lernmodus (`midi_learn::Zone`).
-pub fn learn_split() -> f32 {
-    knob_size()
-}
 fn knob_radius() -> f32 {
     8.5 * scale()
 }

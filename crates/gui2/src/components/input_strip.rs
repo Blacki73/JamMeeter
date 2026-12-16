@@ -153,7 +153,7 @@ pub fn view<'a>(
     rename: Option<&'a str>,
     can_sync: bool,
     drop_target: bool,
-    compact: bool,
+    density: crate::components::strip_rack::Density,
     learn: Option<midi_learn::Learn<'a>>,
     scroll: usize,
 ) -> Element<'a, InputStripMessage> {
@@ -199,6 +199,7 @@ pub fn view<'a>(
             None => strip_header::NameEdit::Renamable,
         },
         Some(&strip.format),
+        !density.ultra(),
     )
     .map(move |message| InputStripMessage::Header(strip.id.clone(), message));
 
@@ -243,7 +244,7 @@ pub fn view<'a>(
     )
     .view()
     .map(move |message| InputStripMessage::Knob(strip.id.clone(), message));
-    let gate = midi_learn::wrap(gate, learn, knob_zones(on_strip(MidiControl::GateThreshold), on_strip(MidiControl::GateOn)), InputStripMessage::Midi);
+    let gate = midi_learn::wrap(gate, learn, knob_zones(on_strip(MidiControl::GateThreshold)), InputStripMessage::Midi);
 
     let compressor = knob::Knob::new(
         knob::KnobId::Compressor,
@@ -266,7 +267,7 @@ pub fn view<'a>(
     )
     .view()
     .map(move |message| InputStripMessage::Knob(strip.id.clone(), message));
-    let compressor = midi_learn::wrap(compressor, learn, knob_zones(on_strip(MidiControl::CompThreshold), on_strip(MidiControl::CompOn)), InputStripMessage::Midi);
+    let compressor = midi_learn::wrap(compressor, learn, knob_zones(on_strip(MidiControl::CompThreshold)), InputStripMessage::Midi);
 
     // Linksklick schaltet den EQ, Rechtsklick öffnet das EQ-Fenster.
     let eq_button = mouse_area(panel_button(
@@ -349,10 +350,12 @@ pub fn view<'a>(
     if with_scale {
         meter_fader = meter_fader.push(scale::Scale::view());
     }
-    let meter_fader = meter_fader
-        .push(fader_widget)
-        .push(buttons)
-        .align_y(iced::Alignment::Start);
+    let mut meter_fader = meter_fader.push(fader_widget);
+    // Ultrakompakt (BUG-033): ohne Knopfspalte und dB-Zeile.
+    if !density.ultra() {
+        meter_fader = meter_fader.push(buttons);
+    }
+    let meter_fader = meter_fader.align_y(iced::Alignment::Start);
 
     let mut content = column![
         header,
@@ -364,10 +367,12 @@ pub fn view<'a>(
                 left: 0.0,
             })
             .height(Length::Fill),
-        readout_row(readout, sync_info(strip, can_sync)),
     ];
+    if !density.ultra() {
+        content = content.push(readout_row(readout, sync_info(strip, can_sync)));
+    }
     // Kompaktansicht: alles unter Fader und dB-Anzeige fällt weg.
-    if !compact {
+    if !density.compact() {
         content = content
             .push(separator())
             .push(panel_buttons)
@@ -424,11 +429,12 @@ fn panel_button(
     active: bool,
     message: InputStripMessage,
 ) -> Element<'static, InputStripMessage> {
-    button(text(label).size(9).center().width(Length::Fill))
+    use crate::theme::buttons::{self as look, Group};
+    button(look::face(Group::Function, active, text(label).size(look::font_size(Group::Function, 9.0))))
         .width(Length::Fill)
         .height(19)
         .padding(0)
-        .style(crate::theme::style::filled(move |_theme: &Theme, status| {
+        .style(look::style(Group::Function, active, crate::theme::style::filled(move |_theme: &Theme, status| {
             let hovered = matches!(status, iced::widget::button::Status::Hovered);
 
             iced::widget::button::Style {
@@ -457,7 +463,7 @@ fn panel_button(
                 },
                 ..iced::widget::button::Style::default()
             }
-        }))
+        })))
         .on_press(message)
         .into()
 }
@@ -625,11 +631,12 @@ fn column_button<'a>(
         ),
         ButtonItem::Sync => {
             let on = strip.sync;
-            let element = button(label("SYNC").size(8).width(Length::Fill).height(Length::Fill).center())
+            use crate::theme::buttons::{self as look, Group};
+            let element = button(look::face(Group::Control, on, label("SYNC").size(look::font_size(Group::Control, 8.0))))
                 .width(Length::Fill)
                 .height(BUTTON_HEIGHT)
                 .padding(0)
-                .style(crate::theme::style::filled(move |_t: &Theme, status| sync_button_style(on, can_sync, status)))
+                .style(look::style(Group::Control, on, crate::theme::style::filled(move |_t: &Theme, status| sync_button_style(on, can_sync, status))))
                 .on_press_maybe(can_sync.then(|| InputStripMessage::SyncChanged { strip_id: strip.id.clone(), on: !on }))
                 .into();
             (element, Some(on_strip(MidiControl::Sync)))
@@ -859,10 +866,12 @@ pub fn app_chip_style(_theme: &Theme) -> container::Style {
     }
 }
 
-/// Tooltip im Stil der Oberfläche (wie `bus_strip::hint`).
-/// Wert (Drehknopf) und An/Aus (Beschriftung) eines Reglers als Lernzonen.
-pub(crate) fn knob_zones(value: MidiTarget, switch: MidiTarget) -> Vec<Zone> {
-    vec![Zone::band(0.0, knob::learn_split(), value), Zone::below(knob::learn_split(), switch)]
+/// Ein Regler ist ein Lernziel: sein Wert, Drehknopf und Beschriftung
+/// zusammen (wie DELAY; BUG-035). Ältere Zuordnungen zu GATE/COMP/LIM an/aus
+/// wirken weiter; neu lernen lässt sich an/aus hier nicht mehr (DYN schaltet
+/// Gate und Kompressor zusammen).
+pub(crate) fn knob_zones(value: MidiTarget) -> Vec<Zone> {
+    vec![Zone::whole(value)]
 }
 
 /// Im Lernmodus die Lernhülle (mit eigenem Tooltip), sonst der Hinweis.

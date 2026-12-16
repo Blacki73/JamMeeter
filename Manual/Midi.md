@@ -55,11 +55,14 @@ link on the same control.
 | Input channel | Fader | fader or knob |
 | | A1 … B… (routing), **M**, **S**, **SYNC** | button or pad |
 | | **EQ**, **DYN** (gate and compressor together), **FX** (own plugins, on = not bypassed) | button or pad |
-| | **GATE**, **COMP**: the knob itself = threshold, the caption below = on/off | knob, or button for the caption |
+| | **GATE**, **COMP**: knob and caption together = threshold | knob |
 | Bus | Fader | fader or knob |
 | | **M** | button or pad |
-| | **LIM**: knob = threshold (ceiling), caption = on/off | knob, or button for the caption |
+| | **LIM**: knob and caption together = threshold (ceiling) | knob |
 | | **DELAY** (A buses) | knob |
+
+Links to switch GATE, COMP or LIM on/off that were learned with an older version keep working;
+new ones can no longer be learned.
 
 Not yet: the controls inside the EQ, DYN, FX and upmix windows, parameters of your own plugins,
 profile switching.

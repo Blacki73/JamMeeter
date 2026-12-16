@@ -29,19 +29,21 @@ pub fn route_button<'a>(
     message: RoutingToggleMessage,
 ) -> Element<'a, RoutingToggleMessage> {
     // `route_arrow`: ▶ vor dem Namen (eigenes Textstück, Systemschrift).
+    use crate::theme::buttons::{self as look, Group};
+    let size = look::font_size(Group::Target, 10.0);
     let caption: Element<'a, RoutingToggleMessage> = if crate::theme::s().route_arrow {
-        iced::widget::row![text("▶").size(7), text(bus).size(10)]
+        iced::widget::row![text("▶").size(7), text(bus).size(size)]
             .spacing(2)
             .align_y(iced::Alignment::Center)
             .into()
     } else {
-        text(bus).size(10).into()
+        text(bus).size(size).into()
     };
-    button(iced::widget::container(caption).width(Length::Fill).height(Length::Fill).center(Length::Fill))
+    button(look::face(Group::Target, active, caption))
         .width(Length::Fill)
         .height(BUTTON_HEIGHT)
         .padding(0)
-        .style(crate::theme::style::filled(move |_theme: &Theme, status| {
+        .style(look::style(Group::Target, active, crate::theme::style::filled(move |_theme: &Theme, status| {
             let hovered = matches!(status, iced::widget::button::Status::Hovered);
 
             iced::widget::button::Style {
@@ -66,7 +68,7 @@ pub fn route_button<'a>(
                 },
                 ..iced::widget::button::Style::default()
             }
-        }))
+        })))
         .on_press(message)
         .into()
 }

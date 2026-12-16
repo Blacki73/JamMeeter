@@ -107,7 +107,7 @@ impl LinkManager {
                 .into_iter()
                 .filter(|p| in_ep.matches(p))
                 .collect();
-            for (op, ip) in match_ports(&outs, &ins) {
+            for (op, ip) in pair_ports(&outs, &ins) {
                 wanted.insert(
                     (out_ep.node.clone(), in_ep.node.clone(), op.id, ip.id),
                     (out_node.id, in_node.id),
@@ -168,6 +168,19 @@ impl LinkManager {
 ///
 /// Never fans out multi-port outputs — during port arrival a stereo node
 /// briefly has one port, and fanning out then cross-links FL→FR.
+/// Audio with audio, MIDI with MIDI (BUG-029): a JACK program such as Carla
+/// has `events-in`/`events-out` beside `audio-in1/2`; counted together, two
+/// send ports never matched its three inputs and nothing was linked.
+fn pair_ports<'a>(outs: &[&'a PortInfo], ins: &[&'a PortInfo]) -> Vec<(&'a PortInfo, &'a PortInfo)> {
+    let mut pairs = Vec::new();
+    for midi in [false, true] {
+        let o: Vec<&PortInfo> = outs.iter().copied().filter(|p| p.midi == midi).collect();
+        let i: Vec<&PortInfo> = ins.iter().copied().filter(|p| p.midi == midi).collect();
+        pairs.extend(match_ports(&o, &i));
+    }
+    pairs
+}
+
 fn match_ports<'a>(outs: &[&'a PortInfo], ins: &[&'a PortInfo]) -> Vec<(&'a PortInfo, &'a PortInfo)> {
     let mut pairs = Vec::new();
     for o in outs {
@@ -431,6 +444,39 @@ mod tests {
         lm.clear_routes_into(&s2);
         assert_eq!(lm.desired().count(), 1);
         assert!(lm.desired().all(|(o, _)| o.node == "lm.strip.3"));
+    }
+
+    #[test]
+    fn a_program_s_midi_ports_do_not_spoil_the_audio_pairing() {
+        // Carla über pipewire-jack: audio-in1/2 ohne Position plus events-in.
+        let jack = |id: u32, dir: PortDirection, name: &str, midi: bool| PortInfo {
+            id,
+            node_id: 2,
+            direction: dir,
+            channel: "UNK".into(),
+            name: name.into(),
+            index: None,
+            midi,
+        };
+        let send = [port(1, PortDirection::Out, "FL"), port(2, PortDirection::Out, "FR")];
+        let carla_in = [jack(10, PortDirection::In, "audio-in1", false), jack(11, PortDirection::In, "audio-in2", false), jack(12, PortDirection::In, "events-in", true)];
+        let outs: Vec<&PortInfo> = send.iter().collect();
+        let ins: Vec<&PortInfo> = carla_in.iter().collect();
+        assert!(match_ports(&outs, &ins).is_empty(), "the old pairing found nothing");
+        let ids: Vec<(u32, u32)> = pair_ports(&outs, &ins).iter().map(|(o, i)| (o.id, i.id)).collect();
+        assert_eq!(ids, vec![(1, 10), (2, 11)]);
+        // Rückweg: audio-out1/2 + events-out → zwei Return-Ports.
+        let carla_out = [jack(20, PortDirection::Out, "audio-out1", false), jack(21, PortDirection::Out, "audio-out2", false), jack(22, PortDirection::Out, "events-out", true)];
+        let ret = [port(30, PortDirection::In, "FL"), port(31, PortDirection::In, "FR")];
+        let outs: Vec<&PortInfo> = carla_out.iter().collect();
+        let ins: Vec<&PortInfo> = ret.iter().collect();
+        let ids: Vec<(u32, u32)> = pair_ports(&outs, &ins).iter().map(|(o, i)| (o.id, i.id)).collect();
+        assert_eq!(ids, vec![(20, 30), (21, 31)]);
+        // MIDI mit MIDI bleibt möglich.
+        let m_out = [jack(40, PortDirection::Out, "capture", true)];
+        let m_in = [jack(41, PortDirection::In, "in.0.midi", true)];
+        let ids: Vec<(u32, u32)> = pair_ports(&m_out.iter().collect::<Vec<_>>(), &m_in.iter().collect::<Vec<_>>()).iter().map(|(o, i)| (o.id, i.id)).collect();
+        assert_eq!(ids, vec![(40, 41)]);
     }
 
     #[test]

@@ -21,8 +21,9 @@
 "Not connected – used again as soon as the device is back" = "Ikke tilsluttet – bruges igen, så snart enheden er tilbage"
 
 # Titelleiste (top_bar.rs)
-"Compact view: faders and meters only (on)" = "Kompakt visning: kun fadere og målere (til)"
-"Compact view: faders and meters only (off)" = "Kompakt visning: kun fadere og målere (fra)"
+"View: normal. Click: compact (faders and meters only)" = "Visning: normal. Klik: kompakt (kun fadere og målere)"
+"View: compact. Click: ultra compact (name, meter, fader)" = "Visning: kompakt. Klik: ultrakompakt (navn, måler, fader)"
+"View: ultra compact. Click: normal" = "Visning: ultrakompakt. Klik: normal"
 "Width adapts automatically to all channels (on)" = "Bredden tilpasser sig automatisk alle kanaler (til)"
 "Width stays as dragged (automatic: off)" = "Bredden forbliver som trukket (automatisk: fra)"
 
@@ -35,6 +36,7 @@
 "Takes effect after restarting JAMMeeter: Wayland has no such setting, JAMMeeter then runs through XWayland." = "Træder i kraft efter genstart af JAMMeeter: Wayland har ingen sådan indstilling, JAMMeeter kører så via XWayland."
 "Closing hides the window in the tray instead of quitting" = "Lukning skjuler vinduet i statusfeltet i stedet for at afslutte"
 "USER INTERFACE" = "BRUGERFLADE"
+"Start JAMMeeter when logging in (autostart)" = "Start JAMMeeter ved login (autostart)"
 "Show tray icon" = "Vis ikon i statusfeltet"
 "Clicking the icon shows or hides the window, right-clicking opens the menu with “Quit”. KDE and Cinnamon show the icon out of the box, GNOME needs the extension “AppIndicator and KStatusNotifierItem Support” (preinstalled on Ubuntu). With the icon, autostart starts in the tray." = "Et klik på ikonet viser eller skjuler vinduet, højreklik åbner menuen med »Afslut«. KDE og Cinnamon viser ikonet fra start, GNOME kræver udvidelsen »AppIndicator and KStatusNotifierItem Support« (forudinstalleret på Ubuntu). Med ikonet starter autostart i statusfeltet."
 
@@ -218,7 +220,9 @@
 "name must be a text" = "name skal være en tekst"
 "base \"{id}\" unknown (known: {known}); using dark-amber" = "base \"{id}\" ukendt (kendte: {known}); bruger dark-amber"
 "base must be a text" = "base skal være en tekst"
-"unknown entry \"{key}\" (allowed: name, base, [colors], [shape], [images])" = "ukendt post \"{key}\" (tilladt: name, base, [colors], [shape], [images])"
+"unknown entry \"{key}\" (allowed: name, base, [colors], [shape], [images], [buttons_target], [buttons_control], [buttons_function])" = "ukendt post \"{key}\" (tilladt: name, base, [colors], [shape], [images], [buttons_target], [buttons_control], [buttons_function])"
+"unknown button field \"{key}\" (allowed: {known})" = "ukendt knapfelt \"{key}\" (tilladt: {known})"
+"{key} must be a table ([{key}])" = "{key} skal være en tabel ([{key}])"
 "shape must be a table ([shape])" = "shape skal være en tabel ([shape])"
 "unknown role \"{role}\"" = "ukendt rolle \"{role}\""
 "color expected as \"#RRGGBB\" or \"#RRGGBBAA\"" = "farve forventet som \"#RRGGBB\" eller \"#RRGGBBAA\""
@@ -226,6 +230,7 @@
 "number expected ({min}–{max})" = "tal forventet ({min}–{max})"
 "{value} is not within {min}–{max}" = "{value} ligger ikke inden for {min}–{max}"
 "true or false expected" = "true eller false forventet"
+"\"auto\" or a number 0–60 expected" = "\"auto\" eller et tal 0–60 forventet"
 "allowed are {values}" = "tilladt er {values}"
 "did you mean \"{name}\"?" = "mente du \"{name}\"?"
 "unknown shape field \"{field}\"" = "ukendt formfelt \"{field}\""
