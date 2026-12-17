@@ -119,7 +119,9 @@ impl canvas::Program<FaderMessage> for FaderCanvas {
             canvas::Event::Mouse(mouse::Event::CursorMoved { .. })
                 if state.dragging =>
             {
-                let Some(position) = cursor.position_in(bounds) else {
+                // Auch neben dem Fader: solange die Taste gedrückt ist, zählt
+                // die Höhe des Zeigers (der Wert wird begrenzt).
+                let Some(position) = cursor.position_from(bounds.position()) else {
                     return Some(canvas::Action::capture());
                 };
 

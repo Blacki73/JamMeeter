@@ -435,7 +435,8 @@ impl canvas::Program<EqPanelMsg> for EqCanvas {
 
             canvas::Event::Mouse(mouse::Event::CursorMoved { .. }) => {
                 let Some(i) = state.dragging else { return Some(canvas::Action::capture()) };
-                let Some(pos) = cursor.position_in(bounds) else { return Some(canvas::Action::capture()) };
+                // Auch außerhalb der Fläche weiter ziehen (Werte werden begrenzt).
+                let Some(pos) = cursor.position_from(bounds.position()) else { return Some(canvas::Action::capture()) };
                 let size = bounds.size();
                 // Parametrisch: Bänder dürfen sich überholen (die Chips
                 // sortieren sich nach Frequenz).

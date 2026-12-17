@@ -90,9 +90,23 @@ where
         bounds: Rectangle,
         cursor: mouse::Cursor,
     ) -> Option<canvas::Action<Message>> {
-        let Some(position) = cursor.position_in(bounds) else {
-            return None;
-        };
+        // Ziehen geht auch außerhalb des Pads weiter (Werte werden begrenzt);
+        // alles andere nur über dem Pad.
+        if state.dragging {
+            match event {
+                canvas::Event::Mouse(mouse::Event::CursorMoved { .. }) => {
+                    let position = cursor.position_from(bounds.position())?;
+                    let (x, y) = normalized_position(position, bounds.size());
+                    return Some(canvas::Action::publish(ColorPadMessage::Changed { x, y }.into()).and_capture());
+                }
+                canvas::Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
+                    state.dragging = false;
+                    return Some(canvas::Action::capture());
+                }
+                _ => {}
+            }
+        }
+        let position = cursor.position_in(bounds)?;
 
         match event {
             canvas::Event::Mouse(mouse::Event::ButtonPressed(
@@ -108,27 +122,6 @@ where
                     )
                     .and_capture(),
                 )
-            }
-
-            canvas::Event::Mouse(mouse::Event::CursorMoved { .. })
-                if state.dragging =>
-            {
-                let (x, y) = normalized_position(position, bounds.size());
-
-                Some(
-                    canvas::Action::publish(
-                        ColorPadMessage::Changed { x, y }.into(),
-                    )
-                    .and_capture(),
-                )
-            }
-
-            canvas::Event::Mouse(mouse::Event::ButtonReleased(
-                mouse::Button::Left,
-            )) => {
-                state.dragging = false;
-
-                Some(canvas::Action::capture())
             }
 
             canvas::Event::Mouse(mouse::Event::ButtonPressed(

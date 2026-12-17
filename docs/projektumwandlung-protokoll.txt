@@ -5898,3 +5898,27 @@ crates/gui2/Cargo.toml, Cargo.lock folgt. Commits: Knopf-Optionen (Muster, Breit
 und weiches Scrollen, dann „Version 0.15.4“; annotierter Tag v0.15.4, nicht gepusht.
 Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
 Tests: cargo test --workspace grün (gui2 159).
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-17
+Anlass: „wenn ich auf den fader klicke und die maus bewege bewegt sich der fader nur solange ich
+mit der maus über dem fader bin. [...] Das soll er aber tun solange ich die maustaste noch gedrückt
+habe.“ (BUG-039)
+Analyse: fader.rs nahm beim Ziehen `cursor.position_in(bounds)`, außerhalb der Fläche `None` → die
+Bewegung wurde verworfen. Gleiches Muster in color_pad.rs (dort blieb das Ziehen außerdem hängen,
+wenn außerhalb losgelassen wurde) und beim Punkt-Ziehen im EQ-Fenster. knob.rs rechnet schon mit
+der absoluten Position.
+Lösung: Beim Ziehen `cursor.position_from(bounds.position())` (relativ, auch außerhalb; Werte
+werden begrenzt). Farbfeld: Ziehen und Loslassen werden vor der Prüfung „über dem Pad“ behandelt.
+Betroffene Komponenten: crates/gui2/src/components/{fader,color_pad}.rs,
+crates/gui2/src/components/eqpanel/mod.rs, BUGS.md.
+Tests: gui2 159 grün; Xvfb + xdotool: Fader gegriffen, rechts daneben nach oben (+10,6 dB), links
+aus dem Kanal heraus nach unten (−50,5 dB), nach dem Loslassen keine Änderung.
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-17
+Anlass: „ja“ (auf „Soll ich es als 0.15.5 committen?“)
+Lösung: 0.15.4 → 0.15.5 in Cargo.toml (Workspace) und crates/gui2/Cargo.toml, Cargo.lock folgt.
+Commits: BUG-039, dann „Version 0.15.5“; annotierter Tag v0.15.5, nicht gepusht.
+Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
+Tests: cargo check; gui2-Tests siehe Eintrag davor.

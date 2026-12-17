@@ -1315,3 +1315,22 @@
   Manual/Channels.md, Manual/de/Kanalbedienung.md, CLAUDE.md.
 - Tests: Audiotest `mixer_solo_silences_the_other_strips` erweitert (Solo auf System nach Chat:
   System hörbar, nur ein Kanal auf Solo) – grün mit `with-test-daemon.sh`.
+
+## BUG-039 - Fader folgt beim Ziehen nur über dem Fader
+
+- Status: Umgesetzt (2026-12-17).
+- Priorität: Offen (nicht angegeben)
+- Beschreibung (Nutzer): „wenn ich auf den fader klicke und die maus bewege bewegt sich der fader
+  nur solange ich mit der maus über dem fader bin. Wenn ich rechts oder links daneben komme bewegt
+  er sich nicht mehr. Das soll er aber tun solange ich die maustaste noch gedrückt habe.“
+- Ursache: Beim Ziehen las der Fader die Mausposition mit `cursor.position_in(bounds)`, das
+  außerhalb seiner Fläche nichts liefert; die Bewegung wurde verworfen. Dasselbe beim Farbfeld
+  (COLOR) und beim Ziehen eines Punkts im EQ-Fenster. Das Farbfeld blieb zudem im Ziehen hängen,
+  wenn die Taste außerhalb losgelassen wurde (das Loslassen kam nie an).
+- Lösung: Während des Ziehens zählt die Position relativ zum Regler
+  (`cursor.position_from(bounds.position())`), auch außerhalb; die Werte werden wie bisher auf ihren
+  Bereich begrenzt. Das Farbfeld beendet das Ziehen bei jedem Loslassen. Der Drehregler rechnete
+  schon mit der absoluten Position.
+- Betroffene Komponenten: crates/gui2/src/components/fader.rs, color_pad.rs, eqpanel/mod.rs.
+- Tests: gui2-Tests grün; Xvfb mit xdotool: Fader gegriffen, rechts daneben nach oben (+10,6 dB),
+  links aus dem Kanal heraus nach unten (−50,5 dB), nach dem Loslassen keine Änderung mehr.
