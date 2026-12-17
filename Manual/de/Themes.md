@@ -264,10 +264,13 @@ image_inactive = "mein-theme/route-aus.svg"    # Grafik ausgeschaltet
 image_hover    = "mein-theme/route-hover.svg"  # Grafik ausgeschaltet unter der Maus
 height         = "auto"                  # "auto" oder px 10–80
 text_area      = [4, 2, 32, 16]          # Lage des Texts, in Koordinaten der Grafik
+width          = 40                      # Knopfbreite in px, 10–200
+position       = "right"                 # "left", "center" (Standard), "right"
+spacing        = 2                       # Abstand zwischen den Knöpfen in px, 0–20
 
 [buttons_target.replace]                 # andere Beschriftungen
-A1 = "> Out1"
-A2 = "> Out2"
+"A{n}" = "> Out{n}"                      # alle A-Busse: A1 → "> Out1", A2 → "> Out2" …
+A2 = "Kopfhörer"                         # ein genauer Eintrag geht vor dem Muster
 B2 = ""                                  # "" = kein Text
 ```
 
@@ -290,11 +293,25 @@ B2 = ""                                  # "" = kein Text
 - `height`: `"auto"` macht den Knopf so hoch wie seine Grafik bei der Breite des Knopfs (die
   Grafik behält ihr Seitenverhältnis; gemessen an `image_inactive`), eine Zahl setzt die Höhe in
   px. Ohne den Eintrag behalten die Knöpfe ihre normale Höhe (22 px, EQ/DYN/FX 19 px).
+- `width`: die Breite des Knopfs in px. Ohne den Eintrag nimmt ein Knopf seinen ganzen Platz ein:
+  die Knopfspalte neben dem Fader oder seinen Anteil an einer Reihe (EQ/DYN/FX, UPMIX/NET/M). Ist
+  der Platz schmaler, wird der Knopf schmaler. `position` legt einen schmaleren Knopf in seinen
+  Platz: `"left"`, `"center"` (Standard) oder `"right"` (`align` legt den Text im Knopf). Mit
+  `height = "auto"` richtet sich die Höhe nach dieser Breite.
+- `spacing`: der Abstand zwischen benachbarten Knöpfen der Gruppe in px (0 = aneinander): zwischen
+  den Routing-Knöpfen (Standard 4), zwischen M und S und zwischen UPMIX, NET und M eines Busses (4),
+  zwischen EQ, DYN und FX (8). Die größeren Abstände zwischen den Gruppen in der Knopfspalte
+  bleiben.
 - `text_area = [x, y, Breite, Höhe]`: der Teil der Grafik, in den die Beschriftung gesetzt wird, in
   den Koordinaten der Grafik (ihrer `viewBox`); er skaliert mit. Ohne ihn gilt der ganze Knopf.
 - `[buttons_….replace]`: ersetzt Beschriftungen, Schlüssel = die normale Beschriftung (`A1` …
   `B8`, `M`, `S`, `SYNC`, `UPMIX`, `NET`, `EQ`, `DYN`, `FX`), Wert = der neue Text, `""` blendet ihn
   aus. Der neue Text erscheint genau wie geschrieben, auch in Themes mit Großbuchstaben.
+  - Ein Schlüssel mit `{n}` ist ein Muster für jede Nummer: `"A{n}"` passt auf A1, A2 … A8 (nicht
+    auf A oder AX), `{n}` im Wert ist die Nummer: `"B{n}" = "Mic {n}"`. Schlüssel mit geschweiften
+    Klammern brauchen in TOML Anführungszeichen.
+  - `{text}` in einem Wert ist die ursprüngliche Beschriftung: `"B{n}" = "▶ {text}"` → „▶ B1“.
+  - Ein genauer Schlüssel (`A2`) geht vor einem Muster.
 - EXPORT schreibt die drei Abschnitte mit (nicht gesetzte Felder als auskommentierte Beispiele).
 
 ### Fehler

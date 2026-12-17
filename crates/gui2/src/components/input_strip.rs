@@ -115,10 +115,13 @@ pub enum InputStripMessage {
     /// Lautstärkeregler eines Programms losgelassen.
     AppVolumeReleased,
 
-    /// Knopfspalte gescrollt: erster sichtbarer Knopf.
+    /// Knopfspalte gescrollt: neues Ziel des Versatzes in px (die Spalte
+    /// gleitet im Takt dorthin, `ButtonScroll::glide`).
+    /// `pos` = der gezeichnete Versatz (auf den Bereich begrenzt).
     ButtonsScrolled {
         strip_id: String,
-        offset: usize,
+        pos: f32,
+        target: f32,
     },
 
     /// SYNC: Ausgänge dieses Kanals zeitlich angleichen.
@@ -155,7 +158,7 @@ pub fn view<'a>(
     drop_target: bool,
     density: crate::components::strip_rack::Density,
     learn: Option<midi_learn::Learn<'a>>,
-    scroll: usize,
+    scroll: ButtonScroll,
 ) -> Element<'a, InputStripMessage> {
     let is_hardware = strip.kind == "hardware";
     // MIDI-Lernmodus: Ziele dieses Kanals (`midi_learn::wrap`).
@@ -323,7 +326,7 @@ pub fn view<'a>(
 
     // EQ, DYN und FX nebeneinander oberhalb der Regler GATE und COMP.
     let panel_buttons = row![eq_button, dynamics_button, fx_button]
-        .spacing(8)
+        .spacing(crate::theme::buttons::spacing(crate::theme::buttons::Group::Function, 8.0))
         .padding(Padding::from([0, 2]));
 
     // Mittig, auch in breiteren Kanälen (`strip_width`): die Regler haben
@@ -430,7 +433,7 @@ fn panel_button(
     message: InputStripMessage,
 ) -> Element<'static, InputStripMessage> {
     use crate::theme::buttons::{self as look, Group};
-    button(look::face(Group::Function, active, label, |t| text(t.to_string()).size(look::font_size(Group::Function, 9.0)).wrapping(iced::widget::text::Wrapping::None).center().width(Length::Fill).into()))
+    let b: Element<'static, InputStripMessage> = button(look::face(Group::Function, active, label, |t| text(t.to_string()).size(look::font_size(Group::Function, 9.0)).wrapping(iced::widget::text::Wrapping::None).center().width(Length::Fill).into()))
         .width(Length::Fill)
         .height(look::length(Group::Function, 19.0))
         .padding(0)
@@ -465,7 +468,8 @@ fn panel_button(
             }
         })))
         .on_press(message)
-        .into()
+        .into();
+    look::place(Group::Function, b)
 }
 
 fn separator() -> Element<'static, InputStripMessage> {
@@ -510,11 +514,12 @@ enum ButtonItem {
 fn button_items(buses: usize, with_sync: bool, width: f32) -> Vec<(ButtonItem, f32, f32)> {
     use crate::theme::buttons::{height_at, Group};
     let target = height_at(Group::Target, BUTTON_HEIGHT, width);
+    let route_gap = crate::theme::buttons::spacing(Group::Target, routing_toggle_group::SPACING);
     let control = height_at(Group::Control, BUTTON_HEIGHT, width);
     let mut items: Vec<(ButtonItem, f32, f32)> =
-        (0..buses).map(|i| (ButtonItem::Route(i), if i == 0 { 0.0 } else { routing_toggle_group::SPACING }, target)).collect();
+        (0..buses).map(|i| (ButtonItem::Route(i), if i == 0 { 0.0 } else { route_gap }, target)).collect();
     items.push((ButtonItem::Mute, if items.is_empty() { 0.0 } else { BUTTON_GROUP_GAP }, control));
-    items.push((ButtonItem::Solo, mute_solo_buttons::SPACING, control));
+    items.push((ButtonItem::Solo, crate::theme::buttons::spacing(Group::Control, mute_solo_buttons::SPACING), control));
     if with_sync {
         items.push((ButtonItem::Sync, BUTTON_GROUP_GAP, control));
     }
@@ -526,52 +531,99 @@ fn span(items: &[(ButtonItem, f32, f32)], from: usize, to: usize) -> f32 {
     items[from..to].iter().enumerate().map(|(i, (_, gap, h))| h + if i == 0 { 0.0 } else { *gap }).sum()
 }
 
-/// Sichtbarer Ausschnitt bei `height` px: `None`, wenn alles passt, sonst
-/// (erster, hinter dem letzten, größter erster). `scroll` wird begrenzt.
-fn button_window(items: &[(ButtonItem, f32, f32)], height: f32, scroll: usize) -> Option<(usize, usize, usize)> {
-    let n = items.len();
-    if span(items, 0, n) <= height {
+/// Versatz der Knopfspalte in px: `pos` wird gezeichnet, `target` ist das
+/// Ziel von Pfeil oder Mausrad; `glide` (33-ms-Takt) bewegt `pos` weich
+/// dorthin. Nur für die Sitzung.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct ButtonScroll {
+    pub pos: f32,
+    pub target: f32,
+}
+
+impl ButtonScroll {
+    /// Ein Schritt Richtung Ziel (gut 40 % des Rests, ~150 ms bis zum Ziel);
+    /// `false`, wenn es schon da ist.
+    pub fn glide(&mut self) -> bool {
+        let rest = self.target - self.pos;
+        if rest == 0.0 {
+            return false;
+        }
+        self.pos = if rest.abs() < 0.5 { self.target } else { self.pos + rest * 0.45 };
+        true
+    }
+}
+
+/// Platz für den Ausschnitt und größter Versatz bei `height` px: `None`,
+/// wenn alle Knöpfe passen (dann ohne Pfeile).
+fn scroll_range(items: &[(ButtonItem, f32, f32)], height: f32) -> Option<(f32, f32)> {
+    let total = span(items, 0, items.len());
+    if total <= height {
         return None;
     }
-    let room = height - 2.0 * (ARROW_HEIGHT + ARROW_GAP);
-    let max_first = (0..n).find(|&f| span(items, f, n) <= room).unwrap_or(n.saturating_sub(1));
-    let first = scroll.min(max_first);
-    let mut end = first;
-    while end < n && span(items, first, end + 1) <= room {
-        end += 1;
-    }
-    Some((first, end, max_first))
+    let room = (height - 2.0 * (ARROW_HEIGHT + ARROW_GAP)).max(0.0);
+    Some((room, (total - room).max(0.0)))
+}
+
+/// Oberkante jedes Knopfs in der Spalte.
+fn tops(items: &[(ButtonItem, f32, f32)]) -> Vec<f32> {
+    let mut y = 0.0;
+    items
+        .iter()
+        .enumerate()
+        .map(|(i, (_, gap, h))| {
+            if i > 0 {
+                y += gap;
+            }
+            let top = y;
+            y += h;
+            top
+        })
+        .collect()
+}
+
+/// Ziel eines Pfeilklicks von `from` aus: die Oberkante des vorigen bzw.
+/// nächsten Knopfs, begrenzt auf 0 … `max`.
+fn step_target(items: &[(ButtonItem, f32, f32)], from: f32, max: f32, up: bool) -> f32 {
+    let tops = tops(items);
+    let to = if up {
+        tops.iter().rev().copied().find(|t| *t < from - 0.5).unwrap_or(0.0)
+    } else {
+        tops.iter().copied().find(|t| *t > from + 0.5).unwrap_or(max)
+    };
+    to.clamp(0.0, max)
 }
 
 /// Knopfspalte: passen nicht alle Knöpfe, zeigt sie einen Ausschnitt mit
-/// kleinen Pfeilen oben und unten (ein Klick = ein Knopf weiter) und
-/// scrollt mit dem Mausrad.
+/// kleinen Pfeilen oben und unten (ein Klick gleitet zum nächsten Knopf) und
+/// scrollt stufenlos mit Mausrad oder Touchpad.
 fn button_area<'a>(
     strip: &'a Strip,
     bus_ids: &'a [String],
     can_sync: bool,
     learn: Option<midi_learn::Learn<'a>>,
-    scroll: usize,
+    scroll: ButtonScroll,
 ) -> Element<'a, InputStripMessage> {
     let with_sync = strip.kind != "hardware";
     iced::widget::responsive(move |size| {
         let items = button_items(bus_ids.len(), with_sync, size.width);
-        let window = button_window(&items, size.height, scroll);
-        let (first, end) = window.map_or((0, items.len()), |(f, e, _)| (f, e));
         let mut list = column![].width(Length::Fill);
-        for (i, (item, gap, _)) in items.iter().enumerate().take(end).skip(first) {
-            if i > first && *gap > 0.0 {
+        for (i, (item, gap, _)) in items.iter().enumerate() {
+            if i > 0 && *gap > 0.0 {
                 list = list.push(space().height(*gap));
             }
             list = list.push(column_button(strip, bus_ids, can_sync, learn, *item));
         }
-        let Some((first, _, max_first)) = window else { return list.into() };
-        let to = |offset: usize| InputStripMessage::ButtonsScrolled { strip_id: strip.id.clone(), offset };
-        let up = (first > 0).then(|| to(first - 1));
-        let down = (first < max_first).then(|| to(first + 1));
+        let Some((_, max)) = scroll_range(&items, size.height) else { return list.into() };
+        let pos = scroll.pos.clamp(0.0, max);
+        let target = scroll.target.clamp(0.0, max);
+        let to = |target: f32| InputStripMessage::ButtonsScrolled { strip_id: strip.id.clone(), pos, target };
+        let up = (target > 0.5).then(|| to(step_target(&items, target, max, true)));
+        let down = (target < max - 0.5).then(|| to(step_target(&items, target, max, false)));
         let area = column![
             scroll_arrow(true, up),
-            container(list).height(Length::Fill).padding(Padding { top: ARROW_GAP, bottom: ARROW_GAP, ..Padding::ZERO }),
+            container(crate::components::clip_scroll::clip_scroll(list, pos))
+                .height(Length::Fill)
+                .padding(Padding { top: ARROW_GAP, bottom: ARROW_GAP, ..Padding::ZERO }),
             scroll_arrow(false, down),
         ]
         .width(Length::Fill)
@@ -579,19 +631,13 @@ fn button_area<'a>(
         let id = strip.id.clone();
         mouse_area(area)
             .on_scroll(move |delta| {
-                let y = match delta {
-                    iced::mouse::ScrollDelta::Lines { y, .. } => y,
-                    iced::mouse::ScrollDelta::Pixels { y, .. } => y / BUTTON_HEIGHT,
+                // Rad hoch = Inhalt nach unten = frühere Knöpfe; eine Raste
+                // ≈ ein Knopf, Touchpad in Pixeln.
+                let dy = match delta {
+                    iced::mouse::ScrollDelta::Lines { y, .. } => -y * (BUTTON_HEIGHT + routing_toggle_group::SPACING),
+                    iced::mouse::ScrollDelta::Pixels { y, .. } => -y,
                 };
-                // Rad hoch = Inhalt nach oben = frühere Knöpfe.
-                let offset = if y > 0.0 {
-                    first.saturating_sub(1)
-                } else if y < 0.0 {
-                    (first + 1).min(max_first)
-                } else {
-                    first
-                };
-                InputStripMessage::ButtonsScrolled { strip_id: id.clone(), offset }
+                InputStripMessage::ButtonsScrolled { strip_id: id.clone(), pos, target: (target + dy).clamp(0.0, max) }
             })
             .into()
     })
@@ -647,7 +693,9 @@ fn column_button<'a>(
             (element, Some(on_strip(MidiControl::Sync)))
         }
     };
-    midi_learn::wrap(element, learn, zone.map(Zone::whole).into_iter().collect(), InputStripMessage::Midi)
+    let group = if matches!(item, ButtonItem::Route(_)) { crate::theme::buttons::Group::Target } else { crate::theme::buttons::Group::Control };
+    // Breite/Lage nach dem Theme; der Lernrahmen bleibt am Knopf.
+    crate::theme::buttons::place(group, midi_learn::wrap(element, learn, zone.map(Zone::whole).into_iter().collect(), InputStripMessage::Midi))
 }
 
 /// Pfeil über/unter der Knopfspalte; ohne Ziel (Ende erreicht) gedämpft.
@@ -915,23 +963,38 @@ mod button_area_tests {
         let items = button_items(4, true, 40.0);
         assert_eq!(items.len(), 7);
         assert_eq!(span(&items, 0, items.len()), 190.0);
-        assert_eq!(button_window(&items, 190.0, 0), None);
-        assert_eq!(button_window(&items, 400.0, 3), None);
+        assert_eq!(scroll_range(&items, 190.0), None);
+        assert_eq!(scroll_range(&items, 400.0), None);
     }
 
-    /// Zu wenig Platz: Pfeile (2 · 14 px) gehen ab, der Ausschnitt beginnt
-    /// beim gescrollten Knopf und endet beim letzten, der ganz passt.
+    /// Zu wenig Platz: Pfeile (2 · 14 px) gehen ab; ein Pfeil gleitet zur
+    /// Oberkante des nächsten bzw. vorigen Knopfs, begrenzt auf 0 … max.
     #[test]
-    fn a_window_scrolls_one_button_at_a_time_and_stops_at_the_end() {
-        let items = button_items(8, true, 40.0); // 11 Knöpfe
-        // 128 px − 28 = 100 px: vier Bus-Knöpfe (4·22 + 3·4 = 100).
-        assert_eq!(button_window(&items, 128.0, 0), Some((0, 4, 8)));
-        assert_eq!(button_window(&items, 128.0, 1), Some((1, 5, 8)));
-        // Am Ende: M, S, SYNC = 80 px; mit B8 davor 112 > 100 → ab M.
-        let (first, end, max_first) = button_window(&items, 128.0, 99).unwrap();
-        assert_eq!((first, end), (max_first, items.len()));
-        assert!(span(&items, max_first, items.len()) <= 100.0);
-        assert!(span(&items, max_first - 1, items.len()) > 100.0);
+    fn arrows_step_to_the_next_button_top_within_the_range() {
+        let items = button_items(8, true, 40.0); // 11 Knöpfe, 8·22 + 7·4 + 10 + 22 + 4 + 22 + 10 + 22 = 294
+        let (room, max) = scroll_range(&items, 128.0).unwrap();
+        assert_eq!((room, max), (100.0, 194.0));
+        assert_eq!(step_target(&items, 0.0, max, false), 26.0);
+        assert_eq!(step_target(&items, 26.0, max, false), 52.0);
+        assert_eq!(step_target(&items, 40.0, max, true), 26.0);
+        assert_eq!(step_target(&items, 10.0, max, true), 0.0);
+        // Hinter dem letzten Anfang unterhalb von max: max.
+        assert_eq!(step_target(&items, 190.0, max, false), max);
+        assert_eq!(step_target(&items, max, max, false), max);
+    }
+
+    /// Das Gleiten erreicht das Ziel in wenigen Takten und bleibt dann stehen.
+    #[test]
+    fn glide_reaches_the_target_and_stops() {
+        let mut s = ButtonScroll { pos: 0.0, target: 26.0 };
+        let mut ticks = 0;
+        while s.glide() {
+            ticks += 1;
+            assert!(s.pos <= 26.0);
+        }
+        assert_eq!(s.pos, 26.0);
+        assert!((3..=10).contains(&ticks), "{ticks} ticks");
+        assert!(!s.glide());
     }
 
     /// Hardware-Kanäle haben kein SYNC.

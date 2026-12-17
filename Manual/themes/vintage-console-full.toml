@@ -144,8 +144,12 @@ align          = "right"  # text alignment: "left", "center", "right"
 # image_hover    = "vintage-console/target-hover.svg"  # picture when off and under the mouse (missing: image_inactive)
 # height         = "auto"  # button height: "auto" (from the picture's aspect ratio at the button width) or px 10–80
 # text_area      = [4, 2, 32, 16]  # where the text sits: [x, y, width, height] in the picture's coordinates (viewBox)
+# width          = 40  # button width in px (10–200; narrower when the room is missing); without: full width
+# position       = "center"  # where a narrower button sits in its room: "left", "center", "right"
+# spacing        = 4  # gap between neighbouring buttons of the group in px (0–20)
 # [buttons_target.replace]  # replace captions; "" hides one. A picture with an element id="label" gets the text there
-# A1 = "> Out1"
+# "A{n}" = "Bus({n})"  # every A bus: {n} = its number, {text} = the original caption
+# A1 = "> Out1"        # an exact entry wins over a pattern
 
 # M, S, SYNC beside the fader; UPMIX, NET, M below the bus knobs.
 [buttons_control]
@@ -159,6 +163,9 @@ align          = "right"  # text alignment: "left", "center", "right"
 # image_hover    = "vintage-console/control-hover.svg"  # picture when off and under the mouse (missing: image_inactive)
 # height         = "auto"  # button height: "auto" (from the picture's aspect ratio at the button width) or px 10–80
 # text_area      = [4, 2, 32, 16]  # where the text sits: [x, y, width, height] in the picture's coordinates (viewBox)
+# width          = 40  # button width in px (10–200; narrower when the room is missing); without: full width
+# position       = "center"  # where a narrower button sits in its room: "left", "center", "right"
+# spacing        = 4  # gap between neighbouring buttons of the group in px (0–20)
 # [buttons_control.replace]  # replace captions; "" hides one. A picture with an element id="label" gets the text there
 # M = "mute"
 
@@ -174,5 +181,8 @@ align          = "right"  # text alignment: "left", "center", "right"
 # image_hover    = "vintage-console/function-hover.svg"  # picture when off and under the mouse (missing: image_inactive)
 # height         = "auto"  # button height: "auto" (from the picture's aspect ratio at the button width) or px 10–80
 # text_area      = [4, 2, 32, 16]  # where the text sits: [x, y, width, height] in the picture's coordinates (viewBox)
+# width          = 40  # button width in px (10–200; narrower when the room is missing); without: full width
+# position       = "center"  # where a narrower button sits in its room: "left", "center", "right"
+# spacing        = 8  # gap between neighbouring buttons of the group in px (0–20)
 # [buttons_function.replace]  # replace captions; "" hides one. A picture with an element id="label" gets the text there
 # FX = ""

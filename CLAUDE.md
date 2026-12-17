@@ -732,7 +732,13 @@ manages the window) and sent with `.check()` (without the round trip it was some
   BUG-037: `height` ("auto" = picture aspect at the button width, or px; `buttons::length` for the
   button, `height_at` for the input strip's button column sums), `text_area` (viewBox coordinates;
   `Face` is a custom widget that draws the state SVG and lays the caption into that rect),
-  `[buttons_….replace]` (caption → text, "" hides; `face(g, active, original, make)`), and an SVG
+  `[buttons_….replace]` (caption → text, "" hides; key pattern `"A{n}"` matches any number, `{n}`/
+  `{text}` in the value, exact keys win: `Look::caption`; `face(g, active, original, make)`),
+  `width` (px, at most; narrower when the room is) + `position` (left/center/right in its room):
+  `buttons::place(g, element)` wraps the button (input strip column: outside the MIDI learn frame;
+  rows: each button in its share), `height_at` uses the smaller width, `spacing` (gap between
+  neighbours of the group, `buttons::spacing(g, default)`: routes 4, M–S and bus row 4, EQ/DYN/FX 8;
+  `button_items` uses it for the column sums), and an SVG
   element `id="label"` receives the caption (`with_label`, handles cached per theme generation;
   then no overlay caption). iced's SVG renderer only knows system fonts, so `text_to_paths` turns the
   labeled SVG's text into paths with usvg and our own fontdb (`theme_fonts`: system fonts +
@@ -769,8 +775,12 @@ manages the window) and sent with `.check()` (without the round trip it was some
   `make icons` renders `packaging/icons/*.png` from it), `Taskicon.svg` (tray). gui2 embeds them
   (`crate::brand`) and tints them with the theme role `logo` (brand orange in every built-in theme).
 - Input strips' button column (routes, M, S, SYNC; `input_strip::button_area`, `responsive`) shows
-  a window with ▲/▼ arrows when it does not fit (one button per click/wheel step, offset per strip
-  in `App::button_scroll`, session only, clamped in the view; `button_window`); the SYNC delay text
+  a window with ▲/▼ arrows when it does not fit. Smooth scrolling: `ButtonScroll { pos, target }` in
+  px per strip in `App::button_scroll` (session only, clamped in the view), arrows target the next
+  button top (`step_target`), the wheel moves the target by px (a notch ≈ one button), the 33 ms
+  tick `glide`s `pos` toward it; `components/clip_scroll.rs` shifts the full column by `pos`, clips
+  it and hides the cursor from parts outside (a scrolled-away button must not take the arrow's
+  click); `scroll_range`; the SYNC delay text
   sits in the dB readout row (`readout_row`), not in the column.
 - The window self-sizes its width to the strip/bus population
   (`strip_rack::window_size`, `App::resize_window`) unless ↔ is off; it is resizable with

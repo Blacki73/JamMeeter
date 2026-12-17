@@ -5821,3 +5821,80 @@ crates/gui2/Cargo.toml, Cargo.lock folgt. Commits: Fix der Knopf-SVGs mit Schrif
 „Version 0.15.3“; annotierter Tag v0.15.3, nicht gepusht.
 Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
 Tests: cargo check; gui2-Tests siehe Eintrag davor.
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-17
+Anlass: „Die buttons An und Bn haben ja beliebig viele varianten, kann man dem replacement noch
+etwas hinzufügen dass die nummer berücksichtigt? also so was wie A1 > Bus(1)? in den ich die 1 aus
+dem ursprünglichen text übernehme?“
+Lösung: `[buttons_….replace]` kennt Muster: ein Schlüssel mit `{n}` („A{n}“) passt auf jede
+Beschriftung mit gleichem Text davor/danach und nur Ziffern an der Stelle von {n}; im Wert stehen
+{n} für die Nummer und {text} für die ursprüngliche Beschriftung ({text} gilt auch bei genauen
+Schlüsseln). Ein genauer Schlüssel geht vor einem Muster. EXPORT-Beispiel und
+vintage-console-full.toml zeigen das Muster.
+Betroffene Komponenten: crates/gui2/src/theme/buttons.rs, Manual/themes/vintage-console-full.toml,
+Manual/Themes.md, Manual/de/Themes.md, CLAUDE.md, BUGS.md (BUG-037).
+Tests: gui2 157 grün, neu replace_patterns_carry_the_number (A1/A12 über Muster, genauer Eintrag
+vor Muster, {text}, keine Treffer ohne Ziffern).
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-17
+Anlass: „kann ich aktuell die breite der buttons vorgeben und die horizontale ausrichtung innderhalb
+der button spalte rechts neben dem fader?“
+Analyse: Nein, die Knöpfe waren immer so breit wie ihr Platz (Length::Fill).
+Lösung: Neue Felder je Knopfgruppe: `width` (px 10–200; der Knopf wird höchstens so breit, bei
+weniger Platz schmaler) und `position` ("left"/"center"/"right", Standard Mitte; `align` bleibt die
+Lage des Texts im Knopf). `buttons::place` legt den Knopf in einen Behälter mit max_width und
+Ausrichtung; in der Knopfspalte außen um den MIDI-Lernrahmen, in Reihen (EQ/DYN/FX, UPMIX/NET/M)
+je Knopf in seinem Anteil. `height_at` rechnet die Auto-Höhe mit der kleineren Breite.
+Betroffene Komponenten: crates/gui2/src/theme/buttons.rs,
+crates/gui2/src/components/{input_strip,bus_strip,mute_solo_buttons}.rs,
+Manual/themes/vintage-console-full.toml, Manual/Themes.md, Manual/de/Themes.md, CLAUDE.md, BUGS.md.
+Tests: gui2 158 grün, neu width_and_position_parse_and_export; Xvfb-Screenshot: M/S/SYNC 22 px
+links in der Spalte (Auto-Höhe folgt), EQ/DYN/FX 24 px mittig im Anteil, A/B mit width 40 bei
+~32 px Spalte auf Spaltenbreite.
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-17
+Anlass: „was ist mit den buttons über den reglern, aktuell sind da 3 kann ich diese 3 so breit
+machen dass sie die gesamte breite nutzen oder ohne abstand direkt aneinander sitzen?“
+Analyse: EQ/DYN/FX füllen ihre Reihe bereits (Length::Fill); dazwischen lagen fest 8 px, außen
+2 px Rand (wie bei den Reglern darunter).
+Lösung: Neues Feld `spacing` (px 0–20) je Knopfgruppe = Abstand zwischen benachbarten Knöpfen:
+Function EQ/DYN/FX (Standard 8), Target die Routing-Knöpfe (4), Control M–S in der Spalte und
+UPMIX/NET/M der Busse (4). Die Knopfspalte rechnet ihre Höhen mit diesen Abständen. Der 2-px-Rand
+der Reihe bleibt.
+Betroffene Komponenten: crates/gui2/src/theme/buttons.rs,
+crates/gui2/src/components/{input_strip,bus_strip,mute_solo_buttons}.rs,
+Manual/themes/vintage-console-full.toml, Manual/Themes.md, Manual/de/Themes.md, CLAUDE.md, BUGS.md.
+Tests: gui2 158 grün (width_and_position_parse_and_export um spacing erweitert); Xvfb-Screenshot:
+EQ/DYN/FX und A/B-Knöpfe mit spacing = 0 direkt aneinander.
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-17
+Anlass: „das scrollen mit den pfeilen scrollt ja aktuell button weise... springt also von button zu
+button. das hätte ich gerne als soft scrolling, stufenlos“
+Lösung: Die Knopfspalte der Eingangskanäle scrollt in Pixeln statt nach Knopf-Index.
+`input_strip::ButtonScroll { pos, target }` je Kanal in `App::button_scroll` (nur Sitzung); Pfeile
+setzen das Ziel auf die Oberkante des nächsten/vorigen Knopfs (`step_target`), Mausrad/Touchpad
+verschieben es in px (eine Raste ≈ ein Knopf); der 33-ms-Takt lässt `pos` dorthin gleiten
+(`glide`, 45 % des Rests je Takt, ~150 ms). Neues Widget `components/clip_scroll.rs`: legt die ganze
+Spalte um `pos` verschoben hinein, schneidet am Rand ab und gibt Teilen außerhalb keinen Zeiger
+(sonst nähme ein weggescrollter Knopf den Klick auf den Pfeil). Die Nachricht trägt den
+gezeichneten, begrenzten Versatz mit, damit nach einer Größenänderung nicht von einem alten Wert
+aus geglitten wird.
+Betroffene Komponenten: crates/gui2/src/components/{clip_scroll,input_strip,strip_rack,mod}.rs,
+crates/gui2/src/app.rs, Manual/Channels.md, Manual/de/Kanalbedienung.md, CLAUDE.md.
+Tests: gui2 159 grün; neu arrows_step_to_the_next_button_top_within_the_range,
+glide_reaches_the_target_and_stops (statt der Fenster-Tests); Xvfb-Bildfolge bei 610 px
+Fensterhöhe mit 8 Bussen: Start, 50 ms nach ▼ (Zwischenstellung), Ende (A2 oben), nach zwei
+Mausrad-Rasten (B2 oben); der ▼-Klick schaltete keinen verdeckten Knopf.
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-17
+Anlass: „ja“ (auf „Soll ich das als 0.15.4 committen?“)
+Lösung: v0.15.3 ist gepusht, daher 0.15.3 → 0.15.4 in Cargo.toml (Workspace) und
+crates/gui2/Cargo.toml, Cargo.lock folgt. Commits: Knopf-Optionen (Muster, Breite/Lage, spacing)
+und weiches Scrollen, dann „Version 0.15.4“; annotierter Tag v0.15.4, nicht gepusht.
+Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
+Tests: cargo test --workspace grün (gui2 159).

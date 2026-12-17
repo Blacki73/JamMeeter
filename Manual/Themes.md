@@ -258,10 +258,13 @@ image_inactive = "my-theme/route-off.svg"    # picture when off
 image_hover    = "my-theme/route-hover.svg"  # picture when off and under the mouse
 height         = "auto"                  # "auto" or px 10–80
 text_area      = [4, 2, 32, 16]          # where the text sits, in the picture's coordinates
+width          = 40                      # button width in px, 10–200
+position       = "right"                 # "left", "center" (default), "right"
+spacing        = 2                       # gap between the buttons in px, 0–20
 
 [buttons_target.replace]                 # other captions
-A1 = "> Out1"
-A2 = "> Out2"
+"A{n}" = "> Out{n}"                      # every A bus: A1 → "> Out1", A2 → "> Out2" …
+A2 = "Phones"                            # an exact entry wins over a pattern
 B2 = ""                                  # "" = no text
 ```
 
@@ -283,12 +286,24 @@ B2 = ""                                  # "" = no text
 - `height`: `"auto"` makes the button as high as its picture at the button's width (the picture
   keeps its aspect ratio; measured on `image_inactive`), a number sets the height in px. Without
   it the buttons keep their normal height (22 px, EQ/DYN/FX 19 px).
+- `width`: the button's width in px. Without it a button takes its whole room: the button column
+  beside the fader, or its share of a row (EQ/DYN/FX, UPMIX/NET/M). If the room is narrower, the
+  button shrinks to fit. `position` places a narrower button in its room: `"left"`, `"center"`
+  (default) or `"right"` (`align` places the text inside the button). With `height = "auto"` the
+  height follows this width.
+- `spacing`: the gap between neighbouring buttons of the group in px (0 = touching): between the
+  routing buttons (default 4), between M and S and between UPMIX, NET and M of a bus (4), between
+  EQ, DYN and FX (8). The larger gaps between the groups in the button column stay.
 - `text_area = [x, y, width, height]`: the part of the picture the caption is placed in, in the
   picture's own coordinates (its `viewBox`); it scales with the picture. Without it the whole
   button is used.
 - `[buttons_….replace]`: replaces captions, key = the caption shown normally (`A1` … `B8`, `M`,
   `S`, `SYNC`, `UPMIX`, `NET`, `EQ`, `DYN`, `FX`), value = the new text, `""` hides it. The new text
   is shown exactly as written, also in themes with capital captions.
+  - A key with `{n}` is a pattern for every number: `"A{n}"` matches A1, A2 … A8 (not A or AX),
+    `{n}` in the value is the number: `"B{n}" = "Mic {n}"`. Keys with braces need quotes in TOML.
+  - `{text}` in any value is the original caption: `"B{n}" = "▶ {text}"` → "▶ B1".
+  - An exact key (`A2`) wins over a pattern.
 - EXPORT writes the three sections (unset fields as commented examples).
 
 ### Errors

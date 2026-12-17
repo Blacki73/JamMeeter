@@ -97,7 +97,10 @@ pub const FIELDS: &[(&str, &str)] = &[
     ("image_hover", "Grafik ausgeschaltet unter der Maus (fehlt sie: image_inactive)"),
     ("height", "Knopfhöhe: \"auto\" (aus dem Seitenverhältnis der Grafik bei der Knopfbreite) oder px 10–80"),
     ("text_area", "Textbereich [x, y, Breite, Höhe] in den Koordinaten der Grafik (viewBox)"),
-    ("replace", "Tabelle [buttons_….replace]: Beschriftung ersetzen, z. B. M = \"mute\"; \"\" blendet sie aus"),
+    ("width", "Knopfbreite in px (10–200; schmaler, wenn der Platz fehlt); ohne: ganze Breite"),
+    ("position", "Lage eines schmaleren Knopfs in seinem Platz: \"left\", \"center\", \"right\""),
+    ("spacing", "Abstand zwischen benachbarten Knöpfen der Gruppe in px (0–20)"),
+    ("replace", "Tabelle [buttons_….replace]: Beschriftung ersetzen, z. B. M = \"mute\"; \"\" blendet sie aus; Muster \"A{n}\" = \"Bus({n})\" für alle Nummern, {text} = ursprüngliche Beschriftung"),
 ];
 
 /// Eine Gruppe, wie die Datei sie setzt.
@@ -111,6 +114,9 @@ pub struct Look {
     pub label: [bool; 3],
     pub height: Option<Height>,
     pub text_area: Option<[f32; 4]>,
+    pub width: Option<f32>,
+    pub position: Option<Align>,
+    pub spacing: Option<f32>,
     pub replace: Vec<(String, String)>,
 }
 
@@ -123,6 +129,9 @@ impl Look {
         label: [false; 3],
         height: None,
         text_area: None,
+        width: None,
+        position: None,
+        spacing: None,
         replace: Vec::new(),
     };
 
@@ -144,9 +153,20 @@ impl Look {
         self.variant(active, hovered).and_then(|i| self.image[i].as_ref())
     }
 
-    /// Beschriftung nach `replace`.
-    fn caption<'s>(&'s self, original: &'s str) -> &'s str {
-        self.replace.iter().find(|(from, _)| from == original).map_or(original, |(_, to)| to.as_str())
+    /// Beschriftung nach `replace`: erst ein genauer Schlüssel (`A1`), dann
+    /// ein Muster mit `{n}` (`A{n}` passt auf A1, A12 …, `{n}` = die Ziffern).
+    /// Im Ersatz stehen `{n}` für die Nummer und `{text}` für die ursprüngliche
+    /// Beschriftung.
+    fn caption(&self, original: &str) -> String {
+        if let Some((_, to)) = self.replace.iter().find(|(from, _)| from == original) {
+            return to.replace("{text}", original);
+        }
+        for (from, to) in &self.replace {
+            if let Some(n) = pattern_number(from, original) {
+                return to.replace("{n}", n).replace("{text}", original);
+            }
+        }
+        original.to_string()
     }
 
     /// Höhe bei `width` für `height = "auto"`: nach der ausgeschalteten Grafik.
@@ -169,6 +189,14 @@ impl Look {
 /// Keine Knopfgruppen (eingebaute Themes); als `static`, weil `Buttons`
 /// einen `Vec` enthält und deshalb nicht zur Konstante befördert wird.
 pub static NONE: Buttons = Buttons::NONE;
+
+/// Die Nummer, wenn `caption` auf das Muster `pattern` (einmal `{n}`) passt:
+/// gleicher Text davor und danach, dazwischen nur Ziffern (mindestens eine).
+fn pattern_number<'c>(pattern: &str, caption: &'c str) -> Option<&'c str> {
+    let (before, after) = pattern.split_once("{n}")?;
+    let n = caption.strip_prefix(before)?.strip_suffix(after)?;
+    (!n.is_empty() && n.chars().all(|c| c.is_ascii_digit())).then_some(n)
+}
 
 /// Die drei Gruppen eines Themes.
 #[derive(Debug, Clone, Default)]
@@ -197,6 +225,9 @@ pub struct Parsed {
     pub height: [Option<Height>; 3],
     pub text_area: [Option<[f32; 4]>; 3],
     pub replace: [Vec<(String, String)>; 3],
+    pub width: [Option<f32>; 3],
+    pub position: [Option<Align>; 3],
+    pub spacing: [Option<f32>; 3],
 }
 
 fn number(value: &toml::Value) -> Option<f32> {
@@ -222,6 +253,18 @@ pub fn parse_section(p: &mut Parsed, g: Group, fields: &toml::Table) -> Vec<(Str
                 (Some("auto"), _) => p.height[gi] = Some(Height::Auto),
                 (_, Some(v)) if (10.0..=80.0).contains(&v) => p.height[gi] = Some(Height::Px(v)),
                 _ => errors.push(err(format!("{field}: {}", tr!("\"auto\" or a number {min}–{max} expected", min = 10, max = 80)))),
+            },
+            "width" => match number(value) {
+                Some(v) if (10.0..=200.0).contains(&v) => p.width[gi] = Some(v),
+                _ => errors.push(err(format!("{field}: {}", tr!("number expected ({min}–{max})", min = 10, max = 200)))),
+            },
+            "spacing" => match number(value) {
+                Some(v) if (0.0..=20.0).contains(&v) => p.spacing[gi] = Some(v),
+                _ => errors.push(err(format!("{field}: {}", tr!("number expected ({min}–{max})", min = 0, max = 20)))),
+            },
+            "position" => match value.as_str().and_then(|v| ALIGNS.iter().find(|(n, _)| *n == v)) {
+                Some((_, a)) => p.position[gi] = Some(*a),
+                None => errors.push(err(format!("{field}: {}", tr!("allowed are {values}", values = "left, center, right")))),
             },
             "text_area" => {
                 let n: Option<Vec<f32>> = value.as_array().map(|a| a.iter().filter_map(number).collect());
@@ -282,6 +325,9 @@ pub fn load(dir: &Path, p: &Parsed) -> (Buttons, Vec<(&'static str, String, Stri
         look.text = p.text[gi];
         look.height = p.height[gi];
         look.text_area = p.text_area[gi];
+        look.width = p.width[gi];
+        look.position = p.position[gi];
+        look.spacing = p.spacing[gi];
         look.replace = p.replace[gi].clone();
     }
     for (gi, si, file) in &p.images {
@@ -483,6 +529,9 @@ pub fn export(b: &Buttons) -> String {
                     Height::Auto => "\"auto\"".to_string(),
                     Height::Px(v) => num(v),
                 }),
+                "width" => look.width.map(num),
+                "spacing" => look.spacing.map(num),
+                "position" => look.position.map(|a| format!("\"{}\"", ALIGNS.iter().find(|(_, x)| *x == a).map(|(n, _)| *n).unwrap_or("center"))),
                 "text_area" => look.text_area.map(|a| format!("[{}]", a.iter().map(|v| num(*v)).collect::<Vec<_>>().join(", "))),
                 f if f.starts_with("text_") => {
                     let si = STATES.iter().position(|s| f[5..] == **s).unwrap_or(0);
@@ -501,6 +550,9 @@ pub fn export(b: &Buttons) -> String {
                         "font_size" => "10".to_string(),
                         "height" => "\"auto\"".to_string(),
                         "text_area" => "[4, 2, 32, 16]".to_string(),
+                        "width" => "40".to_string(),
+                        "spacing" => "4".to_string(),
+                        "position" => "\"center\"".to_string(),
                         f if f.starts_with("text_") => "\"#RRGGBB\"".to_string(),
                         f => format!("\"{}-{}.svg\"", g.section().trim_start_matches("buttons_"), &f[6..]),
                     };
@@ -511,7 +563,7 @@ pub fn export(b: &Buttons) -> String {
         let doc = FIELDS.iter().find(|(f, _)| *f == "replace").map(|(_, d)| *d).unwrap_or("");
         if look.replace.is_empty() {
             let example = match g {
-                Group::Target => "A1 = \"> Out1\"",
+                Group::Target => "\"A{n}\" = \"> Out{n}\"",
                 Group::Control => "M = \"mute\"",
                 Group::Function => "FX = \"\"",
             };
@@ -558,14 +610,34 @@ pub fn length(g: Group, default: f32) -> Length {
     }
 }
 
+/// Abstand zwischen benachbarten Knöpfen der Gruppe (`spacing`), sonst `default`.
+pub fn spacing(g: Group, default: f32) -> f32 {
+    look(g).spacing.unwrap_or(default)
+}
+
 /// Höhe eines Knopfs der Gruppe bei der Breite `width` (Knopfspalte).
 pub fn height_at(g: Group, default: f32, width: f32) -> f32 {
     let l = look(g);
+    let width = l.width.map_or(width, |w| w.min(width));
     match l.height {
         Some(Height::Px(px)) => px,
         Some(Height::Auto) => l.auto_height(width).unwrap_or(default),
         None => default,
     }
+}
+
+/// Ein Knopf der Gruppe in seinem Platz: mit `width` höchstens so breit
+/// (schmaler, wenn der Platz fehlt), nach `position` gelegt (Standard: Mitte);
+/// ohne `width` unverändert.
+pub fn place<'a, M: 'a>(g: Group, element: Element<'a, M>) -> Element<'a, M> {
+    let l = look(g);
+    let Some(width) = l.width else { return element };
+    let x = match l.position.unwrap_or(Align::Center) {
+        Align::Left => iced::alignment::Horizontal::Left,
+        Align::Center => iced::alignment::Horizontal::Center,
+        Align::Right => iced::alignment::Horizontal::Right,
+    };
+    container(container(element).width(Length::Fill).max_width(width)).width(Length::Fill).align_x(x).into()
 }
 
 /// Inhalt eines Knopfs: Beschriftung `original` (nach `replace`, gebaut von
@@ -575,7 +647,7 @@ pub fn height_at(g: Group, default: f32, width: f32) -> f32 {
 pub fn face<'a, M: 'a>(g: Group, active: bool, original: &str, make: impl FnOnce(&str) -> Element<'a, M>) -> Element<'a, M> {
     let l = look(g);
     let text = l.caption(original);
-    let caption: Element<'a, M> = if text.is_empty() { space().into() } else { make(text) };
+    let caption: Element<'a, M> = if text.is_empty() { space().into() } else { make(&text) };
     let (x, pad) = match l.align.unwrap_or(Align::Center) {
         Align::Left => (iced::alignment::Horizontal::Left, Padding { left: 4.0, ..Padding::ZERO }),
         Align::Center => (iced::alignment::Horizontal::Center, Padding::ZERO),
@@ -590,7 +662,7 @@ pub fn face<'a, M: 'a>(g: Group, active: bool, original: &str, make: impl FnOnce
     if !l.has_images() {
         return caption.into();
     }
-    Element::new(Face { group: g, active, text: text.to_string(), child: caption.into(), auto: l.height == Some(Height::Auto) })
+    Element::new(Face { group: g, active, text, child: caption.into(), auto: l.height == Some(Height::Auto) })
 }
 
 /// Beschriftung wie `theme::label` (Großbuchstaben bei `uppercase`), für
@@ -774,12 +846,54 @@ mod tests {
         assert_eq!(e.len(), 1);
     }
 
+    /// `width` und `position`; die Auto-Höhe rechnet mit der kleineren Breite.
+    #[test]
+    fn width_and_position_parse_and_export() {
+        let (p, e) = parse("width = 40\nposition = \"right\"\nspacing = 0\n", Group::Target);
+        assert!(e.is_empty(), "{e:?}");
+        assert_eq!(p.spacing[0], Some(0.0));
+        assert_eq!(parse("spacing = 21\n", Group::Target).1.len(), 1);
+        assert_eq!((p.width[0], p.position[0]), (Some(40.0), Some(Align::Right)));
+        let (_, e) = parse("width = 5\nposition = \"top\"\n", Group::Target);
+        assert_eq!(e.len(), 2);
+        let mut b = Buttons::default();
+        b.groups[2].width = Some(36.0);
+        b.groups[2].position = Some(Align::Left);
+        let t: toml::Table = export(&b).parse().unwrap();
+        let mut p = Parsed::default();
+        assert!(parse_section(&mut p, Group::Function, t["buttons_function"].as_table().unwrap()).is_empty());
+        assert_eq!((p.width[2], p.position[2]), (Some(36.0), Some(Align::Left)));
+    }
+
     #[test]
     fn replace_maps_captions_and_empty_hides() {
         let l = Look { replace: vec![("M".into(), "mute".into()), ("FX".into(), String::new())], ..Look::default() };
         assert_eq!(l.caption("M"), "mute");
         assert_eq!(l.caption("FX"), "");
         assert_eq!(l.caption("S"), "S");
+    }
+
+    /// Muster mit `{n}` für beliebig viele Busse; ein genauer Eintrag gewinnt.
+    #[test]
+    fn replace_patterns_carry_the_number() {
+        let l = Look {
+            replace: vec![
+                ("A{n}".into(), "Bus({n})".into()),
+                ("B{n}".into(), "▶ {text}".into()),
+                ("A2".into(), "Phones".into()),
+                ("FX".into(), "[{text}]".into()),
+            ],
+            ..Look::default()
+        };
+        assert_eq!(l.caption("A1"), "Bus(1)");
+        assert_eq!(l.caption("A12"), "Bus(12)");
+        assert_eq!(l.caption("A2"), "Phones");
+        assert_eq!(l.caption("B3"), "▶ B3");
+        assert_eq!(l.caption("FX"), "[FX]");
+        assert_eq!(l.caption("A"), "A");
+        assert_eq!(l.caption("AX"), "AX");
+        assert_eq!(pattern_number("Out {n}!", "Out 7!"), Some("7"));
+        assert_eq!(pattern_number("A1", "A1"), None);
     }
 
     #[test]

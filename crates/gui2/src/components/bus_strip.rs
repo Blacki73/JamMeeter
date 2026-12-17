@@ -285,9 +285,9 @@ pub fn view<'a>(
         tip.push_str(tr!("Click: sender on/off\nRight click: settings"));
         (button, tip)
     });
-    let mut buttons = row![hint(upmix.into(), upmix_tip)].spacing(4);
+    let mut buttons = row![hint(look::place(Group::Control, upmix.into()), upmix_tip)].spacing(look::spacing(Group::Control, 4.0));
     if let Some((button, tip)) = net {
-        buttons = buttons.push(hint_owned(button.into(), tip));
+        buttons = buttons.push(hint_owned(look::place(Group::Control, button.into()), tip));
     }
     let mute_solo: Element<'a, BusStripMessage> = buttons.push(mute_solo).into();
 

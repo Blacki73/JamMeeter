@@ -21,11 +21,11 @@ pub fn view(
     solo: bool,
     show_solo: bool,
 ) -> Element<'static, MuteSoloMessage> {
-    let mut buttons: Vec<Element<'static, MuteSoloMessage>> = vec![mute_button(mute)];
+    let mut buttons: Vec<Element<'static, MuteSoloMessage>> = vec![look::place(Group::Control, mute_button(mute))];
     if show_solo {
-        buttons.push(solo_button(solo));
+        buttons.push(look::place(Group::Control, solo_button(solo)));
     }
-    row(buttons).spacing(SPACING).width(Length::Fill).into()
+    row(buttons).spacing(look::spacing(Group::Control, SPACING)).width(Length::Fill).into()
 }
 
 /// Der M-Knopf allein (Knopfspalte des Input-Strips).

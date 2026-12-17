@@ -343,8 +343,9 @@ Example: music should go to speakers and headphones, but not into the stream →
 A2 on, B1 off.
 
 With many outputs or a low window, not all buttons next to the fader (outputs, M, S, SYNC) may fit.
-Then small arrows appear above and below them: ▲/▼ scrolls by one button, and so does the mouse
-wheel over the buttons. A dimmed arrow means the end is reached. The SYNC display ("A1 +243") stays
+Then small arrows appear above and below them: ▲/▼ glides smoothly to the next button. The mouse
+wheel or touchpad over the buttons scrolls smoothly, without steps; a button at the edge can be
+partly visible. A dimmed arrow means the end is reached. The SYNC display ("A1 +243") stays
 in the line of the dB value, below the buttons.
 
 ## Mute (M) and solo (S)

@@ -289,7 +289,7 @@ pub struct App {
     pub latency_edit: Option<(String, String)>,
     /// Gescrollte Knopfspalten der Eingangskanäle: Kanal → erster sichtbarer
     /// Knopf (nur für die Sitzung).
-    pub button_scroll: HashMap<String, usize>,
+    pub button_scroll: HashMap<String, crate::components::input_strip::ButtonScroll>,
 
     /// Programm, das gerade auf einen anderen virtuellen Kanal gezogen wird.
     pub app_drag: Option<AppDrag>,
@@ -1596,6 +1596,10 @@ impl App {
                     self.ingest_engine_frame(&frame);
                 }
                 self.meters.tick(now);
+                // Knopfspalten gleiten zu ihrem Ziel.
+                for s in self.button_scroll.values_mut() {
+                    s.glide();
+                }
                 self.rebuild_snapshots();
                 self.tray_tick(now)
             }
@@ -2414,8 +2418,11 @@ impl App {
                 }
             }
 
-            InputStripMessage::ButtonsScrolled { strip_id, offset } => {
-                self.button_scroll.insert(strip_id, offset);
+            InputStripMessage::ButtonsScrolled { strip_id, pos, target } => {
+                // `pos` ist der gezeichnete, begrenzte Versatz: nach einer
+                // Größenänderung gleitet die Spalte von dort, nicht von einem
+                // alten, größeren Wert.
+                self.button_scroll.insert(strip_id, crate::components::input_strip::ButtonScroll { pos, target });
             }
 
             InputStripMessage::SyncChanged { strip_id, on } => {

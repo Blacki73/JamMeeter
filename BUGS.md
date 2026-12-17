@@ -1274,6 +1274,17 @@
     Knopfgrafiken und die eingebettete Antonio stehen der SVG zur Verfügung. gui2 wandelt den Text
     der beschrifteten SVG mit usvg und eigener Schriftliste in Pfade (`text_to_paths`), weil iceds
     SVG-Zeichnung nur Systemschriften kennt und keine weiteren aufnehmen kann.
+  - Muster (Nachtrag, Nutzer: „kann man dem replacement noch etwas hinzufügen dass die nummer
+    berücksichtigt? also so was wie A1 > Bus(1)?“): Schlüssel mit `{n}` (`"A{n}" = "Bus({n})"`)
+    gelten für jede Nummer, `{text}` im Wert = ursprüngliche Beschriftung; genaue Schlüssel gehen
+    vor.
+  - Breite und Lage (Nachtrag, Nutzer: „kann ich aktuell die breite der buttons vorgeben und die
+    horizontale ausrichtung innderhalb der button spalte rechts neben dem fader?“): `width` (px
+    10–200, höchstens; schmaler, wenn der Platz fehlt) und `position` ("left"/"center"/"right")
+    je Gruppe; in Reihen (EQ/DYN/FX, UPMIX/NET/M) gilt der Anteil des Knopfs als Platz.
+  - Abstand (Nachtrag, Nutzer: „kann ich diese 3 so breit machen dass sie die gesamte breite
+    nutzen oder ohne abstand direkt aneinander sitzen?“): `spacing` (px 0–20) je Gruppe zwischen
+    benachbarten Knöpfen; Standard Routing 4, M/S und Bus-Reihe 4, EQ/DYN/FX 8.
   - Beschriftungen bleiben einzeilig und werden am Knopfrand abgeschnitten.
   - Die Fläche ist jetzt ein eigenes Widget (`Face`) statt Canvas + Stack.
 - Betroffene Komponenten: crates/gui2/src/theme/{buttons,images,mod}.rs, theme/user.rs (Test),
@@ -1282,7 +1293,8 @@
   Manual/de/Themes.md, CLAUDE.md.
 - Tests: `height_text_area_and_replace_parse`, `replace_maps_captions_and_empty_hides`,
   `label_text_goes_into_the_svg`, `auto_height_and_text_area_scale_with_the_picture`,
-  `label_text_becomes_paths_with_any_font_spec`, `view_box_reads_both_quote_styles`,
+  `label_text_becomes_paths_with_any_font_spec`, `replace_patterns_carry_the_number`,
+  `width_and_position_parse_and_export`, `view_box_reads_both_quote_styles`,
   `fonts_next_to_the_pictures_turn_the_label_into_paths`,
   `export_lists_every_field_per_group` erweitert; Xvfb-Screenshot mit Test-Theme (Text im SVG,
   Auto-Höhe, Textbereich, Ersetzungen).
