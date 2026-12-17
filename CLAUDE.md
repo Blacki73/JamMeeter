@@ -737,9 +737,10 @@ manages the window) and sent with `.check()` (without the round trip it was some
   then no overlay caption). iced's SVG renderer only knows system fonts, so `text_to_paths` turns the
   labeled SVG's text into paths with usvg and our own fontdb (`theme_fonts`: system fonts +
   embedded Antonio + `Buttons.fonts` = `.ttf/.otf/.ttc` in the folders of the button pictures);
-  before that `resolve_fonts` swaps generic family names for installed ones and gives the `<svg>`
-  a default family (fontdb maps "sans-serif" to fontconfig's last preference even when it is not
-  installed, and the text came out empty). Captions are single-line,
+  `set_generic_families` points that fontdb's sans-serif/serif/monospace at installed families
+  (fontdb maps "sans-serif" to fontconfig's last preference even when it is not installed, and
+  the text came out empty; usvg appends `serif` to every list, so unknown names land there too).
+  Never edit the SVG text for fonts: a string rewrite broke CSS with `&apos;` (0.15.2). Captions are single-line,
   clipped to the button. `buttons::NONE` is a `static` (Look holds a Vec).
   Active set via `theme::buttons()`; EXPORT appends the sections.
   `ButtonStyle::Glow` (`style::glow`): raised gradient + drop shadow; a button whose outline

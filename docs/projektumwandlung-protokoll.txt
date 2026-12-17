@@ -5792,3 +5792,32 @@ Lösung: v0.15.1 ist gepusht (origin), daher neue Version: 0.15.1 → 0.15.2 in 
 und Wiederholung, dann „Version 0.15.2“; annotierter Tag v0.15.2, nicht gepusht.
 Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
 Tests: cargo check; Spiegeltest siehe Eintrag davor.
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-17
+Anlass: „jetzt sehe ich aktuell keine buttons mehr wenn ich eine svg grafik angebe.“ (Beispiel-SVG
+für buttons_target > image_active, Illustrator-Export mit <style>-Klassen und <tspan> im Label)
+Analyse: Mit der SVG des Nutzers nachgestellt. resolve_fonts (0.15.1) schrieb Schriftnamen im
+Text der SVG um und nahm in `.cls-6{font-family:&apos;Source Sans 3&apos;, sans-serif;…}` das `;`
+aus `&apos;` als Ende des Werts; das CSS war danach kaputt, usvg las die SVG nicht, und die
+kaputte SVG ging unverändert an iced, das nichts zeichnete.
+Lösung: Keine Textänderung der SVG mehr. Statt dessen zeigen in der eigenen fontdb die allgemeinen
+Familien (sans-serif, serif, monospace, cursive, fantasy) auf installierte Schriften
+(`set_generic_families`); usvg löst Listen selbst auf und hängt `serif` an, so landen auch
+unbekannte Namen (hier „Source Sans 3“, nicht installiert) bei einer vorhandenen Schrift. Liest usvg
+eine SVG nicht, geht sie ohne Änderung an iced.
+Betroffene Komponenten: crates/gui2/src/theme/buttons.rs, CLAUDE.md, BUGS.md (BUG-037).
+Tests: gui2 156 grün; neu label_text_becomes_paths_with_any_font_spec (allgemeiner Name,
+unbekannter Name, keine Angabe, CSS-Klasse mit &apos; und <tspan> wie in der Nutzer-SVG; jeweils
+kein <text> mehr, gültige SVG, Buchstaben als Pfade) statt generic_font_names_become_installed_ones;
+Xvfb-Screenshot mit der SVG des Nutzers als einziger Grafik von buttons_target: Knöpfe sichtbar,
+beschriftet, Höhe „auto“.
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-17
+Anlass: „ja“ (auf „Soll ich sie als 0.15.3 committen?“)
+Lösung: v0.15.2 ist gepusht, daher 0.15.2 → 0.15.3 in Cargo.toml (Workspace) und
+crates/gui2/Cargo.toml, Cargo.lock folgt. Commits: Fix der Knopf-SVGs mit Schriftnamen, dann
+„Version 0.15.3“; annotierter Tag v0.15.3, nicht gepusht.
+Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
+Tests: cargo check; gui2-Tests siehe Eintrag davor.

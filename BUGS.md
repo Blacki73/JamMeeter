@@ -1257,10 +1257,13 @@
   - Grafik mit einem Element `id="label"` (meist `<text>`): die Beschriftung wird dort
     hineingeschrieben (XML-maskiert, Griff je Datei/Text/Theme-Stand zwischengespeichert), kein Text
     darüber; `align`, `font_size`, `text_*` gelten dann nur noch für Knöpfe ohne solche Grafik.
-    Allgemeine Schriftnamen (sans-serif, serif, monospace) werden vorher durch installierte Familien
-    ersetzt, das `<svg>` bekommt eine Grundschrift: usvg/fontdb löst „sans-serif“ unter Linux auf
-    die letzte fontconfig-Vorgabe auf, ob installiert oder nicht (hier „FreeSans“; ohne Angabe
-    „Times New Roman“) – der Text blieb sonst leer (gemessen).
+    In der eigenen Schriftliste zeigen die allgemeinen Namen (sans-serif, serif, monospace) auf
+    installierte Familien: usvg/fontdb löst „sans-serif“ unter Linux auf die letzte
+    fontconfig-Vorgabe auf, ob installiert oder nicht (hier „FreeSans“; ohne Angabe „Times New
+    Roman“) – der Text blieb sonst leer (gemessen). Nachtrag nach 0.15.2: Die erste Lösung schrieb
+    die Schriftnamen in der SVG um und zerbrach dabei CSS mit `&apos;` (Illustrator-Export:
+    `font-family:&apos;Source Sans 3&apos;, sans-serif`); usvg las die SVG nicht mehr, der Knopf
+    blieb leer. Jetzt wird die SVG für Schriften nicht mehr verändert.
   - `height = "auto"` (Höhe aus dem Seitenverhältnis von `image_inactive` bei der Knopfbreite)
     oder px 10–80; die Knopfspalte der Eingangskanäle rechnet mit diesen Höhen (Pfeile/Ausschnitt).
   - `text_area = [x, y, Breite, Höhe]` in den Koordinaten der Grafik (viewBox), skaliert mit.
@@ -1279,7 +1282,7 @@
   Manual/de/Themes.md, CLAUDE.md.
 - Tests: `height_text_area_and_replace_parse`, `replace_maps_captions_and_empty_hides`,
   `label_text_goes_into_the_svg`, `auto_height_and_text_area_scale_with_the_picture`,
-  `generic_font_names_become_installed_ones`, `view_box_reads_both_quote_styles`,
+  `label_text_becomes_paths_with_any_font_spec`, `view_box_reads_both_quote_styles`,
   `fonts_next_to_the_pictures_turn_the_label_into_paths`,
   `export_lists_every_field_per_group` erweitert; Xvfb-Screenshot mit Test-Theme (Text im SVG,
   Auto-Höhe, Textbereich, Ersetzungen).

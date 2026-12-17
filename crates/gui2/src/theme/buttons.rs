@@ -346,8 +346,28 @@ fn base_fonts() -> &'static resvg::usvg::fontdb::Database {
         let mut db = resvg::usvg::fontdb::Database::new();
         db.load_system_fonts();
         db.load_font_data(super::FONT_BYTES.to_vec());
+        set_generic_families(&mut db);
         db
     })
+}
+
+/// Allgemeine Namen (sans-serif …) auf installierte Familien setzen: fontdb
+/// nimmt unter Linux die letzte fontconfig-Vorgabe, ob installiert oder nicht
+/// („FreeSans“, ohne Angabe „Times New Roman“), und der Text bliebe leer.
+/// usvg hängt an jede Liste `serif` an; so findet auch eine Liste ohne
+/// installierte Schrift eine.
+fn set_generic_families(db: &mut resvg::usvg::fontdb::Database) {
+    if let Some(f) = generic_family(db, "sans-serif") {
+        db.set_sans_serif_family(f.clone());
+        db.set_cursive_family(f.clone());
+        db.set_fantasy_family(f);
+    }
+    if let Some(f) = generic_family(db, "serif") {
+        db.set_serif_family(f);
+    }
+    if let Some(f) = generic_family(db, "monospace") {
+        db.set_monospace_family(f);
+    }
 }
 
 /// Schriftliste für die beschrifteten Grafiken eines Themes: `base_fonts`
@@ -359,24 +379,25 @@ fn theme_fonts(files: &[std::path::PathBuf]) -> resvg::usvg::fontdb::Database {
             tracing::warn!("theme font {}: {e}", f.display());
         }
     }
+    set_generic_families(&mut db);
     db
 }
 
-/// Beschriftete SVG für iced: Schriftnamen auflösen, dann den Text mit
-/// unserer Schriftliste in Pfade wandeln (usvg) – iceds SVG-Zeichnung kennt
-/// nur Systemschriften, Theme-Schriften und Antonio fänden sie nicht.
+/// Beschriftete SVG für iced: den Text mit unserer Schriftliste in Pfade
+/// wandeln (usvg) – iceds SVG-Zeichnung kennt nur Systemschriften,
+/// Theme-Schriften und Antonio fänden sie nicht. Liest usvg die SVG nicht,
+/// bleibt sie, wie sie ist.
 fn text_to_paths(svg: &str, db: &std::sync::Arc<resvg::usvg::fontdb::Database>) -> String {
     use resvg::usvg;
-    let svg = resolve_fonts(svg, db);
     let mut opt = usvg::Options { fontdb: db.clone(), ..Default::default() };
     if let Some(sans) = generic_family(db, "sans-serif") {
-        opt.font_family = sans;
+        opt.font_family = sans; // ohne font-family
     }
-    match usvg::Tree::from_str(&svg, &opt) {
+    match usvg::Tree::from_str(svg, &opt) {
         Ok(tree) => tree.to_string(&usvg::WriteOptions::default()),
         Err(e) => {
             tracing::warn!("button picture with label: {e}");
-            svg
+            svg.to_string()
         }
     }
 }
@@ -403,70 +424,6 @@ fn generic_family(db: &resvg::usvg::fontdb::Database, generic: &str) -> Option<S
         .find(|c| installed(db, c))
         .map(|c| c.to_string())
         .or_else(|| db.faces().next().and_then(|f| f.families.first()).map(|(n, _)| n.clone()))
-}
-
-/// Setzt in `svg` statt allgemeiner Schriftnamen installierte ein, hängt an
-/// eine Liste ohne installierte Schrift eine an und gibt dem `<svg>` eine
-/// Grundschrift (usvgs Vorgabe „Times New Roman“ fehlt meist).
-fn resolve_fonts(svg: &str, db: &resvg::usvg::fontdb::Database) -> String {
-    let Some(fallback) = generic_family(db, "sans-serif") else { return svg.to_string() };
-    let mut out = String::with_capacity(svg.len() + 64);
-    let mut rest = svg;
-    while let Some(at) = rest.find("font-family") {
-        let after = &rest[at + "font-family".len()..];
-        let trimmed = after.trim_start();
-        let (sep, end_chars): (usize, &[char]) = match trimmed.chars().next() {
-            // Attribut: font-family="…" / '…'
-            Some('=') => {
-                let q = trimmed[1..].trim_start();
-                match q.chars().next() {
-                    Some(c @ ('"' | '\'')) => (after.len() - q.len() + 1, if c == '"' { &['"'] } else { &['\''] }),
-                    _ => (0, &[]),
-                }
-            }
-            // CSS: font-family: …; (in style="…" bis zu dessen Anführungszeichen,
-            // in <style> bis `;`/`}`)
-            Some(':') => {
-                let quote = rest[..at].rfind(['"', '\'']).filter(|&q| rest[..q].trim_end().ends_with('='));
-                let ends: &[char] = match quote.map(|q| &rest[q..q + 1]) {
-                    Some("\"") => &[';', '}', '<', '"'],
-                    Some(_) => &[';', '}', '<', '\''],
-                    None => &[';', '}', '<'],
-                };
-                (after.len() - trimmed.len() + 1, ends)
-            }
-            _ => (0, &[]),
-        };
-        let head = at + "font-family".len() + sep;
-        if end_chars.is_empty() {
-            out.push_str(&rest[..head]);
-            rest = &rest[head..];
-            continue;
-        }
-        let value_len = rest[head..].find(end_chars).unwrap_or(rest.len() - head);
-        let value = &rest[head..head + value_len];
-        let mut families: Vec<String> = value
-            .split(',')
-            .map(|f| f.trim().trim_matches(|c| c == '"' || c == '\'').to_string())
-            .filter(|f| !f.is_empty())
-            .map(|f| generic_family(db, &f).unwrap_or(f))
-            .collect();
-        if !families.iter().any(|f| installed(db, f)) {
-            families.push(fallback.clone());
-        }
-        out.push_str(&rest[..head]);
-        out.push_str(&families.join(", "));
-        rest = &rest[head + value_len..];
-    }
-    out.push_str(rest);
-    // Grundschrift am <svg>, wenn es selbst keine nennt.
-    if let Some(open) = out.find("<svg") {
-        let tag_end = open + out[open..].find('>').unwrap_or(0);
-        if !out[open..tag_end].contains("font-family") {
-            out.insert_str(open + 4, &format!(" font-family=\"{fallback}\""));
-        }
-    }
-    out
 }
 
 /// Griff der Grafik mit Beschriftung, je Theme-Stand, Datei und Text einmal.
@@ -895,33 +852,37 @@ mod tests {
         assert_eq!(p.replace[1], vec![("A B".to_string(), String::new()), ("M".to_string(), "mute".to_string())]);
     }
 
-    /// Allgemeine Schriftnamen werden zu installierten, sonst bliebe der
-    /// Text leer (fontdb setzt „sans-serif“ auf eine fehlende Schrift).
+    /// Der Text wird mit der Schriftliste zu Pfaden: auch bei allgemeinen
+    /// Namen (fontdb setzte „sans-serif“ auf eine fehlende Schrift), bei
+    /// unbekannten, ohne Angabe und mit Schriftnamen in einer CSS-Klasse mit
+    /// `&apos;` (Illustrator-Export, `<tspan>` im Label).
     #[test]
-    fn generic_font_names_become_installed_ones() {
-        use resvg::{tiny_skia, usvg};
-        let db = base_fonts();
-        let Some(sans) = generic_family(db, "sans-serif") else { return }; // keine Schriften
-        let lit = |svg: &str| {
-            let opt = usvg::Options { fontdb: std::sync::Arc::new(db.clone()), ..Default::default() };
-            let t = usvg::Tree::from_str(svg, &opt).unwrap();
-            let mut pm = tiny_skia::Pixmap::new(40, 30).unwrap();
-            resvg::render(&t, tiny_skia::Transform::default(), &mut pm.as_mut());
-            pm.pixels().iter().filter(|p| p.alpha() > 0).count()
-        };
-        for text in [
-            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 30"><text id="label" x="20" y="20" font-family="sans-serif" font-size="11">mute</text></svg>"#,
-            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 30"><text id="label" x="20" y="20" style="font-size:11px;font-family:'No Such Font', serif">mute</text></svg>"#,
-            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 30"><text id="label" x="20" y="20" font-size="11">mute</text></svg>"#,
-        ] {
-            let out = resolve_fonts(text, db);
-            assert!(!out.contains("sans-serif") && !out.contains(", serif"), "{out}");
-            assert!(out.contains(&sans) || out.contains("Serif"), "{out}");
-            assert!(lit(&out) > 20, "no text drawn: {out}");
+    fn label_text_becomes_paths_with_any_font_spec() {
+        let db = std::sync::Arc::new(base_fonts().clone());
+        if db.is_empty() {
+            return; // keine Schriften auf dem Rechner
         }
-        // Eine installierte Schrift bleibt allein stehen.
-        let named = format!(r#"<svg font-family="x"><text font-family="{sans}">a</text></svg>"#);
-        assert_eq!(resolve_fonts(&named, db).matches(sans.as_str()).count(), 2);
+        let paths = |svg: &str, text: &str| {
+            let out = text_to_paths(&with_label(svg, text).unwrap(), &db);
+            assert!(!out.contains("<text"), "text left: {out}");
+            assert!(resvg::usvg::Tree::from_str(&out, &resvg::usvg::Options::default()).is_ok(), "{out}");
+            out.matches("<path").count()
+        };
+        for svg in [
+            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 30"><text id="label" x="20" y="20" font-family="sans-serif" font-size="11">X</text></svg>"#,
+            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 30"><text id="label" x="20" y="20" style="font-size:11px;font-family:'No Such Font', serif">X</text></svg>"#,
+            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 30"><text id="label" x="20" y="20" font-size="11">X</text></svg>"#,
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 55 27.749"><defs><style>
+  .cls-2{fill:#00b0f4}
+  .cls-6{font-family:&apos;Source Sans 3&apos;, sans-serif;font-size:12px;font-weight:bold;fill:#666666;text-anchor:middle}
+</style></defs><title>target-active</title>
+<path d="M0.643 2 L54.357 2 L54.357 25 L0.643 25 Z" class="cls-2"/>
+<text id="label" transform="matrix(0.945 0 0 0.949 15.747 6.289)" x="12.337" y="12" xml:space="preserve" class="cls-6"><tspan x="12.337" y="12">&gt; A1</tspan></text></svg>"#,
+        ] {
+            // Mit Text mehr Pfade als ohne: die Buchstaben.
+            assert!(paths(svg, "mute") > paths(svg, ""), "no glyphs: {svg}");
+        }
     }
 
     /// Schriften neben den Grafiken werden gefunden; der Text der Grafik wird
