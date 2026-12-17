@@ -1063,12 +1063,13 @@
 
 ## BUG-028 - mange Fader grafiken lassen sich nicht mittig bis zu den jeweiligen maximal und minimal werten ziehen.
 
-Insbesondere wenn die Regler als Grafik eingebungen werden. lässt sich die regler mitte nicht bis zum aktuellen
-wert ziehen sondern bleibt vorher am track hängen.
-Wenn der Fader Track ein sunken layout hat dann sollte der fader in der lage sein den track zu überlappen.
-ich denke wir brauchen da in den Theme einstellungen noch eine option die den abstand zur positions markierung definiert.
-
 - Status: Behoben (2026-12-16), Bestätigung durch den Nutzer steht aus.
+- Priorität: Offen (nicht angegeben)
+- Beschreibung (Nutzer): „Insbesondere wenn die Regler als Grafik eingebungen werden. lässt sich die
+  regler mitte nicht bis zum aktuellen wert ziehen sondern bleibt vorher am track hängen. Wenn der
+  Fader Track ein sunken layout hat dann sollte der fader in der lage sein den track zu überlappen.
+  ich denke wir brauchen da in den Theme einstellungen noch eine option die den abstand zur
+  positions markierung definiert.“
 - Ursache: Jede Kappenform rechnete den Wert über die ganze Fläche und klemmte die Kappe dann in
   die Fläche (`clamp(halbe Kappenhöhe, …)`). Je höher die Kappe (Grafik, Grip), desto früher blieb
   sie oben und unten stehen, ihre Mitte erreichte die Marke für Maximum/Minimum nicht; mit Mulde
@@ -1086,15 +1087,15 @@ ich denke wir brauchen da in den Theme einstellungen noch eine option die den ab
 
 ## BUG-029 - Einstellungen zu Send/Return übernehmen die kanal routen nicht korrekt oder gar nicht.
 
-Nach hinzufügen eines Externen Inserts im FX Fenster und einstellung von "Send to" auf z.B. Carla und
-Return from auf z.B. "Carla" werden die routen zu Carla und von Carla nicht korrekt gesetzt.
-Es tauchen lediglich zwei neue ports auf im hauptmodul insert.2.send.fl, insert.2.send.fr
-und ein neuer node mit den ports insert.2.return.fl,insert.2.return.fr.
-Gibt es generell nur einen eingang und einen return bei carla? Wäre es da möglich mehrere verschiedene kanäle
-mit verschiedenen plugins zu versorgen oder geht nur ein insert für alle kanäle?
-
 - Status: Behoben (2026-12-16), Bestätigung mit Carla durch den Nutzer steht aus (Carla ist im
   Container nicht installierbar).
+- Priorität: Offen (nicht angegeben)
+- Beschreibung (Nutzer): „Nach hinzufügen eines Externen Inserts im FX Fenster und einstellung von
+  "Send to" auf z.B. Carla und Return from auf z.B. "Carla" werden die routen zu Carla und von Carla
+  nicht korrekt gesetzt. Es tauchen lediglich zwei neue ports auf im hauptmodul insert.2.send.fl,
+  insert.2.send.fr und ein neuer node mit den ports insert.2.return.fl,insert.2.return.fr. Gibt es
+  generell nur einen eingang und einen return bei carla? Wäre es da möglich mehrere verschiedene
+  kanäle mit verschiedenen plugins zu versorgen oder geht nur ein insert für alle kanäle?“
 - Ursache (aus dem Code abgeleitet, am Nutzersystem nicht beobachtet – unbestätigt): Der
   `LinkManager` paarte alle Ports eines Knotens, MIDI eingeschlossen. Carla hat als JACK-Client
   neben `audio-in1/2` auch `events-in` (MIDI), neben `audio-out1/2` auch `events-out`. Die Ports
@@ -1114,17 +1115,17 @@ mit verschiedenen plugins zu versorgen oder geht nur ein insert für alle kanäl
 
 ## BUG-030 - Theme einstellungen für Buttons müssen aufgeteilt sein in verschiedene varianten.
 
-Die Aufteilung sollte wie folgt sein und über die Themes getrennt anpassbar.
-Buttons A1..A2..B1..B2.. etc neben den Fadern "buttons_target".
-Buttons Mute und Solo neben den Fadern und UPMIX und Mute unter den Reglern der Busse "buttons_control".
-Buttons EQ, DYN, FX über den reglern "buttons_function".
-Außerdem sollen diese auch über grafiken anpassbar sein, ähnlich wie die Regler und der Fader.
-Es muss aber 3 unterschiedliche varianten geben, aktiv, inaktiv, mouseover.
-Im Falle der Grafiken muss der Text der Buttons über der Grafik liegen.
-Der Button Text muss über das Theme links, mittig, rechts ausrichtbar sein und die Schriftgröße muss sich ändern lassen.
-Alle Buttons müssen ebenfalls textfarben für aktiv, inaktiv und mouseover besitzen.
-
 - Status: Umgesetzt (2026-12-16), Bestätigung durch den Nutzer steht aus.
+- Priorität: Offen (nicht angegeben)
+- Beschreibung (Nutzer): „Die Aufteilung sollte wie folgt sein und über die Themes getrennt
+  anpassbar. Buttons A1..A2..B1..B2.. etc neben den Fadern "buttons_target". Buttons Mute und Solo
+  neben den Fadern und UPMIX und Mute unter den Reglern der Busse "buttons_control". Buttons EQ,
+  DYN, FX über den reglern "buttons_function". Außerdem sollen diese auch über grafiken anpassbar
+  sein, ähnlich wie die Regler und der Fader. Es muss aber 3 unterschiedliche varianten geben,
+  aktiv, inaktiv, mouseover. Im Falle der Grafiken muss der Text der Buttons über der Grafik liegen.
+  Der Button Text muss über das Theme links, mittig, rechts ausrichtbar sein und die Schriftgröße
+  muss sich ändern lassen. Alle Buttons müssen ebenfalls textfarben für aktiv, inaktiv und mouseover
+  besitzen.“
 - Lösung: eigene Themes können `[buttons_target]`, `[buttons_control]`, `[buttons_function]`
   setzen, je `align` (left/center/right), `font_size` (6–20), `text_active`/`text_inactive`/
   `text_hover`, `image_active`/`image_inactive`/`image_hover` (SVG, auf die Knopfgröße gestreckt,
@@ -1141,10 +1142,11 @@ Alle Buttons müssen ebenfalls textfarben für aktiv, inaktiv und mouseover besi
 
 ## BUG-031 - Limiter Regler unter den bussen bei 0db clipping anzeige.
 
-Wenn der Limiter auf 0db limitiert dürfte ja eigentlich kein Clipping auftreten oder?
-Aktuell tauch ter Clipping marker im meter oben nur dann nicht auf wenn ich den Limiter auf -0.4db stelle.
-
 - Status: Behoben (2026-12-16), Bestätigung durch den Nutzer steht aus.
+- Priorität: Offen (nicht angegeben)
+- Beschreibung (Nutzer): „Wenn der Limiter auf 0db limitiert dürfte ja eigentlich kein Clipping
+  auftreten oder? Aktuell tauch ter Clipping marker im meter oben nur dann nicht auf wenn ich den
+  Limiter auf -0.4db stelle.“
 - Ursache: Die Clip-Anzeige rastete für alle Pegel ab −0,3 dBFS ein (`MeterManager`). Der
   Bus-Pegel wird hinter dem Limiter gemessen; ein Limiter auf 0 dB lässt Spitzen bis 0 dBFS
   durch, die Anzeige meldete also Clipping, obwohl nichts übersteuert.
@@ -1155,9 +1157,11 @@ Aktuell tauch ter Clipping marker im meter oben nur dann nicht auf wenn ich den 
 
 ## BUG-032 - Autostart
 
-Der Autostart Button in der Titelleiste soll in die Settings verschoben werden. Er soll seine aktuelle Funktionalität behalten aber über ein Häkchen im Reiter User Interface aktiviert oder deaktiviert werden.
-
 - Status: Umgesetzt (2026-12-16).
+- Priorität: Offen (nicht angegeben)
+- Beschreibung (Nutzer): „Der Autostart Button in der Titelleiste soll in die Settings verschoben
+  werden. Er soll seine aktuelle Funktionalität behalten aber über ein Häkchen im Reiter User
+  Interface aktiviert oder deaktiviert werden.“
 - Lösung: AUTOSTART-Knopf aus der Titelleiste entfernt; Häkchen „JAMMeeter beim Anmelden
   starten (Autostart)“ im ⚙-Reiter Oberfläche (`UiMsg::Autostart`, gleiche Funktion
   `autostart::set`).
@@ -1166,10 +1170,14 @@ Der Autostart Button in der Titelleiste soll in die Settings verschoben werden. 
 
 ## BUG-033 - Titelleisten Knopf Kompakt Modus
 
-Der Titelleisten Knopf für die Kompakt ansicht soll nicht nur zwischen kompakt und normal umschalten sondern zyklisch zwischen normal, kompakt und ultra kompakt. Dabei bleiben die beiden bisherigen modi gleich und der ultra kompakt modus blendet alles aus außer den Kanal Namen, der Pegel Anzeige, der Fader.
-Das icon sollte dabei wecheln zwischen einem einfachen pfeil grau nach unten, einfachen pfeil aktiv farbe nach unten, einem 2 fachen pfeil aktivfarbe nach unten.
-
 - Status: Umgesetzt (2026-12-16).
+- Priorität: Offen (nicht angegeben)
+- Beschreibung (Nutzer): „Der Titelleisten Knopf für die Kompakt ansicht soll nicht nur zwischen
+  kompakt und normal umschalten sondern zyklisch zwischen normal, kompakt und ultra kompakt. Dabei
+  bleiben die beiden bisherigen modi gleich und der ultra kompakt modus blendet alles aus außer den
+  Kanal Namen, der Pegel Anzeige, der Fader. Das icon sollte dabei wecheln zwischen einem einfachen
+  pfeil grau nach unten, einfachen pfeil aktiv farbe nach unten, einem 2 fachen pfeil aktivfarbe
+  nach unten.“
 - Lösung: `strip_rack::Density` (Normal → Compact → Ultra → Normal). Ultrakompakt: Kopf nur mit
   Namen (ohne Geräte-/Formatzeile), Pegel und Fader; ohne Knopfspalte, dB-Zeile und Bus-Warnung;
   Fenster um `ULTRA_EXTRA_HIDDEN_HEIGHT` (58 px) niedriger als kompakt, unabhängig von der
@@ -1183,29 +1191,36 @@ Das icon sollte dabei wecheln zwischen einem einfachen pfeil grau nach unten, ei
 
 ## BUG-034 - Titelleiste Profilauswahl
 
-Das Profilauswahl dropdown sollte breiter sein.
-
 - Status: Umgesetzt (2026-12-16).
+- Priorität: Offen (nicht angegeben)
+- Beschreibung (Nutzer): „Das Profilauswahl dropdown sollte breiter sein.“
 - Lösung: Profilknopf fest 190 px breit (`PROFILE_WIDTH`), langer Name wird abgeschnitten.
 - Betroffene Komponenten: crates/gui2/src/components/top_bar.rs.
+- Tests: gui2-Tests grün; Xvfb-Screenshot der Titelleiste mit Profilknopf.
 
 ## BUG-035 - MIDI Lern Funktion
 
-Bei den Reglern Compp, Gate, lim werden anscheinend zwei ziele zum lernen erkannt, der regler selbst und der text darunter. Es reicht der regler. Bei Delay scheint es nur ein lernziel zu geben das den regler und den text zusammenfasst, so sollten alle funktionieren.
-
 - Status: Umgesetzt (2026-12-16).
+- Priorität: Offen (nicht angegeben)
+- Beschreibung (Nutzer): „Bei den Reglern Compp, Gate, lim werden anscheinend zwei ziele zum lernen
+  erkannt, der regler selbst und der text darunter. Es reicht der regler. Bei Delay scheint es nur
+  ein lernziel zu geben das den regler und den text zusammenfasst, so sollten alle funktionieren.“
 - Ursache: GATE/COMP/LIM hatten zwei Lernzonen (Wert oberhalb `knob::LEARN_SPLIT`, Ein/Aus auf
   der Beschriftung), DELAY nur eine.
 - Lösung: eine Zone über Regler und Beschriftung (`knob_zones`) = der Wert. Folge: Ein/Aus von
   GATE/COMP/LIM lässt sich nicht mehr neu anlernen; bestehende Zuordnungen wirken weiter.
 - Betroffene Komponenten: crates/gui2/src/components/input_strip.rs, bus_strip.rs, knob.rs,
   midi_learn.rs.
+- Tests: gui2-Tests grün; kein eigener Test für die Lernzonen.
 
 ## BUG-036 - Falsches Logo im Header
 
-Im Header soll nun das Logo TitlebarLogoText.svg aus Assets genutzt werden. Dabei wird es nun nicht mehr aus Logo+text zusammengesetzt da das Logo bereits aus beiten Teile JAM + Meeter besteht. Der Build Prozess sollte eigentlich immer alle Aktuellen Logos und Icons aus Assets übernehmen und die targets neu generieren.
-
 - Status: Umgesetzt (2026-12-16).
+- Priorität: Offen (nicht angegeben)
+- Beschreibung (Nutzer): „Im Header soll nun das Logo TitlebarLogoText.svg aus Assets genutzt
+  werden. Dabei wird es nun nicht mehr aus Logo+text zusammengesetzt da das Logo bereits aus beiten
+  Teile JAM + Meeter besteht. Der Build Prozess sollte eigentlich immer alle Aktuellen Logos und
+  Icons aus Assets übernehmen und die targets neu generieren.“
 - Lösung: Titelleiste zeigt `Assets/TitlebarLogoText.svg` allein (kein „Meeter“-Text mehr).
   `brand::recolor` ersetzt das Markenorange durch die Theme-Rolle `logo`, das blaue Leuchten
   bleibt; Seitenverhältnis aus der viewBox (`brand::aspect`).
@@ -1214,3 +1229,74 @@ Im Header soll nun das Logo TitlebarLogoText.svg aus Assets genutzt werden. Dabe
   (`make icons`) jedes Mal neu aus `Assets/Icon.svg`. Es gibt keine weiteren Kopien.
 - Betroffene Komponenten: crates/gui2/src/brand.rs, components/top_bar.rs.
 - Tests: `templates_carry_the_brand_orange_and_recolor`; Xvfb-Screenshot der Titelleiste.
+
+## BUG-037 - Grafik-Buttons brauchen weitere Optionen (Text im SVG, Größe, Textersatz)
+
+- Status: Umgesetzt (2026-12-17).
+- Priorität: Offen (nicht angegeben)
+- Beschreibung (Nutzer): „Die grafik buttons brauchen noch weitere optionen.
+    - der text des buttons sollte an das svg element mit der id label übergeben werden.
+      In diesem fall wären die Optionen font_size und align irrelevant da sie im svg angegeben
+      werden. Vermutlich auch text_active, text_inactive und text_hover. Diese wären dann nur
+      noch relvant für nicht svg buttons.
+    - Die button größe muss angegeben werden und der textbereich muss angegeben werden.
+      bsp. 100x20 breite x höhe oder width=100, height=20
+      oder eventuell noch besser, da der button seine breite automatisch anpasst und die grafik
+      anscheinend passend auf die breite skaliert, sollte die höhe passend zur skalierten grafik
+      gesetzt werden.
+    - wir benötigen noch eine hidetext option falls der text nicht angezeigt werden soll in dem
+      fall muss dann das label als leerstring gesetzt werden.
+      oder evebtuell noch besser eine replace funktion für text so dass man z.B. machen kann
+      replace="A1":"> Out1","A2":"> Out2" replace="S":"solo","M":"mute","SYNC":"synchonisieren".
+      Das format ist dabei nur ein beispiel, bestimme selbst die beste variante für das replace.“
+- Stand heute (BUG-030): Die Grafiken `image_active`/`image_inactive`/`image_hover` werden auf die
+  Größe des Knopfs gestreckt (nicht im Seitenverhältnis); die Knopfhöhe ist fest (Routing, M/S,
+  SYNC 22 px, UPMIX/NET 22 px, EQ/DYN/FX 19 px), die Breite folgt dem Kanal. Der Text liegt als
+  eigenes Element über der Grafik.
+- Lösung: Neue Felder je Knopfgruppe (`theme/buttons.rs`):
+  - Grafik mit einem Element `id="label"` (meist `<text>`): die Beschriftung wird dort
+    hineingeschrieben (XML-maskiert, Griff je Datei/Text/Theme-Stand zwischengespeichert), kein Text
+    darüber; `align`, `font_size`, `text_*` gelten dann nur noch für Knöpfe ohne solche Grafik.
+    Allgemeine Schriftnamen (sans-serif, serif, monospace) werden vorher durch installierte Familien
+    ersetzt, das `<svg>` bekommt eine Grundschrift: usvg/fontdb löst „sans-serif“ unter Linux auf
+    die letzte fontconfig-Vorgabe auf, ob installiert oder nicht (hier „FreeSans“; ohne Angabe
+    „Times New Roman“) – der Text blieb sonst leer (gemessen).
+  - `height = "auto"` (Höhe aus dem Seitenverhältnis von `image_inactive` bei der Knopfbreite)
+    oder px 10–80; die Knopfspalte der Eingangskanäle rechnet mit diesen Höhen (Pfeile/Ausschnitt).
+  - `text_area = [x, y, Breite, Höhe]` in den Koordinaten der Grafik (viewBox), skaliert mit.
+  - `[buttons_….replace]`: Beschriftung → neuer Text, `""` blendet aus (Format statt
+    `replace="A1":"…"`: eine TOML-Untertabelle, z. B. `A1 = "> Out1"`).
+  - Schriften (Nachtrag, Nutzer: „können wir die schriftart mitliefern im ordner für die bilder
+    oder muss sie immer im system installiert sein?“): `.ttf`/`.otf`/`.ttc` im Ordner der
+    Knopfgrafiken und die eingebettete Antonio stehen der SVG zur Verfügung. gui2 wandelt den Text
+    der beschrifteten SVG mit usvg und eigener Schriftliste in Pfade (`text_to_paths`), weil iceds
+    SVG-Zeichnung nur Systemschriften kennt und keine weiteren aufnehmen kann.
+  - Beschriftungen bleiben einzeilig und werden am Knopfrand abgeschnitten.
+  - Die Fläche ist jetzt ein eigenes Widget (`Face`) statt Canvas + Stack.
+- Betroffene Komponenten: crates/gui2/src/theme/{buttons,images,mod}.rs, theme/user.rs (Test),
+  components/{routing_toggle_group,mute_solo_buttons,bus_strip,input_strip}.rs,
+  Manual/themes/vintage-console-full.toml, lm-i18n-Sprachdateien, Manual/Themes.md,
+  Manual/de/Themes.md, CLAUDE.md.
+- Tests: `height_text_area_and_replace_parse`, `replace_maps_captions_and_empty_hides`,
+  `label_text_goes_into_the_svg`, `auto_height_and_text_area_scale_with_the_picture`,
+  `generic_font_names_become_installed_ones`, `view_box_reads_both_quote_styles`,
+  `fonts_next_to_the_pictures_turn_the_label_into_paths`,
+  `export_lists_every_field_per_group` erweitert; Xvfb-Screenshot mit Test-Theme (Text im SVG,
+  Auto-Höhe, Textbereich, Ersetzungen).
+
+## BUG-038 - Solo-Buttons wie Radio-Buttons
+
+- Status: Umgesetzt (2026-12-17).
+- Priorität: Offen (nicht angegeben)
+- Beschreibung (Nutzer): „Allgemeine anpassungen zum Solo Button
+    - die solo buttons müssen quasi so was wie radio buttons sein, es darf immer nur einer aktiv
+      sein.“
+- Stand heute: Jeder Eingangskanal hat einen eigenen S-Knopf; mehrere Kanäle können gleichzeitig
+  auf Solo stehen.
+- Lösung: `EngineCommand::SetSolo` mit `solo: true` nimmt allen anderen Kanälen das Solo (Engine,
+  gilt auch für MIDI); gui2 setzt es beim Klick sofort ebenso (optimistisch). Ausschalten betrifft
+  nur den einen Kanal.
+- Betroffene Komponenten: crates/lm-engine/src/engine.rs, crates/gui2/src/app.rs,
+  Manual/Channels.md, Manual/de/Kanalbedienung.md, CLAUDE.md.
+- Tests: Audiotest `mixer_solo_silences_the_other_strips` erweitert (Solo auf System nach Chat:
+  System hörbar, nur ein Kanal auf Solo) – grün mit `with-test-daemon.sh`.

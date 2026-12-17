@@ -2429,6 +2429,13 @@ impl App {
                 strip_id,
                 solo,
             } => {
+                // Radioknopf (BUG-038): ein neues Solo nimmt das alte weg; die
+                // Engine macht dasselbe, hier nur sofort sichtbar.
+                if solo {
+                    for s in self.strips.iter_mut().filter(|s| s.id.to_string() != strip_id) {
+                        s.solo = false;
+                    }
+                }
                 if let Some(strip) = self.strip_mut(&strip_id) {
                     strip.solo = solo;
                     engine::send(EngineCommand::SetSolo {

@@ -187,7 +187,8 @@ during arrival, and fanning out then cross-links FL→FR.
 ### Parameters
 
 Strip and bus parameters never travel as PipeWire pods: they are atomics shared with the
-RT callback. Gain/mute/solo/routes go through `MixControls` (`mixer_sync`, ramped in the
+RT callback. Solo is exclusive (BUG-038): `SetSolo` on clears every other strip's solo (engine,
+and gui2 optimistically). Gain/mute/solo/routes go through `MixControls` (`mixer_sync`, ramped in the
 callback); effect parameters through `mixer::fx::ParamBank`s (see "Built-in effects").
 `params.rs` only builds and parses `channelVolumes` pods for the *application* streams'
 volume (`SetStreamVolume`) and converts dB ↔ linear.
@@ -728,6 +729,18 @@ manages the window) and sent with `.check()` (without the round trip it was some
   `buttons::face(group, active, caption)` (alignment; with images a `Canvas` underneath picks the
   variant from the cursor) and wrap the style as `buttons::style(group, active, style::filled(..))`
   (text colors; with images no background/border/shadow); size via `buttons::font_size(group, default)`.
+  BUG-037: `height` ("auto" = picture aspect at the button width, or px; `buttons::length` for the
+  button, `height_at` for the input strip's button column sums), `text_area` (viewBox coordinates;
+  `Face` is a custom widget that draws the state SVG and lays the caption into that rect),
+  `[buttons_….replace]` (caption → text, "" hides; `face(g, active, original, make)`), and an SVG
+  element `id="label"` receives the caption (`with_label`, handles cached per theme generation;
+  then no overlay caption). iced's SVG renderer only knows system fonts, so `text_to_paths` turns the
+  labeled SVG's text into paths with usvg and our own fontdb (`theme_fonts`: system fonts +
+  embedded Antonio + `Buttons.fonts` = `.ttf/.otf/.ttc` in the folders of the button pictures);
+  before that `resolve_fonts` swaps generic family names for installed ones and gives the `<svg>`
+  a default family (fontdb maps "sans-serif" to fontconfig's last preference even when it is not
+  installed, and the text came out empty). Captions are single-line,
+  clipped to the button. `buttons::NONE` is a `static` (Look holds a Vec).
   Active set via `theme::buttons()`; EXPORT appends the sections.
   `ButtonStyle::Glow` (`style::glow`): raised gradient + drop shadow; a button whose outline
   border is colorful (chroma ≥ `LIT_CHROMA`) counts as on, is filled in that color and glows

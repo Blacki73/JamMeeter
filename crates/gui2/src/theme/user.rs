@@ -857,8 +857,11 @@ mod tests {
         let mut seen = std::collections::HashSet::new();
         for line in full.lines() {
             let l = line.trim_start_matches('#').trim();
+            let l = l.split("  #").next().unwrap_or(l).trim();
             if let Some(name) = l.strip_prefix('[').and_then(|l| l.strip_suffix(']')) {
                 section = name.to_string();
+                // `[buttons_….replace]` ist das Feld `replace` seiner Gruppe.
+                seen.insert(section.clone());
             } else if let Some((key, _)) = l.split_once('=') {
                 seen.insert(format!("{section}.{}", key.trim()));
             }

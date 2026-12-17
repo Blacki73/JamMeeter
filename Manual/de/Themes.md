@@ -262,6 +262,13 @@ text_hover     = "#FFD060"               # Schriftfarbe ausgeschaltet unter der 
 image_active   = "mein-theme/route-an.svg"     # Grafik eingeschaltet
 image_inactive = "mein-theme/route-aus.svg"    # Grafik ausgeschaltet
 image_hover    = "mein-theme/route-hover.svg"  # Grafik ausgeschaltet unter der Maus
+height         = "auto"                  # "auto" oder px 10–80
+text_area      = [4, 2, 32, 16]          # Lage des Texts, in Koordinaten der Grafik
+
+[buttons_target.replace]                 # andere Beschriftungen
+A1 = "> Out1"
+A2 = "> Out2"
+B2 = ""                                  # "" = kein Text
 ```
 
 - Die Grafiken (SVG, relativ zur Theme-Datei) werden auf die Größe des Knopfs gestreckt; der Text
@@ -269,6 +276,25 @@ image_hover    = "mein-theme/route-hover.svg"  # Grafik ausgeschaltet unter der 
 - Fehlt eine Variante, gilt eine andere: `image_hover` → `image_inactive`; gibt es nur eine von
   `image_active` und `image_inactive`, gilt sie für beide Zustände.
 - Ein eingeschalteter Knopf behält unter der Maus Schriftfarbe und Grafik von „eingeschaltet“.
+- **Text in der Grafik:** Hat eine Grafik ein Element mit `id="label"` (meist ein `<text>`), wird
+  die Beschriftung des Knopfs dort hineingeschrieben, z. B.
+  `<text id="label" x="20" y="14" text-anchor="middle" font-size="9" fill="#EEE">A1</text>`.
+  Schrift, Größe, Farbe und Lage bestimmt dann die SVG; `align`, `font_size` und `text_*` gelten
+  nur für Knöpfe ohne eine solche Grafik. Schriften: alle auf dem System installierten, die
+  mitgelieferte `Antonio` (die schmale Theme-Schrift) und jede Schriftdatei (`.ttf`, `.otf`, `.ttc`)
+  im selben Ordner wie die Knopfgrafiken, z. B. `mein-theme/MeineSchrift.ttf` →
+  `font-family="Meine Schrift"` (der Familienname, der in der Datei steht). Der Text wird beim
+  Laden in Umrisse gewandelt, die Schrift muss also nicht installiert sein. Allgemeine Namen
+  (`sans-serif`, `serif`, `monospace`) werden zu einer installierten Schrift. Bei einer
+  weitergegebenen Schrift auf deren Lizenz achten.
+- `height`: `"auto"` macht den Knopf so hoch wie seine Grafik bei der Breite des Knopfs (die
+  Grafik behält ihr Seitenverhältnis; gemessen an `image_inactive`), eine Zahl setzt die Höhe in
+  px. Ohne den Eintrag behalten die Knöpfe ihre normale Höhe (22 px, EQ/DYN/FX 19 px).
+- `text_area = [x, y, Breite, Höhe]`: der Teil der Grafik, in den die Beschriftung gesetzt wird, in
+  den Koordinaten der Grafik (ihrer `viewBox`); er skaliert mit. Ohne ihn gilt der ganze Knopf.
+- `[buttons_….replace]`: ersetzt Beschriftungen, Schlüssel = die normale Beschriftung (`A1` …
+  `B8`, `M`, `S`, `SYNC`, `UPMIX`, `NET`, `EQ`, `DYN`, `FX`), Wert = der neue Text, `""` blendet ihn
+  aus. Der neue Text erscheint genau wie geschrieben, auch in Themes mit Großbuchstaben.
 - EXPORT schreibt die drei Abschnitte mit (nicht gesetzte Felder als auskommentierte Beispiele).
 
 ### Fehler

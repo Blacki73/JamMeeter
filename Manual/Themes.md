@@ -256,6 +256,13 @@ text_hover     = "#FFD060"               # text color when off and under the mou
 image_active   = "my-theme/route-on.svg"     # picture when on
 image_inactive = "my-theme/route-off.svg"    # picture when off
 image_hover    = "my-theme/route-hover.svg"  # picture when off and under the mouse
+height         = "auto"                  # "auto" or px 10–80
+text_area      = [4, 2, 32, 16]          # where the text sits, in the picture's coordinates
+
+[buttons_target.replace]                 # other captions
+A1 = "> Out1"
+A2 = "> Out2"
+B2 = ""                                  # "" = no text
 ```
 
 - The pictures (SVG, relative to the theme file) are stretched to the size of the button; the text
@@ -263,6 +270,25 @@ image_hover    = "my-theme/route-hover.svg"  # picture when off and under the mo
 - A missing variant falls back: `image_hover` → `image_inactive`; if only one of `image_active`
   and `image_inactive` exists, it is used for both states.
 - A button that is on keeps its active text color and picture under the mouse.
+- **Text inside the picture:** if a picture has an element with `id="label"` (usually a
+  `<text>`), the button's caption is written into it, e.g.
+  `<text id="label" x="20" y="14" text-anchor="middle" font-size="9" fill="#EEE">A1</text>`.
+  Font, size, color and position then come from the SVG; `align`, `font_size` and `text_*` only
+  apply to buttons without such a picture. Fonts: everything installed on the system, the bundled
+  `Antonio` (the condensed theme font), and every font file (`.ttf`, `.otf`, `.ttc`) lying in the
+  same folder as the button pictures, e.g. `my-theme/MyFont.ttf` → `font-family="My Font"` (the
+  family name stored in the file). The text is turned into outlines when the theme loads, so the
+  font does not have to be installed. Generic names (`sans-serif`, `serif`, `monospace`) become an
+  installed font. Mind the license of a font you pass on with a theme.
+- `height`: `"auto"` makes the button as high as its picture at the button's width (the picture
+  keeps its aspect ratio; measured on `image_inactive`), a number sets the height in px. Without
+  it the buttons keep their normal height (22 px, EQ/DYN/FX 19 px).
+- `text_area = [x, y, width, height]`: the part of the picture the caption is placed in, in the
+  picture's own coordinates (its `viewBox`); it scales with the picture. Without it the whole
+  button is used.
+- `[buttons_….replace]`: replaces captions, key = the caption shown normally (`A1` … `B8`, `M`,
+  `S`, `SYNC`, `UPMIX`, `NET`, `EQ`, `DYN`, `FX`), value = the new text, `""` hides it. The new text
+  is shown exactly as written, also in themes with capital captions.
 - EXPORT writes the three sections (unset fields as commented examples).
 
 ### Errors

@@ -430,9 +430,9 @@ fn panel_button(
     message: InputStripMessage,
 ) -> Element<'static, InputStripMessage> {
     use crate::theme::buttons::{self as look, Group};
-    button(look::face(Group::Function, active, text(label).size(look::font_size(Group::Function, 9.0))))
+    button(look::face(Group::Function, active, label, |t| text(t.to_string()).size(look::font_size(Group::Function, 9.0)).wrapping(iced::widget::text::Wrapping::None).center().width(Length::Fill).into()))
         .width(Length::Fill)
-        .height(19)
+        .height(look::length(Group::Function, 19.0))
         .padding(0)
         .style(look::style(Group::Function, active, crate::theme::style::filled(move |_theme: &Theme, status| {
             let hovered = matches!(status, iced::widget::button::Status::Hovered);
@@ -505,26 +505,30 @@ enum ButtonItem {
     Sync,
 }
 
-/// Die Knöpfe der Spalte, jeweils mit dem Abstand davor.
-fn button_items(buses: usize, with_sync: bool) -> Vec<(ButtonItem, f32)> {
-    let mut items: Vec<(ButtonItem, f32)> =
-        (0..buses).map(|i| (ButtonItem::Route(i), if i == 0 { 0.0 } else { routing_toggle_group::SPACING })).collect();
-    items.push((ButtonItem::Mute, if items.is_empty() { 0.0 } else { BUTTON_GROUP_GAP }));
-    items.push((ButtonItem::Solo, mute_solo_buttons::SPACING));
+/// Die Knöpfe der Spalte, jeweils mit dem Abstand davor und ihrer Höhe bei
+/// der Spaltenbreite `width` (Theme: `height` der Knopfgruppe, BUG-037).
+fn button_items(buses: usize, with_sync: bool, width: f32) -> Vec<(ButtonItem, f32, f32)> {
+    use crate::theme::buttons::{height_at, Group};
+    let target = height_at(Group::Target, BUTTON_HEIGHT, width);
+    let control = height_at(Group::Control, BUTTON_HEIGHT, width);
+    let mut items: Vec<(ButtonItem, f32, f32)> =
+        (0..buses).map(|i| (ButtonItem::Route(i), if i == 0 { 0.0 } else { routing_toggle_group::SPACING }, target)).collect();
+    items.push((ButtonItem::Mute, if items.is_empty() { 0.0 } else { BUTTON_GROUP_GAP }, control));
+    items.push((ButtonItem::Solo, mute_solo_buttons::SPACING, control));
     if with_sync {
-        items.push((ButtonItem::Sync, BUTTON_GROUP_GAP));
+        items.push((ButtonItem::Sync, BUTTON_GROUP_GAP, control));
     }
     items
 }
 
 /// Höhe der Knöpfe `items[from..to]` (der Abstand vor dem ersten zählt nicht).
-fn span(items: &[(ButtonItem, f32)], from: usize, to: usize) -> f32 {
-    items[from..to].iter().enumerate().map(|(i, (_, gap))| BUTTON_HEIGHT + if i == 0 { 0.0 } else { *gap }).sum()
+fn span(items: &[(ButtonItem, f32, f32)], from: usize, to: usize) -> f32 {
+    items[from..to].iter().enumerate().map(|(i, (_, gap, h))| h + if i == 0 { 0.0 } else { *gap }).sum()
 }
 
 /// Sichtbarer Ausschnitt bei `height` px: `None`, wenn alles passt, sonst
 /// (erster, hinter dem letzten, größter erster). `scroll` wird begrenzt.
-fn button_window(items: &[(ButtonItem, f32)], height: f32, scroll: usize) -> Option<(usize, usize, usize)> {
+fn button_window(items: &[(ButtonItem, f32, f32)], height: f32, scroll: usize) -> Option<(usize, usize, usize)> {
     let n = items.len();
     if span(items, 0, n) <= height {
         return None;
@@ -549,12 +553,13 @@ fn button_area<'a>(
     learn: Option<midi_learn::Learn<'a>>,
     scroll: usize,
 ) -> Element<'a, InputStripMessage> {
-    let items = button_items(bus_ids.len(), strip.kind != "hardware");
+    let with_sync = strip.kind != "hardware";
     iced::widget::responsive(move |size| {
+        let items = button_items(bus_ids.len(), with_sync, size.width);
         let window = button_window(&items, size.height, scroll);
         let (first, end) = window.map_or((0, items.len()), |(f, e, _)| (f, e));
         let mut list = column![].width(Length::Fill);
-        for (i, (item, gap)) in items.iter().enumerate().take(end).skip(first) {
+        for (i, (item, gap, _)) in items.iter().enumerate().take(end).skip(first) {
             if i > first && *gap > 0.0 {
                 list = list.push(space().height(*gap));
             }
@@ -632,9 +637,9 @@ fn column_button<'a>(
         ButtonItem::Sync => {
             let on = strip.sync;
             use crate::theme::buttons::{self as look, Group};
-            let element = button(look::face(Group::Control, on, label("SYNC").size(look::font_size(Group::Control, 8.0))))
+            let element = button(look::face(Group::Control, on, "SYNC", |t| look::caption(t).size(look::font_size(Group::Control, 8.0)).into()))
                 .width(Length::Fill)
-                .height(BUTTON_HEIGHT)
+                .height(look::length(Group::Control, BUTTON_HEIGHT))
                 .padding(0)
                 .style(look::style(Group::Control, on, crate::theme::style::filled(move |_t: &Theme, status| sync_button_style(on, can_sync, status))))
                 .on_press_maybe(can_sync.then(|| InputStripMessage::SyncChanged { strip_id: strip.id.clone(), on: !on }))
@@ -907,7 +912,7 @@ mod button_area_tests {
     /// Vier Busse, M, S, SYNC: 4·22 + 3·4 + 10 + 22 + 4 + 22 + 10 + 22 = 190 px.
     #[test]
     fn everything_fits_without_arrows() {
-        let items = button_items(4, true);
+        let items = button_items(4, true, 40.0);
         assert_eq!(items.len(), 7);
         assert_eq!(span(&items, 0, items.len()), 190.0);
         assert_eq!(button_window(&items, 190.0, 0), None);
@@ -918,7 +923,7 @@ mod button_area_tests {
     /// beim gescrollten Knopf und endet beim letzten, der ganz passt.
     #[test]
     fn a_window_scrolls_one_button_at_a_time_and_stops_at_the_end() {
-        let items = button_items(8, true); // 11 Knöpfe
+        let items = button_items(8, true, 40.0); // 11 Knöpfe
         // 128 px − 28 = 100 px: vier Bus-Knöpfe (4·22 + 3·4 = 100).
         assert_eq!(button_window(&items, 128.0, 0), Some((0, 4, 8)));
         assert_eq!(button_window(&items, 128.0, 1), Some((1, 5, 8)));
@@ -932,7 +937,7 @@ mod button_area_tests {
     /// Hardware-Kanäle haben kein SYNC.
     #[test]
     fn hardware_strips_have_no_sync_button() {
-        assert!(!button_items(2, false).iter().any(|(i, _)| *i == ButtonItem::Sync));
-        assert_eq!(button_items(0, false)[0], (ButtonItem::Mute, 0.0));
+        assert!(!button_items(2, false, 40.0).iter().any(|(i, _, _)| *i == ButtonItem::Sync));
+        assert_eq!(button_items(0, false, 40.0)[0], (ButtonItem::Mute, 0.0, BUTTON_HEIGHT));
     }
 }

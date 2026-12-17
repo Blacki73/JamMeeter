@@ -244,9 +244,9 @@ pub fn view<'a>(
     // UPMIX links neben M: Klick schaltet, Rechtsklick öffnet das Fenster.
     let upmix_on = bus.upmix.method != lm_protocol::UpmixMethod::Off;
     let upmix = mouse_area(
-        button(look::face(Group::Control, upmix_on, label("UPMIX").size(look::font_size(Group::Control, 9.0))))
+        button(look::face(Group::Control, upmix_on, "UPMIX", |t| look::caption(t).size(look::font_size(Group::Control, 9.0)).into()))
             .width(Length::Fill)
-            .height(22)
+            .height(look::length(Group::Control, 22.0))
             .padding(0)
             .style(look::style(Group::Control, upmix_on, crate::theme::style::filled(move |_t: &Theme, status| upmix_button_style(upmix_on, status))))
             .on_press(BusStripMessage::ToggleUpmix { bus_id: bus.id.clone() }),
@@ -262,9 +262,9 @@ pub fn view<'a>(
     let net = bus.net.as_ref().map(|n| {
         let lit = n.active;
         let button = mouse_area(
-            button(look::face(Group::Control, lit, label("NET").size(look::font_size(Group::Control, 9.0))))
+            button(look::face(Group::Control, lit, "NET", |t| look::caption(t).size(look::font_size(Group::Control, 9.0)).into()))
                 .width(Length::Fill)
-                .height(22)
+                .height(look::length(Group::Control, 22.0))
                 .padding(0)
                 .style(look::style(Group::Control, lit, crate::theme::style::filled(move |_t: &Theme, status| upmix_button_style(lit, status))))
                 .on_press(BusStripMessage::ToggleNet { bus_id: bus.id.clone() }),

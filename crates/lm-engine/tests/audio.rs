@@ -528,7 +528,13 @@ fn mixer_solo_silences_the_other_strips() {
     m.send(EngineCommand::SetSolo { strip: 3, solo: true }); // Chat
     m.pump(200);
     assert!(m.strip_level(SYSTEM, 400)[0] < -60.0, "System must fall silent while Chat is soloed");
-    m.send(EngineCommand::SetSolo { strip: 3, solo: false });
+    // Radioknopf (BUG-038): Solo auf System nimmt es Chat weg, System klingt.
+    m.send(EngineCommand::SetSolo { strip: SYSTEM, solo: true });
+    m.pump(200);
+    assert!(m.strip_level(SYSTEM, 400)[0] > -10.0, "soloing System must make it audible");
+    let soloed: Vec<u32> = m.state.as_ref().expect("state").strips.iter().filter(|s| s.solo).map(|s| s.id).collect();
+    assert_eq!(soloed, vec![SYSTEM], "only one strip may be soloed");
+    m.send(EngineCommand::SetSolo { strip: SYSTEM, solo: false });
     m.pump(200);
     assert!(m.strip_level(SYSTEM, 400)[0] > -10.0, "unsolo must restore System");
     m.stop();

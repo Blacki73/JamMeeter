@@ -358,8 +358,9 @@ Die SYNC-Anzeige („A1 +243“) bleibt in der Zeile des dB-Werts unter den Knö
 ## Stumm (M) und Solo (S)
 
 - **M** schaltet den Kanal stumm.
-- **S** (Solo) schaltet alle **anderen** Kanäle stumm, solange er aktiv ist. Sind mehrere Kanäle
-  auf Solo, sind genau diese zu hören. Praktisch, um schnell nur einen Kanal abzuhören.
+- **S** (Solo) schaltet alle **anderen** Kanäle stumm, solange er aktiv ist. Es kann immer nur ein
+  Kanal auf Solo stehen: S an einem anderen Kanal verlegt das Solo dorthin, wie bei einem
+  Radioknopf. Praktisch, um schnell nur einen Kanal abzuhören.
 - Solo wird beim Beenden nicht gespeichert; nach einem Neustart ist es aus.
 
 ## EQ, DYN und FX

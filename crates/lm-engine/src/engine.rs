@@ -2123,8 +2123,13 @@ impl Engine {
                 self.send_state();
             }
             EngineCommand::SetSolo { strip, solo } => {
-                if let Some(s) = self.app.strips.iter_mut().find(|s| s.id == strip) {
-                    s.solo = solo;
+                // Solo wirkt wie ein Radioknopf (BUG-038): höchstens ein Kanal.
+                for s in &mut self.app.strips {
+                    if s.id == strip {
+                        s.solo = solo;
+                    } else if solo {
+                        s.solo = false;
+                    }
                 }
                 self.mixer_sync();
                 self.send_state();

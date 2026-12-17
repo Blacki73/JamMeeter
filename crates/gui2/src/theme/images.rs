@@ -149,12 +149,24 @@ pub fn clip_sector(svg: &str, from: f32, to: f32) -> Option<String> {
     ))
 }
 
+/// `viewBox` (x, y, Breite, Höhe) einer ganzen SVG, sonst `width`/`height`.
+pub fn svg_view_box(svg: &str) -> Option<(f32, f32, f32, f32)> {
+    let open = svg.find("<svg")?;
+    let tag_end = open + svg[open..].find('>')?;
+    view_box(&svg[open..=tag_end])
+}
+
 /// `viewBox` des `<svg>`-Tags, sonst `width`/`height` (ab 0, 0).
 fn view_box(tag: &str) -> Option<(f32, f32, f32, f32)> {
+    // `name="…"` oder `name='…'`, nicht als Teil eines längeren Namens.
     let attr = |name: &str| -> Option<&str> {
-        let i = tag.find(&format!("{name}=\""))? + name.len() + 2;
-        let j = i + tag[i..].find('"')?;
-        Some(&tag[i..j])
+        ['"', '\''].into_iter().find_map(|q| {
+            let pat = format!("{name}={q}");
+            let at = tag.match_indices(&pat).map(|(i, _)| i).find(|&i| i == 0 || tag[..i].ends_with(char::is_whitespace))?;
+            let i = at + pat.len();
+            let j = i + tag[i..].find(q)?;
+            Some(&tag[i..j])
+        })
     };
     if let Some(v) = attr("viewBox") {
         let n: Vec<f32> = v.split(|c: char| c == ',' || c.is_whitespace()).filter(|s| !s.is_empty()).filter_map(|s| s.parse().ok()).collect();
@@ -211,6 +223,15 @@ mod tests {
         assert!(load(&dir, "missing.svg").unwrap_err().contains("missing.svg"));
         assert!(check_field("fader_track").is_err() && check_field("knob").is_ok() && check_field("knob_back_lit").is_ok());
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// viewBox in beiden Anführungszeichen; `width` nicht aus `stroke-width`.
+    #[test]
+    fn view_box_reads_both_quote_styles() {
+        assert_eq!(svg_view_box("<svg viewBox='0 0 40 20'>"), Some((0.0, 0.0, 40.0, 20.0)));
+        assert_eq!(svg_view_box(r#"<svg viewBox="1, 2, 3, 4">"#), Some((1.0, 2.0, 3.0, 4.0)));
+        assert_eq!(svg_view_box("<svg stroke-width='9' width='30' height='10px'>"), Some((0.0, 0.0, 30.0, 10.0)));
+        assert_eq!(svg_view_box("<svg stroke-width='9' height='10'>"), None);
     }
 
     /// Der Ausschnitt umhüllt den ganzen Inhalt; Mitte und Radius kommen aus

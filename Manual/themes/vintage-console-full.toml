@@ -139,9 +139,13 @@ align          = "right"  # text alignment: "left", "center", "right"
 # text_active    = "#RRGGBB"  # text color when on
 # text_inactive  = "#RRGGBB"  # text color when off
 # text_hover     = "#RRGGBB"  # text color when off and under the mouse
-# image_active   = "vintage-console/target-active.svg"  # picture when on (SVG, stretched to the button, text on top)
+# image_active   = "vintage-console/target-active.svg"  # picture when on (SVG, stretched to the button; text on top, or inside its element id="label")
 # image_inactive = "vintage-console/target-inactive.svg"  # picture when off
 # image_hover    = "vintage-console/target-hover.svg"  # picture when off and under the mouse (missing: image_inactive)
+# height         = "auto"  # button height: "auto" (from the picture's aspect ratio at the button width) or px 10–80
+# text_area      = [4, 2, 32, 16]  # where the text sits: [x, y, width, height] in the picture's coordinates (viewBox)
+# [buttons_target.replace]  # replace captions; "" hides one. A picture with an element id="label" gets the text there
+# A1 = "> Out1"
 
 # M, S, SYNC beside the fader; UPMIX, NET, M below the bus knobs.
 [buttons_control]
@@ -150,9 +154,13 @@ align          = "right"  # text alignment: "left", "center", "right"
 # text_active    = "#RRGGBB"  # text color when on
 # text_inactive  = "#RRGGBB"  # text color when off
 # text_hover     = "#RRGGBB"  # text color when off and under the mouse
-# image_active   = "vintage-console/control-active.svg"  # picture when on (SVG, stretched to the button, text on top)
+# image_active   = "vintage-console/control-active.svg"  # picture when on (SVG, stretched to the button; text on top, or inside its element id="label")
 # image_inactive = "vintage-console/control-inactive.svg"  # picture when off
 # image_hover    = "vintage-console/control-hover.svg"  # picture when off and under the mouse (missing: image_inactive)
+# height         = "auto"  # button height: "auto" (from the picture's aspect ratio at the button width) or px 10–80
+# text_area      = [4, 2, 32, 16]  # where the text sits: [x, y, width, height] in the picture's coordinates (viewBox)
+# [buttons_control.replace]  # replace captions; "" hides one. A picture with an element id="label" gets the text there
+# M = "mute"
 
 # EQ, DYN, FX above the knobs.
 [buttons_function]
@@ -161,6 +169,10 @@ align          = "right"  # text alignment: "left", "center", "right"
 # text_active    = "#RRGGBB"  # text color when on
 # text_inactive  = "#RRGGBB"  # text color when off
 # text_hover     = "#RRGGBB"  # text color when off and under the mouse
-# image_active   = "vintage-console/function-active.svg"  # picture when on (SVG, stretched to the button, text on top)
+# image_active   = "vintage-console/function-active.svg"  # picture when on (SVG, stretched to the button; text on top, or inside its element id="label")
 # image_inactive = "vintage-console/function-inactive.svg"  # picture when off
 # image_hover    = "vintage-console/function-hover.svg"  # picture when off and under the mouse (missing: image_inactive)
+# height         = "auto"  # button height: "auto" (from the picture's aspect ratio at the button width) or px 10–80
+# text_area      = [4, 2, 32, 16]  # where the text sits: [x, y, width, height] in the picture's coordinates (viewBox)
+# [buttons_function.replace]  # replace captions; "" hides one. A picture with an element id="label" gets the text there
+# FX = ""

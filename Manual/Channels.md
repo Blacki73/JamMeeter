@@ -350,8 +350,9 @@ in the line of the dB value, below the buttons.
 ## Mute (M) and solo (S)
 
 - **M** mutes the channel.
-- **S** (solo) mutes all **other** channels while it is active. If several channels are on solo,
-  exactly those can be heard. Handy for quickly listening to a single channel.
+- **S** (solo) mutes all **other** channels while it is active. Only one channel can be on solo at
+  a time: S on another channel moves the solo there, like a radio button. Handy for quickly
+  listening to a single channel.
 - Solo is not saved on quit; after a restart it is off.
 
 ## EQ, DYN and FX

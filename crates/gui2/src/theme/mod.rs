@@ -23,7 +23,7 @@ pub use tokens::{alpha, mix, Tokens, DARK_AMBER};
 static CURRENT: RwLock<&'static Tokens> = RwLock::new(&DARK_AMBER);
 static CURRENT_SHAPES: RwLock<&'static Shapes> = RwLock::new(&SHAPES_DEFAULT);
 static CURRENT_IMAGES: RwLock<&'static images::ThemeImages> = RwLock::new(&images::ThemeImages::NONE);
-static CURRENT_BUTTONS: RwLock<&'static buttons::Buttons> = RwLock::new(&buttons::Buttons::NONE);
+static CURRENT_BUTTONS: RwLock<&'static buttons::Buttons> = RwLock::new(&buttons::NONE);
 /// Kennung des aktiven Themes (leer = Standard).
 static CURRENT_ID: RwLock<String> = RwLock::new(String::new());
 /// Zuletzt gelesene eigene Themes (`user::scan`).
@@ -73,7 +73,7 @@ pub fn set(tokens: &'static Tokens, shapes: &'static Shapes) {
     *CURRENT.write().unwrap_or_else(|e| e.into_inner()) = tokens;
     *CURRENT_SHAPES.write().unwrap_or_else(|e| e.into_inner()) = shapes;
     *CURRENT_IMAGES.write().unwrap_or_else(|e| e.into_inner()) = &images::ThemeImages::NONE;
-    *CURRENT_BUTTONS.write().unwrap_or_else(|e| e.into_inner()) = &buttons::Buttons::NONE;
+    *CURRENT_BUTTONS.write().unwrap_or_else(|e| e.into_inner()) = &buttons::NONE;
 }
 
 /// Setzt die Grafiken (nach `set`, nur für eigene Themes).

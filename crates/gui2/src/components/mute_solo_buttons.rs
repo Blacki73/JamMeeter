@@ -1,7 +1,6 @@
 
 use iced::widget::{button, row};
 use iced::{Element, Length};
-use crate::theme::label;
 use crate::theme::buttons::{self as look, Group};
 
 /// Höhe eines Knopfs und Abstand (auch für die Lernzonen, `midi_learn`).
@@ -31,9 +30,9 @@ pub fn view(
 
 /// Der M-Knopf allein (Knopfspalte des Input-Strips).
 pub fn mute_button(mute: bool) -> Element<'static, MuteSoloMessage> {
-    button(look::face(Group::Control, mute, label("M").size(look::font_size(Group::Control, 10.0))))
+    button(look::face(Group::Control, mute, "M", |t| look::caption(t).size(look::font_size(Group::Control, 10.0)).into()))
         .width(Length::Fill)
-        .height(BUTTON_HEIGHT)
+        .height(look::length(Group::Control, BUTTON_HEIGHT))
         .padding(0)
         .style(look::style(Group::Control, mute, crate::theme::style::filled(move |_theme: &iced::Theme, _status| {
             if mute {
@@ -70,9 +69,9 @@ pub fn mute_button(mute: bool) -> Element<'static, MuteSoloMessage> {
 
 /// Der S-Knopf allein.
 pub fn solo_button(solo: bool) -> Element<'static, MuteSoloMessage> {
-        button(look::face(Group::Control, solo, label("S").size(look::font_size(Group::Control, 10.0))))
+        button(look::face(Group::Control, solo, "S", |t| look::caption(t).size(look::font_size(Group::Control, 10.0)).into()))
             .width(Length::Fill)
-            .height(BUTTON_HEIGHT)
+            .height(look::length(Group::Control, BUTTON_HEIGHT))
             .padding(0)
             .style(look::style(Group::Control, solo, crate::theme::style::filled(move |_theme: &iced::Theme, _status| {
                 if solo {

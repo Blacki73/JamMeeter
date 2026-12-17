@@ -5707,3 +5707,63 @@ vintage-console.toml, die Knopfgruppen dürfen abweichen.
 Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock,
 crates/gui2/src/theme/user.rs (Test), CLAUDE.md.
 Tests: make test grün (gui2 149).
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-17
+Anlass: „korrigiere das format der bugs.md und nehme dann von mir 2 neue bugs auf.“
+Lösung: BUGS.md: BUG-028 bis BUG-036 ins Format der älteren Einträge gebracht (Status, Priorität
+„Offen (nicht angegeben)“, Nutzertext als „Beschreibung (Nutzer)“-Zitat, auf 100 Zeichen
+umbrochen; fehlende Tests-Zeilen bei BUG-034/035 ergänzt). Neu aufgenommen: BUG-037 (Grafik-
+Buttons: Text an das SVG-Element mit id „label“, Knopf-/Textgröße bzw. Höhe nach der skalierten
+Grafik, Text ausblenden oder ersetzen) und BUG-038 (Solo-Buttons wie Radio-Buttons, nur einer
+aktiv), beide mit dem Wortlaut des Nutzers und dem heutigen Stand; noch nicht umgesetzt.
+Betroffene Komponenten: BUGS.md.
+Tests: keine (nur Dokumentation).
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-17
+Anlass: „ja“ (auf „Soll ich BUG-037 und BUG-038 jetzt angehen?“)
+Lösung: BUG-037: Knopfgruppen der eigenen Themes um `height` ("auto"/px), `text_area` (viewBox-
+Koordinaten) und `[buttons_….replace]` ("" = ausblenden) erweitert; ein SVG-Element mit
+id="label" bekommt die Beschriftung. Fläche als eigenes Widget `Face` (zeichnet die SVG des
+Zustands, legt den Text in den Textbereich, bestimmt bei "auto" die Höhe aus der Breite). Die
+Knopfspalte der Eingangskanäle rechnet mit den Höhen der Gruppen. Befund: usvg/fontdb setzt
+„sans-serif“ auf die letzte fontconfig-Vorgabe, auch wenn sie nicht installiert ist (hier
+„FreeSans“), der Text im SVG blieb leer; das fontdb-Feature „fontconfig“ war schon an und half
+nicht. Daher ersetzt gui2 in beschrifteten SVGs allgemeine Schriftnamen durch installierte und
+gibt dem <svg> eine Grundschrift. Außerdem liest die viewBox-Erkennung jetzt auch 'einfache'
+Anführungszeichen. Beschriftungen sind einzeilig und werden am Knopf abgeschnitten.
+BUG-038: SetSolo mit solo=true nimmt allen anderen Kanälen das Solo (Engine; gui2 sofort).
+Betroffene Komponenten: crates/gui2/src/theme/{buttons,images,mod,user}.rs,
+crates/gui2/src/components/{routing_toggle_group,mute_solo_buttons,bus_strip,input_strip}.rs,
+crates/gui2/src/app.rs, crates/lm-engine/src/engine.rs, crates/lm-engine/tests/audio.rs,
+crates/lm-i18n/locales/*.toml, Manual/themes/vintage-console-full.toml, Manual/Themes.md,
+Manual/de/Themes.md, Manual/Channels.md, Manual/de/Kanalbedienung.md, CLAUDE.md, BUGS.md.
+Tests: cargo test --workspace grün (gui2 155, neue Tests siehe BUGS.md); Audiotest
+mixer_solo_silences_the_other_strips grün; Xvfb-Screenshot mit Test-Theme.
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-17
+Anlass: „können wir die schriftart mitliefern im ordner für die bilder oder muss sie immer im
+system installiert sein?“ – „ja setze das so um“
+Lösung: iceds SVG-Zeichnung lädt nur Systemschriften in eine eigene, von außen nicht erweiterbare
+Schriftliste. gui2 wandelt deshalb den Text beschrifteter Knopf-SVGs (id="label") selbst in Pfade:
+usvg liest die SVG mit einer eigenen fontdb (Systemschriften + eingebettete Antonio + alle
+.ttf/.otf/.ttc aus den Ordnern der Knopfgrafiken, nicht rekursiv, `Buttons.fonts`) und schreibt sie
+mit `Tree::to_string` zurück; iced bekommt nur noch Formen. Die Schriftliste wird je Theme-Stand
+einmal gebaut (bei der ersten beschrifteten Grafik), die Systemschriften einmal je Prozess.
+Betroffene Komponenten: crates/gui2/src/theme/buttons.rs; Manual/Themes.md, Manual/de/Themes.md,
+CLAUDE.md, BUGS.md (BUG-037).
+Tests: gui2 156 grün, neu fonts_next_to_the_pictures_turn_the_label_into_paths (Schriftdatei im
+Bildordner wird gefunden, Text wird zu Pfaden, andere Dateien/Ordner nicht); Xvfb-Screenshot mit
+font-family="Antonio" (nicht installiert): Beschriftung erscheint in Antonio.
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-17
+Anlass: „committe den stand als 0.15.1“
+Lösung: v0.15.0 ist bereits gepusht (origin), daher neue Version 0.15.1 statt Tag verschieben.
+Version 0.15.0 → 0.15.1 in Cargo.toml (Workspace) und crates/gui2/Cargo.toml, Cargo.lock folgt.
+Zwei Commits (BUG-037/038 samt BUGS.md-Format, dann „Version 0.15.1“), annotierter Tag v0.15.1,
+nicht gepusht.
+Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
+Tests: cargo test --workspace grün (siehe Einträge davor).
