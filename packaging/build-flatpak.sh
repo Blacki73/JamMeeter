@@ -25,6 +25,15 @@ for tool in flatpak flatpak-builder; do
 done
 
 flatpak remote-add --user --if-not-exists flathub "$flathub"
+# Sources first, up to three tries: a short outage of one download server
+# (lv2plug.in timed out on GitHub's runner) must not fail the release.
+for try in 1 2 3; do
+    flatpak-builder --user --install-deps-from=flathub --download-only --disable-rofiles-fuse \
+        --state-dir="$work/state" "$work/build" "$manifest" && break
+    [ "$try" = 3 ] && { echo "build-flatpak.sh: sources could not be downloaded" >&2; exit 1; }
+    echo "build-flatpak.sh: download failed (try $try), retrying in 60 s" >&2
+    sleep 60
+done
 # --disable-rofiles-fuse: also works where FUSE is missing (containers, CI).
 flatpak-builder --user --install-deps-from=flathub --force-clean --disable-rofiles-fuse \
     --state-dir="$work/state" --repo="$work/repo" "$work/build" "$manifest"

@@ -804,7 +804,8 @@ manages the window) and sent with `.check()` (without the round trip it was some
   (tag `v<version>` = gui2's Cargo version → `make test`, `make release`, glibc ≤ 2.39 check,
   GitHub release; manual run = artifact only). `rust.yml` stays the 26.04 CI. The Flatpak
   (`packaging/flatpak/io.github.Blacki73.JamMeeter.yml`, `packaging/build-flatpak.sh`) is a parallel
-  job on the Freedesktop SDK 26.08 (lilv stack as modules, cargo with network), a `publish` job
+  job on the Freedesktop SDK 26.08 (lilv stack as modules with Debian `mirror-urls`, sources
+  fetched first with `--download-only` up to 3×; cargo with network), a `publish` job
   releases all three. The engine's core connection carries `media.category = Manager`:
   PipeWire marks a Flatpak client `pipewire.access = flatpak`, and WirePlumber
   (`access-default.lua`) grants such clients only `rx` (no links, no metadata) unless they are a

@@ -5767,3 +5767,28 @@ Zwei Commits (BUG-037/038 samt BUGS.md-Format, dann „Version 0.15.1“), annot
 nicht gepusht.
 Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
 Tests: cargo test --workspace grün (siehe Einträge davor).
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-17
+Anlass: „der flatpack prozess schlägt fehl mit Failed to download sources: module lv2: Failed to
+connect to lv2plug.in port 443 after 60002 ms: Timeout was reached“
+Analyse: lv2plug.in war vom GitHub-Runner aus nicht erreichbar; von hier aus lädt die Datei mit
+derselben Prüfsumme (vermutlich kurzer Ausfall des Servers, unbestätigt). Debian hat für lv2 1.18.10,
+zix 0.8.2, serd 0.32.10, sord 0.16.22 und sratom 0.6.22 byte-gleiche orig-Tarballs (sha256
+geprüft); lilv 0.26.4 gibt es dort nicht.
+Lösung: Manifest: `mirror-urls` (deb.debian.org) für diese fünf Module. build-flatpak.sh lädt die
+Quellen zuerst mit `flatpak-builder --download-only`, bis zu drei Versuche mit 60 s Pause.
+Betroffene Komponenten: packaging/flatpak/io.github.Blacki73.JamMeeter.yml,
+packaging/build-flatpak.sh, packaging/README.md, CLAUDE.md.
+Tests: Kopie des Manifests mit absichtlich ungültiger lv2-Adresse: flatpak-builder --download-only
+meldet „Error downloading, trying mirrors“, lädt vom Debian-Spiegel, Prüfsummen stimmen;
+bash -n build-flatpak.sh. Ganzer Flatpak-Bau nicht lokal wiederholt.
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-17
+Anlass: „ja als 0.15.2“
+Lösung: v0.15.1 ist gepusht (origin), daher neue Version: 0.15.1 → 0.15.2 in Cargo.toml
+(Workspace) und crates/gui2/Cargo.toml, Cargo.lock folgt. Commits: Flatpak-Quellen mit Spiegeln
+und Wiederholung, dann „Version 0.15.2“; annotierter Tag v0.15.2, nicht gepusht.
+Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
+Tests: cargo check; Spiegeltest siehe Eintrag davor.

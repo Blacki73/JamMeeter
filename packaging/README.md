@@ -112,6 +112,9 @@ Fedora/openSUSE), Flatpak (needs PipeWire portal access).
 `io.github.Blacki73.JamMeeter`, Freedesktop runtime 26.08, built from this source tree on the
 Freedesktop SDK (Rust and LLVM extensions; libclang for the PipeWire bindings), with lilv, serd,
 sord, sratom, zix and lv2 as modules. It does not use the release binary or the Ubuntu image.
+The sources are downloaded first (`--download-only`, up to three tries, 60 s apart); lv2, zix,
+serd, sord and sratom have Debian's identical `orig` tarballs as `mirror-urls` (lilv 0.26.4 is not
+in Debian), so one unreachable server does not fail the build.
 SDK and extensions come from Flathub into the user installation on the first run (about 3 GB);
 work files go to `target/flatpak`. Cargo fetches the crates during the build
 (`--share=network`): fine for the bundle on the release page, Flathub itself would need offline
