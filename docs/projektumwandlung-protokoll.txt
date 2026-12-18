@@ -5922,3 +5922,19 @@ Lösung: 0.15.4 → 0.15.5 in Cargo.toml (Workspace) und crates/gui2/Cargo.toml,
 Commits: BUG-039, dann „Version 0.15.5“; annotierter Tag v0.15.5, nicht gepusht.
 Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
 Tests: cargo check; gui2-Tests siehe Eintrag davor.
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-18
+Anlass: „ziehe die version hoch auf 0.15.6 für den aktuellen commit mit dem neuen led user theme“
+Lösung: 0.15.5 → 0.15.6 in Cargo.toml (Workspace) und crates/gui2/Cargo.toml, Cargo.lock folgt;
+Commit „Version 0.15.6“ auf dem Commit des Nutzers 2c9228b („added new svg based theme led“),
+annotierter Tag v0.15.6, nicht gepusht. Das Theme selbst unverändert.
+Befund (nur gemeldet): Manual/themes/led.toml lädt mit einer Meldung (Zeile 132: Bild
+„vintage-console/fader-cap2.svg“ fehlt); [images] verweisen auf vintage-console/, die eigenen
+led/fader.svg, led/fader-blue.svg, led/knob-blue.svg werden nicht genutzt. Das Theme steht nicht in
+user::BUNDLED/BUNDLED_FILES, wird also nicht mit dem Programm installiert (die .ttf-Dateien müssten
+dafür als Binärdateien eingebunden werden). Kopfkommentar und name stammen noch von
+vintage-console-full.
+Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
+Tests: cargo check; Ladeprüfung des Themes per user::scan (5 Schriften, Knopfgruppen mit
+Label-SVGs geladen).
