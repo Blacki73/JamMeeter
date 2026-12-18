@@ -85,6 +85,11 @@ Beschreibung (englisch): Die Zeilen, die Vintage Console setzt, sind aktiv, alle
 auskommentiert und zeigen den Wert, der ohne sie gilt. Das `#` vor einer Zeile entfernen, um eine
 Option auszuprobieren; eine gute Vorlage für ein eigenes Theme.
 
+[`themes/led.toml`](../themes/led.toml) (LED) besteht aus SVG-Grafiken in
+[`themes/led/`](../themes/led/): Regler mit blauem LED-Ring, eine blaue Fader-Kappe und
+Knopfgrafiken, deren Beschriftung in der SVG steht (`id="label"`, siehe „Knöpfe“ unten), mit eigener
+Schrift daneben (Ubuntu Sans Bold, Ubuntu Font Licence 1.0, `led/UFL-1.0.txt`).
+
 **Alle liegen schon im Theme-Ordner:** JAMMeeter legt sie beim ersten Start nach
 `~/.config/jammeeter/themes/`, sie erscheinen also gleich unter **EIGENE THEMES**; Beispiele, die
 eine spätere Version mitbringt, kommen beim nächsten Start dazu, und ein Beispiel, das du nicht

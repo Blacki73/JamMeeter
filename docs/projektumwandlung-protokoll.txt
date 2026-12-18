@@ -5938,3 +5938,22 @@ vintage-console-full.
 Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
 Tests: cargo check; Ladeprüfung des Themes per user::scan (5 Schriften, Knopfgruppen mit
 Label-SVGs geladen).
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-18
+Anlass: „ja verschiebe ihn aber füge es zuvor zu den bundled hinzu und kommitte dann neu“ (LED-Theme
+mitliefern, Tag v0.15.6 auf den neuen Stand)
+Analyse: led.toml (Commit des Nutzers 9f2b8f2) lädt ohne Meldung. Die Schriften stehen laut ihren
+Metadaten unter der Ubuntu Font Licence 1.0 (nicht OFL); Lizenztext aus dem Repository
+canonical/Ubuntu-Sans-fonts (LICENCE.txt). Alle LED-SVGs nutzen font-weight bold; control-active,
+control-inactive und green-inactive nennen „Source Sans 3“ (nicht beigelegt → Ersatzschrift),
+target-* und green-active „Ubuntu Sans“ (nur gemeldet, nicht geändert).
+Lösung: user::BUNDLED um led.toml erweitert; BUNDLED_FILES jetzt Bytes (include_bytes!), damit auch
+Schriften abgelegt werden können: alle SVGs aus led/, UbuntuSans-Bold.ttf (nur der genutzte Schnitt,
+~490 KB statt ~2,4 MB für alle fünf) und Manual/themes/led/UFL-1.0.txt (neu). stage.sh installiert
+die Lizenz zusätzlich als share/doc/jammeeter/fonts/UbuntuSans-UFL-1.0.txt. Tag v0.15.6 (nicht
+gepusht) wird auf den neuen Commit verschoben.
+Betroffene Komponenten: crates/gui2/src/theme/user.rs, Manual/themes/led/UFL-1.0.txt,
+packaging/stage.sh, Manual/Themes.md, Manual/de/Themes.md, CLAUDE.md.
+Tests: gui2 159 grün; bundled_themes_are_installed_once_and_never_overwrite um user:led erweitert
+(Schrift Byte für Byte abgelegt, LED findet sie, Grafiken geladen); bash -n stage.sh.

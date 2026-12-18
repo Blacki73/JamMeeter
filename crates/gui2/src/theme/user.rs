@@ -74,15 +74,36 @@ pub const BUNDLED: &[(&str, &str)] = &[
     ("neon-night.toml", include_str!("../../../../Manual/themes/neon-night.toml")),
     ("vintage-console.toml", include_str!("../../../../Manual/themes/vintage-console.toml")),
     ("vintage-console-full.toml", include_str!("../../../../Manual/themes/vintage-console-full.toml")),
+    ("led.toml", include_str!("../../../../Manual/themes/led.toml")),
 ];
 
-/// Grafiken der mitgelieferten Themes (`[images]`), abgelegt wie [`BUNDLED`].
-pub const BUNDLED_FILES: &[(&str, &str)] = &[
-    ("vintage-console/knob-back.svg", include_str!("../../../../Manual/themes/vintage-console/knob-back.svg")),
-    ("vintage-console/knob-back-lit.svg", include_str!("../../../../Manual/themes/vintage-console/knob-back-lit.svg")),
-    ("vintage-console/knob-back-lit-blue.svg", include_str!("../../../../Manual/themes/vintage-console/knob-back-lit-blue.svg")),
-    ("vintage-console/knob.svg", include_str!("../../../../Manual/themes/vintage-console/knob.svg")),
-    ("vintage-console/fader-cap.svg", include_str!("../../../../Manual/themes/vintage-console/fader-cap.svg")),
+/// Weitere Dateien der mitgelieferten Themes (Grafiken für `[images]` und
+/// Knopfgruppen, Schriften neben den Grafiken mit ihrer Lizenz), abgelegt wie
+/// [`BUNDLED`]; Bytes, weil Schriften keine Texte sind.
+pub const BUNDLED_FILES: &[(&str, &[u8])] = &[
+    ("vintage-console/knob-back.svg", include_bytes!("../../../../Manual/themes/vintage-console/knob-back.svg")),
+    ("vintage-console/knob-back-lit.svg", include_bytes!("../../../../Manual/themes/vintage-console/knob-back-lit.svg")),
+    ("vintage-console/knob-back-lit-blue.svg", include_bytes!("../../../../Manual/themes/vintage-console/knob-back-lit-blue.svg")),
+    ("vintage-console/knob.svg", include_bytes!("../../../../Manual/themes/vintage-console/knob.svg")),
+    ("vintage-console/fader-cap.svg", include_bytes!("../../../../Manual/themes/vintage-console/fader-cap.svg")),
+    ("led/control-active.svg", include_bytes!("../../../../Manual/themes/led/control-active.svg")),
+    ("led/control-inactive.svg", include_bytes!("../../../../Manual/themes/led/control-inactive.svg")),
+    ("led/fader-blue.svg", include_bytes!("../../../../Manual/themes/led/fader-blue.svg")),
+    ("led/fader.svg", include_bytes!("../../../../Manual/themes/led/fader.svg")),
+    ("led/functions-active.svg", include_bytes!("../../../../Manual/themes/led/functions-active.svg")),
+    ("led/functions-inactive.svg", include_bytes!("../../../../Manual/themes/led/functions-inactive.svg")),
+    ("led/green-active.svg", include_bytes!("../../../../Manual/themes/led/green-active.svg")),
+    ("led/green-inactive.svg", include_bytes!("../../../../Manual/themes/led/green-inactive.svg")),
+    ("led/knob-back-lit-blue.svg", include_bytes!("../../../../Manual/themes/led/knob-back-lit-blue.svg")),
+    ("led/knob-back.svg", include_bytes!("../../../../Manual/themes/led/knob-back.svg")),
+    ("led/knob-blue.svg", include_bytes!("../../../../Manual/themes/led/knob-blue.svg")),
+    ("led/red-active.svg", include_bytes!("../../../../Manual/themes/led/red-active.svg")),
+    ("led/red-inactive.svg", include_bytes!("../../../../Manual/themes/led/red-inactive.svg")),
+    ("led/target-active.svg", include_bytes!("../../../../Manual/themes/led/target-active.svg")),
+    ("led/target-inactive.svg", include_bytes!("../../../../Manual/themes/led/target-inactive.svg")),
+    // Nur der Schnitt, den die LED-Grafiken nutzen (font-weight bold).
+    ("led/UbuntuSans-Bold.ttf", include_bytes!("../../../../Manual/themes/led/UbuntuSans-Bold.ttf")),
+    ("led/UFL-1.0.txt", include_bytes!("../../../../Manual/themes/led/UFL-1.0.txt")),
 ];
 
 /// Merkliste im Theme-Ordner: welche mitgelieferten Dateien schon einmal
@@ -148,8 +169,9 @@ fn sync_bundled(dir: &Path, restore_deleted: bool) -> std::io::Result<Vec<&'stat
         })
         .collect();
     let mut installed = Vec::new();
-    for (file, content) in BUNDLED.iter().chain(BUNDLED_FILES) {
-        let want = fnv(content.as_bytes());
+    let all = BUNDLED.iter().map(|(f, c)| (*f, c.as_bytes())).chain(BUNDLED_FILES.iter().copied());
+    for (file, content) in all {
+        let want = fnv(content);
         let path = dir.join(file);
         let entry = known.iter().position(|(f, _)| f == file);
         let recorded = entry.and_then(|i| known[i].1);
@@ -159,7 +181,7 @@ fn sync_bundled(dir: &Path, restore_deleted: bool) -> std::io::Result<Vec<&'stat
             Ok(have) => {
                 let have = fnv(&have);
                 // Unverändert (abgelegte oder frühere Fassung), aber veraltet.
-                have != want && (recorded == Some(have) || FORMER.contains(&(*file, have)))
+                have != want && (recorded == Some(have) || FORMER.contains(&(file, have)))
             }
         };
         if write {
@@ -167,7 +189,7 @@ fn sync_bundled(dir: &Path, restore_deleted: bool) -> std::io::Result<Vec<&'stat
                 std::fs::create_dir_all(parent)?;
             }
             std::fs::write(&path, content)?;
-            installed.push(*file);
+            installed.push(file);
         }
         // Merken: die Fassung auf der Platte, wenn es unsere aktuelle ist.
         let now = std::fs::read(&path).ok().map(|d| fnv(&d)).filter(|h| *h == want).or(recorded);
@@ -1030,13 +1052,14 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let themes = dir.join("themes");
         // Erster Start: Ordner fehlt, alle werden abgelegt und sind lesbar.
-        let all: Vec<&str> = BUNDLED.iter().chain(BUNDLED_FILES).map(|(f, _)| *f).collect();
+        let all: Vec<&str> = BUNDLED.iter().map(|(f, _)| *f).chain(BUNDLED_FILES.iter().map(|(f, _)| *f)).collect();
         assert_eq!(install_bundled(&themes).unwrap(), all);
         let found = scan(&themes);
         assert_eq!(
             found.iter().map(|u| u.id.as_str()).collect::<Vec<_>>(),
             [
                 "user:arctic-light",
+                "user:led",
                 "user:midnight-studio",
                 "user:neon-night",
                 "user:starship-console",
@@ -1047,6 +1070,11 @@ mod tests {
             ]
         );
         assert!(found.iter().all(|u| u.tokens.is_some() && u.errors.is_empty()), "bundled themes parse cleanly");
+        // Binärdateien kommen Byte für Byte an; LED findet seine Schrift.
+        assert_eq!(std::fs::read(themes.join("led/UbuntuSans-Bold.ttf")).unwrap(), BUNDLED_FILES.iter().find(|(f, _)| *f == "led/UbuntuSans-Bold.ttf").unwrap().1);
+        let led = found.iter().find(|u| u.id == "user:led").unwrap();
+        assert_eq!(led.buttons.fonts, vec![themes.join("led/UbuntuSans-Bold.ttf")]);
+        assert!(led.images.knob.is_some() && led.images.fader_cap.is_some());
         // Zweiter Start: nichts zu tun.
         assert!(install_bundled(&themes).unwrap().is_empty());
         // Gelöscht bleibt gelöscht, bearbeitet bleibt bearbeitet.

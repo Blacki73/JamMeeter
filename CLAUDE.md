@@ -718,7 +718,9 @@ manages the window) and sent with `.check()` (without the round trip it was some
   `clipPath`, one handle per degree pair and theme generation), `fader_cap` (fader width, height
   from the aspect ratio); loaded and checked with usvg in `user::scan`, active ones via
   `theme::images()`; they override `[shape]`. Bundled SVGs: `user::BUNDLED_FILES`
-  (`Manual/themes/vintage-console/`, installed like `BUNDLED`).
+  (`Manual/themes/vintage-console/`, `Manual/themes/led/`, installed like `BUNDLED`; bytes via
+  `include_bytes!`, so fonts work too: the LED theme ships only `UbuntuSans-Bold.ttf`, the weight
+  its SVGs use, plus `UFL-1.0.txt`, which `stage.sh` also installs into `share/doc/jammeeter/fonts/`).
   `Manual/themes/vintage-console-full.toml` lists every option (all roles, `[shape]`, `[images]`,
   `[buttons_…]`; unused ones commented with the value that applies); a test fails when a new option
   is missing there or its colors/shapes/images stop matching `vintage-console.toml`.

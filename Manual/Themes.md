@@ -84,6 +84,11 @@ description: the lines Vintage Console sets are active, all others are commented
 value that applies without them. Remove the `#` in front of a line to try an option; a good
 template for your own theme.
 
+[`themes/led.toml`](themes/led.toml) (LED) is built from SVG graphics in
+[`themes/led/`](themes/led/): knobs with a blue LED ring, a blue fader cap and button pictures whose
+caption sits inside the SVG (`id="label"`, see "Buttons" below), with its own font next to them
+(Ubuntu Sans Bold, Ubuntu Font Licence 1.0, `led/UFL-1.0.txt`).
+
 **All of them are already in the theme folder:** JAMMeeter puts them into `~/.config/jammeeter/themes/` at
 first start, so they show up under **USER THEMES** right away; examples added in a later version
 arrive with the next start, and an example you did not change is replaced by its newer version. An
