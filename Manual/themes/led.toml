@@ -94,7 +94,7 @@ frame_dialog     = "#00b0f4"  # elbow frame of the dialogs
 [shape]
 # radius_small        = 2  # buttons, fields, routing (px, 0–40)
 # radius_mid          = 3  # fields in the channel header, tooltips, tabs (px, 0–40)
-radius_large        = 6  # channel and bus box, profile menu (px, 0–40)
+radius_large        = 4  # channel and bus box, profile menu (px, 0–40)
 # radius_dialog       = 6  # dialogs (px, 0–40)
 # border              = 1  # border width (px, 0–4)
 # button              = "glow"  # "outline" (border), "filled" (color area, the border color becomes the fill) or "glow" (raised, lit in color when on)
@@ -114,7 +114,7 @@ meter_style         = "led_framed"  # level meter: "bar", "led", "led_framed", "
 # fader_scale         = true  # dB scale next to the fader (true/false; false: wider fader instead of the scale)
 fader_well          = true  # sunken frame around the fader (true/false)
 fader_well_width    = 12  # width of the sunken frame (px, 0 = as wide as the input fader, otherwise 12–60)
-fader_cap_width     = 20  # width of the fader cap with classic, pill, grip and a cap graphic (px, 0 = default, otherwise 6–60; may be wider than fader_well_width)
+fader_cap_width     = 30  # width of the fader cap with classic, pill, grip and a cap graphic (px, 0 = default, otherwise 6–60; may be wider than fader_well_width)
 fader_travel_inset  = 60  # distance of the outermost value mark (cap middle at min/max) from the end of track/well: "auto" (cap stays inside the track) or px 0–60 (cap middle always on the value, sticks out over the track ends)
 knob_size           = 45  # diameter of the knobs GATE, COMP, LIM, DELAY (px, 20–48, default 28; graphics grow with it)
 # fader_readout       = true  # dB value below the fader (true/false; false goes with fader_cap = "round")
@@ -125,11 +125,11 @@ bus_width           = 130  # width of a bus (px, 100–200)
 # Pictures (SVG, path relative to this file); they replace the drawn parts,
 # whatever [shape] says. Without an entry the shape from [shape] applies.
 [images]
-knob          = "vintage-console/knob.svg"  # knob, turned with the value (SVG, pointer up, square)
-knob_back     = "vintage-console/knob-back.svg"  # stands still under the knob (SVG, square: scale, shadow)
+knob          = "led/knob-blue.svg"  # knob, turned with the value (SVG, pointer up, square)
+knob_back     = "led/knob-back.svg"  # stands still under the knob (SVG, square: scale, shadow)
 # Blue LEDs instead: knob_back_lit = "vintage-console/knob-back-lit-blue.svg"
-knob_back_lit = "vintage-console/knob-back-lit-blue.svg"  # lit version of knob_back, shown from the start of the range up to the value (SVG, same size)
-fader_cap     = "vintage-console/fader-cap2.svg"  # fader cap, as wide as the fader, middle = value (SVG)
+knob_back_lit = "led/knob-back-lit-blue.svg"  # lit version of knob_back, shown from the start of the range up to the value (SVG, same size)
+fader_cap     = "led/fader-blue.svg"  # fader cap, as wide as the fader, middle = value (SVG)
 
 # Button groups. Everything optional; without an entry the button looks as in `base`.
 # routing buttons A1 … B2 beside the fader.
