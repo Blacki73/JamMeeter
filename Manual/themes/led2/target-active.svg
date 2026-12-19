@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 76.299 28.155">
+  <defs>
+    <style>
+      .cls-1{fill:url(#Unnamed_gradient_1574)}
+      .cls-2{fill:none;stroke:#000000;stroke-miterlimit:10}
+      .cls-3{font-family:&apos;Ubuntu Sans&apos;, sans-serif;font-size:11.587px;font-weight:bold;fill:#666666;text-anchor:middle}
+      .cls-4{fill:url(#linear-gradient-1);opacity:0.5;mix-blend-mode:color-dodge}
+      .cls-5{fill:url(#linear-gradient-2);mix-blend-mode:color-dodge}
+      .cls-6{fill:url(#Unnamed_gradient_138);opacity:0.6;mix-blend-mode:multiply}
+      .cls-7{fill:url(#radial-gradient-1)}
+      .cls-8{fill:url(#Unnamed_gradient_449);mix-blend-mode:color-dodge}
+      .cls-9{fill:url(#Unnamed_gradient_449-2);mix-blend-mode:screen}
+      .cls-10{mix-blend-mode:screen}
+      .cls-11{fill:url(#Unnamed_gradient_449-3)}
+      .cls-12{fill:url(#Unnamed_gradient_449-4)}
+    </style>
+    <linearGradient id="Unnamed_gradient_1574" x1="104.5" y1="3.603" x2="104.5" y2="27.484" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#333333"/>
+      <stop offset="0.6702" stop-color="#1a1a1a" data-vc-midpoint="0.6702"/>
+      <stop offset="1" stop-color="#000000"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient-1" x1="48.683" y1="0.5" x2="48.683" y2="13.572" gradientUnits="userSpaceOnUse">
+      <stop offset="0.005" stop-color="#000000"/>
+      <stop offset="0.714" stop-color="#000000" data-vc-midpoint="0.87"/>
+      <stop offset="0.82" stop-color="#000000"/>
+      <stop offset="1" stop-color="#000000"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient-2" x1="17.131" y1="5.865" x2="20.247" y2="20.271" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#008bbe"/>
+      <stop offset="0.1634" stop-color="#000000"/>
+      <stop offset="0.356" stop-color="#008bbe"/>
+      <stop offset="0.6035" stop-color="#00465f" data-vc-midpoint="0.641"/>
+      <stop offset="0.7421" stop-color="#000000"/>
+      <stop offset="0.8132" stop-color="#00465f" data-vc-midpoint="0.4951"/>
+      <stop offset="0.8857" stop-color="#008bbe"/>
+      <stop offset="1" stop-color="#000000"/>
+    </linearGradient>
+    <radialGradient id="Unnamed_gradient_138" cx="9.668" cy="12.481" r="7.382" gradientUnits="userSpaceOnUse">
+      <stop offset="0.203" stop-color="#7b7b7b"/>
+      <stop offset="0.6609" stop-color="#454545" data-vc-midpoint="0.5745"/>
+      <stop offset="1" stop-color="#0f0f0f"/>
+    </radialGradient>
+    <radialGradient id="radial-gradient-1" cx="9.668" cy="12.481" r="7.149" gradientUnits="userSpaceOnUse">
+      <stop offset="0.843" stop-color="#00b0f4"/>
+      <stop offset="0.9419" stop-color="#086082" data-vc-midpoint="0.6299"/>
+      <stop offset="1" stop-color="#0f0f0f"/>
+    </radialGradient>
+    <linearGradient id="Unnamed_gradient_449" x1="4.844" y1="24.496" x2="2.863" y2="18.008" gradientUnits="userSpaceOnUse">
+      <stop offset="0.203" stop-color="#ffffff"/>
+      <stop offset="0.5025" stop-color="#808080" data-vc-midpoint="0.3758"/>
+      <stop offset="1" stop-color="#000000"/>
+    </linearGradient>
+    <linearGradient id="Unnamed_gradient_449-2" x1="16.642" y1="3.833" x2="13.171" y2="13.468" gradientUnits="userSpaceOnUse">
+      <stop offset="0.203" stop-color="#ffffff"/>
+      <stop offset="0.5025" stop-color="#808080" data-vc-midpoint="0.3758"/>
+      <stop offset="1" stop-color="#000000"/>
+    </linearGradient>
+    <linearGradient id="Unnamed_gradient_449-3" x1="16.722" y1="10.195" x2="14.52" y2="11.93" gradientUnits="userSpaceOnUse">
+      <stop offset="0.203" stop-color="#ffffff"/>
+      <stop offset="0.5025" stop-color="#808080" data-vc-midpoint="0.3758"/>
+      <stop offset="1" stop-color="#000000"/>
+    </linearGradient>
+    <linearGradient id="Unnamed_gradient_449-4" x1="17.409" y1="11.066" x2="15.207" y2="12.802" gradientUnits="userSpaceOnUse">
+      <stop offset="0.203" stop-color="#ffffff"/>
+      <stop offset="0.5025" stop-color="#808080" data-vc-midpoint="0.3758"/>
+      <stop offset="1" stop-color="#000000"/>
+    </linearGradient>
+  </defs>
+  <title>target-active</title>
+  <g id="Buttons_8" data-name="Buttons 8">
+    <g id="target-active">
+      <g>
+        <path d="M23.58 0.745 L73.924 0.745 C74.753 0.745 75.424 1.417 75.424 2.245 L75.424 26.155 C75.424 26.984 74.753 27.655 73.924 27.655 L23.58 27.655 C22.752 27.655 22.08 26.984 22.08 26.155 L22.08 2.245 C22.08 1.417 22.752 0.745 23.58 0.745 Z" class="cls-1"/>
+        <path d="M23.577 0.745 L73.927 0.745 C74.754 0.745 75.424 1.416 75.424 2.242 L75.424 26.158 C75.424 26.985 74.754 27.655 73.927 27.655 L23.577 27.655 C22.75 27.655 22.08 26.985 22.08 26.158 L22.08 2.242 C22.08 1.416 22.75 0.745 23.577 0.745 Z" class="cls-2"/>
+        <text id="label" transform="matrix(0.945 0 0 0.949 37.047 6.289)" x="12.215" y="11.803" xml:space="preserve" class="cls-3"><tspan x="12.215" y="11.803">&gt; A1</tspan></text>
+        <path d="M23.298 0.5 L74.068 0.5 C74.896 0.5 75.567 1.171 75.567 1.999 L75.567 13.572 L21.799 13.572 L21.799 1.999 C21.799 1.171 22.47 0.5 23.298 0.5 Z" class="cls-4"/>
+      </g>
+      <g>
+        <ellipse cx="9.668" cy="12.481" rx="7.693" ry="7.304" class="cls-5"/>
+        <circle cx="9.668" cy="12.481" r="7.382" class="cls-6"/>
+        <circle cx="9.668" cy="12.481" r="7.149" class="cls-7"/>
+        <path d="M14.93 7.644 C15.571 8.684 15.942 9.908 15.942 11.219 C15.942 14.984 12.889 18.037 9.124 18.037 C5.971 18.037 3.319 15.897 2.539 12.99 C2.8 16.7 5.891 19.63 9.668 19.63 C13.616 19.63 16.816 16.43 16.816 12.481 C16.816 10.616 16.101 8.917 14.93 7.644 Z" class="cls-8"/>
+        <path d="M9.668 5.903 C7.792 5.903 6.101 6.689 4.903 7.948 C4.887 8.682 5.127 9.07 5.49 9.419 C6.494 8.799 7.676 8.441 8.942 8.441 C10.585 8.441 12.084 9.045 13.236 10.041 C13.266 10.02 13.297 10.001 13.327 9.98 C14.089 9.327 14.331 8.981 14.707 8.256 C13.5 6.818 11.691 5.903 9.668 5.903 Z" class="cls-9"/>
+        <g class="cls-10">
+          <path d="M15.748 10.551 C15.567 10.044 15.366 9.736 15.366 9.736 L14.796 10.539 C14.879 10.675 14.947 10.853 15.001 11.037 C15.188 10.932 15.508 10.742 15.748 10.551 Z" class="cls-11"/>
+          <path d="M15.828 10.799 C15.633 10.909 15.297 11.088 15.038 11.171 C15.142 11.574 15.184 11.963 15.184 11.963 L16.013 11.756 C15.982 11.4 15.912 11.078 15.828 10.799 Z" class="cls-12"/>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

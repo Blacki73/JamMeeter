@@ -19,7 +19,8 @@ use iced::Color;
 
 use super::presets::{self, BUILTIN};
 use super::shapes::{
-    ButtonStyle, CapStyle, FontStyle, FrameStyle, HeaderStyle, KnobStyle, MeterPeak, MeterStyle, Shapes, TabStyle, SHAPES_DEFAULT,
+    ButtonStyle, CapStyle, FontStyle, FrameStyle, HeaderStyle, KnobStyle, MeterPeak, MeterStyle,
+    Shapes, TabStyle, SHAPES_DEFAULT,
 };
 use super::tokens::Tokens;
 use lm_i18n::tr;
@@ -66,44 +67,271 @@ pub fn dir() -> PathBuf {
 /// Mitgelieferte Beispiel-Themes (Manual/themes/), im Programm eingebettet.
 /// [`install_bundled`] legt sie im Theme-Ordner ab.
 pub const BUNDLED: &[(&str, &str)] = &[
-    ("voicemeeter-style.toml", include_str!("../../../../Manual/themes/voicemeeter-style.toml")),
-    ("starship-console.toml", include_str!("../../../../Manual/themes/starship-console.toml")),
-    ("midnight-studio.toml", include_str!("../../../../Manual/themes/midnight-studio.toml")),
-    ("tube-amp.toml", include_str!("../../../../Manual/themes/tube-amp.toml")),
-    ("arctic-light.toml", include_str!("../../../../Manual/themes/arctic-light.toml")),
-    ("neon-night.toml", include_str!("../../../../Manual/themes/neon-night.toml")),
-    ("vintage-console.toml", include_str!("../../../../Manual/themes/vintage-console.toml")),
-    ("vintage-console-full.toml", include_str!("../../../../Manual/themes/vintage-console-full.toml")),
-    ("led.toml", include_str!("../../../../Manual/themes/led.toml")),
+    (
+        "voicemeeter-style.toml",
+        include_str!("../../../../Manual/themes/voicemeeter-style.toml"),
+    ),
+    (
+        "starship-console.toml",
+        include_str!("../../../../Manual/themes/starship-console.toml"),
+    ),
+    (
+        "midnight-studio.toml",
+        include_str!("../../../../Manual/themes/midnight-studio.toml"),
+    ),
+    (
+        "tube-amp.toml",
+        include_str!("../../../../Manual/themes/tube-amp.toml"),
+    ),
+    (
+        "arctic-light.toml",
+        include_str!("../../../../Manual/themes/arctic-light.toml"),
+    ),
+    (
+        "neon-night.toml",
+        include_str!("../../../../Manual/themes/neon-night.toml"),
+    ),
+    (
+        "vintage-console.toml",
+        include_str!("../../../../Manual/themes/vintage-console.toml"),
+    ),
+    (
+        "vintage-console-full.toml",
+        include_str!("../../../../Manual/themes/vintage-console-full.toml"),
+    ),
+    (
+        "led.toml",
+        include_str!("../../../../Manual/themes/led.toml"),
+    ),
+    (
+        "led2.toml",
+        include_str!("../../../../Manual/themes/led2.toml"),
+    ),
+    (
+        "led3.toml",
+        include_str!("../../../../Manual/themes/led3.toml"),
+    ),
 ];
 
 /// Weitere Dateien der mitgelieferten Themes (Grafiken für `[images]` und
 /// Knopfgruppen, Schriften neben den Grafiken mit ihrer Lizenz), abgelegt wie
 /// [`BUNDLED`]; Bytes, weil Schriften keine Texte sind.
 pub const BUNDLED_FILES: &[(&str, &[u8])] = &[
-    ("vintage-console/knob-back.svg", include_bytes!("../../../../Manual/themes/vintage-console/knob-back.svg")),
-    ("vintage-console/knob-back-lit.svg", include_bytes!("../../../../Manual/themes/vintage-console/knob-back-lit.svg")),
-    ("vintage-console/knob-back-lit-blue.svg", include_bytes!("../../../../Manual/themes/vintage-console/knob-back-lit-blue.svg")),
-    ("vintage-console/knob.svg", include_bytes!("../../../../Manual/themes/vintage-console/knob.svg")),
-    ("vintage-console/fader-cap.svg", include_bytes!("../../../../Manual/themes/vintage-console/fader-cap.svg")),
-    ("led/control-active.svg", include_bytes!("../../../../Manual/themes/led/control-active.svg")),
-    ("led/control-inactive.svg", include_bytes!("../../../../Manual/themes/led/control-inactive.svg")),
-    ("led/fader-blue.svg", include_bytes!("../../../../Manual/themes/led/fader-blue.svg")),
-    ("led/fader.svg", include_bytes!("../../../../Manual/themes/led/fader.svg")),
-    ("led/functions-active.svg", include_bytes!("../../../../Manual/themes/led/functions-active.svg")),
-    ("led/functions-inactive.svg", include_bytes!("../../../../Manual/themes/led/functions-inactive.svg")),
-    ("led/green-active.svg", include_bytes!("../../../../Manual/themes/led/green-active.svg")),
-    ("led/green-inactive.svg", include_bytes!("../../../../Manual/themes/led/green-inactive.svg")),
-    ("led/knob-back-lit-blue.svg", include_bytes!("../../../../Manual/themes/led/knob-back-lit-blue.svg")),
-    ("led/knob-back.svg", include_bytes!("../../../../Manual/themes/led/knob-back.svg")),
-    ("led/knob-blue.svg", include_bytes!("../../../../Manual/themes/led/knob-blue.svg")),
-    ("led/red-active.svg", include_bytes!("../../../../Manual/themes/led/red-active.svg")),
-    ("led/red-inactive.svg", include_bytes!("../../../../Manual/themes/led/red-inactive.svg")),
-    ("led/target-active.svg", include_bytes!("../../../../Manual/themes/led/target-active.svg")),
-    ("led/target-inactive.svg", include_bytes!("../../../../Manual/themes/led/target-inactive.svg")),
+    (
+        "vintage-console/knob-back.svg",
+        include_bytes!("../../../../Manual/themes/vintage-console/knob-back.svg"),
+    ),
+    (
+        "vintage-console/knob-back-lit.svg",
+        include_bytes!("../../../../Manual/themes/vintage-console/knob-back-lit.svg"),
+    ),
+    (
+        "vintage-console/knob-back-lit-blue.svg",
+        include_bytes!("../../../../Manual/themes/vintage-console/knob-back-lit-blue.svg"),
+    ),
+    (
+        "vintage-console/knob.svg",
+        include_bytes!("../../../../Manual/themes/vintage-console/knob.svg"),
+    ),
+    (
+        "vintage-console/fader-cap.svg",
+        include_bytes!("../../../../Manual/themes/vintage-console/fader-cap.svg"),
+    ),
+    (
+        "led/control-active.svg",
+        include_bytes!("../../../../Manual/themes/led/control-active.svg"),
+    ),
+    (
+        "led/control-inactive.svg",
+        include_bytes!("../../../../Manual/themes/led/control-inactive.svg"),
+    ),
+    (
+        "led/fader-blue.svg",
+        include_bytes!("../../../../Manual/themes/led/fader-blue.svg"),
+    ),
+    (
+        "led/functions-active.svg",
+        include_bytes!("../../../../Manual/themes/led/functions-active.svg"),
+    ),
+    (
+        "led/functions-inactive.svg",
+        include_bytes!("../../../../Manual/themes/led/functions-inactive.svg"),
+    ),
+    (
+        "led/green-active.svg",
+        include_bytes!("../../../../Manual/themes/led/green-active.svg"),
+    ),
+    (
+        "led/green-inactive.svg",
+        include_bytes!("../../../../Manual/themes/led/green-inactive.svg"),
+    ),
+    (
+        "led/knob-back-lit-blue.svg",
+        include_bytes!("../../../../Manual/themes/led/knob-back-lit-blue.svg"),
+    ),
+    (
+        "led/knob-back.svg",
+        include_bytes!("../../../../Manual/themes/led/knob-back.svg"),
+    ),
+    (
+        "led/knob-blue.svg",
+        include_bytes!("../../../../Manual/themes/led/knob-blue.svg"),
+    ),
+    (
+        "led/red-active.svg",
+        include_bytes!("../../../../Manual/themes/led/red-active.svg"),
+    ),
+    (
+        "led/red-inactive.svg",
+        include_bytes!("../../../../Manual/themes/led/red-inactive.svg"),
+    ),
+    (
+        "led/target-active.svg",
+        include_bytes!("../../../../Manual/themes/led/target-active.svg"),
+    ),
+    (
+        "led/target-inactive.svg",
+        include_bytes!("../../../../Manual/themes/led/target-inactive.svg"),
+    ),
     // Nur der Schnitt, den die LED-Grafiken nutzen (font-weight bold).
-    ("led/UbuntuSans-Bold.ttf", include_bytes!("../../../../Manual/themes/led/UbuntuSans-Bold.ttf")),
-    ("led/UFL-1.0.txt", include_bytes!("../../../../Manual/themes/led/UFL-1.0.txt")),
+    (
+        "led/UbuntuSans-Bold.ttf",
+        include_bytes!("../../../../Manual/themes/led/UbuntuSans-Bold.ttf"),
+    ),
+    (
+        "led/UFL-1.0.txt",
+        include_bytes!("../../../../Manual/themes/led/UFL-1.0.txt"),
+    ),
+    (
+        "led2/control-active.svg",
+        include_bytes!("../../../../Manual/themes/led/control-active.svg"),
+    ),
+    (
+        "led2/control-inactive.svg",
+        include_bytes!("../../../../Manual/themes/led/control-inactive.svg"),
+    ),
+    (
+        "led2/fader-blue.svg",
+        include_bytes!("../../../../Manual/themes/led/fader-blue.svg"),
+    ),
+    (
+        "led2/functions-active.svg",
+        include_bytes!("../../../../Manual/themes/led/functions-active.svg"),
+    ),
+    (
+        "led2/functions-inactive.svg",
+        include_bytes!("../../../../Manual/themes/led/functions-inactive.svg"),
+    ),
+    (
+        "led2/green-active.svg",
+        include_bytes!("../../../../Manual/themes/led/green-active.svg"),
+    ),
+    (
+        "led2/green-inactive.svg",
+        include_bytes!("../../../../Manual/themes/led/green-inactive.svg"),
+    ),
+    (
+        "led2/knob-back-lit-blue.svg",
+        include_bytes!("../../../../Manual/themes/led/knob-back-lit-blue.svg"),
+    ),
+    (
+        "led2/knob-back.svg",
+        include_bytes!("../../../../Manual/themes/led/knob-back.svg"),
+    ),
+    (
+        "led2/knob-blue.svg",
+        include_bytes!("../../../../Manual/themes/led/knob-blue.svg"),
+    ),
+    (
+        "led2/red-active.svg",
+        include_bytes!("../../../../Manual/themes/led/red-active.svg"),
+    ),
+    (
+        "led2/red-inactive.svg",
+        include_bytes!("../../../../Manual/themes/led/red-inactive.svg"),
+    ),
+    (
+        "led2/target-active.svg",
+        include_bytes!("../../../../Manual/themes/led/target-active.svg"),
+    ),
+    (
+        "led2/target-inactive.svg",
+        include_bytes!("../../../../Manual/themes/led/target-inactive.svg"),
+    ),
+    // Nur der Schnitt, den die LED-Grafiken nutzen (font-weight bold).
+    (
+        "led2/UbuntuSans-Bold.ttf",
+        include_bytes!("../../../../Manual/themes/led/UbuntuSans-Bold.ttf"),
+    ),
+    (
+        "led2/UFL-1.0.txt",
+        include_bytes!("../../../../Manual/themes/led/UFL-1.0.txt"),
+    ),
+    (
+        "led3/control-active.svg",
+        include_bytes!("../../../../Manual/themes/led/control-active.svg"),
+    ),
+    (
+        "led3/control-inactive.svg",
+        include_bytes!("../../../../Manual/themes/led/control-inactive.svg"),
+    ),
+    (
+        "led3/fader-blue.svg",
+        include_bytes!("../../../../Manual/themes/led/fader-blue.svg"),
+    ),
+    (
+        "led3/functions-active.svg",
+        include_bytes!("../../../../Manual/themes/led/functions-active.svg"),
+    ),
+    (
+        "led3/functions-inactive.svg",
+        include_bytes!("../../../../Manual/themes/led/functions-inactive.svg"),
+    ),
+    (
+        "led3/green-active.svg",
+        include_bytes!("../../../../Manual/themes/led/green-active.svg"),
+    ),
+    (
+        "led3/green-inactive.svg",
+        include_bytes!("../../../../Manual/themes/led/green-inactive.svg"),
+    ),
+    (
+        "led3/knob-back-lit-blue.svg",
+        include_bytes!("../../../../Manual/themes/led/knob-back-lit-blue.svg"),
+    ),
+    (
+        "led3/knob-back.svg",
+        include_bytes!("../../../../Manual/themes/led/knob-back.svg"),
+    ),
+    (
+        "led3/knob-blue.svg",
+        include_bytes!("../../../../Manual/themes/led/knob-blue.svg"),
+    ),
+    (
+        "led3/red-active.svg",
+        include_bytes!("../../../../Manual/themes/led/red-active.svg"),
+    ),
+    (
+        "led3/red-inactive.svg",
+        include_bytes!("../../../../Manual/themes/led/red-inactive.svg"),
+    ),
+    (
+        "led3/target-active.svg",
+        include_bytes!("../../../../Manual/themes/led/target-active.svg"),
+    ),
+    (
+        "led3/target-inactive.svg",
+        include_bytes!("../../../../Manual/themes/led/target-inactive.svg"),
+    ),
+    // Nur der Schnitt, den die LED-Grafiken nutzen (font-weight bold).
+    (
+        "led3/UbuntuSans-Bold.ttf",
+        include_bytes!("../../../../Manual/themes/led/UbuntuSans-Bold.ttf"),
+    ),
+    (
+        "led3/UFL-1.0.txt",
+        include_bytes!("../../../../Manual/themes/led/UFL-1.0.txt"),
+    ),
 ];
 
 /// Merkliste im Theme-Ordner: welche mitgelieferten Dateien schon einmal
@@ -137,7 +365,9 @@ const FORMER: &[(&str, u64)] = &[
 
 /// FNV-1a 64: stabil über Rust-Versionen (anders als `DefaultHasher`).
 fn fnv(data: &[u8]) -> u64 {
-    data.iter().fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ u64::from(*b)).wrapping_mul(0x0100_0000_01b3))
+    data.iter().fold(0xcbf2_9ce4_8422_2325, |h, b| {
+        (h ^ u64::from(*b)).wrapping_mul(0x0100_0000_01b3)
+    })
 }
 
 /// Legt die mitgelieferten Themes beim Start in `dir` ab: beim ersten Start
@@ -164,12 +394,17 @@ fn sync_bundled(dir: &Path, restore_deleted: bool) -> std::io::Result<Vec<&'stat
         .filter_map(|l| {
             let mut parts = l.trim().splitn(2, '\t');
             let file = parts.next().filter(|f| !f.is_empty())?;
-            let hash = parts.next().and_then(|h| u64::from_str_radix(h.trim(), 16).ok());
+            let hash = parts
+                .next()
+                .and_then(|h| u64::from_str_radix(h.trim(), 16).ok());
             Some((file.to_string(), hash))
         })
         .collect();
     let mut installed = Vec::new();
-    let all = BUNDLED.iter().map(|(f, c)| (*f, c.as_bytes())).chain(BUNDLED_FILES.iter().copied());
+    let all = BUNDLED
+        .iter()
+        .map(|(f, c)| (*f, c.as_bytes()))
+        .chain(BUNDLED_FILES.iter().copied());
     for (file, content) in all {
         let want = fnv(content);
         let path = dir.join(file);
@@ -192,7 +427,11 @@ fn sync_bundled(dir: &Path, restore_deleted: bool) -> std::io::Result<Vec<&'stat
             installed.push(file);
         }
         // Merken: die Fassung auf der Platte, wenn es unsere aktuelle ist.
-        let now = std::fs::read(&path).ok().map(|d| fnv(&d)).filter(|h| *h == want).or(recorded);
+        let now = std::fs::read(&path)
+            .ok()
+            .map(|d| fnv(&d))
+            .filter(|h| *h == want)
+            .or(recorded);
         match entry {
             Some(i) => known[i].1 = now,
             None => known.push((file.to_string(), now)),
@@ -215,7 +454,9 @@ fn sync_bundled(dir: &Path, restore_deleted: bool) -> std::io::Result<Vec<&'stat
 /// Liest alle `*.toml` aus `dir`, nach Dateiname sortiert. Ein fehlender
 /// Ordner ist keine Fehlermeldung (noch keine eigenen Themes).
 pub fn scan(dir: &Path) -> Vec<UserTheme> {
-    let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
     let mut files: Vec<PathBuf> = entries
         .filter_map(|e| e.ok().map(|e| e.path()))
         .filter(|p| p.extension().is_some_and(|x| x == "toml") && p.is_file())
@@ -224,22 +465,46 @@ pub fn scan(dir: &Path) -> Vec<UserTheme> {
     files
         .into_iter()
         .map(|file| {
-            let stem = file.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+            let stem = file
+                .file_stem()
+                .map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_default();
             let text = std::fs::read_to_string(&file);
             let mut parsed = match &text {
                 Ok(text) => parse(text),
-                Err(e) => Parsed { name: None, tokens: None, shapes: SHAPES_DEFAULT, images: Vec::new(), buttons: Default::default(), errors: vec![e.to_string()] },
+                Err(e) => Parsed {
+                    name: None,
+                    tokens: None,
+                    shapes: SHAPES_DEFAULT,
+                    images: Vec::new(),
+                    buttons: Default::default(),
+                    errors: vec![e.to_string()],
+                },
             };
             let dir = file.parent().unwrap_or(Path::new("."));
             let (images, image_errors) = super::images::load_all(dir, &parsed.images);
             for (field, e) in image_errors {
-                let line = text.as_deref().ok().and_then(|t| find_key_line(t, Some("images"), &field));
-                parsed.errors.push(format!("{}{e}", line.map(|l| tr!("Line {line}: ", line = l)).unwrap_or_default()));
+                let line = text
+                    .as_deref()
+                    .ok()
+                    .and_then(|t| find_key_line(t, Some("images"), &field));
+                parsed.errors.push(format!(
+                    "{}{e}",
+                    line.map(|l| tr!("Line {line}: ", line = l))
+                        .unwrap_or_default()
+                ));
             }
             let (buttons, button_errors) = super::buttons::load(dir, &parsed.buttons);
             for (section, field, e) in button_errors {
-                let line = text.as_deref().ok().and_then(|t| find_key_line(t, Some(section), &field));
-                parsed.errors.push(format!("{}{e}", line.map(|l| tr!("Line {line}: ", line = l)).unwrap_or_default()));
+                let line = text
+                    .as_deref()
+                    .ok()
+                    .and_then(|t| find_key_line(t, Some(section), &field));
+                parsed.errors.push(format!(
+                    "{}{e}",
+                    line.map(|l| tr!("Line {line}: ", line = l))
+                        .unwrap_or_default()
+                ));
             }
             UserTheme {
                 id: format!("{ID_PREFIX}{stem}"),
@@ -262,7 +527,10 @@ pub fn parse(text: &str) -> Parsed {
     let table: toml::Table = match text.parse() {
         Ok(t) => t,
         Err(e) => {
-            let at = e.span().map(|s| tr!("Line {line}: ", line = line_of(text, s.start))).unwrap_or_default();
+            let at = e
+                .span()
+                .map(|s| tr!("Line {line}: ", line = line_of(text, s.start)))
+                .unwrap_or_default();
             return Parsed {
                 name: None,
                 tokens: None,
@@ -275,12 +543,19 @@ pub fn parse(text: &str) -> Parsed {
     };
     let mut errors = Vec::new();
     let key_line = |section: Option<&str>, key: &str| find_key_line(text, section, key);
-    let at = |line: Option<usize>| line.map(|l| tr!("Line {line}: ", line = l)).unwrap_or_default();
+    let at = |line: Option<usize>| {
+        line.map(|l| tr!("Line {line}: ", line = l))
+            .unwrap_or_default()
+    };
 
     let name = match table.get("name") {
         Some(toml::Value::String(s)) if !s.trim().is_empty() => Some(s.trim().to_string()),
         Some(_) => {
-            errors.push(format!("{}{}", at(key_line(None, "name")), tr!("name must be a text")));
+            errors.push(format!(
+                "{}{}",
+                at(key_line(None, "name")),
+                tr!("name must be a text")
+            ));
             None
         }
         None => None,
@@ -300,14 +575,34 @@ pub fn parse(text: &str) -> Parsed {
                 errors.push(format!(
                     "{}{}",
                     at(key_line(None, "base")),
-                    tr!("base \"{id}\" unknown (known: {known}); using dark-amber", id = id, known = known.join(", "))
+                    tr!(
+                        "base \"{id}\" unknown (known: {known}); using dark-amber",
+                        id = id,
+                        known = known.join(", ")
+                    )
                 ));
             }
         },
-        Some(_) => errors.push(format!("{}{}", at(key_line(None, "base")), tr!("base must be a text"))),
+        Some(_) => errors.push(format!(
+            "{}{}",
+            at(key_line(None, "base")),
+            tr!("base must be a text")
+        )),
     }
 
-    for (key, _) in table.iter().filter(|(k, _)| !matches!(k.as_str(), "name" | "base" | "colors" | "shape" | "images" | "buttons_target" | "buttons_control" | "buttons_function")) {
+    for (key, _) in table.iter().filter(|(k, _)| {
+        !matches!(
+            k.as_str(),
+            "name"
+                | "base"
+                | "colors"
+                | "shape"
+                | "images"
+                | "buttons_target"
+                | "buttons_control"
+                | "buttons_function"
+        )
+    }) {
         errors.push(format!(
             "{}{}",
             at(key_line(None, key)),
@@ -327,11 +622,18 @@ pub fn parse(text: &str) -> Parsed {
                 }
                 match value.as_str().map(str::trim).filter(|s| !s.is_empty()) {
                     Some(file) => images.push((field.clone(), file.to_string())),
-                    None => errors.push(format!("{line}{}", tr!("{key} must be a file name", key = field))),
+                    None => errors.push(format!(
+                        "{line}{}",
+                        tr!("{key} must be a file name", key = field)
+                    )),
                 }
             }
         }
-        Some(_) => errors.push(format!("{}{}", at(key_line(None, "images")), tr!("images must be a table ([images])"))),
+        Some(_) => errors.push(format!(
+            "{}{}",
+            at(key_line(None, "images")),
+            tr!("images must be a table ([images])")
+        )),
     }
 
     let mut buttons = super::buttons::Parsed::default();
@@ -344,7 +646,11 @@ pub fn parse(text: &str) -> Parsed {
                     errors.push(format!("{}{e}", at(key_line(Some(section), &field))));
                 }
             }
-            Some(_) => errors.push(format!("{}{}", at(key_line(None, section)), tr!("{key} must be a table ([{key}])", key = section))),
+            Some(_) => errors.push(format!(
+                "{}{}",
+                at(key_line(None, section)),
+                tr!("{key} must be a table ([{key}])", key = section)
+            )),
         }
     }
 
@@ -357,7 +663,11 @@ pub fn parse(text: &str) -> Parsed {
                 }
             }
         }
-        Some(_) => errors.push(format!("{}{}", at(key_line(None, "shape")), tr!("shape must be a table ([shape])"))),
+        Some(_) => errors.push(format!(
+            "{}{}",
+            at(key_line(None, "shape")),
+            tr!("shape must be a table ([shape])")
+        )),
     }
 
     match table.get("colors") {
@@ -366,20 +676,38 @@ pub fn parse(text: &str) -> Parsed {
             for (role, value) in colors {
                 let line = at(key_line(Some("colors"), role));
                 let Some(slot) = tokens.get_mut(role) else {
-                    errors.push(format!("{line}{}{}", tr!("unknown role \"{role}\"", role = role), suggest(role)));
+                    errors.push(format!(
+                        "{line}{}{}",
+                        tr!("unknown role \"{role}\"", role = role),
+                        suggest(role)
+                    ));
                     continue;
                 };
                 match value.as_str().map(parse_color) {
                     Some(Some(c)) => *slot = c,
-                    _ => errors.push(format!("{line}{role}: {}", tr!("color expected as \"#RRGGBB\" or \"#RRGGBBAA\""))),
+                    _ => errors.push(format!(
+                        "{line}{role}: {}",
+                        tr!("color expected as \"#RRGGBB\" or \"#RRGGBBAA\"")
+                    )),
                 }
             }
             derive_roles(&mut tokens, |role| colors.contains_key(role));
         }
-        Some(_) => errors.push(format!("{}{}", at(key_line(None, "colors")), tr!("colors must be a table ([colors])"))),
+        Some(_) => errors.push(format!(
+            "{}{}",
+            at(key_line(None, "colors")),
+            tr!("colors must be a table ([colors])")
+        )),
     }
 
-    Parsed { name, tokens: Some(tokens), shapes, images, buttons, errors }
+    Parsed {
+        name,
+        tokens: Some(tokens),
+        shapes,
+        images,
+        buttons,
+        errors,
+    }
 }
 
 /// Rollen, die ein eigenes Theme nicht setzt, aber aus gesetzten ableiten
@@ -415,7 +743,11 @@ fn derive_roles(t: &mut Tokens, set: impl Fn(&str) -> bool) {
     let bg_changed = set("meter_bg") || set("panel_deep");
     for (zone, peak) in zones {
         if !set(peak) && (set(zone) || bg_changed) {
-            let c = super::mix(t.meter_bg, t.get(zone).unwrap_or(t.meter_bg), SHAPES_DEFAULT.meter_peak_opacity);
+            let c = super::mix(
+                t.meter_bg,
+                t.get(zone).unwrap_or(t.meter_bg),
+                SHAPES_DEFAULT.meter_peak_opacity,
+            );
             if let Some(slot) = t.get_mut(peak) {
                 *slot = Color { a: 1.0, ..c };
             }
@@ -463,17 +795,51 @@ fn set_shape(sh: &mut Shapes, field: &str, value: &toml::Value) -> Result<(), St
         let n = match v {
             toml::Value::Integer(i) => *i as f32,
             toml::Value::Float(f) => *f as f32,
-            _ => return Err(format!("{field}: {}", tr!("number expected ({min}–{max})", min = 0, max = max))),
+            _ => {
+                return Err(format!(
+                    "{field}: {}",
+                    tr!("number expected ({min}–{max})", min = 0, max = max)
+                ))
+            }
         };
-        if (0.0..=max).contains(&n) { Ok(n) } else { Err(format!("{field}: {}", tr!("{value} is not within {min}–{max}", value = n, min = 0, max = max))) }
+        if (0.0..=max).contains(&n) {
+            Ok(n)
+        } else {
+            Err(format!(
+                "{field}: {}",
+                tr!(
+                    "{value} is not within {min}–{max}",
+                    value = n,
+                    min = 0,
+                    max = max
+                )
+            ))
+        }
     }
     fn range(field: &str, v: &toml::Value, min: f32, max: f32) -> Result<f32, String> {
         let n = match v {
             toml::Value::Integer(i) => *i as f32,
             toml::Value::Float(f) => *f as f32,
-            _ => return Err(format!("{field}: {}", tr!("number expected ({min}–{max})", min = min, max = max))),
+            _ => {
+                return Err(format!(
+                    "{field}: {}",
+                    tr!("number expected ({min}–{max})", min = min, max = max)
+                ))
+            }
         };
-        if (min..=max).contains(&n) { Ok(n) } else { Err(format!("{field}: {}", tr!("{value} is not within {min}–{max}", value = n, min = min, max = max))) }
+        if (min..=max).contains(&n) {
+            Ok(n)
+        } else {
+            Err(format!(
+                "{field}: {}",
+                tr!(
+                    "{value} is not within {min}–{max}",
+                    value = n,
+                    min = min,
+                    max = max
+                )
+            ))
+        }
     }
     /// 0 (automatisch) oder eine Zahl in `min..=max`.
     fn auto_or(field: &str, v: &toml::Value, min: f32, max: f32) -> Result<f32, String> {
@@ -483,13 +849,24 @@ fn set_shape(sh: &mut Shapes, field: &str, value: &toml::Value) -> Result<(), St
         }
     }
     fn flag(field: &str, v: &toml::Value) -> Result<bool, String> {
-        v.as_bool().ok_or_else(|| format!("{field}: {}", tr!("true or false expected")))
+        v.as_bool()
+            .ok_or_else(|| format!("{field}: {}", tr!("true or false expected")))
     }
     fn choice<T: Copy>(field: &str, v: &toml::Value, options: &[(&str, T)]) -> Result<T, String> {
         let names: Vec<_> = options.iter().map(|(n, _)| format!("\"{n}\"")).collect();
         v.as_str()
-            .and_then(|s| options.iter().find(|(n, _)| n.eq_ignore_ascii_case(s.trim())).map(|(_, t)| *t))
-            .ok_or_else(|| format!("{field}: {}", tr!("allowed are {values}", values = names.join(", "))))
+            .and_then(|s| {
+                options
+                    .iter()
+                    .find(|(n, _)| n.eq_ignore_ascii_case(s.trim()))
+                    .map(|(_, t)| *t)
+            })
+            .ok_or_else(|| {
+                format!(
+                    "{field}: {}",
+                    tr!("allowed are {values}", values = names.join(", "))
+                )
+            })
     }
     match field {
         "radius_small" => sh.radius_small = number(field, value, 40.0)?,
@@ -503,7 +880,13 @@ fn set_shape(sh: &mut Shapes, field: &str, value: &toml::Value) -> Result<(), St
         "fader_cap" => sh.fader_cap = choice(field, value, CAPS)?,
         "meter_style" => sh.meter = choice(field, value, METERS)?,
         // Älteres Feld (bis 2026-12-05): true = LED-Kette, false = Balken.
-        "meter_segmented" => sh.meter = if flag(field, value)? { MeterStyle::Led } else { MeterStyle::Bar },
+        "meter_segmented" => {
+            sh.meter = if flag(field, value)? {
+                MeterStyle::Led
+            } else {
+                MeterStyle::Bar
+            }
+        }
         "meter_peak" => sh.meter_peak = choice(field, value, PEAKS)?,
         "meter_peak_opacity" => sh.meter_peak_opacity = range(field, value, 0.05, 1.0)?,
         "meter_unlit_opacity" => sh.meter_unlit_opacity = range(field, value, 0.0, 1.0)?,
@@ -524,26 +907,43 @@ fn set_shape(sh: &mut Shapes, field: &str, value: &toml::Value) -> Result<(), St
         "fader_travel_inset" => {
             sh.fader_travel_inset = match value.as_str() {
                 Some("auto") => -1.0,
-                _ => number(field, value, 60.0).map_err(|_| format!("{field}: {}", tr!("\"auto\" or a number 0–60 expected")))?,
+                _ => number(field, value, 60.0).map_err(|_| {
+                    format!("{field}: {}", tr!("\"auto\" or a number 0–60 expected"))
+                })?,
             }
         }
         "tabs" => sh.tabs = choice(field, value, TABS)?,
         _ => {
-            let best = SHAPE_FIELDS.iter().map(|(n, _)| (edit_distance(field, n), *n)).min();
+            let best = SHAPE_FIELDS
+                .iter()
+                .map(|(n, _)| (edit_distance(field, n), *n))
+                .min();
             let hint = match best {
-                Some((d, n)) if d <= 2 => format!(" – {}", tr!("did you mean \"{name}\"?", name = n)),
+                Some((d, n)) if d <= 2 => {
+                    format!(" – {}", tr!("did you mean \"{name}\"?", name = n))
+                }
                 _ => String::new(),
             };
-            return Err(format!("{}{hint}", tr!("unknown shape field \"{field}\"", field = field)));
+            return Err(format!(
+                "{}{hint}",
+                tr!("unknown shape field \"{field}\"", field = field)
+            ));
         }
     }
     Ok(())
 }
 
-const BUTTONS: &[(&str, ButtonStyle)] =
-    &[("outline", ButtonStyle::Outline), ("filled", ButtonStyle::Filled), ("glow", ButtonStyle::Glow)];
-const KNOBS: &[(&str, KnobStyle)] =
-    &[("arc", KnobStyle::Arc), ("bar", KnobStyle::Bar), ("ring", KnobStyle::Ring), ("dome", KnobStyle::Dome)];
+const BUTTONS: &[(&str, ButtonStyle)] = &[
+    ("outline", ButtonStyle::Outline),
+    ("filled", ButtonStyle::Filled),
+    ("glow", ButtonStyle::Glow),
+];
+const KNOBS: &[(&str, KnobStyle)] = &[
+    ("arc", KnobStyle::Arc),
+    ("bar", KnobStyle::Bar),
+    ("ring", KnobStyle::Ring),
+    ("dome", KnobStyle::Dome),
+];
 const CAPS: &[(&str, CapStyle)] = &[
     ("classic", CapStyle::Classic),
     ("pill", CapStyle::Pill),
@@ -562,16 +962,35 @@ const METERS: &[(&str, MeterStyle)] = &[
     ("line", MeterStyle::Line),
     ("blocks", MeterStyle::Blocks),
 ];
-const PEAKS: &[(&str, MeterPeak)] = &[("opacity", MeterPeak::Opacity), ("colors", MeterPeak::Colors)];
+const PEAKS: &[(&str, MeterPeak)] = &[
+    ("opacity", MeterPeak::Opacity),
+    ("colors", MeterPeak::Colors),
+];
 const TABS: &[(&str, TabStyle)] = &[("list", TabStyle::List), ("blocks", TabStyle::Blocks)];
-const FONTS: &[(&str, FontStyle)] = &[("system", FontStyle::System), ("condensed", FontStyle::Condensed)];
+const FONTS: &[(&str, FontStyle)] = &[
+    ("system", FontStyle::System),
+    ("condensed", FontStyle::Condensed),
+];
 
 /// Wert eines Formfelds als TOML-Text (für EXPORT).
 fn shape_value(sh: &Shapes, field: &str) -> String {
     fn name<T: PartialEq + Copy>(options: &[(&str, T)], v: T) -> String {
-        format!("\"{}\"", options.iter().find(|(_, t)| *t == v).map(|(n, _)| *n).unwrap_or(""))
+        format!(
+            "\"{}\"",
+            options
+                .iter()
+                .find(|(_, t)| *t == v)
+                .map(|(n, _)| *n)
+                .unwrap_or("")
+        )
     }
-    let num = |n: f32| if n.fract() == 0.0 { format!("{n:.0}") } else { format!("{n}") };
+    let num = |n: f32| {
+        if n.fract() == 0.0 {
+            format!("{n:.0}")
+        } else {
+            format!("{n}")
+        }
+    };
     match field {
         "radius_small" => num(sh.radius_small),
         "radius_mid" => num(sh.radius_mid),
@@ -600,7 +1019,13 @@ fn shape_value(sh: &Shapes, field: &str) -> String {
         "fader_well_width" => num(sh.fader_well_width),
         "fader_cap_width" => num(sh.fader_cap_width),
         "knob_size" => num(sh.knob_size),
-        "fader_travel_inset" => if sh.fader_travel_inset < 0.0 { "\"auto\"".into() } else { num(sh.fader_travel_inset) },
+        "fader_travel_inset" => {
+            if sh.fader_travel_inset < 0.0 {
+                "\"auto\"".into()
+            } else {
+                num(sh.fader_travel_inset)
+            }
+        }
         "tabs" => name(TABS, sh.tabs),
         _ => String::new(),
     }
@@ -613,7 +1038,11 @@ pub fn parse_color(s: &str) -> Option<Color> {
         return None;
     }
     let byte = |i: usize| u8::from_str_radix(&h[i..i + 2], 16).ok();
-    let a = if h.len() == 8 { byte(6)? as f32 / 255.0 } else { 1.0 };
+    let a = if h.len() == 8 {
+        byte(6)? as f32 / 255.0
+    } else {
+        1.0
+    };
     Some(Color::from_rgba8(byte(0)?, byte(2)?, byte(4)?, a))
 }
 
@@ -629,7 +1058,14 @@ pub fn format_color(c: Color) -> String {
 
 /// Vollständige Theme-Datei: jede Rolle mit Beschreibung; Vorlage für
 /// eigene Themes.
-pub fn export(name: &str, base: &str, tokens: &Tokens, shapes: &Shapes, images: &super::images::ThemeImages, buttons: &super::buttons::Buttons) -> String {
+pub fn export(
+    name: &str,
+    base: &str,
+    tokens: &Tokens,
+    shapes: &Shapes,
+    images: &super::images::ThemeImages,
+    buttons: &super::buttons::Buttons,
+) -> String {
     let mut out = format!(
         "# JAMMeeter-Theme. Fehlende Rollen kommen aus `base`\n\
          # (dark-amber, dark-blue, graphite-green, light, high-contrast, starship-console, studio);\n\
@@ -653,17 +1089,27 @@ pub fn export(name: &str, base: &str, tokens: &Tokens, shapes: &Shapes, images: 
     let width = SHAPE_FIELDS.iter().map(|(n, _)| n.len()).max().unwrap_or(0);
     for (field, doc) in SHAPE_FIELDS {
         let value = shape_value(shapes, field);
-        out.push_str(&format!("{field}{} = {value}  # {doc}\n", " ".repeat(width - field.len())));
+        out.push_str(&format!(
+            "{field}{} = {value}  # {doc}\n",
+            " ".repeat(width - field.len())
+        ));
     }
     out.push_str(
         "\n# Grafiken (SVG, Pfad relativ zu dieser Datei); ersetzen die gezeichneten Teile.\n\
          # Ohne Eintrag gilt die Form aus [shape].\n[images]\n",
     );
-    let width = super::images::IMAGE_FIELDS.iter().map(|(n, _)| n.len()).max().unwrap_or(0);
+    let width = super::images::IMAGE_FIELDS
+        .iter()
+        .map(|(n, _)| n.len())
+        .max()
+        .unwrap_or(0);
     for (field, doc) in super::images::IMAGE_FIELDS {
         let pad = " ".repeat(width - field.len());
         match images.get(field) {
-            Some(img) => out.push_str(&format!("{field}{pad} = {}  # {doc}\n", toml::Value::from(img.file.as_str()))),
+            Some(img) => out.push_str(&format!(
+                "{field}{pad} = {}  # {doc}\n",
+                toml::Value::from(img.file.as_str())
+            )),
             None => out.push_str(&format!("# {field}{pad} = \"{field}.svg\"  # {doc}\n")),
         }
     }
@@ -675,13 +1121,33 @@ pub fn export(name: &str, base: &str, tokens: &Tokens, shapes: &Shapes, images: 
 pub fn free_path(dir: &Path, stem: &str) -> PathBuf {
     let mapped: String = stem
         .chars()
-        .map(|c| if c.is_ascii_alphanumeric() || c == '_' { c.to_ascii_lowercase() } else { '-' })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '_' {
+                c.to_ascii_lowercase()
+            } else {
+                '-'
+            }
+        })
         .collect();
     // „Purple Night (eigen)“ → „purple-night-eigen“
-    let stem = mapped.split('-').filter(|p| !p.is_empty()).collect::<Vec<_>>().join("-");
-    let stem = if stem.is_empty() { "theme".to_string() } else { stem };
+    let stem = mapped
+        .split('-')
+        .filter(|p| !p.is_empty())
+        .collect::<Vec<_>>()
+        .join("-");
+    let stem = if stem.is_empty() {
+        "theme".to_string()
+    } else {
+        stem
+    };
     (1..)
-        .map(|n| if n == 1 { dir.join(format!("{stem}.toml")) } else { dir.join(format!("{stem}-{n}.toml")) })
+        .map(|n| {
+            if n == 1 {
+                dir.join(format!("{stem}.toml"))
+            } else {
+                dir.join(format!("{stem}-{n}.toml"))
+            }
+        })
         .find(|p| !p.exists())
         .expect("unendlich viele Namen")
 }
@@ -699,7 +1165,9 @@ fn find_key_line(text: &str, section: Option<&str>, key: &str) -> Option<usize> 
             current = Some(h.trim_end_matches(']').trim().to_string());
             continue;
         }
-        let Some((k, _)) = l.split_once('=') else { continue };
+        let Some((k, _)) = l.split_once('=') else {
+            continue;
+        };
         let k = k.trim().trim_matches('"');
         if k == key && current.as_deref() == section {
             return Some(i + 1);
@@ -710,7 +1178,10 @@ fn find_key_line(text: &str, section: Option<&str>, key: &str) -> Option<usize> 
 
 /// „, meinten Sie …?“ für Tippfehler (Rolle mit kleinster Editierdistanz ≤ 2).
 fn suggest(role: &str) -> String {
-    let best = Tokens::NAMES.iter().map(|n| (edit_distance(role, n), *n)).min();
+    let best = Tokens::NAMES
+        .iter()
+        .map(|n| (edit_distance(role, n), *n))
+        .min();
     match best {
         Some((d, n)) if d <= 2 => format!(" – {}", tr!("did you mean \"{name}\"?", name = n)),
         _ => String::new(),
@@ -759,10 +1230,19 @@ mod tests {
 
     #[test]
     fn typo_names_the_role_and_line_and_keeps_the_rest() {
-        let p = parse("base = \"dark-blue\"\n\n[colors]\naccent = \"#112233\"\nacent = \"#445566\"\n");
+        let p =
+            parse("base = \"dark-blue\"\n\n[colors]\naccent = \"#112233\"\nacent = \"#445566\"\n");
         assert_eq!(p.errors.len(), 1, "{:?}", p.errors);
-        assert!(p.errors[0].starts_with("Line 5: unknown role \"acent\""), "{}", p.errors[0]);
-        assert!(p.errors[0].contains("did you mean \"accent\""), "{}", p.errors[0]);
+        assert!(
+            p.errors[0].starts_with("Line 5: unknown role \"acent\""),
+            "{}",
+            p.errors[0]
+        );
+        assert!(
+            p.errors[0].contains("did you mean \"accent\""),
+            "{}",
+            p.errors[0]
+        );
         let t = p.tokens.unwrap();
         assert_eq!(t.accent, Color::from_rgb8(0x11, 0x22, 0x33));
         assert_eq!(t.rack_bg, DARK_BLUE.rack_bg);
@@ -780,7 +1260,10 @@ mod tests {
         assert_eq!(p.errors.len(), 5, "{e}");
         let t = p.tokens.unwrap();
         assert_eq!(t.accent, DARK_AMBER.accent, "invalid value keeps the base");
-        assert_eq!(t.error, Color::from_rgba8(0xAB, 0xCD, 0xEF, 0xAA as f32 / 255.0));
+        assert_eq!(
+            t.error,
+            Color::from_rgba8(0xAB, 0xCD, 0xEF, 0xAA as f32 / 255.0)
+        );
     }
 
     #[test]
@@ -793,7 +1276,14 @@ mod tests {
     #[test]
     fn export_round_trips_every_builtin() {
         for b in BUILTIN {
-            let text = export(b.name, "dark-amber", b.tokens, b.shapes, &crate::theme::images::ThemeImages::NONE, &crate::theme::buttons::Buttons::NONE);
+            let text = export(
+                b.name,
+                "dark-amber",
+                b.tokens,
+                b.shapes,
+                &crate::theme::images::ThemeImages::NONE,
+                &crate::theme::buttons::Buttons::NONE,
+            );
             let p = parse(&text);
             assert!(p.errors.is_empty(), "{}: {:?}", b.id, p.errors);
             assert_eq!(p.name.as_deref(), Some(b.name));
@@ -824,9 +1314,15 @@ mod tests {
     fn shape_errors_name_line_field_and_choices() {
         let p = parse("[shape]\nframe = \"round\"\nborder = 9\npil = true\nuppercase = \"yes\"\nradius_mid = \"3\"\n");
         let e = p.errors.join("\n");
-        assert!(e.contains("Line 2: frame: allowed are \"box\", \"elbow\""), "{e}");
+        assert!(
+            e.contains("Line 2: frame: allowed are \"box\", \"elbow\""),
+            "{e}"
+        );
         assert!(e.contains("Line 3: border: 9 is not within 0–4"), "{e}");
-        assert!(e.contains("Line 4: unknown shape field \"pil\" – did you mean \"pill\"?"), "{e}");
+        assert!(
+            e.contains("Line 4: unknown shape field \"pil\" – did you mean \"pill\"?"),
+            "{e}"
+        );
         assert!(e.contains("Line 5: uppercase: true or false"), "{e}");
         assert!(e.contains("Line 6: radius_mid: number expected"), "{e}");
         assert_eq!(p.errors.len(), 5, "{e}");
@@ -835,7 +1331,14 @@ mod tests {
 
     #[test]
     fn every_shape_field_is_exported() {
-        let text = export("x", "dark-amber", &DARK_AMBER, &SHAPES_DEFAULT, &crate::theme::images::ThemeImages::NONE, &crate::theme::buttons::Buttons::NONE);
+        let text = export(
+            "x",
+            "dark-amber",
+            &DARK_AMBER,
+            &SHAPES_DEFAULT,
+            &crate::theme::images::ThemeImages::NONE,
+            &crate::theme::buttons::Buttons::NONE,
+        );
         for (field, _) in SHAPE_FIELDS {
             assert!(text.contains(&format!("\n{field} ")), "{field}");
             assert!(!shape_value(&SHAPES_DEFAULT, field).is_empty(), "{field}");
@@ -850,13 +1353,36 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
         install_bundled(&dir).unwrap();
         let themes = scan(&dir);
-        let vintage = themes.iter().find(|u| u.id == "user:vintage-console").expect("installed");
+        let vintage = themes
+            .iter()
+            .find(|u| u.id == "user:vintage-console")
+            .expect("installed");
         assert!(vintage.errors.is_empty(), "{:?}", vintage.errors);
-        assert!(vintage.images.knob.is_some() && vintage.images.knob_back.is_some() && vintage.images.fader_cap.is_some());
+        assert!(
+            vintage.images.knob.is_some()
+                && vintage.images.knob_back.is_some()
+                && vintage.images.fader_cap.is_some()
+        );
         assert!(vintage.images.knob_back_lit.is_some());
-        let text = export("x", "dark-amber", vintage.tokens.unwrap(), vintage.shapes, vintage.images, vintage.buttons);
-        assert!(text.lines().any(|l| l.starts_with("knob_back ") && l.contains("\"vintage-console/knob-back.svg\"")), "{text}");
-        assert!(text.lines().any(|l| l.starts_with("knob_back_lit ") && l.contains("\"vintage-console/knob-back-lit.svg\"")), "{text}");
+        let text = export(
+            "x",
+            "dark-amber",
+            vintage.tokens.unwrap(),
+            vintage.shapes,
+            vintage.images,
+            vintage.buttons,
+        );
+        assert!(
+            text.lines()
+                .any(|l| l.starts_with("knob_back ")
+                    && l.contains("\"vintage-console/knob-back.svg\"")),
+            "{text}"
+        );
+        assert!(
+            text.lines().any(|l| l.starts_with("knob_back_lit ")
+                && l.contains("\"vintage-console/knob-back-lit.svg\"")),
+            "{text}"
+        );
         assert!(parse(&text).errors.is_empty());
         std::fs::remove_dir_all(&dir).ok();
     }
@@ -867,8 +1393,16 @@ mod tests {
     /// eine Zeile, schlägt der Test fehl.
     #[test]
     fn full_vintage_example_lists_every_option_and_matches_the_short_one() {
-        let full = BUNDLED.iter().find(|(f, _)| *f == "vintage-console-full.toml").unwrap().1;
-        let short = BUNDLED.iter().find(|(f, _)| *f == "vintage-console.toml").unwrap().1;
+        let full = BUNDLED
+            .iter()
+            .find(|(f, _)| *f == "vintage-console-full.toml")
+            .unwrap()
+            .1;
+        let short = BUNDLED
+            .iter()
+            .find(|(f, _)| *f == "vintage-console.toml")
+            .unwrap()
+            .1;
         let (pf, ps) = (parse(full), parse(short));
         assert!(pf.errors.is_empty(), "{:?}", pf.errors);
         assert_eq!(pf.tokens, ps.tokens);
@@ -888,14 +1422,28 @@ mod tests {
                 seen.insert(format!("{section}.{}", key.trim()));
             }
         }
-        let mut wanted: Vec<String> = Tokens::NAMES.iter().map(|r| format!("colors.{r}")).collect();
+        let mut wanted: Vec<String> = Tokens::NAMES
+            .iter()
+            .map(|r| format!("colors.{r}"))
+            .collect();
         wanted.extend(SHAPE_FIELDS.iter().map(|(f, _)| format!("shape.{f}")));
-        wanted.extend(super::super::images::IMAGE_FIELDS.iter().map(|(f, _)| format!("images.{f}")));
+        wanted.extend(
+            super::super::images::IMAGE_FIELDS
+                .iter()
+                .map(|(f, _)| format!("images.{f}")),
+        );
         for g in super::super::buttons::Group::ALL {
-            wanted.extend(super::super::buttons::FIELDS.iter().map(|(f, _)| format!("{}.{f}", g.section())));
+            wanted.extend(
+                super::super::buttons::FIELDS
+                    .iter()
+                    .map(|(f, _)| format!("{}.{f}", g.section())),
+            );
         }
         let missing: Vec<_> = wanted.iter().filter(|w| !seen.contains(*w)).collect();
-        assert!(missing.is_empty(), "vintage-console-full.toml lacks {missing:?}");
+        assert!(
+            missing.is_empty(),
+            "vintage-console-full.toml lacks {missing:?}"
+        );
     }
 
     /// `fader_travel_inset`: "auto" oder 0–60 px, beim Export wieder so.
@@ -909,8 +1457,12 @@ mod tests {
         assert!(a.errors.is_empty() && a.shapes.fader_travel_inset < 0.0);
         assert_eq!(shape_value(&a.shapes, "fader_travel_inset"), "\"auto\"");
         assert!(parse("").shapes.fader_travel_inset < 0.0);
-        assert!(!parse("[shape]\nfader_travel_inset = 99\n").errors.is_empty());
-        assert!(!parse("[shape]\nfader_travel_inset = \"x\"\n").errors.is_empty());
+        assert!(!parse("[shape]\nfader_travel_inset = 99\n")
+            .errors
+            .is_empty());
+        assert!(!parse("[shape]\nfader_travel_inset = \"x\"\n")
+            .errors
+            .is_empty());
     }
 
     /// `knob_size` gilt zwischen 20 und 48 px und wird wieder exportiert.
@@ -936,12 +1488,19 @@ mod tests {
         assert!(p.shapes.fader_well && shape_value(&p.shapes, "fader_well") == "true");
         let w = parse("[shape]\nfader_well_width = 30\nfader_cap_width = 0\n");
         assert!(w.errors.is_empty(), "{:?}", w.errors);
-        assert_eq!((w.shapes.fader_well_width, w.shapes.fader_cap_width), (30.0, 0.0));
+        assert_eq!(
+            (w.shapes.fader_well_width, w.shapes.fader_cap_width),
+            (30.0, 0.0)
+        );
         assert_eq!(shape_value(&w.shapes, "fader_well_width"), "30");
         let bad = parse("[shape]\nfader_well_width = 5\nfader_cap_width = 61\n");
         assert_eq!(bad.errors.len(), 2, "{:?}", bad.errors);
         for (field, want) in [("button", "glow"), ("knob", "dome"), ("fader_cap", "grip")] {
-            assert_eq!(shape_value(&p.shapes, field).trim_matches('"'), want, "{field}");
+            assert_eq!(
+                shape_value(&p.shapes, field).trim_matches('"'),
+                want,
+                "{field}"
+            );
         }
     }
 
@@ -949,7 +1508,9 @@ mod tests {
     /// oder Formfelder ändern.
     #[test]
     fn manual_example_theme_parses_cleanly() {
-        let p = parse(include_str!("../../../../Manual/themes/voicemeeter-style.toml"));
+        let p = parse(include_str!(
+            "../../../../Manual/themes/voicemeeter-style.toml"
+        ));
         assert!(p.errors.is_empty(), "{:?}", p.errors);
         assert_eq!(p.name.as_deref(), Some("Voicemeeter Style"));
         assert_eq!(p.shapes.button, crate::theme::ButtonStyle::Outline);
@@ -959,15 +1520,23 @@ mod tests {
         assert!(p.shapes.route_arrow);
         assert!(!p.shapes.fader_readout);
         assert!(!p.shapes.fader_scale);
-        assert_eq!(p.tokens.unwrap().control, Color::from_rgb8(0x72, 0xC7, 0x9B));
+        assert_eq!(
+            p.tokens.unwrap().control,
+            Color::from_rgb8(0x72, 0xC7, 0x9B)
+        );
     }
 
     /// Die Starship-Kopie im Handbuch gibt das eingebaute Theme exakt wieder.
     #[test]
     fn manual_starship_copy_matches_the_builtin() {
-        let p = parse(include_str!("../../../../Manual/themes/starship-console.toml"));
+        let p = parse(include_str!(
+            "../../../../Manual/themes/starship-console.toml"
+        ));
         assert!(p.errors.is_empty(), "{:?}", p.errors);
-        let b = crate::theme::presets::BUILTIN.iter().find(|b| b.id == "starship-console").unwrap();
+        let b = crate::theme::presets::BUILTIN
+            .iter()
+            .find(|b| b.id == "starship-console")
+            .unwrap();
         assert_eq!(p.shapes, *b.shapes);
         let t = p.tokens.unwrap();
         for role in Tokens::NAMES {
@@ -981,11 +1550,16 @@ mod tests {
         let p = parse("[shape]\nmeter_peak = \"colors\"\nmeter_peak_opacity = 0.7\nmeter_unlit_opacity = 0\n[colors]\nmeter_bg = \"#FFFFFF\"\nmeter_peak_low = \"#80C080\"\n");
         assert!(p.errors.is_empty(), "{:?}", p.errors);
         assert_eq!(p.shapes.meter_peak, MeterPeak::Colors);
-        assert_eq!((p.shapes.meter_peak_opacity, p.shapes.meter_unlit_opacity), (0.7, 0.0));
+        assert_eq!(
+            (p.shapes.meter_peak_opacity, p.shapes.meter_unlit_opacity),
+            (0.7, 0.0)
+        );
         let t = p.tokens.unwrap();
         assert_eq!(t.meter_bg, Color::WHITE);
         assert_eq!(format_color(t.meter_peak_low), "#80C080");
-        assert!(!parse("[shape]\nmeter_peak = \"pastel\"\n").errors.is_empty());
+        assert!(!parse("[shape]\nmeter_peak = \"pastel\"\n")
+            .errors
+            .is_empty());
         assert!(!parse("[shape]\nmeter_peak_opacity = 0\n").errors.is_empty());
     }
 
@@ -998,7 +1572,9 @@ mod tests {
         assert_eq!(format_color(t.mute_text), "#000000");
         assert_eq!(format_color(t.solo_text), "#000000");
         assert_eq!(format_color(t.accent_text), "#00FF00");
-        let t = parse("base = \"dark-amber\"\n[colors]\ntext_1 = \"#FFFFFF\"\n").tokens.unwrap();
+        let t = parse("base = \"dark-amber\"\n[colors]\ntext_1 = \"#FFFFFF\"\n")
+            .tokens
+            .unwrap();
         assert_eq!(t.control_text, crate::theme::DARK_AMBER.control_text);
     }
 
@@ -1006,15 +1582,23 @@ mod tests {
     /// nicht setzt, leitet sie davon ab statt sie von `base` zu erben.
     #[test]
     fn meter_roles_follow_panel_deep_and_zone_colors() {
-        let t = parse("base = \"dark-amber\"\n[colors]\npanel_deep = \"#202020\"\nmeter_low = \"#00FF00\"\n").tokens.unwrap();
+        let t = parse(
+            "base = \"dark-amber\"\n[colors]\npanel_deep = \"#202020\"\nmeter_low = \"#00FF00\"\n",
+        )
+        .tokens
+        .unwrap();
         assert_eq!(format_color(t.meter_bg), "#202020");
         assert_eq!(format_color(t.meter_peak_low), "#156E15"); // 35 % von #00FF00 auf #202020
-        // Ohne Änderung an Grund oder Zonen: wie base.
-        let t = parse("base = \"dark-amber\"\n[colors]\ntext_1 = \"#FFFFFF\"\n").tokens.unwrap();
+                                                               // Ohne Änderung an Grund oder Zonen: wie base.
+        let t = parse("base = \"dark-amber\"\n[colors]\ntext_1 = \"#FFFFFF\"\n")
+            .tokens
+            .unwrap();
         assert_eq!(t.meter_bg, crate::theme::DARK_AMBER.meter_bg);
         assert_eq!(t.meter_peak_low, crate::theme::DARK_AMBER.meter_peak_low);
         // Gesetzt gilt der eigene Wert.
-        let t = parse("[colors]\npanel_deep = \"#202020\"\nmeter_bg = \"#FFFFFF\"\n").tokens.unwrap();
+        let t = parse("[colors]\npanel_deep = \"#202020\"\nmeter_bg = \"#FFFFFF\"\n")
+            .tokens
+            .unwrap();
         assert_eq!(t.meter_bg, Color::WHITE);
     }
 
@@ -1023,10 +1607,23 @@ mod tests {
         let p = parse("[shape]\nmeter_style = \"gradient\"\nmeter_width = 14\nstrip_width = 150\nbus_width = 100\n");
         assert!(p.errors.is_empty(), "{:?}", p.errors);
         assert_eq!(p.shapes.meter, MeterStyle::Gradient);
-        assert_eq!((p.shapes.meter_width, p.shapes.strip_width, p.shapes.bus_width), (14.0, 150.0, 100.0));
+        assert_eq!(
+            (
+                p.shapes.meter_width,
+                p.shapes.strip_width,
+                p.shapes.bus_width
+            ),
+            (14.0, 150.0, 100.0)
+        );
         // Altes Feld bleibt lesbar: false = Balken, true = LED-Kette.
-        assert_eq!(parse("[shape]\nmeter_segmented = false\n").shapes.meter, MeterStyle::Bar);
-        assert_eq!(parse("[shape]\nmeter_segmented = true\n").shapes.meter, MeterStyle::Led);
+        assert_eq!(
+            parse("[shape]\nmeter_segmented = false\n").shapes.meter,
+            MeterStyle::Bar
+        );
+        assert_eq!(
+            parse("[shape]\nmeter_segmented = true\n").shapes.meter,
+            MeterStyle::Led
+        );
         // Grenzen: Wert bleibt der von base, Meldung nennt den Bereich.
         let p = parse("[shape]\nstrip_width = 90\nmeter_width = 40\n");
         let e = p.errors.join("\n");
@@ -1037,7 +1634,10 @@ mod tests {
 
     #[test]
     fn colors_parse_and_format() {
-        assert_eq!(parse_color("#ff6a00"), Some(Color::from_rgb8(0xFF, 0x6A, 0x00)));
+        assert_eq!(
+            parse_color("#ff6a00"),
+            Some(Color::from_rgb8(0xFF, 0x6A, 0x00))
+        );
         assert_eq!(parse_color(" #FF6A0080 ").unwrap().a, 128.0 / 255.0);
         for bad in ["FF6A00", "#FF6A0", "#GG6A00", "#FF6A00808", ""] {
             assert_eq!(parse_color(bad), None, "{bad}");
@@ -1052,7 +1652,11 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let themes = dir.join("themes");
         // Erster Start: Ordner fehlt, alle werden abgelegt und sind lesbar.
-        let all: Vec<&str> = BUNDLED.iter().map(|(f, _)| *f).chain(BUNDLED_FILES.iter().map(|(f, _)| *f)).collect();
+        let all: Vec<&str> = BUNDLED
+            .iter()
+            .map(|(f, _)| *f)
+            .chain(BUNDLED_FILES.iter().map(|(f, _)| *f))
+            .collect();
         assert_eq!(install_bundled(&themes).unwrap(), all);
         let found = scan(&themes);
         assert_eq!(
@@ -1069,11 +1673,26 @@ mod tests {
                 "user:voicemeeter-style"
             ]
         );
-        assert!(found.iter().all(|u| u.tokens.is_some() && u.errors.is_empty()), "bundled themes parse cleanly");
+        assert!(
+            found
+                .iter()
+                .all(|u| u.tokens.is_some() && u.errors.is_empty()),
+            "bundled themes parse cleanly"
+        );
         // Binärdateien kommen Byte für Byte an; LED findet seine Schrift.
-        assert_eq!(std::fs::read(themes.join("led/UbuntuSans-Bold.ttf")).unwrap(), BUNDLED_FILES.iter().find(|(f, _)| *f == "led/UbuntuSans-Bold.ttf").unwrap().1);
+        assert_eq!(
+            std::fs::read(themes.join("led/UbuntuSans-Bold.ttf")).unwrap(),
+            BUNDLED_FILES
+                .iter()
+                .find(|(f, _)| *f == "led/UbuntuSans-Bold.ttf")
+                .unwrap()
+                .1
+        );
         let led = found.iter().find(|u| u.id == "user:led").unwrap();
-        assert_eq!(led.buttons.fonts, vec![themes.join("led/UbuntuSans-Bold.ttf")]);
+        assert_eq!(
+            led.buttons.fonts,
+            vec![themes.join("led/UbuntuSans-Bold.ttf")]
+        );
         assert!(led.images.knob.is_some() && led.images.fader_cap.is_some());
         // Zweiter Start: nichts zu tun.
         assert!(install_bundled(&themes).unwrap().is_empty());
@@ -1082,7 +1701,10 @@ mod tests {
         std::fs::write(themes.join("voicemeeter-style.toml"), "name = \"Mine\"").unwrap();
         assert!(install_bundled(&themes).unwrap().is_empty());
         assert!(!themes.join("starship-console.toml").exists());
-        assert_eq!(std::fs::read_to_string(themes.join("voicemeeter-style.toml")).unwrap(), "name = \"Mine\"");
+        assert_eq!(
+            std::fs::read_to_string(themes.join("voicemeeter-style.toml")).unwrap(),
+            "name = \"Mine\""
+        );
         // Update: Merkliste mit den ersten beiden, später dazugekommene werden abgelegt.
         std::fs::remove_file(themes.join("tube-amp.toml")).unwrap();
         std::fs::write(themes.join(BUNDLED_RECORD), "voicemeeter-style.toml\nstarship-console.toml\nmidnight-studio.toml\narctic-light.toml\nneon-night.toml\nvintage-console.toml\nvintage-console/knob-back.svg\nvintage-console/knob.svg\nvintage-console/fader-cap.svg\n").unwrap();
@@ -1091,7 +1713,10 @@ mod tests {
         // Ältere Installation ohne Merkliste, eigene Datei gleichen Namens: bleibt.
         std::fs::remove_file(themes.join(BUNDLED_RECORD)).unwrap();
         assert_eq!(install_bundled(&themes).unwrap(), ["starship-console.toml"]);
-        assert_eq!(std::fs::read_to_string(themes.join("voicemeeter-style.toml")).unwrap(), "name = \"Mine\"");
+        assert_eq!(
+            std::fs::read_to_string(themes.join("voicemeeter-style.toml")).unwrap(),
+            "name = \"Mine\""
+        );
         // Unverändert abgelegte, inzwischen veraltete Fassung: wird ersetzt;
         // bearbeitete nicht.
         let old = "name = \"Old Tube\"";
@@ -1099,18 +1724,33 @@ mod tests {
         let rec = std::fs::read_to_string(themes.join(BUNDLED_RECORD)).unwrap();
         let rec: String = rec
             .lines()
-            .map(|l| if l.starts_with("tube-amp.toml") { format!("tube-amp.toml\t{:016x}\n", fnv(old.as_bytes())) } else { format!("{l}\n") })
+            .map(|l| {
+                if l.starts_with("tube-amp.toml") {
+                    format!("tube-amp.toml\t{:016x}\n", fnv(old.as_bytes()))
+                } else {
+                    format!("{l}\n")
+                }
+            })
             .collect();
         std::fs::write(themes.join(BUNDLED_RECORD), rec).unwrap();
         assert_eq!(install_bundled(&themes).unwrap(), ["tube-amp.toml"]);
-        assert_ne!(std::fs::read_to_string(themes.join("tube-amp.toml")).unwrap(), old);
+        assert_ne!(
+            std::fs::read_to_string(themes.join("tube-amp.toml")).unwrap(),
+            old
+        );
         // Wiederherstellen: gelöschte kommen zurück, bearbeitete bleiben.
         std::fs::remove_file(themes.join("neon-night.toml")).unwrap();
         std::fs::remove_dir_all(themes.join("vintage-console")).unwrap();
         assert!(install_bundled(&themes).unwrap().is_empty());
         let back = restore_bundled(&themes).unwrap();
-        assert!(back.contains(&"neon-night.toml") && back.contains(&"vintage-console/knob.svg"), "{back:?}");
-        assert_eq!(std::fs::read_to_string(themes.join("voicemeeter-style.toml")).unwrap(), "name = \"Mine\"");
+        assert!(
+            back.contains(&"neon-night.toml") && back.contains(&"vintage-console/knob.svg"),
+            "{back:?}"
+        );
+        assert_eq!(
+            std::fs::read_to_string(themes.join("voicemeeter-style.toml")).unwrap(),
+            "name = \"Mine\""
+        );
         assert!(restore_bundled(&themes).unwrap().is_empty());
         std::fs::remove_dir_all(&dir).unwrap();
     }
@@ -1124,12 +1764,18 @@ mod tests {
         std::fs::write(dir.join("a.toml"), "[colors").unwrap();
         std::fs::write(dir.join("notes.txt"), "x").unwrap();
         let found = scan(&dir);
-        assert_eq!(found.iter().map(|u| u.id.as_str()).collect::<Vec<_>>(), ["user:a", "user:b"]);
+        assert_eq!(
+            found.iter().map(|u| u.id.as_str()).collect::<Vec<_>>(),
+            ["user:a", "user:b"]
+        );
         assert!(found[0].tokens.is_none() && !found[0].errors.is_empty());
         assert_eq!(found[1].name, "Bee");
         assert_eq!(free_path(&dir, "B"), dir.join("b-2.toml"));
         assert_eq!(free_path(&dir, "Mein Studio"), dir.join("mein-studio.toml"));
-        assert_eq!(free_path(&dir, "Purple Night (eigen)"), dir.join("purple-night-eigen.toml"));
+        assert_eq!(
+            free_path(&dir, "Purple Night (eigen)"),
+            dir.join("purple-night-eigen.toml")
+        );
         assert_eq!(free_path(&dir, "(—)"), dir.join("theme.toml"));
         assert!(scan(&dir.join("missing")).is_empty());
         std::fs::remove_dir_all(&dir).unwrap();

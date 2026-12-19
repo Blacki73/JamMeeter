@@ -7,7 +7,7 @@
 #
 # Colors: "#RRGGBB" or "#RRGGBBAA" (AA = opacity).
 
-name = "LED (all options)"
+name = "LED"
 base = "dark-amber"  # missing colors and shapes come from here: dark-amber, dark-blue,
                      # graphite-green, light, high-contrast, starship-console, studio
 
@@ -15,32 +15,32 @@ base = "dark-amber"  # missing colors and shapes come from here: dark-amber, dar
 [colors]
 rack_bg          = "#1a1a1a"  # background of the window and the title bar
 strip_bg         = "#121212"  # background of a channel / bus
-surface          = "#2C2520"  # fields, buttons, tooltips in the main window
-surface_hover    = "#3A312A"  # hover / pressed in the main window
-border           = "#4A3F36"  # borders in the main window
+surface          = "#1a1a1a"  # fields, buttons, tooltips in the main window
+surface_hover    = "#476e7d81"  # hover / pressed in the main window
+border           = "#1a1a1a"  # borders in the main window
 border_soft      = "#352D27"  # soft border (tooltips of the group headers)
-# text_1           = "#E5E7EB"  # values, names
-# text_2           = "#B0B5BE"  # captions
-# text_3           = "#7D8490"  # minor text
+text_1           = "#bbb6b6"  # values, names
+text_2           = "#878080"  # captions
+text_3           = "#af0172"  # minor text
 # text_dim         = "#6B7078"  # dimmed (missing device, hints in the channel header)
 # text_disabled    = "#4A4E55"  # not available
-# field_off_bg     = "#53555B"  # fixed field that cannot be chosen (device of a virtual channel): background
-# field_off_text   = "#38393D"  # ... and its text
-control          = "#FF9A45"  # accent of the controls: routing A1…B2, knobs, color pad, bus ids
-control_glow     = "#3E2A1A"  # muted background of an active control button
+field_off_bg     = "#121212"  # fixed field that cannot be chosen (device of a virtual channel): background
+field_off_text   = "#121212"  # ... and its text
+control          = "#007dae"  # accent of the controls: routing A1…B2, knobs, color pad, bus ids
+control_glow     = "#002533"  # muted background of an active control button
 # control_text     = "#FF9A45"  # text of an active control button (routing, EQ/DYN/FX, title bar); with button = "filled"/"glow" the fill picks the text color itself. Not set: follows control
 # alert            = "#F07070"  # warning in a channel (no link, confirm removal)
 # ok               = "#5CC87A"  # positive / all right (extra delay > 0)
 # logo             = "#FB6125"  # logo and wordmark (title bar, About); brand orange
 # knob_body        = "#2A2A30"  # knob body
 # knob_track       = "#414149"  # knob track and rim
-knob_accent      = "#FF9A45"  # knob arc (active)
-# knob_label       = "#91949B"  # knob caption, scale numbers, arc while bypassed
+knob_accent      = "#00b0f4"  # knob arc (active)
+knob_label       = "#00445f"  # knob caption, scale numbers, arc while bypassed
 # knob_hover       = "#37373F"  # hover background of the knob caption
 fader_slot       = "#0B0908"  # fader slot
 # fader_cap        = "#24292F"  # fader cap
 # fader_border     = "#4A4F57"  # fader border
-# scale_zero       = "#B9BCC3"  # scale: the 0 dB label
+scale_zero       = "#919296"  # scale: the 0 dB label
 # scale_tick       = "#4B4E55"  # scale: tick marks
 pad_bg           = "#120F0D"  # background of the color pad
 # button_bg        = "#303035"  # M/S button off: background
@@ -70,7 +70,7 @@ accent           = "#00b0f4"  # main accent: active function, focus, main button
 frame_input      = "#00b0f4"  # elbow frame (frame = "elbow") of the input channels; text on it in text_on_color
 # frame_bus        = "#71B8FF"  # elbow frame of the buses
 frame_dialog     = "#00b0f4"  # elbow frame of the dialogs
-# tab_block        = "#FFB020"  # settings tabs as color blocks (tabs = "blocks"); text on them in text_on_color
+# tab_block        = "#ff2020"  # settings tabs as color blocks (tabs = "blocks"); text on them in text_on_color
 # tab_block_active = "#71B8FF"  # the selected tab block
 # meter_low        = "#2BD96A"  # meter zone: low level (green)
 # meter_mid        = "#F5B800"  # meter zone: middle (yellow)
@@ -157,12 +157,12 @@ position = "right"    # Lage im Platz: "left", "center" (Standard), "right"
 
 # M, S, SYNC beside the fader; UPMIX, NET, M below the bus knobs.
 [buttons_control]
-# align          = "left"  # text alignment: "left", "center", "right"
+# align          = "center"  # text alignment: "left", "center", "right"
 height         ="auto"
 # font_size      = 10  # font size in px (6–20)
-text_active    = "#e8722e"  # text color when on
-text_inactive  = "#9EA6B2"  # text color when off
-text_hover     = "#e8722e"  # text color when off and under the mouse
+# text_active    = "#e8722e"  # text color when on
+# text_inactive  = "#9EA6B2"  # text color when off
+# text_hover     = "#e8722e"  # text color when off and under the mouse
 image_active   = "led/control-active.svg"  # picture when on (SVG, stretched to the button, text on top)
 image_inactive = "led/control-inactive.svg"  # picture when off
 # image_hover    = "vintage-console/control-hover.svg"  # picture when off and under the mouse (missing: image_inactive)
@@ -181,9 +181,9 @@ SYNC = "sync"
 # align          = "center"  # text alignment: "left", "center", "right"
 height         = "auto"
 # font_size      = 9   # font size in px (6–20)
-text_active    = "#e72e45"  # text color when on
-text_inactive  = "#9EA6B2"  # text color when off
-text_hover     = "#e72e45"  # text color when off and under the mouse
+# text_active    = "#e72e45"  # text color when on
+# text_inactive  = "#9EA6B2"  # text color when off
+# text_hover     = "#e72e45"  # text color when off and under the mouse
 image_active   = "led/green-active.svg"  # picture when on (SVG, stretched to the button, text on top)
 image_inactive = "led/green-inactive.svg"  # picture when off
 spacing        = 0
