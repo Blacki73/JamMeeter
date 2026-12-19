@@ -322,7 +322,6 @@ pub fn set_window_open(open: bool) {
 }
 
 #[cfg(test)]
-
 mod tests {
     use super::*;
 
