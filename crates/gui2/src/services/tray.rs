@@ -14,8 +14,8 @@
 use std::sync::{Mutex, OnceLock};
 
 use ksni::blocking::{Handle, TrayMethods};
-use tokio::sync::broadcast;
 use lm_i18n::tr;
+use tokio::sync::broadcast;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum TrayEvent {
@@ -110,7 +110,8 @@ struct JamTray {
 /// Symbol im gewählten Stil: `Assets/Taskicon.svg`, gerendert in den
 /// üblichen Leistengrößen plus HiDPI; einmal je Stil.
 fn icons_for(style: IconStyle) -> Vec<ksni::Icon> {
-    static CACHE: [OnceLock<Vec<ksni::Icon>>; 3] = [OnceLock::new(), OnceLock::new(), OnceLock::new()];
+    static CACHE: [OnceLock<Vec<ksni::Icon>>; 3] =
+        [OnceLock::new(), OnceLock::new(), OnceLock::new()];
     let i = IconStyle::ALL.iter().position(|s| *s == style).unwrap_or(0);
     CACHE[i].get_or_init(|| render_icons(style)).clone()
 }
@@ -145,8 +146,15 @@ fn render_icons(style: IconStyle) -> Vec<ksni::Icon> {
             let mut pixmap = tiny_skia::Pixmap::new(size as u32, size as u32)?;
             // Eingepasst und zentriert (die Vorlage ist fast quadratisch).
             let scale = size as f32 / view.width().max(view.height());
-            let (dx, dy) = ((size as f32 - view.width() * scale) / 2.0, (size as f32 - view.height() * scale) / 2.0);
-            resvg::render(&tree, tiny_skia::Transform::from_scale(scale, scale).post_translate(dx, dy), &mut pixmap.as_mut());
+            let (dx, dy) = (
+                (size as f32 - view.width() * scale) / 2.0,
+                (size as f32 - view.height() * scale) / 2.0,
+            );
+            resvg::render(
+                &tree,
+                tiny_skia::Transform::from_scale(scale, scale).post_translate(dx, dy),
+                &mut pixmap.as_mut(),
+            );
             // StatusNotifierItem: ARGB in Netzwerk-Bytefolge, nicht vormultipliziert.
             let data = pixmap
                 .pixels()
@@ -156,7 +164,11 @@ fn render_icons(style: IconStyle) -> Vec<ksni::Icon> {
                     [c.alpha(), c.red(), c.green(), c.blue()]
                 })
                 .collect();
-            Some(ksni::Icon { width: size, height: size, data })
+            Some(ksni::Icon {
+                width: size,
+                height: size,
+                data,
+            })
         })
         .collect()
 }
@@ -175,7 +187,11 @@ impl ksni::Tray for JamTray {
         icons_for(self.style)
     }
     fn tool_tip(&self) -> ksni::ToolTip {
-        ksni::ToolTip { title: "JAMMeeter".into(), description: tr!("Click: show/hide window").into(), ..Default::default() }
+        ksni::ToolTip {
+            title: "JAMMeeter".into(),
+            description: tr!("Click: show/hide window").into(),
+            ..Default::default()
+        }
     }
     fn activate(&mut self, _x: i32, _y: i32) {
         send(TrayEvent::Toggle);
@@ -183,9 +199,17 @@ impl ksni::Tray for JamTray {
     fn menu(&self) -> Vec<ksni::MenuItem<Self>> {
         use ksni::menu::StandardItem;
         let window = if self.window_open {
-            StandardItem { label: tr!("Hide window").into(), activate: Box::new(|_: &mut Self| send(TrayEvent::Hide)), ..Default::default() }
+            StandardItem {
+                label: tr!("Hide window").into(),
+                activate: Box::new(|_: &mut Self| send(TrayEvent::Hide)),
+                ..Default::default()
+            }
         } else {
-            StandardItem { label: tr!("Show window").into(), activate: Box::new(|_: &mut Self| send(TrayEvent::Show)), ..Default::default() }
+            StandardItem {
+                label: tr!("Show window").into(),
+                activate: Box::new(|_: &mut Self| send(TrayEvent::Show)),
+                ..Default::default()
+            }
         };
         vec![
             window.into(),
@@ -207,7 +231,9 @@ impl ksni::Tray for JamTray {
     }
     fn watcher_offline(&self, reason: ksni::OfflineReason) -> bool {
         tracing::warn!("Infobereich nicht mehr erreichbar: {reason:?}");
-        set_status(TrayStatus::Failed(tr!("The system tray can no longer be reached.").into()));
+        set_status(TrayStatus::Failed(
+            tr!("The system tray can no longer be reached.").into(),
+        ));
         true
     }
     fn watcher_online(&self) {
@@ -227,29 +253,34 @@ fn failure_text(e: &ksni::Error) -> String {
 /// in `status()`: `Ready` oder `Failed`.
 pub fn start(window_open: bool, style: IconStyle) {
     set_status(TrayStatus::Starting);
-    let _ = std::thread::Builder::new().name("tray".into()).spawn(move || {
-        if HANDLE.lock().map(|h| h.is_some()).unwrap_or(false) {
-            set_status(TrayStatus::Ready);
-            return;
-        }
-        // In der Flatpak-Sandbox darf das Programm keinen eigenen Busnamen
-        // (org.kde.StatusNotifierItem-<pid>-<n>) besitzen; die Anmeldung beim
-        // Watcher geht dann über den eindeutigen Verbindungsnamen.
-        let sandboxed = crate::services::flatpak::app_id().is_some();
-        match (JamTray { window_open, style }).disable_dbus_name(sandboxed).spawn() {
-            Ok(handle) => {
-                if let Ok(mut h) = HANDLE.lock() {
-                    *h = Some(handle);
-                }
-                tracing::info!(target: lm_engine::STATUS, "Symbol im Infobereich angemeldet");
+    let _ = std::thread::Builder::new()
+        .name("tray".into())
+        .spawn(move || {
+            if HANDLE.lock().map(|h| h.is_some()).unwrap_or(false) {
                 set_status(TrayStatus::Ready);
+                return;
             }
-            Err(e) => {
-                tracing::warn!("Symbol im Infobereich: {e}");
-                set_status(TrayStatus::Failed(failure_text(&e)));
+            // In der Flatpak-Sandbox darf das Programm keinen eigenen Busnamen
+            // (org.kde.StatusNotifierItem-<pid>-<n>) besitzen; die Anmeldung beim
+            // Watcher geht dann über den eindeutigen Verbindungsnamen.
+            let sandboxed = crate::services::flatpak::app_id().is_some();
+            match (JamTray { window_open, style })
+                .disable_dbus_name(sandboxed)
+                .spawn()
+            {
+                Ok(handle) => {
+                    if let Ok(mut h) = HANDLE.lock() {
+                        *h = Some(handle);
+                    }
+                    tracing::info!(target: lm_engine::STATUS, "Symbol im Infobereich angemeldet");
+                    set_status(TrayStatus::Ready);
+                }
+                Err(e) => {
+                    tracing::warn!("Symbol im Infobereich: {e}");
+                    set_status(TrayStatus::Failed(failure_text(&e)));
+                }
             }
-        }
-    });
+        });
 }
 
 /// Symbol entfernen.
@@ -257,7 +288,9 @@ pub fn stop() {
     set_status(TrayStatus::Off);
     let handle = HANDLE.lock().ok().and_then(|mut h| h.take());
     if let Some(handle) = handle {
-        let _ = std::thread::Builder::new().name("tray-stop".into()).spawn(move || handle.shutdown().wait());
+        let _ = std::thread::Builder::new()
+            .name("tray-stop".into())
+            .spawn(move || handle.shutdown().wait());
     }
 }
 
@@ -289,38 +322,76 @@ pub fn set_window_open(open: bool) {
 }
 
 #[cfg(test)]
+
 mod tests {
     use super::*;
 
     #[test]
     fn every_style_comes_in_every_size_in_its_one_color() {
         for (style, rgb) in [
-            (IconStyle::Color, [0xFB, 0x61, 0x25]),
+            (IconStyle::Color, [0xF5, 0x60, 0x29]),
             (IconStyle::MonoLight, [0xF2, 0xF2, 0xF2]),
             (IconStyle::MonoDark, [0x2E, 0x34, 0x36]),
         ] {
             let icons = icons_for(style);
-            assert_eq!(icons.iter().map(|i| i.width).collect::<Vec<_>>(), SIZES, "{style:?}");
+
+            assert_eq!(
+                icons.iter().map(|i| i.width).collect::<Vec<_>>(),
+                SIZES,
+                "{style:?}"
+            );
+
             for i in &icons {
                 assert_eq!(i.data.len(), (i.width * i.height * 4) as usize);
-                // ARGB: wo das Symbol deckt, ist es genau die Farbe des Stils.
-                let solid: Vec<&[u8; 4]> = i.data.as_chunks::<4>().0.iter().filter(|p| p[0] == 255).collect();
+
+                // ARGB: vollständig deckende Pixel müssen exakt
+                // die Stilfarbe haben. Antialiasing wird ignoriert.
+                let solid: Vec<_> = i
+                    .data
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .filter(|p| p[0] == 255)
+                    .collect();
+
                 assert!(!solid.is_empty(), "{style:?} {}px: nothing drawn", i.width);
-                assert!(solid.iter().all(|p| p[1..] == rgb), "{style:?} {}px: one color", i.width);
+
+                assert!(
+                    solid.iter().all(|p| p[1..] == rgb),
+                    "{style:?} {}px: wrong solid color",
+                    i.width
+                );
+
                 let share = solid.len() as f32 / (i.width * i.height) as f32;
-                assert!((0.1..0.8).contains(&share), "{style:?} {}px: {share:.2} covered", i.width);
+
+                assert!(
+                    (0.1..0.8).contains(&share),
+                    "{style:?} {}px: {share:.2} covered",
+                    i.width
+                );
             }
-            // Rahmen deckend, das Innere (Skala des Instruments) durchsichtig.
+
+            // Rahmen deckend, das Innere durchsichtig.
             let big = &icons[icons.len() - 1];
             let alpha = |x: i32, y: i32| big.data[((y * 128 + x) * 4) as usize];
+
             assert_eq!(alpha(2, 64), 255, "{style:?}: frame");
             assert_eq!(alpha(30, 60), 0, "{style:?}: inside the dial");
         }
+
         if let Some(dir) = std::env::var_os("LM_TRAY_PREVIEW") {
             for style in IconStyle::ALL {
                 for i in icons_for(style) {
-                    let rgba: Vec<u8> = i.data.as_chunks::<4>().0.iter().flat_map(|p| [p[1], p[2], p[3], p[0]]).collect();
+                    let rgba: Vec<u8> = i
+                        .data
+                        .as_chunks::<4>()
+                        .0
+                        .iter()
+                        .flat_map(|p| [p[1], p[2], p[3], p[0]])
+                        .collect();
+
                     let name = format!("{style:?}-{}.rgba", i.width);
+
                     std::fs::write(std::path::Path::new(&dir).join(name), rgba).unwrap();
                 }
             }

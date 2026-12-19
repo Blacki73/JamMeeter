@@ -1,17 +1,13 @@
-
 use crate::theme::t;
 use iced::widget::{button, column, container, mouse_area, row, space, stack};
 use iced::{Background, Border, Element, Length, Padding, Theme};
 
-use crate::components::window_controls::{
-    self,
-    WindowControlMessage,
-};
+use crate::components::window_controls::{self, WindowControlMessage};
 use crate::theme::{label, text};
 use lm_i18n::tr;
 
 /// Höhe des Logos: wie die Knöpfe der Leiste.
-const LOGO_HEIGHT: f32 = 24.0;
+const LOGO_HEIGHT: f32 = 26.0;
 /// Breite des Profilknopfs (BUG-034): lange Namen passen, Pfeil rechts.
 const PROFILE_WIDTH: f32 = 190.0;
 
@@ -78,15 +74,11 @@ pub enum TopBarMessage {
     Window(WindowControlMessage),
 }
 
-
 /// Erstellt die TopBar.
 ///
 /// Die Komponente verwaltet keinen eigenen Anwendungszustand.
 /// Alle Aktionen werden über `TopBarMessage` an den Aufrufer gemeldet.
-pub fn view<'a>(
-    state: &'a TopBarState,
-    vban: Option<VbanBadge>,
-) -> Element<'a, TopBarMessage> {
+pub fn view<'a>(state: &'a TopBarState, vban: Option<VbanBadge>) -> Element<'a, TopBarMessage> {
     // Wortmarke links: „JAM|Meeter“ (Assets/TitlebarLogoText.svg), so hoch
     // wie die Knöpfe.
     let wordmark = crate::brand::titlebar_logo(LOGO_HEIGHT);
@@ -124,46 +116,68 @@ pub fn view<'a>(
         TopBarMessage::ToggleDefaultOutput,
     );
 
-    let center_controls = row![
-        profile,
-        default_output,
-    ]
-    .spacing(6)
-    .align_y(iced::Alignment::Center);
+    let center_controls = row![profile, default_output,]
+        .spacing(6)
+        .align_y(iced::Alignment::Center);
 
     // Einstellungen
-    let settings = button(label("⚙").size(16).width(Length::Fill).height(Length::Fill).center())
-        .width(28)
-        .height(24)
-        .padding(0)
-        .style(icon_button_style)
-        .on_press(TopBarMessage::OpenSettings);
+    let settings = button(
+        label("⚙")
+            .size(16)
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .center(),
+    )
+    .width(28)
+    .height(24)
+    .padding(0)
+    .style(icon_button_style)
+    .on_press(TopBarMessage::OpenSettings);
 
     // Ansicht reihum: normal (↓ grau), kompakt (↓ aktiv), ultrakompakt (⇊ aktiv).
     use crate::components::strip_rack::Density;
     let (symbol, color, hint) = match state.density {
-        Density::Normal => ("↓", t().text_3, tr!("View: normal. Click: compact (faders and meters only)")),
-        Density::Compact => ("↓", t().control_text, tr!("View: compact. Click: ultra compact (name, meter, fader)")),
-        Density::Ultra => ("⇊", t().control_text, tr!("View: ultra compact. Click: normal")),
+        Density::Normal => (
+            "↓",
+            t().text_3,
+            tr!("View: normal. Click: compact (faders and meters only)"),
+        ),
+        Density::Compact => (
+            "↓",
+            t().control_text,
+            tr!("View: compact. Click: ultra compact (name, meter, fader)"),
+        ),
+        Density::Ultra => (
+            "⇊",
+            t().control_text,
+            tr!("View: ultra compact. Click: normal"),
+        ),
     };
     let compact = iced::widget::tooltip(
-        button(label(symbol).size(15).width(Length::Fill).height(Length::Fill).center().color(color))
+        button(
+            label(symbol)
+                .size(15)
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .center()
+                .color(color),
+        )
         .width(28)
         .height(24)
         .padding(0)
         .style(icon_button_style)
         .on_press(TopBarMessage::ToggleCompact),
-        container(
-            text(hint)
-            .size(10)
-            .color(t().text_1),
-        )
-        .padding(6)
-        .style(|_t: &Theme| container::Style {
-            background: Some(Background::Color(t().surface)),
-            border: Border { color: t().border, width: crate::theme::s().border, radius: crate::theme::s().radius_mid.into() },
-            ..container::Style::default()
-        }),
+        container(text(hint).size(10).color(t().text_1))
+            .padding(6)
+            .style(|_t: &Theme| container::Style {
+                background: Some(Background::Color(t().surface)),
+                border: Border {
+                    color: t().border,
+                    width: crate::theme::s().border,
+                    radius: crate::theme::s().radius_mid.into(),
+                },
+                ..container::Style::default()
+            }),
         iced::widget::tooltip::Position::Bottom,
     );
 
@@ -175,7 +189,11 @@ pub fn view<'a>(
                 .width(Length::Fill)
                 .height(Length::Fill)
                 .center()
-                .color(if state.auto_width { t().control_text } else { t().text_3 }),
+                .color(if state.auto_width {
+                    t().control_text
+                } else {
+                    t().text_3
+                }),
         )
         .width(28)
         .height(24)
@@ -194,7 +212,11 @@ pub fn view<'a>(
         .padding(6)
         .style(|_t: &Theme| container::Style {
             background: Some(Background::Color(t().surface)),
-            border: Border { color: t().border, width: crate::theme::s().border, radius: crate::theme::s().radius_mid.into() },
+            border: Border {
+                color: t().border,
+                width: crate::theme::s().border,
+                radius: crate::theme::s().radius_mid.into(),
+            },
             ..container::Style::default()
         }),
         iced::widget::tooltip::Position::Bottom,
@@ -204,8 +226,7 @@ pub fn view<'a>(
     let vban = vban.map(vban_view);
 
     // Eigenständige Fenstersteuerung
-    let window_controls = window_controls::view()
-        .map(TopBarMessage::Window);
+    let window_controls = window_controls::view().map(TopBarMessage::Window);
 
     // Gesamtes Layout
     let mut items: Vec<Element<'a, TopBarMessage>> = vec![
@@ -216,21 +237,31 @@ pub fn view<'a>(
     ];
     // MIDI und VBAN rechtsbündig, mit etwas mehr Abstand zu ↕ als zwischen
     // den Symbolen rechts.
-    let badges: Vec<Element<'a, TopBarMessage>> = state.midi_learn.map(midi_view).into_iter().chain(vban).collect();
+    let badges: Vec<Element<'a, TopBarMessage>> = state
+        .midi_learn
+        .map(midi_view)
+        .into_iter()
+        .chain(vban)
+        .collect();
     if !badges.is_empty() {
         items.push(row![row(badges).spacing(6), space().width(VBAN_GAP)].into());
     }
-    items.extend([compact.into(), auto_width.into(), settings.into(), window_controls]);
+    items.extend([
+        compact.into(),
+        auto_width.into(),
+        settings.into(),
+        window_controls,
+    ]);
     let content = iced::widget::Row::with_children(items)
-    .spacing(12)
-    .padding(Padding {
-        top: 0.0,
-        right: 8.0,
-        bottom: 0.0,
-        left: 12.0,
-    })
-    .height(36)
-    .align_y(iced::Alignment::Center);
+        .spacing(12)
+        .padding(Padding {
+            top: 0.0,
+            right: 8.0,
+            bottom: 0.0,
+            left: 12.0,
+        })
+        .height(36)
+        .align_y(iced::Alignment::Center);
 
     // Maus-Fänger unter den Controls: freie Flächen der Leiste ziehen das Fenster.
     let drag_layer = mouse_area(space().width(Length::Fill).height(Length::Fill))
@@ -239,27 +270,36 @@ pub fn view<'a>(
     container(stack![drag_layer, content])
         .width(Length::Fill)
         .height(36)
-        .style(|_theme: &Theme| {
-            container::Style {
-                background: Some(Background::Color(t().rack_bg)),
-                border: Border {
-                    color: t().border,
-                    width: 0.0,
-                    radius: 0.0.into(),
-                },
-                ..container::Style::default()
-            }
+        .style(|_theme: &Theme| container::Style {
+            background: Some(Background::Color(t().rack_bg)),
+            border: Border {
+                color: t().border,
+                width: 0.0,
+                radius: 0.0.into(),
+            },
+            ..container::Style::default()
         })
         .into()
 }
 
 /// MIDI-Knopf: Klick schaltet den Lernmodus; an = wie ein aktiver Schalter.
 fn midi_view(learning: bool) -> Element<'static, TopBarMessage> {
-    let color = crate::theme::style::label_color(if learning { t().control_text } else { t().text_3 });
-    let symbol = button(text("MIDI").size(10).height(Length::Fill).center().color_maybe(color))
-        .height(24)
-        .padding(Padding::from([0, 8]))
-        .style(crate::theme::style::filled(move |_theme: &Theme, status| {
+    let color = crate::theme::style::label_color(if learning {
+        t().control_text
+    } else {
+        t().text_3
+    });
+    let symbol = button(
+        text("MIDI")
+            .size(10)
+            .height(Length::Fill)
+            .center()
+            .color_maybe(color),
+    )
+    .height(24)
+    .padding(Padding::from([0, 8]))
+    .style(crate::theme::style::filled(
+        move |_theme: &Theme, status| {
             let hovered = matches!(status, button::Status::Hovered);
             button::Style {
                 background: Some(Background::Color(if learning {
@@ -269,7 +309,11 @@ fn midi_view(learning: bool) -> Element<'static, TopBarMessage> {
                 } else {
                     t().surface
                 })),
-                text_color: if learning { t().control_text } else { t().text_3 },
+                text_color: if learning {
+                    t().control_text
+                } else {
+                    t().text_3
+                },
                 border: Border {
                     color: if learning { t().control } else { t().border },
                     width: crate::theme::s().border,
@@ -277,8 +321,9 @@ fn midi_view(learning: bool) -> Element<'static, TopBarMessage> {
                 },
                 ..button::Style::default()
             }
-        }))
-        .on_press(TopBarMessage::ToggleMidiLearn);
+        },
+    ))
+    .on_press(TopBarMessage::ToggleMidiLearn);
     let tip = if learning {
         tr!("MIDI learn mode (on): click a fader, button or knob, then move a control on your device. Right click removes a link. Esc or click here ends it.")
     } else {
@@ -286,13 +331,22 @@ fn midi_view(learning: bool) -> Element<'static, TopBarMessage> {
     };
     iced::widget::tooltip(
         symbol,
-        container(text(tip).size(10).color(t().text_1).width(Length::Fixed(260.0)))
-            .padding(6)
-            .style(|_t: &Theme| container::Style {
-                background: Some(Background::Color(t().surface)),
-                border: Border { color: t().border, width: crate::theme::s().border, radius: crate::theme::s().radius_mid.into() },
-                ..container::Style::default()
-            }),
+        container(
+            text(tip)
+                .size(10)
+                .color(t().text_1)
+                .width(Length::Fixed(260.0)),
+        )
+        .padding(6)
+        .style(|_t: &Theme| container::Style {
+            background: Some(Background::Color(t().surface)),
+            border: Border {
+                color: t().border,
+                width: crate::theme::s().border,
+                radius: crate::theme::s().radius_mid.into(),
+            },
+            ..container::Style::default()
+        }),
         iced::widget::tooltip::Position::Bottom,
     )
     .into()
@@ -306,7 +360,8 @@ const VBAN_GAP: f32 = 10.0;
 fn vban_view(badge: VbanBadge) -> Element<'static, TopBarMessage> {
     // Gleicher Stil wie die aktiven Schalter (DEFAULT OUT, AUTOSTART).
     let active = badge.active;
-    let color = crate::theme::style::label_color(if active { t().control_text } else { t().text_3 });
+    let color =
+        crate::theme::style::label_color(if active { t().control_text } else { t().text_3 });
     let symbol = button(
         row![
             label("⇄").size(13).color_maybe(color),
@@ -318,42 +373,60 @@ fn vban_view(badge: VbanBadge) -> Element<'static, TopBarMessage> {
     )
     .height(24)
     .padding(Padding::from([0, 8]))
-    .style(crate::theme::style::filled(move |_theme: &Theme, status| {
-        let hovered = matches!(status, button::Status::Hovered);
-        button::Style {
-            background: Some(Background::Color(if active {
-                t().control_glow
-            } else if hovered {
-                t().surface_hover
-            } else {
-                t().surface
-            })),
-            text_color: if active { t().control_text } else { t().text_3 },
-            border: Border {
-                color: if active { t().control } else { t().border },
-                width: crate::theme::s().border,
-                radius: crate::theme::s().radius_small.into(),
-            },
-            ..button::Style::default()
-        }
-    }))
+    .style(crate::theme::style::filled(
+        move |_theme: &Theme, status| {
+            let hovered = matches!(status, button::Status::Hovered);
+            button::Style {
+                background: Some(Background::Color(if active {
+                    t().control_glow
+                } else if hovered {
+                    t().surface_hover
+                } else {
+                    t().surface
+                })),
+                text_color: if active { t().control_text } else { t().text_3 },
+                border: Border {
+                    color: if active { t().control } else { t().border },
+                    width: crate::theme::s().border,
+                    radius: crate::theme::s().radius_small.into(),
+                },
+                ..button::Style::default()
+            }
+        },
+    ))
     .on_press(TopBarMessage::OpenNetwork);
 
     let mut list = column![].spacing(2);
     for line in badge.lines {
         list = list.push(match line {
-            VbanLine::Head(s) => text(if crate::theme::s().uppercase { s.to_uppercase() } else { s }).size(9).color(t().text_3),
-            VbanLine::Item { text: s, on } => text(s).size(10).color(if on { t().text_1 } else { t().text_3 }),
+            VbanLine::Head(s) => text(if crate::theme::s().uppercase {
+                s.to_uppercase()
+            } else {
+                s
+            })
+            .size(9)
+            .color(t().text_3),
+            VbanLine::Item { text: s, on } => {
+                text(s)
+                    .size(10)
+                    .color(if on { t().text_1 } else { t().text_3 })
+            }
             VbanLine::Note(s) => text(s).size(10).color(t().text_3),
         });
     }
     iced::widget::tooltip(
         symbol,
-        container(list).padding(6).style(|_t: &Theme| container::Style {
-            background: Some(Background::Color(t().surface)),
-            border: Border { color: t().border, width: crate::theme::s().border, radius: crate::theme::s().radius_mid.into() },
-            ..container::Style::default()
-        }),
+        container(list)
+            .padding(6)
+            .style(|_t: &Theme| container::Style {
+                background: Some(Background::Color(t().surface)),
+                border: Border {
+                    color: t().border,
+                    width: crate::theme::s().border,
+                    radius: crate::theme::s().radius_mid.into(),
+                },
+                ..container::Style::default()
+            }),
         iced::widget::tooltip::Position::Bottom,
     )
     .into()
@@ -378,47 +451,40 @@ fn toggle_button(
     )
     .height(24)
     .padding(Padding::from([0, 8]))
-    .style(crate::theme::style::filled(move |_theme: &Theme, status| {
-        let hovered = matches!(status, button::Status::Hovered);
+    .style(crate::theme::style::filled(
+        move |_theme: &Theme, status| {
+            let hovered = matches!(status, button::Status::Hovered);
 
-        button::Style {
-            background: Some(Background::Color(
-                if active {
+            button::Style {
+                background: Some(Background::Color(if active {
                     t().control_glow
                 } else if hovered {
                     t().surface_hover
                 } else {
                     t().surface
-                },
-            )),
-            text_color: if active {
-                t().control_text
-            } else if hovered {
-                t().text_2
-            } else {
-                t().text_3
-            },
-            border: Border {
-                color: if active {
-                    t().control
+                })),
+                text_color: if active {
+                    t().control_text
+                } else if hovered {
+                    t().text_2
                 } else {
-                    t().border
+                    t().text_3
                 },
-                width: crate::theme::s().border,
-                radius: crate::theme::s().radius_small.into(),
-            },
-            ..button::Style::default()
-        }
-    }))
+                border: Border {
+                    color: if active { t().control } else { t().border },
+                    width: crate::theme::s().border,
+                    radius: crate::theme::s().radius_small.into(),
+                },
+                ..button::Style::default()
+            }
+        },
+    ))
     .on_press(message)
     .into()
 }
 
 /// Profil-Button mit Hintergrund und Rahmen.
-fn chip_style(
-    _theme: &Theme,
-    status: button::Status,
-) -> button::Style {
+fn chip_style(_theme: &Theme, status: button::Status) -> button::Style {
     button::Style {
         background: Some(Background::Color(
             if matches!(status, button::Status::Hovered) {
@@ -438,10 +504,7 @@ fn chip_style(
 }
 
 /// Stil für den Einstellungs-Button.
-fn icon_button_style(
-    _theme: &Theme,
-    status: button::Status,
-) -> button::Style {
+fn icon_button_style(_theme: &Theme, status: button::Status) -> button::Style {
     button::Style {
         background: if matches!(status, button::Status::Hovered) {
             Some(Background::Color(t().surface_hover))

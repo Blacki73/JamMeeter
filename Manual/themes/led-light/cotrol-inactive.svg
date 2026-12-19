@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 82.166 27.881">
+  <defs>
+    <style>
+      .cls-1{fill:url(#Unnamed_gradient_1569);mix-blend-mode:color-burn}
+      .cls-2{fill:#2f2119}
+      .cls-3{fill:url(#Unnamed_gradient_1568);mix-blend-mode:color-burn}
+      .cls-4{fill:url(#linear-gradient-1)}
+      .cls-5{fill:none;stroke:#000000;stroke-miterlimit:10}
+      .cls-6{font-family:&apos;Ubuntu Sans&apos;, sans-serif;font-size:10.482px;font-weight:bold;fill:#666666;text-anchor:middle}
+      .cls-7{fill:url(#linear-gradient-2);opacity:0.5;mix-blend-mode:color-dodge}
+    </style>
+    <radialGradient id="Unnamed_gradient_1569" cx="0" cy="0" r="11.876" gradientTransform="matrix(1 0 0 1.509 4.684 12.989)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.6702" stop-color="#cfcfcf" data-vc-midpoint="0.6702"/>
+      <stop offset="1" stop-color="#9e9e9e"/>
+    </radialGradient>
+    <radialGradient id="Unnamed_gradient_1568" cx="0" cy="0" r="12.914" gradientTransform="matrix(0 1 -7.639 0 41.156 13.941)" gradientUnits="userSpaceOnUse">
+      <stop offset="0.5522" stop-color="#ffffff"/>
+      <stop offset="0.8523" stop-color="#cfcfcf" data-vc-midpoint="0.6702"/>
+      <stop offset="1" stop-color="#9e9e9e"/>
+    </radialGradient>
+    <linearGradient id="linear-gradient-1" x1="80.148" y1="5.751" x2="80.148" y2="24.767" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f3f2f2"/>
+      <stop offset="0.6702" stop-color="#d4d2d1" data-vc-midpoint="0.6702"/>
+      <stop offset="1" stop-color="#b5b1b0"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient-2" x1="41.083" y1="0.5" x2="41.083" y2="13.941" gradientUnits="userSpaceOnUse">
+      <stop offset="0.005" stop-color="#000000"/>
+      <stop offset="0.714" stop-color="#000000" data-vc-midpoint="0.87"/>
+      <stop offset="0.82" stop-color="#000000"/>
+      <stop offset="1" stop-color="#000000"/>
+    </linearGradient>
+  </defs>
+  <title>cotrol-inactive</title>
+  <g id="Buttons_6__led-arround_" data-name="Buttons 6 (led-arround)">
+    <g id="control-inactive">
+      <path d="M0.5 1.989 L0.5 26.13 C0.5 26.887 1.113 27.5 1.87 27.5 L9.026 27.5 L9.026 0.619 L1.87 0.619 C1.113 0.619 0.5 1.232 0.5 1.989 Z" class="cls-1"/>
+      <path d="M0.646 2 L0.646 25.881 C0.646 26.709 1.318 27.381 2.146 27.381 L80.019 27.381 C80.848 27.381 81.519 26.709 81.519 25.881 L81.519 2 C81.519 1.172 80.848 0.5 80.019 0.5 L2.146 0.5 C1.318 0.5 0.646 1.172 0.646 2 Z" class="cls-2"/>
+      <rect x="0.646" y="0.5" width="81.02" height="26.881" class="cls-3"/>
+      <g>
+        <path d="M4.73 3.476 L77.4 3.476 C78.228 3.476 78.9 4.147 78.9 4.976 L78.9 23.404 C78.9 24.232 78.228 24.904 77.4 24.904 L4.73 24.904 C3.902 24.904 3.23 24.232 3.23 23.404 L3.23 4.976 C3.23 4.147 3.902 3.476 4.73 3.476 Z" class="cls-4"/>
+        <path d="M4.727 3.476 L77.403 3.476 C78.23 3.476 78.9 4.146 78.9 4.973 L78.9 23.407 C78.9 24.233 78.23 24.904 77.403 24.904 L4.727 24.904 C3.9 24.904 3.23 24.233 3.23 23.407 L3.23 4.973 C3.23 4.146 3.9 3.476 4.727 3.476 Z" class="cls-5"/>
+      </g>
+      <text id="label" transform="matrix(0.968 0 0 0.954 15.815 6.184)" x="26.748" y="12.261" xml:space="preserve" class="cls-6"><tspan x="26.748" y="12.261">&gt; A1</tspan></text>
+      <path d="M1.999 0.5 L80.167 0.5 C80.995 0.5 81.666 1.171 81.666 1.999 L81.666 13.941 L0.5 13.941 L0.5 1.999 C0.5 1.171 1.171 0.5 1.999 0.5 Z" class="cls-7"/>
+      <path d="M1.999 0.5 L80.166 0.5 C80.995 0.5 81.666 1.171 81.666 1.999 L81.666 25.882 C81.666 26.71 80.995 27.381 80.166 27.381 L1.999 27.381 C1.171 27.381 0.5 26.71 0.5 25.882 L0.5 1.999 C0.5 1.171 1.171 0.5 1.999 0.5 Z" class="cls-5"/>
+    </g>
+  </g>
+</svg>

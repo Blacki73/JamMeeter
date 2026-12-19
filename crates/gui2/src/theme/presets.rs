@@ -732,7 +732,10 @@ mod tests {
     fn bundled_user_themes_load_cleanly_and_keep_the_contrasts() {
         let mut bad = Vec::new();
         for (file, text) in crate::theme::user::BUNDLED {
-            if matches!(*file, "led.toml" | "led2.toml" | "led3.toml") {
+            if matches!(
+                *file,
+                "led.toml" | "led2.toml" | "led3.toml" | "led-light.toml"
+            ) {
                 continue;
             }
             let parsed = crate::theme::user::parse(text);

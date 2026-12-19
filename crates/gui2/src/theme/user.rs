@@ -111,6 +111,10 @@ pub const BUNDLED: &[(&str, &str)] = &[
         "led3.toml",
         include_str!("../../../../Manual/themes/led3.toml"),
     ),
+    (
+        "led-light.toml",
+        include_str!("../../../../Manual/themes/led-light.toml"),
+    ),
 ];
 
 /// Weitere Dateien der mitgelieferten Themes (Grafiken für `[images]` und
@@ -331,6 +335,71 @@ pub const BUNDLED_FILES: &[(&str, &[u8])] = &[
     (
         "led3/UFL-1.0.txt",
         include_bytes!("../../../../Manual/themes/led3/UFL-1.0.txt"),
+    ),
+    (
+        "led-light/control-active.svg",
+        include_bytes!("../../../../Manual/themes/led-light/control-active.svg"),
+    ),
+    (
+        "led-light/control-inactive.svg",
+        include_bytes!("../../../../Manual/themes/led-light/control-inactive.svg"),
+    ),
+    (
+        "led-light/fader-blue.svg",
+        include_bytes!("../../../../Manual/themes/led-light/fader-blue.svg"),
+    ),
+    (
+        "led-light/functions-active.svg",
+        include_bytes!("../../../../Manual/themes/led-light/functions-active.svg"),
+    ),
+    (
+        "led-light/functions-inactive.svg",
+        include_bytes!("../../../../Manual/themes/led-light/functions-inactive.svg"),
+    ),
+    (
+        "led-light/green-active.svg",
+        include_bytes!("../../../../Manual/themes/led-light/green-active.svg"),
+    ),
+    (
+        "led-light/green-inactive.svg",
+        include_bytes!("../../../../Manual/themes/led-light/green-inactive.svg"),
+    ),
+    (
+        "led-light/knob-back-lit-blue.svg",
+        include_bytes!("../../../../Manual/themes/led-light/knob-back-lit-blue.svg"),
+    ),
+    (
+        "led-light/knob-back.svg",
+        include_bytes!("../../../../Manual/themes/led-light/knob-back.svg"),
+    ),
+    (
+        "led-light/knob-blue.svg",
+        include_bytes!("../../../../Manual/themes/led-light/knob-blue.svg"),
+    ),
+    (
+        "led-light/red-active.svg",
+        include_bytes!("../../../../Manual/themes/led-light/red-active.svg"),
+    ),
+    (
+        "led-light/red-inactive.svg",
+        include_bytes!("../../../../Manual/themes/led-light/red-inactive.svg"),
+    ),
+    (
+        "led-light/target-active.svg",
+        include_bytes!("../../../../Manual/themes/led-light/target-active.svg"),
+    ),
+    (
+        "led-light/target-inactive.svg",
+        include_bytes!("../../../../Manual/themes/led-light/target-inactive.svg"),
+    ),
+    // Nur der Schnitt, den die LED-Grafiken nutzen (font-weight bold).
+    (
+        "led-light/UbuntuSans-Bold.ttf",
+        include_bytes!("../../../../Manual/themes/led-light/UbuntuSans-Bold.ttf"),
+    ),
+    (
+        "led-light/UFL-1.0.txt",
+        include_bytes!("../../../../Manual/themes/led-light/UFL-1.0.txt"),
     ),
 ];
 
@@ -1663,6 +1732,7 @@ mod tests {
             found.iter().map(|u| u.id.as_str()).collect::<Vec<_>>(),
             [
                 "user:arctic-light",
+                "user:led-light",
                 "user:led",
                 "user:led2",
                 "user:led3",
@@ -1686,6 +1756,7 @@ mod tests {
             ("user:led", "led"),
             ("user:led2", "led2"),
             ("user:led3", "led3"),
+            ("user:led-light", "led-light"),
         ] {
             let font_path = themes.join(folder).join("UbuntuSans-Bold.ttf");
 

@@ -1,0 +1,191 @@
+# Vintage Console (all options): the same theme as vintage-console.toml, but with
+# every option a theme file can hold, each with a short description.
+# Active lines are the ones Vintage Console sets; commented lines (#) show the value
+# that applies without them (from `base`, or derived from other roles). Remove the #
+# in front of a line to change it. Pictures: the folder vintage-console/ next to
+# this file. Manual: Manual/Themes.md.
+#
+# Colors: "#RRGGBB" or "#RRGGBBAA" (AA = opacity).
+
+name = "LED-Light"
+base = "light"  # missing colors and shapes come from here: dark-amber, dark-blue,
+                     # graphite-green, light, high-contrast, starship-console, studio
+
+# Colors (roles).
+[colors]
+rack_bg          = "#d1d1d1"  # background of the window and the title bar
+strip_bg         = "#e1e1e1"  # background of a channel / bus
+surface          = "#a1a1a1"  # fields, buttons, tooltips in the main window
+surface_hover    = "#62627d81"  # hover / pressed in the main window
+border           = "#a1a1a1"  # borders in the main window
+border_soft      = "#a1a1a1"  # soft border (tooltips of the group headers)
+text_1           = "#3d3d3d"  # values, names
+text_2           = "#090909"  # captions
+text_3           = "#027906"  # minor text
+# text_dim         = "#6B7078"  # dimmed (missing device, hints in the channel header)
+# text_disabled    = "#4A4E55"  # not available
+field_off_bg     = "#e1e1e1"  # fixed field that cannot be chosen (device of a virtual channel): background
+field_off_text   = "#e1e1e1"  # ... and its text
+#control          = "#007dae"  # accent of the controls: routing A1…B2, knobs, color pad, bus ids
+#control_glow     = "#002533"  # muted background of an active control button
+# control_text     = "#FF9A45"  # text of an active control button (routing, EQ/DYN/FX, title bar); with button = "filled"/"glow" the fill picks the text color itself. Not set: follows control
+# alert            = "#F07070"  # warning in a channel (no link, confirm removal)
+# ok               = "#5CC87A"  # positive / all right (extra delay > 0)
+# logo             = "#FB6125"  # logo and wordmark (title bar, About); brand orange
+# knob_body        = "#2A2A30"  # knob body
+# knob_track       = "#414149"  # knob track and rim
+knob_accent      = "#00b0f4"  # knob arc (active)
+knob_label       = "#00445f"  # knob caption, scale numbers, arc while bypassed
+# knob_hover       = "#37373F"  # hover background of the knob caption
+fader_slot       = "#a1a1a1"  # fader slot
+# fader_cap        = "#24292F"  # fader cap
+# fader_border     = "#4A4F57"  # fader border
+scale_zero       = "#0e580c"  # scale: the 0 dB label
+# scale_tick       = "#38393e"  # scale: tick marks
+pad_bg           = "#a1a1a1"  # background of the color pad
+# button_bg        = "#303035"  # M/S button off: background
+# button_text      = "#9A9AA3"  # ... text
+# button_border    = "#44444C"  # ... border
+# mute             = "#B84248"  # M on
+# solo             = "#D6A036"  # S on
+# mute_text        = "#1A0804"  # text on an active M
+# solo_text        = "#1A0804"  # text on an active S
+# text_on_color    = "#1A0804"  # text on colored areas (mute, solo, elbow bars, tab blocks)
+# panel_deep       = "#0A0B0D"  # deepest background (graphs, meter trough)
+# panel_side       = "#121317"  # side bar (settings)
+# panel_bg         = "#17181D"  # background of the dialogs
+# panel_surface    = "#1E2026"  # fields and buttons in dialogs
+# panel_hover      = "#262932"  # hover in dialogs
+# panel_border     = "#34373F"  # borders in dialogs
+# panel_text_1     = "#E8EAED"  # dialog text: values, names
+# panel_text_2     = "#9BA1AB"  # dialog text: captions
+# panel_text_3     = "#5C616B"  # dialog text: minor text
+accent           = "#00b0f4"  # main accent: active function, focus, main buttons
+# accent_glow      = "#FFB02024"  # muted background of an active accent button
+# accent_text      = "#00b0f4"  # text of an active accent button (SYNC, UPMIX, switches in the dialogs, selected tab). Not set: follows accent
+# error            = "#FF5C5C"  # error
+# danger           = "#FF6B5B"  # dangerous action, plugin error
+# warn             = "#E09A3A"  # hint
+# scrim            = "#0A0B0DB3"  # darkening behind dialogs
+frame_input      = "#00b0f4"  # elbow frame (frame = "elbow") of the input channels; text on it in text_on_color
+# frame_bus        = "#71B8FF"  # elbow frame of the buses
+frame_dialog     = "#00b0f4"  # elbow frame of the dialogs
+# tab_block        = "#ff2020"  # settings tabs as color blocks (tabs = "blocks"); text on them in text_on_color
+# tab_block_active = "#71B8FF"  # the selected tab block
+# meter_low        = "#2BD96A"  # meter zone: low level (green)
+# meter_mid        = "#F5B800"  # meter zone: middle (yellow)
+# meter_high       = "#FF453A"  # meter zone: high (red)
+# meter_clip       = "#FF2E43"  # clip indicator
+# meter_bg         = "#0A0B0D"  # background of the level meters
+# meter_peak_low   = "#16532E"  # area between RMS and peak with meter_peak = "colors", per zone (otherwise the zone color at meter_peak_opacity)
+# meter_peak_mid   = "#5C4808"  # ... middle zone
+# meter_peak_high  = "#601F1D"  # ... high zone
+# meter_peak_clip  = "#601720"  # ... clip zone
+# ink              = "#FFFFFF"  # base color for grids, ticks, axes, peak hold (used with alpha): white in dark themes, black in light ones
+# graph_ref        = "#9EA6B2"  # comparison curve (spectrum before the EQ, input histogram)
+# base_bg          = "#2B2D31"  # iced palette: background (scroll bars, standard widgets)
+# base_text        = "#E6E6E6"  # iced palette: text
+# base_success     = "#12664F"  # iced palette: success
+# base_warning     = "#FFC14E"  # iced palette: warning
+# base_danger      = "#C3423F"  # iced palette: danger
+
+# Shapes; they never change sizes or layout, except the declared size fields
+# (widths, knob_size).
+[shape]
+# radius_small        = 2  # buttons, fields, routing (px, 0–40)
+# radius_mid          = 3  # fields in the channel header, tooltips, tabs (px, 0–40)
+radius_large        = 4  # channel and bus box, profile menu (px, 0–40)
+# radius_dialog       = 6  # dialogs (px, 0–40)
+# border              = 1  # border width (px, 0–4)
+# button              = "glow"  # "outline" (border), "filled" (color area, the border color becomes the fill) or "glow" (raised, lit in color when on)
+# pill                = true  # buttons fully rounded (true/false)
+# knob                = "arc"  # knobs: "arc", "bar", "ring" (full ring with dot) or "dome" (raised dome with pointer notch)
+# fader_cap           = "classic"  # fader: "classic", "pill", "round" (wide track, round knob with dB value), "track" (wide track filled up to the value) or "grip" (sunken groove, raised cap with grip lines)
+meter_style         = "led_framed"  # level meter: "bar", "led", "led_framed", "led_round", "gradient", "line" or "blocks"
+# meter_peak          = "opacity"  # area between RMS and peak: "opacity" (zone color at meter_peak_opacity) or "colors" (meter_peak_low/mid/high/clip)
+# meter_peak_opacity  = 0.35  # opacity of that area with meter_peak = "opacity" (0.05–1)
+# meter_unlit_opacity = 0.16  # opacity of unlit LEDs (0–1)
+# meter_width         = 10  # width of a stereo level meter (px, 6–30)
+# header              = "line"  # dialog titles: "line" (text) or "bar" (color bar)
+# frame               = "box"  # frame: "box" or "elbow" (color bars, name in the bar)
+# font                = "system"  # font: "system" or "condensed" (narrow, bundled)
+# uppercase           = false  # fixed captions in capitals (true/false)
+# route_arrow         = false  # triangle ▶ before the routing buttons A1 … B2 (true/false)
+# fader_scale         = true  # dB scale next to the fader (true/false; false: wider fader instead of the scale)
+fader_well          = true  # sunken frame around the fader (true/false)
+fader_well_width    = 12  # width of the sunken frame (px, 0 = as wide as the input fader, otherwise 12–60)
+fader_cap_width     = 23  # width of the fader cap with classic, pill, grip and a cap graphic (px, 0 = default, otherwise 6–60; may be wider than fader_well_width)
+fader_travel_inset  = 60  # distance of the outermost value mark (cap middle at min/max) from the end of track/well: "auto" (cap stays inside the track) or px 0–60 (cap middle always on the value, sticks out over the track ends)
+knob_size           = 45  # diameter of the knobs GATE, COMP, LIM, DELAY (px, 20–48, default 28; graphics grow with it)
+# fader_readout       = true  # dB value below the fader (true/false; false goes with fader_cap = "round")
+# tabs                = "list"  # settings tabs: "list" or "blocks" (color blocks, colors tab_block/tab_block_active)
+strip_width         = 160  # width of an input channel (px, 100–200)
+bus_width           = 130  # width of a bus (px, 100–200)
+
+# Pictures (SVG, path relative to this file); they replace the drawn parts,
+# whatever [shape] says. Without an entry the shape from [shape] applies.
+[images]
+knob          = "led-light/knob-blue.svg"  # knob, turned with the value (SVG, pointer up, square)
+knob_back     = "led-light/knob-back.svg"  # stands still under the knob (SVG, square: scale, shadow)
+# Blue LEDs instead: knob_back_lit = "vintage-console/knob-back-lit-blue.svg"
+knob_back_lit = "led-light/knob-back-lit-blue.svg"  # lit version of knob_back, shown from the start of the range up to the value (SVG, same size)
+fader_cap     = "led-light/fader-blue.svg"  # fader cap, as wide as the fader, middle = value (SVG)
+
+# Button groups. Everything optional; without an entry the button looks as in `base`.
+# routing buttons A1 … B2 beside the fader.
+[buttons_target]
+# align          = "center"  # text alignment: "left", "center", "right"
+height         = "auto"
+#font_size      = 12  # font size in px (6–20)
+text_active    = "#00b0f4"  # text color when on
+text_inactive  = "#9EA6B2"  # text color when off
+text_hover     = "#00b0f4"  # text color when off and under the mouse
+image_active   = "led-light/target-active.svg"  # picture when on (SVG, stretched to the button, text on top)
+image_inactive = "led-light/target-inactive.svg"  # picture when off
+# image_hover    = "led-light/target-active.svg"  # picture when off and under the mouse (missing: image_inactive)
+spacing        = 1
+width    = 64        # Knopfbreite in px (10–200)
+position = "right"    # Lage im Platz: "left", "center" (Standard), "right"
+
+[buttons_target.replace]  # replace captions; "" hides one. A picture with an element id="label" gets the text there
+# "A{n}" = "> A({n})"     # A1 → Bus(1), A2 → Bus(2) … für jede Nummer
+# "B{n}" = "> B{text}*"      # {text} = ursprüngliche Beschriftung: B1 → B1*
+
+"A{n}" = "> A{n}"     # A1 → Bus(1), A2 → Bus(2) … für jede Nummer
+"B{n}" = "> B{n}"      # {text} = ursprüngliche Beschriftung: B1 → B1*
+# A2 = "Phones"           # ein genauer Eintrag geht vor dem Muster
+
+# M, S, SYNC beside the fader; UPMIX, NET, M below the bus knobs.
+[buttons_control]
+# align          = "center"  # text alignment: "left", "center", "right"
+height         ="auto"
+# font_size      = 10  # font size in px (6–20)
+# text_active    = "#e8722e"  # text color when on
+# text_inactive  = "#9EA6B2"  # text color when off
+# text_hover     = "#e8722e"  # text color when off and under the mouse
+image_active   = "led-light/control-active.svg"  # picture when on (SVG, stretched to the button, text on top)
+image_inactive = "led-light/control-inactive.svg"  # picture when off
+# image_hover    = "vintage-console/control-hover.svg"  # picture when off and under the mouse (missing: image_inactive)
+spacing        = 1
+width    = 64        # Knopfbreite in px (10–200)
+position = "right"    # Lage im Platz: "left", "center" (Standard), "right"
+
+[buttons_control.replace]
+M = "mute"           # ein genauer Eintrag geht vor dem Muster
+S = "solo"
+SYNC = "sync"
+
+# EQ, DYN, FX above the knobs.
+
+[buttons_function]
+# align          = "center"  # text alignment: "left", "center", "right"
+height         = "auto"
+# font_size      = 9   # font size in px (6–20)
+# text_active    = "#e72e45"  # text color when on
+# text_inactive  = "#9EA6B2"  # text color when off
+# text_hover     = "#e72e45"  # text color when off and under the mouse
+image_active   = "led-light/green-active.svg"  # picture when on (SVG, stretched to the button, text on top)
+image_inactive = "led-light/green-inactive.svg"  # picture when off
+spacing        = 0
+# image_hover    = "vintage-console/function-hover.svg"  # picture when off and under the mouse (missing: image_inactive)
+

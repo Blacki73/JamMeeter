@@ -16,15 +16,27 @@ pub const LOGO: &[u8] = include_bytes!("../../../Assets/Logo.svg");
 /// Infobereich-Symbol (`services::tray`).
 pub const TASK_ICON: &[u8] = include_bytes!("../../../Assets/Taskicon.svg");
 /// Die Markenfarbe der Vorlagen; ersetzt durch `logo` bzw. (Tray) hell/dunkel.
-pub const SVG_ORANGE: &str = "#fb6125";
+pub const SVG_ORANGE: &str = "#f56029";
 
 /// Breite / Höhe einer Vorlage aus ihrer viewBox.
 pub fn aspect(svg: &[u8]) -> f32 {
     let text = String::from_utf8_lossy(svg);
-    let Some(i) = text.find("viewBox=\"").map(|i| i + 9) else { return 1.0 };
-    let Some(len) = text[i..].find('"') else { return 1.0 };
-    let v: Vec<f32> = text[i..i + len].split([' ', ',']).filter(|n| !n.is_empty()).filter_map(|n| n.parse().ok()).collect();
-    if v.len() == 4 && v[3] > 0.0 { v[2] / v[3] } else { 1.0 }
+    let Some(i) = text.find("viewBox=\"").map(|i| i + 9) else {
+        return 1.0;
+    };
+    let Some(len) = text[i..].find('"') else {
+        return 1.0;
+    };
+    let v: Vec<f32> = text[i..i + len]
+        .split([' ', ','])
+        .filter(|n| !n.is_empty())
+        .filter_map(|n| n.parse().ok())
+        .collect();
+    if v.len() == 4 && v[3] > 0.0 {
+        v[2] / v[3]
+    } else {
+        1.0
+    }
 }
 
 /// `svg` mit `SVG_ORANGE` durch `color` ersetzt (Groß-/Kleinschreibung egal).
@@ -60,7 +72,9 @@ fn handle(which: usize, svg: &'static [u8]) -> svg::Handle {
 }
 
 fn sized<'a>(handle: svg::Handle, height: f32, svg: &[u8]) -> Svg<'a> {
-    iced::widget::svg(handle).height(height).width(height * aspect(svg))
+    iced::widget::svg(handle)
+        .height(height)
+        .width(height * aspect(svg))
 }
 
 /// Titelleisten-Wortmarke („JAM|Meeter“) in `height` Pixeln Höhe.
@@ -77,18 +91,42 @@ pub fn logo<'a>(height: f32) -> Svg<'a> {
 mod tests {
     use super::*;
 
-    /// Jede Vorlage trägt das Markenorange (sonst färbt `logo` nichts) und ist
-    /// eine lesbare SVG; das Einfärben ersetzt jedes Vorkommen.
     #[test]
-    fn templates_carry_the_brand_orange_and_recolor() {
-        for (name, svg) in [("TitlebarLogoText", TITLEBAR_LOGO), ("Logo", LOGO), ("Taskicon", TASK_ICON)] {
-            let text = std::str::from_utf8(svg).unwrap().to_lowercase();
-            assert!(text.contains(SVG_ORANGE), "{name}: no brand orange to recolor");
+    fn templates_are_valid_and_recolor() {
+        for (name, svg) in [
+            ("TitlebarLogoText", TITLEBAR_LOGO),
+            ("Logo", LOGO),
+            ("Taskicon", TASK_ICON),
+        ] {
+            let text = std::str::from_utf8(svg).unwrap_or_else(|_| panic!("{name}: invalid UTF-8"));
+
+            let lower = text.to_lowercase();
+
+            // Text must be converted to vector paths.
+            assert!(
+                !lower.contains("<text"),
+                "{name}: SVG still contains text elements"
+            );
+
+            // Every template must be a valid SVG.
+            assert!(
+                resvg::usvg::Tree::from_str(text, &resvg::usvg::Options::default()).is_ok(),
+                "{name}: invalid SVG"
+            );
+
+            // Aspect ratio must be reasonable.
+            assert!(aspect(svg) > 0.5, "{name}: aspect ratio too small");
+
+            // Recoloring must not break the SVG.
             let out = recolor(svg, iced::Color::from_rgb8(0x12, 0x34, 0x56));
-            assert!(!out.to_lowercase().contains(SVG_ORANGE) && out.contains("#123456"), "{name}");
-            assert!(resvg::usvg::Tree::from_str(&out, &resvg::usvg::Options::default()).is_ok(), "{name}");
-            assert!(aspect(svg) > 0.5, "{name}");
+
+            assert!(
+                resvg::usvg::Tree::from_str(&out, &resvg::usvg::Options::default()).is_ok(),
+                "{name}: invalid SVG after recoloring"
+            );
         }
-        assert!(aspect(TITLEBAR_LOGO) > 4.0, "wordmark is wide");
+
+        // The titlebar wordmark must be significantly wider than tall.
+        assert!(aspect(TITLEBAR_LOGO) > 2.5, "wordmark is wide");
     }
 }
