@@ -204,133 +204,133 @@ pub const BUNDLED_FILES: &[(&str, &[u8])] = &[
     ),
     (
         "led2/control-active.svg",
-        include_bytes!("../../../../Manual/themes/led/control-active.svg"),
+        include_bytes!("../../../../Manual/themes/led2/control-active.svg"),
     ),
     (
         "led2/control-inactive.svg",
-        include_bytes!("../../../../Manual/themes/led/control-inactive.svg"),
+        include_bytes!("../../../../Manual/themes/led2/control-inactive.svg"),
     ),
     (
         "led2/fader-blue.svg",
-        include_bytes!("../../../../Manual/themes/led/fader-blue.svg"),
+        include_bytes!("../../../../Manual/themes/led2/fader-blue.svg"),
     ),
     (
         "led2/functions-active.svg",
-        include_bytes!("../../../../Manual/themes/led/functions-active.svg"),
+        include_bytes!("../../../../Manual/themes/led2/functions-active.svg"),
     ),
     (
         "led2/functions-inactive.svg",
-        include_bytes!("../../../../Manual/themes/led/functions-inactive.svg"),
+        include_bytes!("../../../../Manual/themes/led2/functions-inactive.svg"),
     ),
     (
         "led2/green-active.svg",
-        include_bytes!("../../../../Manual/themes/led/green-active.svg"),
+        include_bytes!("../../../../Manual/themes/led2/green-active.svg"),
     ),
     (
         "led2/green-inactive.svg",
-        include_bytes!("../../../../Manual/themes/led/green-inactive.svg"),
+        include_bytes!("../../../../Manual/themes/led2/green-inactive.svg"),
     ),
     (
         "led2/knob-back-lit-blue.svg",
-        include_bytes!("../../../../Manual/themes/led/knob-back-lit-blue.svg"),
+        include_bytes!("../../../../Manual/themes/led2/knob-back-lit-blue.svg"),
     ),
     (
         "led2/knob-back.svg",
-        include_bytes!("../../../../Manual/themes/led/knob-back.svg"),
+        include_bytes!("../../../../Manual/themes/led2/knob-back.svg"),
     ),
     (
         "led2/knob-blue.svg",
-        include_bytes!("../../../../Manual/themes/led/knob-blue.svg"),
+        include_bytes!("../../../../Manual/themes/led2/knob-blue.svg"),
     ),
     (
         "led2/red-active.svg",
-        include_bytes!("../../../../Manual/themes/led/red-active.svg"),
+        include_bytes!("../../../../Manual/themes/led2/red-active.svg"),
     ),
     (
         "led2/red-inactive.svg",
-        include_bytes!("../../../../Manual/themes/led/red-inactive.svg"),
+        include_bytes!("../../../../Manual/themes/led2/red-inactive.svg"),
     ),
     (
         "led2/target-active.svg",
-        include_bytes!("../../../../Manual/themes/led/target-active.svg"),
+        include_bytes!("../../../../Manual/themes/led2/target-active.svg"),
     ),
     (
         "led2/target-inactive.svg",
-        include_bytes!("../../../../Manual/themes/led/target-inactive.svg"),
+        include_bytes!("../../../../Manual/themes/led2/target-inactive.svg"),
     ),
     // Nur der Schnitt, den die LED-Grafiken nutzen (font-weight bold).
     (
         "led2/UbuntuSans-Bold.ttf",
-        include_bytes!("../../../../Manual/themes/led/UbuntuSans-Bold.ttf"),
+        include_bytes!("../../../../Manual/themes/led2/UbuntuSans-Bold.ttf"),
     ),
     (
         "led2/UFL-1.0.txt",
-        include_bytes!("../../../../Manual/themes/led/UFL-1.0.txt"),
+        include_bytes!("../../../../Manual/themes/led2/UFL-1.0.txt"),
     ),
     (
         "led3/control-active.svg",
-        include_bytes!("../../../../Manual/themes/led/control-active.svg"),
+        include_bytes!("../../../../Manual/themes/led3/control-active.svg"),
     ),
     (
         "led3/control-inactive.svg",
-        include_bytes!("../../../../Manual/themes/led/control-inactive.svg"),
+        include_bytes!("../../../../Manual/themes/led3/control-inactive.svg"),
     ),
     (
         "led3/fader-blue.svg",
-        include_bytes!("../../../../Manual/themes/led/fader-blue.svg"),
+        include_bytes!("../../../../Manual/themes/led3/fader-blue.svg"),
     ),
     (
         "led3/functions-active.svg",
-        include_bytes!("../../../../Manual/themes/led/functions-active.svg"),
+        include_bytes!("../../../../Manual/themes/led3/functions-active.svg"),
     ),
     (
         "led3/functions-inactive.svg",
-        include_bytes!("../../../../Manual/themes/led/functions-inactive.svg"),
+        include_bytes!("../../../../Manual/themes/led3/functions-inactive.svg"),
     ),
     (
         "led3/green-active.svg",
-        include_bytes!("../../../../Manual/themes/led/green-active.svg"),
+        include_bytes!("../../../../Manual/themes/led3/green-active.svg"),
     ),
     (
         "led3/green-inactive.svg",
-        include_bytes!("../../../../Manual/themes/led/green-inactive.svg"),
+        include_bytes!("../../../../Manual/themes/led3/green-inactive.svg"),
     ),
     (
         "led3/knob-back-lit-blue.svg",
-        include_bytes!("../../../../Manual/themes/led/knob-back-lit-blue.svg"),
+        include_bytes!("../../../../Manual/themes/led3/knob-back-lit-blue.svg"),
     ),
     (
         "led3/knob-back.svg",
-        include_bytes!("../../../../Manual/themes/led/knob-back.svg"),
+        include_bytes!("../../../../Manual/themes/led3/knob-back.svg"),
     ),
     (
         "led3/knob-blue.svg",
-        include_bytes!("../../../../Manual/themes/led/knob-blue.svg"),
+        include_bytes!("../../../../Manual/themes/led3/knob-blue.svg"),
     ),
     (
         "led3/red-active.svg",
-        include_bytes!("../../../../Manual/themes/led/red-active.svg"),
+        include_bytes!("../../../../Manual/themes/led3/red-active.svg"),
     ),
     (
         "led3/red-inactive.svg",
-        include_bytes!("../../../../Manual/themes/led/red-inactive.svg"),
+        include_bytes!("../../../../Manual/themes/led3/red-inactive.svg"),
     ),
     (
         "led3/target-active.svg",
-        include_bytes!("../../../../Manual/themes/led/target-active.svg"),
+        include_bytes!("../../../../Manual/themes/led3/target-active.svg"),
     ),
     (
         "led3/target-inactive.svg",
-        include_bytes!("../../../../Manual/themes/led/target-inactive.svg"),
+        include_bytes!("../../../../Manual/themes/led3/target-inactive.svg"),
     ),
     // Nur der Schnitt, den die LED-Grafiken nutzen (font-weight bold).
     (
         "led3/UbuntuSans-Bold.ttf",
-        include_bytes!("../../../../Manual/themes/led/UbuntuSans-Bold.ttf"),
+        include_bytes!("../../../../Manual/themes/led3/UbuntuSans-Bold.ttf"),
     ),
     (
         "led3/UFL-1.0.txt",
-        include_bytes!("../../../../Manual/themes/led/UFL-1.0.txt"),
+        include_bytes!("../../../../Manual/themes/led3/UFL-1.0.txt"),
     ),
 ];
 
@@ -1664,6 +1664,8 @@ mod tests {
             [
                 "user:arctic-light",
                 "user:led",
+                "user:led2",
+                "user:led3",
                 "user:midnight-studio",
                 "user:neon-night",
                 "user:starship-console",
@@ -1679,21 +1681,33 @@ mod tests {
                 .all(|u| u.tokens.is_some() && u.errors.is_empty()),
             "bundled themes parse cleanly"
         );
-        // Binärdateien kommen Byte für Byte an; LED findet seine Schrift.
-        assert_eq!(
-            std::fs::read(themes.join("led/UbuntuSans-Bold.ttf")).unwrap(),
-            BUNDLED_FILES
-                .iter()
-                .find(|(f, _)| *f == "led/UbuntuSans-Bold.ttf")
-                .unwrap()
-                .1
-        );
-        let led = found.iter().find(|u| u.id == "user:led").unwrap();
-        assert_eq!(
-            led.buttons.fonts,
-            vec![themes.join("led/UbuntuSans-Bold.ttf")]
-        );
-        assert!(led.images.knob.is_some() && led.images.fader_cap.is_some());
+        // Binärdateien kommen Byte für Byte an; alle LED-Themes finden ihre Schrift.
+        for (id, folder) in [
+            ("user:led", "led"),
+            ("user:led2", "led2"),
+            ("user:led3", "led3"),
+        ] {
+            let font_path = themes.join(folder).join("UbuntuSans-Bold.ttf");
+
+            assert_eq!(
+                std::fs::read(&font_path).unwrap(),
+                BUNDLED_FILES
+                    .iter()
+                    .find(|(f, _)| *f == format!("{folder}/UbuntuSans-Bold.ttf"))
+                    .unwrap()
+                    .1,
+                "{id}: font binary matches bundled file"
+            );
+
+            let theme = found.iter().find(|u| u.id == id).unwrap();
+
+            assert_eq!(theme.buttons.fonts, vec![font_path], "{id}: font path");
+
+            assert!(
+                theme.images.knob.is_some() && theme.images.fader_cap.is_some(),
+                "{id}: knob and fader images are available"
+            );
+        }
         // Zweiter Start: nichts zu tun.
         assert!(install_bundled(&themes).unwrap().is_empty());
         // Gelöscht bleibt gelöscht, bearbeitet bleibt bearbeitet.
