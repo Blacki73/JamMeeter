@@ -71,6 +71,7 @@ die Discord, OBS, ein Browser oder jedes Aufnahmeprogramm auswählen kann.
   - FX-Presets speichern die Plugin-Kette eines Kanals mit allen Einstellungen und laden sie in
     jeden Kanal jedes Profils. Der **Effekt-Umschalter** (eigenes Fenster, aus dem Menü des
     Infobereichs) zeigt alle Kanäle nebeneinander und schaltet ihre Presets mit einem Klick.
+    <img src="docs/screenshot-effect-switcher.png" width="520">
   - Das Originalfenster eines Plugins lässt sich öffnen; seine Latenz wird ausgeglichen.
   - Nach einem Absturz startet JAMMeeter mit ausgeschalteten Plugins.
   - **JAM Voice Changer** (mitgeliefert, CLAP): verändert die Stimme im Mikrofonkanal, gewählt
@@ -121,6 +122,7 @@ die Discord, OBS, ein Browser oder jedes Aufnahmeprogramm auswählen kann.
   her, der Wayland-Fenstersitzungen kennt (`xdg-session-management`: KDE Plasma ab 6.7, unter
   6.4–6.6 nur mit `KWIN_WAYLAND_SUPPORT_XX_SESSION_MANAGER=1`; GNOME je nach Mutter-Version), sonst
   platziert der Desktop das Fenster selbst. Siehe [Titelleiste](Manual/de/Titelleiste.md#fensterposition).
+
 - **Profile:** Alles wird unter `~/.config/jammeeter/` als TOML gespeichert und beim Start
   wiederhergestellt. Profile lassen sich anlegen, kopieren und im Betrieb umschalten.
 - **Themes:** Sieben eingebaute Themes (u. a. Light und High Contrast) und eigene Themes als
@@ -150,12 +152,12 @@ Fertige Pakete gibt es auf der [Release-Seite](https://github.com/Blacki73/JamMe
 (gebaut auf Ubuntu 24.04). Du kannst sie auch aus dem Quellcode bauen (`make release`, siehe
 [BUILD.md](BUILD.md)):
 
-| Paket                                      | Für                                                              |
-| ------------------------------------------ | ---------------------------------------------------------------- |
-| `jammeeter_<version>_amd64.deb`            | Ubuntu 24.04 LTS und neuer: `sudo apt install ./jammeeter_*.deb` |
-| `JAMMeeter-<version>-x86_64.AppImage`      | x86_64-Distributionen mit glibc ≥ 2.39                           |
+| Paket                                      | Für                                                                           |
+| ------------------------------------------ | ----------------------------------------------------------------------------- |
+| `jammeeter_<version>_amd64.deb`            | Ubuntu 24.04 LTS und neuer: `sudo apt install ./jammeeter_*.deb`              |
+| `JAMMeeter-<version>-x86_64.AppImage`      | x86_64-Distributionen mit glibc ≥ 2.39                                        |
 | `JAMMeeter-<version>-x86_64.flatpak`       | jede Distribution mit Flatpak: `flatpak install --user ./JAMMeeter-*.flatpak` |
-| [`packaging/PKGBUILD`](packaging/PKGBUILD) | Arch / Manjaro: `makepkg -si` im Ordner `packaging/`             |
+| [`packaging/PKGBUILD`](packaging/PKGBUILD) | Arch / Manjaro: `makepkg -si` im Ordner `packaging/`                          |
 
 Ohne Paket, direkt aus dem Quellcode:
 
