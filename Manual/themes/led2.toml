@@ -13,19 +13,19 @@ base = "dark-amber"  # missing colors and shapes come from here: dark-amber, dar
 
 # Colors (roles).
 [colors]
-rack_bg          = "#1a1a1a"  # background of the window and the title bar
-strip_bg         = "#121212"  # background of a channel / bus
+rack_bg          = "#121212"  # background of the window and the title bar
+strip_bg         = "#1a1a1a"  # background of a channel / bus
 surface          = "#1a1a1a"  # fields, buttons, tooltips in the main window
 surface_hover    = "#476e7d81"  # hover / pressed in the main window
-border           = "#1a1a1a"  # borders in the main window
+border           = "#121212"  # borders in the main window
 border_soft      = "#352D27"  # soft border (tooltips of the group headers)
 text_1           = "#bbb6b6"  # values, names
 text_2           = "#878080"  # captions
 text_3           = "#af0172"  # minor text
 # text_dim         = "#6B7078"  # dimmed (missing device, hints in the channel header)
 # text_disabled    = "#4A4E55"  # not available
-field_off_bg     = "#121212"  # fixed field that cannot be chosen (device of a virtual channel): background
-field_off_text   = "#121212"  # ... and its text
+field_off_bg     = "#1a1a1a"  # fixed field that cannot be chosen (device of a virtual channel): background
+field_off_text   = "#1a1a1a"  # ... and its text
 control          = "#007dae"  # accent of the controls: routing A1…B2, knobs, color pad, bus ids
 control_glow     = "#002533"  # muted background of an active control button
 # control_text     = "#FF9A45"  # text of an active control button (routing, EQ/DYN/FX, title bar); with button = "filled"/"glow" the fill picks the text color itself. Not set: follows control
