@@ -523,7 +523,20 @@ Below every knob is its name; when you move the mouse over it, the current value
 They work like the knobs in the channel (drag, mouse wheel, double-click = default value).
 **ON/OFF** switches compressor or noise gate individually – the matching knob in the channel turns
 gray or colored. **RESET** resets only the values; whether the function is on or off stays
-unchanged. **×** (top right) or **Esc** closes the window.
+unchanged. **×** (top right) or **Esc** closes the window. In a low window the content scrolls.
+
+**Ducking** (below the noise gate): while this channel is louder than the threshold, the channels
+chosen on the left get quieter – e.g. music goes down as soon as you speak into the microphone.
+
+- **Lowers these channels:** one button per other channel; lit = it is lowered. Several channels
+  can lower the same one; then the deepest lowering applies.
+- **THRESH** – from this level of this channel on (after its gate, compressor and EQ, before its
+  fader), default −30 dB.
+- **DEPTH** – how far the chosen channels are lowered, 0 to −40 dB, default −12 dB.
+- **ATTACK** – how fast they go down, default 20 ms; **RELEASE** – how fast they come back after
+  this channel went quiet, default 400 ms.
+- **ON/OFF** and **RESET** as above (RESET keeps the chosen channels). A muted channel lowers
+  nothing. The setting is saved in the profile.
 
 ## FX window (own plugins)
 

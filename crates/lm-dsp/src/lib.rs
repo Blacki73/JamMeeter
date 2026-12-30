@@ -20,12 +20,14 @@
 
 pub mod comp;
 pub mod downmix;
+pub mod duck;
 pub mod eq;
 pub mod gate;
 pub mod limiter;
 pub mod upmix;
 
 pub use comp::Compressor;
+pub use duck::Ducker;
 pub use eq::Equalizer;
 pub use gate::Gate;
 pub use limiter::Limiter;

@@ -1533,7 +1533,7 @@
 
 ## BUG-047 - Ducking je Kanal im DYN-Fenster
 
-- Status: Offen
+- Status: Umgesetzt (2026-12-30).
 - Priorität: Offen (nicht angegeben)
 - Beschreibung (Nutzer): „auf der dynamics seite hätte ich gerne die möglichkeit pro kanal ein
   ducking zu konfigurieren. Dabei soll er andere Spuren automatisch
@@ -1541,6 +1541,25 @@
   absenkung soll einstellbar sein über regler pegel, attack und release.“
 - Stand heute: Es gibt kein Ducking; Gate und Kompressor arbeiten nur auf dem eigenen Kanal (kein
   Sidechain zwischen Kanälen in `mixer/dsp.rs`). Braucht Engine, Protokoll, Profil und GUI.
+- Festgelegt (Nutzer: „ja mit pegel ist die absenkung in db gemeint, ansonsten ok.“): Regler
+  Schwelle, Absenkung (dB), Attack, Release plus Auswahl der abzusenkenden Kanäle.
+- Lösung: `StripState.duck` (`DuckParams`, im Profil), `EngineCommand::SetDuckParams`. Im Mischkern
+  misst der auslösende Kanal nach seinen Effekten und vor dem Fader (`lm_dsp::Ducker`: Pegelfolger
+  mit 50 ms Abfall, Absenkung gleitet mit Attack hinein, mit Release zurück; stumm = still); jeder
+  Zielkanal wird vor seinem Fader mit der stärksten Absenkung seiner Auslöser multipliziert, weich
+  über den Block. Steht der Auslöser in der Verarbeitung nach dem Ziel, wirkt es einen Block später
+  (bei 1024 Samples ~21 ms). Entfernte Kanäle verschwinden aus den Zielen (auch beim Laden). DYN-
+  Fenster: Abschnitt „DUCKING“ mit Kanal-Umschaltern, THRESH, DEPTH, ATTACK, RELEASE, ON/OFF, RESET;
+  der Inhalt scrollt (eigene schmale Leiste, damit kein Regler angeschnitten wird, vgl. BUG-046).
+- Betroffene Komponenten: crates/lm-dsp/src/{duck,lib}.rs, crates/lm-protocol/src/lib.rs,
+  crates/lm-engine/src/{engine,persist}.rs, crates/lm-engine/src/mixer/{dsp,fx}.rs,
+  crates/lm-engine/tests/audio.rs, crates/gui2/src/components/{dynpanel/mod,knob}.rs,
+  crates/gui2/src/app.rs, lm-i18n-Sprachdateien, Manual/Channels.md, Manual/de/Kanalbedienung.md,
+  CLAUDE.md.
+- Tests: `lowers_to_the_depth_and_releases`, `quiet_muted_or_off_leaves_the_targets_alone` (lm-dsp),
+  `ducking_lowers_the_target_strip_by_the_depth` (Mischkern), `sanitize_drops_duck_targets_that_do_
+  not_exist`, Audiotest `mixer_ducking_lowers_the_target_strip` (System senkt Music um 12 dB, aus →
+  zurück); `make test-audio` 45/45 grün; Xvfb-Screenshot des DYN-Fensters.
 
 ## BUG-048 - Skalierung der Oberfläche in den Einstellungen
 

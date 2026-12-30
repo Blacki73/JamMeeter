@@ -61,6 +61,11 @@ pub enum KnobId {
     GateHold,
     /// Absenkung des geschlossenen Gates (dB, −90 = Stille).
     GateRange,
+    /// Ducking (BUG-047): Schwelle, Absenkung der Ziele, Attack, Release.
+    DuckThreshold,
+    DuckDepth,
+    DuckAttack,
+    DuckRelease,
     /// Zusatz-Verzögerung eines A-Busses (SYNC), bipolar.
     ExtraDelay,
     /// Upmix-Fenster: Pegel von Center, Surround, LFE; Grenzfrequenzen; Verzögerung.

@@ -407,6 +407,8 @@
 "EFFECTS" = "EFFEKTER"
 "DYNAMICS" = "DYNAMIK"
 "Compressor" = "Kompressor"
+"Lowers these channels:" = "Sænker disse kanaler:"
+"No other channels." = "Ingen andre kanaler."
 "ABOUT" = "OM"
 
 # Farbfeld (color_pad.rs)

@@ -15,7 +15,7 @@ use iced::widget::canvas::{self, Canvas, Frame, Geometry, Path, Stroke};
 use iced::widget::{button, column, container, pick_list, row, space};
 use iced::{Alignment, Border, Color, Element, Length, Padding, Point, Rectangle, Renderer, Size, Theme};
 
-use lm_protocol::{CompParams, GateParams, GATE_RANGE_DEFAULT_DB, GATE_RANGE_MIN_DB};
+use lm_protocol::{CompParams, DuckParams, GateParams, StripId, GATE_RANGE_DEFAULT_DB, GATE_RANGE_MIN_DB};
 
 use crate::components::knob::{Knob, KnobColors, KnobId, Taper};
 use crate::utils::dyn_presets::DynPreset;
@@ -36,6 +36,13 @@ pub const COMP_DEFAULTS: CompParams = CompParams {
     release_ms: 100.0,
     makeup_db: 0.0,
 };
+
+/// Ducking-Standardwerte (wie `DuckParams::default`), für RESET und die
+/// Doppelklick-Werte der Regler.
+const DUCK_DEFAULTS_THRESHOLD: f32 = -30.0;
+const DUCK_DEFAULTS_DEPTH: f32 = -12.0;
+const DUCK_DEFAULTS_ATTACK: f32 = 20.0;
+const DUCK_DEFAULTS_RELEASE: f32 = 400.0;
 
 pub const GATE_DEFAULTS: GateParams = GateParams {
     enabled: false,
@@ -63,6 +70,12 @@ pub enum DynPanelMsg {
     ResetCompCanvas,
     /// Preset aus dem Dropdown (Manual: keine Änderung).
     Preset(DynPreset),
+    /// Ducking (BUG-047): an/aus, Werte zurück (an/aus bleibt), Regler, ein
+    /// Ziel-Kanal umschalten.
+    ToggleDuck,
+    ResetDuck,
+    DuckKnob(KnobId, f32),
+    DuckTarget(StripId),
     Close,
 }
 
@@ -133,13 +146,20 @@ const KNOB_SPACING: f32 = 6.0;
 /// sonst drückte die Reihe den letzten Regler zusammen (BUG-046).
 fn panel_w() -> f32 {
     let column = KNOB_COLUMNS.max(crate::components::knob::widget_width());
-    CW + 16.0 + 5.0 * column + 4.0 * KNOB_SPACING + 24.0
+    CW + 16.0 + 5.0 * column + 4.0 * KNOB_SPACING + 24.0 + SCROLL_BAR + SCROLL_GAP
 }
+
+/// Bildlaufleiste des Inhalts (BUG-047: drei Stufen sind höher als ein
+/// niedriges Fenster); eigener Platz, damit sie keinen Regler verdeckt.
+const SCROLL_BAR: f32 = 4.0;
+const SCROLL_GAP: f32 = 4.0;
 
 /// Erstellt das Panel für einen Strip. `history`: älteste zuerst.
 pub fn view<'a>(
     comp: &'a CompParams,
     gate: &'a GateParams,
+    duck: &'a DuckParams,
+    others: Vec<(StripId, String)>,
     strip_label: &str,
     history: Option<&VecDeque<DynLevels>>,
 ) -> Element<'a, DynPanelMsg> {
@@ -238,14 +258,53 @@ pub fn view<'a>(
         column![section(gate.enabled, DynPanelMsg::ToggleGate, DynPanelMsg::ResetGate), gate_knobs].spacing(8),
     );
 
+    // Ducking (BUG-047): links die Kanäle, die abgesenkt werden, rechts die Regler.
+    let duck_knobs = row![
+        Knob::new(KnobId::DuckThreshold, "THRESH", -60.0, 0.0, duck.threshold_db, DUCK_DEFAULTS_THRESHOLD,
+            |v| DynPanelMsg::DuckKnob(KnobId::DuckThreshold, v))
+            .format(|v| format!("{v:.1} dB")).colors(amber_knobs()).view(),
+        Knob::new(KnobId::DuckDepth, "DEPTH", -40.0, 0.0, duck.depth_db, DUCK_DEFAULTS_DEPTH,
+            |v| DynPanelMsg::DuckKnob(KnobId::DuckDepth, v))
+            .format(|v| format!("{:.0} dB", v.round())).colors(amber_knobs()).view(),
+        Knob::new(KnobId::DuckAttack, "ATTACK", 1.0, 500.0, duck.attack_ms, DUCK_DEFAULTS_ATTACK,
+            |v| DynPanelMsg::DuckKnob(KnobId::DuckAttack, v))
+            .taper(Taper::Log).format(fmt_ms).colors(amber_knobs()).view(),
+        Knob::new(KnobId::DuckRelease, "RELEASE", 10.0, 3000.0, duck.release_ms, DUCK_DEFAULTS_RELEASE,
+            |v| DynPanelMsg::DuckKnob(KnobId::DuckRelease, v))
+            .taper(Taper::Log).format(fmt_ms).colors(amber_knobs()).view(),
+    ]
+    .spacing(KNOB_SPACING);
+    let mut targets = column![text(tr!("Lowers these channels:")).size(10).color(t().panel_text_2)].spacing(4).width(Length::Fixed(CW));
+    if others.is_empty() {
+        targets = targets.push(text(tr!("No other channels.")).size(10).color(t().panel_text_3));
+    }
+    for (id, name) in others {
+        let on = duck.targets.contains(&id);
+        targets = targets.push(
+            button(text(name).size(10).wrapping(iced::widget::text::Wrapping::None))
+                .width(Length::Fill)
+                .padding(Padding::from([3, 8]))
+                .style(crate::theme::style::filled(enbtn_button(on)))
+                .on_press(DynPanelMsg::DuckTarget(id)),
+        );
+    }
+    let duck_row = column![
+        label("DUCKING").size(11).color(t().panel_text_1),
+        row![targets, column![section(duck.enabled, DynPanelMsg::ToggleDuck, DynPanelMsg::ResetDuck), duck_knobs].spacing(8)]
+            .spacing(16)
+            .align_y(Alignment::Start),
+    ]
+    .spacing(6);
+
+    let divider = || container(space()).height(Length::Fixed(1.0)).width(Length::Fill).style(divider_style);
+    // Drei Stufen sind höher als ein niedriges Fenster: der Inhalt scrollt.
+    let body = iced::widget::scrollable(column![presets, comp_row, divider(), gate_row, divider(), duck_row].spacing(10))
+        .direction(iced::widget::scrollable::Direction::Vertical(
+            iced::widget::scrollable::Scrollbar::new().width(SCROLL_BAR).scroller_width(SCROLL_BAR).spacing(SCROLL_GAP),
+        ))
+        .height(Length::Shrink);
     container(crate::components::elbow::dialog(
-        column![
-            header,
-            presets,
-            comp_row,
-            container(space()).height(Length::Fixed(1.0)).width(Length::Fill).style(divider_style),
-            gate_row,
-        ]
+        column![header, body]
         .spacing(10)
         .padding(12)
         .width(Length::Fixed(panel_w())),

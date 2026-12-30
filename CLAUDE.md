@@ -250,6 +250,16 @@ Every effect also has `process_multi` for up to `lm_protocol::MAX_CHANNELS` (9) 
 linked; `process(l, r)` is `process_multi([l, r])` and bit-identical to the old stereo code.
 `lm_dsp::upmix` (stereo → bus layout: off/copy/simple/psd) and `lm_dsp::downmix` (BS.775
 matrices) are used by the mixing core for surround layouts (`docs/PlanMehrkanal.md`).
+Ducking (BUG-047): `StripState.duck` (`DuckParams`: enabled, threshold, depth, attack, release,
+`targets: Vec<StripId>`; `SetDuckParams`, sends `State` only when the targets change). The source runs
+`lm_dsp::Ducker::detect` on its post-effects, pre-fader signal (peak follower with 50 ms fall, gain
+glides to the depth with attack, back with release; a muted strip — gain target 0 — counts as
+silence) → `MixCore::duck_gain[s]`; each target multiplies its strip gain by the minimum over its
+sources (`StripFxControls::duck_targets`, bitmask of strip indices < 64, published by
+`Engine::apply_duck`), ramped over the chunk (`duck_applied`). Sources later in the strip loop act one
+chunk late. `RemoveStrip` and `persist::sanitize` drop targets that do not exist. gui2: third section
+"DUCKING" in the DYN panel (target toggles, THRESH/DEPTH/ATTACK/RELEASE), the panel body scrolls
+(own 4 px scrollbar lane, `dynpanel::panel_w`).
 
 The EQ panel's live analysis: `EngineCommand::SetAnalyzer` points the RT tap
 (`dsp::Analyzer`, mono atomics before the EQ and after it) at one strip;

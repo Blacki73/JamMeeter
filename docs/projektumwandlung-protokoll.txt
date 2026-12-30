@@ -6119,3 +6119,30 @@ Commits: BUG-044, dann „Version 0.16.1“; annotierter Tag v0.16.1, nicht gepu
 (BUG-047) festgelegt: Regler Schwelle, Absenkung (dB), Attack, Release plus Auswahl der Spuren.
 Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
 Tests: cargo test --workspace grün (gui2 163).
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-30
+Anlass: Schritt 5, BUG-047 (Ducking je Kanal im DYN-Fenster)
+Lösung: lm-dsp::Ducker (Pegelfolger, Attack/Release, RT-fest); lm-protocol DuckParams +
+StripState.duck (serde default) + EngineCommand::SetDuckParams; Engine: apply_duck (ParamBank DUCK_N
+und Bitmaske der Ziel-Indizes in StripFxControls), Neuaufbau des Knotens veröffentlicht mit,
+RemoveStrip und sanitize entfernen fehlende Ziele, State nur bei geänderter Zielauswahl. MixCore:
+Messung nach den Effekten/vor dem Fader je Kanal (duck_gain), Ziele multiplizieren ihre Fader-Rampe
+mit dem Minimum ihrer Auslöser, über den Block gerampt (duck_applied). gui2: DYN-Abschnitt
+„DUCKING“ (Ziel-Umschalter, vier Regler, ON/OFF, RESET), Inhalt scrollbar mit eigener Leiste
+(Fensterbreite + 8 px), neue KnobIds, Übersetzungen.
+Betroffene Komponenten: crates/lm-dsp/src/{duck,lib}.rs, crates/lm-protocol/src/lib.rs,
+crates/lm-engine/src/{engine,persist}.rs, crates/lm-engine/src/mixer/{dsp,fx}.rs,
+crates/lm-engine/tests/audio.rs, crates/gui2/src/components/{dynpanel/mod,knob}.rs,
+crates/gui2/src/app.rs, crates/lm-i18n/locales/*.toml, Manual/Channels.md,
+Manual/de/Kanalbedienung.md, CLAUDE.md, BUGS.md.
+Tests: cargo test --workspace grün; make test-audio 45/45 grün (neu mixer_ducking_lowers_the_target_
+strip); Xvfb (DYN-Fenster, vor und nach dem Scrollen).
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-30
+Anlass: „ja, mach ß.17.0“ (gemeint 0.17.0)
+Lösung: 0.16.1 → 0.17.0 in Cargo.toml (Workspace) und crates/gui2/Cargo.toml, Cargo.lock folgt.
+Commits: BUG-047 (Ducking), dann „Version 0.17.0“; annotierter Tag v0.17.0, nicht gepusht.
+Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
+Tests: cargo test --workspace grün; make test-audio 45/45 grün (vor dem Versionswechsel).

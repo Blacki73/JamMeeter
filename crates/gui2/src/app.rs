@@ -1893,6 +1893,8 @@ impl App {
                         dynpanel::view(
                             &strip.comp,
                             &strip.gate,
+                            &strip.duck,
+                            self.strips.iter().filter(|s| s.id != strip.id).map(|s| (s.id, s.label.clone())).collect(),
                             &strip.label,
                             self.dyn_history.as_ref().filter(|(id, _)| id == strip_id).map(|(_, h)| h),
                         )
@@ -3244,6 +3246,32 @@ impl App {
                     strip: strip.id,
                     params: strip.comp,
                 });
+            }
+
+            DynPanelMsg::ToggleDuck | DynPanelMsg::ResetDuck | DynPanelMsg::DuckKnob(..) | DynPanelMsg::DuckTarget(_) => {
+                let Some(strip) = self.strip_mut(&strip_id) else { return Task::none() };
+                let d = &mut strip.duck;
+                match message {
+                    DynPanelMsg::ToggleDuck => d.enabled = !d.enabled,
+                    // RESET: Werte zurück, an/aus und Ziele bleiben.
+                    DynPanelMsg::ResetDuck => {
+                        *d = lm_protocol::DuckParams { enabled: d.enabled, targets: std::mem::take(&mut d.targets), ..Default::default() }
+                    }
+                    DynPanelMsg::DuckKnob(KnobId::DuckThreshold, v) => d.threshold_db = round_db(v),
+                    DynPanelMsg::DuckKnob(KnobId::DuckDepth, v) => d.depth_db = v.round().min(0.0),
+                    DynPanelMsg::DuckKnob(KnobId::DuckAttack, v) => d.attack_ms = v,
+                    DynPanelMsg::DuckKnob(KnobId::DuckRelease, v) => d.release_ms = v,
+                    DynPanelMsg::DuckTarget(id) => {
+                        if let Some(i) = d.targets.iter().position(|t| *t == id) {
+                            d.targets.remove(i);
+                        } else {
+                            d.targets.push(id);
+                            d.targets.sort_unstable();
+                        }
+                    }
+                    _ => {}
+                }
+                engine::send(EngineCommand::SetDuckParams { strip: strip.id, params: strip.duck.clone() });
             }
 
             DynPanelMsg::ResetGate => {

@@ -534,7 +534,21 @@ Unter jedem Regler steht sein Name; fährt man mit der Maus darüber, erscheint 
 Wert. Bedienung wie bei den Drehreglern im Kanal (ziehen, Mausrad, Doppelklick = Standardwert).
 **ON/OFF** schaltet Kompressor bzw. Rauschsperre einzeln – der zugehörige Regler im Kanal wird
 dabei grau bzw. farbig. **RESET** setzt nur die Werte zurück; ob die Funktion an oder aus ist,
-bleibt unverändert. **×** (oben rechts) oder **Esc** schließt das Fenster.
+bleibt unverändert. **×** (oben rechts) oder **Esc** schließt das Fenster. In einem niedrigen
+Fenster scrollt der Inhalt.
+
+**Ducking** (unter der Rauschsperre): Solange dieser Kanal lauter ist als die Schwelle, werden die
+links gewählten Kanäle leiser – z. B. geht die Musik zurück, sobald man ins Mikrofon spricht.
+
+- **Senkt diese Kanäle ab:** ein Knopf je anderem Kanal; leuchtet = wird abgesenkt. Mehrere Kanäle
+  können denselben absenken; dann gilt die stärkste Absenkung.
+- **THRESH** – ab diesem Pegel dieses Kanals (nach seiner Rauschsperre, Kompressor und EQ, vor
+  seinem Fader), Standard −30 dB.
+- **DEPTH** – wie weit die gewählten Kanäle abgesenkt werden, 0 bis −40 dB, Standard −12 dB.
+- **ATTACK** – wie schnell sie leiser werden, Standard 20 ms; **RELEASE** – wie schnell sie
+  zurückkommen, nachdem dieser Kanal leise wurde, Standard 400 ms.
+- **ON/OFF** und **RESET** wie oben (RESET behält die gewählten Kanäle). Ein stummgeschalteter
+  Kanal senkt nichts ab. Die Einstellung wird im Profil gespeichert.
 
 ## FX-Fenster (eigene Plugins)
 

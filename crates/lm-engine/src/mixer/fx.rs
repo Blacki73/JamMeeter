@@ -9,9 +9,12 @@
 
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use lm_dsp::{Compressor, Equalizer, Gate, Limiter, Upmixer};
+use std::sync::atomic::AtomicU64;
+
+use lm_dsp::{Compressor, Ducker, Equalizer, Gate, Limiter, Upmixer};
 use lm_protocol::{
-    CompParams, EqBand, EqBandKind, EqParams, GateParams, LimiterParams, UpmixMethod, UpmixParams, EQ_BAND_COUNT,
+    CompParams, DuckParams, EqBand, EqBandKind, EqParams, GateParams, LimiterParams, UpmixMethod, UpmixParams,
+    EQ_BAND_COUNT,
 };
 
 /// Values of one effect as f32 bits plus a generation counter.
@@ -54,6 +57,7 @@ impl<const N: usize> ParamBank<N> {
 pub const GATE_N: usize = 6;
 pub const COMP_N: usize = 6;
 pub const LIMITER_N: usize = 3;
+pub const DUCK_N: usize = 5;
 pub const UPMIX_N: usize = 8;
 /// enabled, preamp, then (kind, freq, gain, q) per band.
 pub const EQ_N: usize = 2 + 4 * EQ_BAND_COUNT;
@@ -76,6 +80,14 @@ pub fn encode_comp(c: &CompParams) -> [f32; COMP_N] {
 
 fn decode_comp(v: &[f32; COMP_N]) -> CompParams {
     CompParams { enabled: v[0] != 0.0, threshold_db: v[1], ratio: v[2], attack_ms: v[3], release_ms: v[4], makeup_db: v[5] }
+}
+
+pub fn encode_duck(d: &DuckParams) -> [f32; DUCK_N] {
+    [flag(d.enabled), d.threshold_db, d.depth_db, d.attack_ms, d.release_ms]
+}
+
+fn decode_duck(v: &[f32; DUCK_N]) -> DuckParams {
+    DuckParams { enabled: v[0] != 0.0, threshold_db: v[1], depth_db: v[2], attack_ms: v[3], release_ms: v[4], targets: Vec::new() }
 }
 
 pub fn encode_limiter(l: &LimiterParams) -> [f32; LIMITER_N] {
@@ -160,6 +172,10 @@ pub struct StripFxControls {
     pub gate: ParamBank<GATE_N>,
     pub comp: ParamBank<COMP_N>,
     pub eq: ParamBank<EQ_N>,
+    /// Ducking (BUG-047) and the strips it lowers: bit `i` = strip index
+    /// `i` of the node (at most 64 strips take part).
+    pub duck: ParamBank<DUCK_N>,
+    pub duck_targets: AtomicU64,
 }
 
 /// RT state of one strip's built-in chain: gate → compressor → EQ.
@@ -167,12 +183,13 @@ pub struct StripFx {
     pub gate: Gate,
     pub comp: Compressor,
     pub eq: Equalizer,
-    seen: [u32; 3],
+    pub duck: Ducker,
+    seen: [u32; 4],
 }
 
 impl StripFx {
     pub fn new(rate: u32) -> Self {
-        Self { gate: Gate::new(rate), comp: Compressor::new(rate), eq: Equalizer::new(rate), seen: [0; 3] }
+        Self { gate: Gate::new(rate), comp: Compressor::new(rate), eq: Equalizer::new(rate), duck: Ducker::new(rate), seen: [0; 4] }
     }
 
     /// Take over new values the engine published. RT-safe.
@@ -186,12 +203,16 @@ impl StripFx {
         if let Some(v) = c.eq.fetch(&mut self.seen[2]) {
             self.eq.set_bands(v[0] != 0.0, v[1], &decode_eq_bands(&v));
         }
+        if let Some(v) = c.duck.fetch(&mut self.seen[3]) {
+            self.duck.set_params(&decode_duck(&v));
+        }
     }
 
     pub fn set_rate(&mut self, rate: u32) {
         self.gate.set_rate(rate);
         self.comp.set_rate(rate);
         self.eq.set_rate(rate);
+        self.duck.set_rate(rate);
     }
 }
 
@@ -254,6 +275,8 @@ mod tests {
         assert_eq!(decode_gate(&encode_gate(&g)), g);
         let c = CompParams { enabled: true, threshold_db: -20.0, ratio: 3.5, attack_ms: 4.0, release_ms: 90.0, makeup_db: 5.0 };
         assert_eq!(decode_comp(&encode_comp(&c)), c);
+        let d = DuckParams { enabled: true, threshold_db: -25.0, depth_db: -9.0, attack_ms: 5.0, release_ms: 300.0, targets: Vec::new() };
+        assert_eq!(decode_duck(&encode_duck(&d)), d);
         let l = LimiterParams { enabled: false, threshold_db: -3.0, release_ms: 80.0 };
         assert_eq!(decode_limiter(&encode_limiter(&l)), l);
         for method in [UpmixMethod::Off, UpmixMethod::Copy, UpmixMethod::Simple, UpmixMethod::Psd] {

@@ -125,6 +125,30 @@ pub struct GateParams {
     pub range_db: f32,
 }
 
+/// Ducking (BUG-047): while this strip is louder than `threshold_db`, the
+/// strips in `targets` are lowered by `depth_db`, gliding in with `attack_ms`
+/// and back with `release_ms`. Measured after the strip's effects, before its
+/// fader; a muted strip lowers nothing.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DuckParams {
+    pub enabled: bool,
+    pub threshold_db: f32,
+    /// How far the targets are lowered (dB, ≤ 0).
+    pub depth_db: f32,
+    pub attack_ms: f32,
+    pub release_ms: f32,
+    /// Strips to lower (never the strip itself).
+    #[serde(default)]
+    pub targets: Vec<StripId>,
+}
+
+impl Default for DuckParams {
+    fn default() -> Self {
+        Self { enabled: false, threshold_db: -30.0, depth_db: -12.0, attack_ms: 20.0, release_ms: 400.0, targets: Vec::new() }
+    }
+}
+
 /// Gate range by default and of profiles written before the range existed.
 pub const GATE_RANGE_DEFAULT_DB: f32 = -24.0;
 /// Deepest gate range; at this setting the closed gate is treated as silent.
@@ -507,6 +531,9 @@ pub struct StripState {
     pub routes: BTreeMap<BusId, bool>,
     pub gate: GateParams,
     pub comp: CompParams,
+    /// Ducking of other strips (BUG-047); `default` for older profiles.
+    #[serde(default)]
+    pub duck: DuckParams,
     /// `default` so profiles written before the EQ existed still load.
     #[serde(default)]
     pub eq: EqParams,
@@ -1227,6 +1254,8 @@ pub enum EngineCommand {
     SetGain { target: Target, db: f32 },
     SetMute { target: Target, mute: bool },
     SetSolo { strip: StripId, solo: bool },
+    /// Ducking of a strip: parameters and the strips it lowers (BUG-047).
+    SetDuckParams { strip: StripId, params: DuckParams },
     SetRoute { strip: StripId, bus: BusId, on: bool },
     SetGateParams { strip: StripId, params: GateParams },
     SetCompParams { strip: StripId, params: CompParams },
@@ -1525,6 +1554,7 @@ mod tests {
             routes: BusId::DEFAULTS.iter().map(|b| (*b, false)).collect(),
             gate: GateParams::default(),
             comp: CompParams::default(),
+            duck: Default::default(),
             eq: EqParams::default(),
             sync: false,
             sync_delay_ms: Default::default(),

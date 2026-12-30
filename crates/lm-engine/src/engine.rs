@@ -792,6 +792,7 @@ impl Engine {
                 routes: routes(&[BusId::B1]),
                 gate: GateParams::default(),
                 comp: CompParams::default(),
+                duck: Default::default(),
                 eq: EqParams::default(),
                 sync: false,
                 sync_delay_ms: Default::default(),
@@ -820,6 +821,7 @@ impl Engine {
                 routes: routes(&on),
                 gate: GateParams::default(),
                 comp: CompParams::default(),
+                duck: Default::default(),
                 eq: EqParams::default(),
                 sync: false,
                 sync_delay_ms: Default::default(),
@@ -1261,6 +1263,7 @@ impl Engine {
             self.apply_gate(&s);
             self.apply_comp(&s);
             self.apply_eq(&s);
+            self.apply_duck(&s);
         }
         for b in self.app.buses.clone() {
             self.apply_limiter(&b);
@@ -1322,6 +1325,7 @@ impl Engine {
             routes: self.app.buses.iter().map(|b| (b.id, default_routes.contains(&b.id))).collect(),
             gate: GateParams::default(),
             comp: CompParams::default(),
+            duck: Default::default(),
             eq: EqParams::default(),
             sync: false,
             sync_delay_ms: Default::default(),
@@ -1881,6 +1885,21 @@ impl Engine {
         }
     }
 
+    /// Ducking (BUG-047): Werte und Ziele als Bitmaske der Kanal-Indizes
+    /// dieses Knotens (Ziele ab Index 64 nehmen nicht teil).
+    fn apply_duck(&self, strip: &StripState) {
+        let Some(fx) = self.mixer_strip_fx(strip.id) else { return };
+        let mask = strip
+            .duck
+            .targets
+            .iter()
+            .filter_map(|t| self.app.strips.iter().position(|s| s.id == *t))
+            .filter(|i| *i < 64)
+            .fold(0u64, |m, i| m | (1 << i));
+        fx.duck_targets.store(mask, std::sync::atomic::Ordering::Relaxed);
+        fx.duck.publish(&fx::encode_duck(&strip.duck));
+    }
+
     fn apply_comp(&self, strip: &StripState) {
         // No node yet: mixer_install_node publishes everything then.
         if let Some(fx) = self.mixer_strip_fx(strip.id) {
@@ -2150,6 +2169,26 @@ impl Engine {
                     self.apply_gate(s);
                 }
             }
+            EngineCommand::SetDuckParams { strip, mut params } => {
+                params.targets.retain(|t| *t != strip);
+                params.targets.sort_unstable();
+                params.targets.dedup();
+                let mut targets_changed = false;
+                if let Some(s) = self.app.strips.iter_mut().find(|s| s.id == strip) {
+                    targets_changed = s.duck.targets != params.targets;
+                    s.duck = params;
+                }
+                if let Some(s) = self.app.strips.iter().find(|s| s.id == strip) {
+                    self.apply_duck(s);
+                }
+                // Regler senden kein `State` (wie Gate/Kompressor), eine neue
+                // Zielauswahl schon.
+                if targets_changed {
+                    self.send_state();
+                } else {
+                    self.dirty = true;
+                }
+            }
             EngineCommand::SetCompParams { strip, params } => {
                 if let Some(s) = self.app.strips.iter_mut().find(|s| s.id == strip) {
                     s.comp = params;
@@ -2262,6 +2301,11 @@ impl Engine {
                 self.send_state();
             }
             EngineCommand::RemoveStrip { strip } => {
+                // Kein Kanal senkt den entfernten mehr ab (seine ID kann ein
+                // neuer Kanal später wieder bekommen).
+                for s in &mut self.app.strips {
+                    s.duck.targets.retain(|t| *t != strip);
+                }
                 self.mixer_remove_strip(strip);
                 self.send_state();
             }
@@ -4355,6 +4399,7 @@ mod sync_tests {
             routes: BusId::DEFAULTS.iter().map(|b| (*b, routes.contains(b))).collect(),
             gate: GateParams::default(),
             comp: CompParams::default(),
+            duck: Default::default(),
             eq: EqParams::default(),
             sync,
             sync_delay_ms: Default::default(),

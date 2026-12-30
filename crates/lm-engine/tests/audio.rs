@@ -540,6 +540,35 @@ fn mixer_solo_silences_the_other_strips() {
     m.stop();
 }
 
+/// Ducking (BUG-047): System (tone) lowers Music (its own tone) by the
+/// depth; Music's meter shows it, System stays; switched off, Music is back.
+#[test]
+#[ignore = "requires a PipeWire daemon; run with `make test-audio`"]
+fn mixer_ducking_lowers_the_target_strip() {
+    const MUSIC: u32 = 2;
+    let mut m = MixerRig::new();
+    m.play_into_system();
+    m.rig.tone("lm.test.tone2", 500.0, 0.5);
+    m.rig.settle(200);
+    m.rig.route("lm.test.tone2", "lm.strip.2", true);
+    m.pump(600);
+    let before = m.strip_level(MUSIC, 400)[0];
+    assert!(before > -10.0, "Music has signal: {before}");
+    let duck = lm_protocol::DuckParams { enabled: true, threshold_db: -30.0, depth_db: -12.0, attack_ms: 5.0, release_ms: 100.0, targets: vec![MUSIC] };
+    m.send(EngineCommand::SetDuckParams { strip: SYSTEM, params: duck.clone() });
+    m.pump(400);
+    let ducked = m.strip_level(MUSIC, 400)[0];
+    assert!((before - ducked - 12.0).abs() < 1.0, "Music lowered by 12 dB: {before} → {ducked}");
+    let sys = m.strip_level(SYSTEM, 400)[0];
+    assert!((sys - -6.02).abs() < 0.5, "System untouched: {sys}");
+    assert_eq!(m.state.as_ref().expect("state").strips[0].duck.targets, vec![MUSIC], "targets in the state");
+    m.send(EngineCommand::SetDuckParams { strip: SYSTEM, params: lm_protocol::DuckParams { enabled: false, ..duck } });
+    m.pump(600);
+    let back = m.strip_level(MUSIC, 400)[0];
+    assert!((back - before).abs() < 0.5, "Music back: {back} vs {before}");
+    m.stop();
+}
+
 // ---- built-in effects (no plugins) ----------------------------------------------
 
 use lm_protocol::{CompParams, EqBand, EqParams, GateParams};

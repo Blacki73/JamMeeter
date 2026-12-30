@@ -459,6 +459,11 @@ pub struct MixCore {
     cur_delay: Vec<[u32; BUSES]>,
     /// Per strip: side-channel delay in effect (see `StripControls::side_delay`).
     cur_side: Vec<u32>,
+    /// Ducking (BUG-047): per source strip the gain it asks of its targets
+    /// (1.0 = none), and per target strip the gain applied at the end of the
+    /// last chunk (ramped to the new value over each chunk).
+    duck_gain: Vec<f32>,
+    duck_applied: Vec<f32>,
 }
 
 /// Input of one strip for one cycle, one entry per channel of its layout
@@ -526,6 +531,8 @@ impl MixCore {
             ring_pos: 0,
             cur_delay,
             cur_side: vec![0; strips],
+            duck_gain: vec![1.0; strips],
+            duck_applied: vec![1.0; strips],
             controls,
         }
     }
@@ -698,12 +705,29 @@ impl MixCore {
             }
             run_plugins(usize::MAX, ch, &mut io);
 
-            // Strip gain: one ramp shared by all channels.
+            // Ducking (BUG-047): this strip's level after its effects, before
+            // its fader; a muted strip (gain target 0) lowers nothing. Sources
+            // later in the loop act on their targets one chunk later.
+            self.duck_gain[s] = fx.duck.detect(ch, ctl.gain.load() > 0.0);
+            let mut duck = 1.0f32;
+            if s < 64 {
+                for (src, sc) in controls.strips.iter().enumerate() {
+                    if src != s && sc.fx.duck_targets.load(Ordering::Relaxed) & (1 << s) != 0 {
+                        duck = duck.min(self.duck_gain[src]);
+                    }
+                }
+            }
+            let duck_from = self.duck_applied[s];
+            self.duck_applied[s] = duck;
+            let duck_step = (duck - duck_from) / n as f32;
+
+            // Strip gain: one ramp shared by all channels, times the ducking
+            // gain gliding from the last chunk's value to this one.
             let start = self.strip_gain[s];
             for (c, buf) in self.strip_buf[..nch].iter_mut().enumerate() {
                 let mut g = start;
-                for x in buf[..n].iter_mut() {
-                    *x *= g.next();
+                for (k, x) in buf[..n].iter_mut().enumerate() {
+                    *x *= g.next() * (duck_from + duck_step * (k + 1) as f32);
                 }
                 if c == nch - 1 {
                     self.strip_gain[s] = g;
@@ -975,6 +999,28 @@ mod tests {
 
     fn impulse_at(v: &[f32]) -> Option<usize> {
         v.iter().position(|x| x.abs() > 0.5)
+    }
+
+    /// Ducking (BUG-047): strip 0 (loud) lowers strip 1 by the depth on
+    /// strip 1's bus; strip 1 never lowers itself; off or muted: no change.
+    #[test]
+    fn ducking_lowers_the_target_strip_by_the_depth() {
+        let ctl = Arc::new(MixControls::new(2, BUSES_IN_TESTS));
+        ctl.strips[0].routes.store(0b0001, Ordering::Relaxed); // source → A1
+        ctl.strips[1].routes.store(0b0010, Ordering::Relaxed); // target → A2
+        let duck = lm_protocol::DuckParams { enabled: true, threshold_db: -30.0, depth_db: -12.0, attack_ms: 5.0, release_ms: 100.0, targets: Vec::new() };
+        ctl.strips[0].fx.duck.publish(&super::super::fx::encode_duck(&duck));
+        ctl.strips[0].fx.duck_targets.store(0b10, Ordering::Relaxed);
+        let mut core = plain(ctl.clone());
+        let input = sine(0.5, 1024);
+        let outs = run(&mut core, 2, &input, 20); // ~430 ms
+        let (a1, a2) = (db(peak(&outs[0][0])), db(peak(&outs[1][0])));
+        assert!((a1 - db(0.5)).abs() < 0.1, "source untouched: {a1}");
+        assert!((a2 - (db(0.5) - 12.0)).abs() < 0.3, "target lowered by 12 dB: {a2}");
+        // Source muted: the target comes back.
+        ctl.strips[0].gain.store(0.0);
+        let outs = run(&mut core, 2, &input, 40);
+        assert!((db(peak(&outs[1][0])) - db(0.5)).abs() < 0.2, "released after mute");
     }
 
     #[test]

@@ -214,6 +214,12 @@ pub fn save_profile(name: &str, profile: &Profile) -> io::Result<()> {
 
 /// Reset transient runtime state that should never survive a restart.
 fn sanitize(p: &mut Profile) {
+    // Ducking-Ziele (BUG-047): nur vorhandene Kanäle, nie der Kanal selbst.
+    let ids: Vec<lm_protocol::StripId> = p.strips.iter().map(|s| s.id).collect();
+    for s in &mut p.strips {
+        let me = s.id;
+        s.duck.targets.retain(|t| *t != me && ids.contains(t));
+    }
     for s in &mut p.strips {
         s.solo = false;
         s.sync_delay_ms.clear(); // runtime value, recomputed by the engine
@@ -377,6 +383,7 @@ mod tests {
             routes: routes(&[BusId::A1]),
             gate: GateParams::default(),
             comp: Default::default(),
+            duck: Default::default(),
             eq: EqParams::default(),
             sync: false,
             sync_delay_ms: Default::default(),
@@ -537,6 +544,15 @@ mod tests {
         assert_eq!(old.strips[0].layout, ChannelLayout::Stereo);
         assert_eq!(old.buses[0].layout, ChannelLayout::Stereo);
         assert_eq!(old.buses[0].upmix.method, UpmixMethod::Off);
+    }
+
+    #[test]
+    fn sanitize_drops_duck_targets_that_do_not_exist() {
+        let mut a = strip(1, StripKind::Virtual);
+        a.duck.targets = vec![1, 2, 9];
+        let mut p = profile(vec![a, strip(2, StripKind::Virtual)]);
+        sanitize(&mut p);
+        assert_eq!(p.strips[0].duck.targets, vec![2]);
     }
 
     #[test]
