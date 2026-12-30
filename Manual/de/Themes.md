@@ -164,6 +164,12 @@ border = 0
 | `meter_width`         | Breite einer Stereo-Pegelanzeige (px, 6–30, Standard 10)                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `header`              | Dialogtitel: "line" (Text) oder "bar" (Farbbalken)                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `frame`               | Rahmen: "box" (Kasten) oder "elbow" (Farbbalken, Name im Balken)                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `group_frame` | Rahmen um die Kanalgruppen: "none" (Standard) oder "elbow", siehe unten |
+| `bus_frame_split` | A- und B-Busse in getrennten Gruppenrahmen (true/false) |
+| `hardware_frame_left` | linker Balken des Hardware-Gruppenrahmens (true/false; false: nur oben und unten) |
+| `virtual_frame_left` | linker Balken des virtuellen Gruppenrahmens (true/false) |
+| `bus_frame_left` | linker Balken des Bus-Gruppenrahmens (getrennt: der A-Busse; true/false) |
+| `bus_b_frame_left` | linker Balken des getrennten B-Gruppenrahmens (true/false) |
 | `font`                | Schrift: "system" oder "condensed" (schmal, mitgeliefert)                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `uppercase`           | feste Beschriftungen in Großbuchstaben (true/false)                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `route_arrow`         | Dreieck ▶ vor den Routing-Knöpfen A1 … B2 (true/false)                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
@@ -174,13 +180,49 @@ border = 0
 | `fader_travel_inset`  | Abstand der äußersten Wertmarken (Kappenmitte bei Maximum und Minimum) zu den Enden von Bahn bzw. Mulde in px: `"auto"` (Standard) = wie bisher, die Kappe bleibt ganz in der Bahn, ihre Mitte erreicht bei einer hohen Kappe die äußersten Marken also nicht; 0–60 = die Kappenmitte steht immer auf dem Wert und darf über die Enden von Bahn und Mulde hinausragen. Die Marken rücken dann um die halbe Kappenhöhe nach innen, Bahn/Mulde enden so viele px dahinter. Gedacht für Kappengrafiken und `fader_well`. |
 | `knob_size`           | Durchmesser der Drehregler GATE, COMP, LIM und DELAY in px, 20–48 (Standard 28). Bogen, Körper, Zeiger und `[images]`-Grafiken wachsen mit; die Kanäle bleiben so breit, die Fader werden etwas kürzer.                                                                                                                                                                                                                                                                                                               |
 | `fader_readout`       | dB-Wert unter dem Fader (true/false). `false` lässt die Zeile leer, passend zu `fader_cap = "round"`, das den Wert im Knopf zeigt                                                                                                                                                                                                                                                                                                                                                                                     |
-| `strip_width`         | Breite eines Eingangskanals (px, 100–200, Standard 120); das Fenster passt sich an                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `bus_width`           | Breite eines Busses (px, 100–200, Standard 120)                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `strip_width`         | Breite eines Eingangskanals (px, 60–200, Standard 120); das Fenster passt sich an                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `bus_width`           | Breite eines Busses (px, 60–200, Standard 120)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `tabs`                | Reiter der Einstellungen: "list" (Liste, Standard) oder "blocks" (Farbblöcke über die ganze Breite, Farben `tab_block` und `tab_block_active`, Schrift `text_on_color`)                                                                                                                                                                                                                                                                                                                                               |
 
 Größen ändern nur die dafür vorgesehenen Felder: `strip_width` und `bus_width` (das Fenster wird
 beim Wählen des Themes entsprechend breiter oder schmaler, außer ↔ ist aus), `meter_width` und
 `fader_scale = false` (Fader statt Skala). Alle anderen Formen ändern weder Größe noch Anordnung.
+
+### Abstände zwischen Gruppen und Kanälen
+
+Ebenfalls unter `[shape]`, in px von 0 bis 60; 0 lässt die Kanäle direkt aneinanderstoßen:
+
+| Feld                       | Abstand                                         | Standard |
+|----------------------------|-------------------------------------------------|----------|
+| `hardware_spacing`         | nach den Hardware-Kanälen                       | 16       |
+| `hardware_channel_spacing` | zwischen Hardware-Kanälen                       | 8        |
+| `virtual_spacing`          | nach den virtuellen Kanälen                     | 16       |
+| `virtual_channel_spacing`  | zwischen virtuellen Kanälen                     | 8        |
+| `bus_spacing`              | nach den Bussen (rechter Fensterrand)           | 16       |
+| `bus_a_spacing`            | zwischen A-Bussen                               | 8        |
+| `bus_b_spacing`            | zwischen B-Bussen                               | 8        |
+| `bus_ab_spacing`           | zwischen dem letzten A- und dem ersten B-Bus    | 8        |
+
+Die Fensterbreite folgt ihnen (außer ↔ ist aus).
+
+### Ansichten: `[shape.compact]` und `[shape.ultra]`
+
+Die beiden kompakten Ansichten (↓ in der Titelleiste) können eigene Formen haben: Jedes Feld aus
+`[shape]`, das unter `[shape.compact]` oder `[shape.ultra]` steht, gilt nur in dieser Ansicht, alles
+andere kommt aus `[shape]`. Ohne `[shape.ultra]` ist die ultrakompakte Ansicht schmal: Kanäle 84 px,
+Busse 94 px (Pegel, Skala und Fader; mit breiter `fader_well` breiter). Schmaler schneidet den Fader
+ab.
+
+```toml
+[shape]
+strip_width = 150
+[shape.compact]
+strip_width = 120
+[shape.ultra]
+strip_width = 84
+bus_width   = 94
+virtual_channel_spacing = 2
+```
 
 Die Farben der Pegelbereiche stehen unter `[colors]`: `meter_low` (bis −18 dB), `meter_mid` (bis
 −6 dB), `meter_high` (bis 0 dBFS) und `meter_clip` (Übersteuerung und Clip-Anzeige). Sie gelten
@@ -229,6 +271,22 @@ Hinweise zum Zusammenspiel mit den Farben:
   Text auf hellen Balken oder umgekehrt).
 - **`tabs = "blocks"`:** Die Reiter nehmen `tab_block`, der gewählte `tab_block_active`; die
   Schrift darauf steht in `text_on_color`.
+- **`group_frame = "elbow"`:** ein Rahmen um jede Kanalgruppe wie der Ellbogen-Rahmen der Kanäle:
+  oben ein Balken mit Gruppenname und „+“-Knöpfen, links und unten ein Balken, in
+  `frame_hardware`, `frame_virtual`, `frame_bus_a` (alle Busse, oder die A-Busse bei
+  `bus_frame_split = true`) und `frame_bus_b`. `hardware_frame_left`, `virtual_frame_left`,
+  `bus_frame_left` und `bus_b_frame_left = false` lassen den linken Balken weg (nur oben und unten).
+  Mit `bus_frame_split = true`, `bus_ab_spacing = 0` und `bus_b_frame_left = false` setzt der
+  B-Rahmen den A-Rahmen nahtlos fort; mit linkem Balken und Abstand stehen beide getrennt. Das
+  Fenster wird 22 px höher, damit die Fader ihre Länge behalten. Starship Console nutzt das.
+
+```toml
+[shape]
+group_frame      = "elbow"
+bus_frame_split  = true
+bus_ab_spacing   = 0
+bus_b_frame_left = false
+```
 
 ### Grafiken: Abschnitt `[images]`
 
@@ -420,6 +478,13 @@ Datei enthält alle Rollen mit ihren aktuellen Werten.
 - `scrim` – Abdunklung hinter Dialogen.
 - `frame_input`, `frame_bus`, `frame_dialog` – Rahmenbalken (`frame = "elbow"`) der
   Eingangskanäle, Busse und Dialoge; Text darauf in `text_on_color`.
+- `frame_hardware`, `frame_virtual`, `frame_bus_a`, `frame_bus_b` – Gruppenrahmen
+  (`group_frame = "elbow"`) um die Hardware-Kanäle, die virtuellen Kanäle, die Busse (mit
+  `bus_frame_split`: die A-Busse) und die B-Busse; Text darauf in `text_on_color`. Setzt eine
+  Theme-Datei sie nicht, folgen sie `frame_input` und `frame_bus`.
+- `strip_frame_hardware`, `strip_frame_virtual`, `strip_frame_bus_a`, `strip_frame_bus_b` – der
+  Ellbogen-Rahmen jedes Kanals nach Art (Hardware, virtuell, A-Bus, B-Bus); setzt eine Theme-Datei
+  sie nicht: `frame_input` bzw. `frame_bus`.
 - `tab_block`, `tab_block_active` – Reiter der Einstellungen als Farbblöcke (`tabs = "blocks"`),
   der gewählte; Text darauf in `text_on_color`.
 

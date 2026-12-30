@@ -162,6 +162,12 @@ border = 0
 | `meter_width`         | width of a stereo level meter (px, 6–30, default 10)                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `header`              | dialog title: "line" (text) or "bar" (color bar)                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `frame`               | frame: "box" or "elbow" (color bars, name in the bar)                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `group_frame` | frame around the channel groups: "none" (default) or "elbow", see below |
+| `bus_frame_split` | A and B buses in separate group frames (true/false) |
+| `hardware_frame_left` | left bar of the hardware group frame (true/false; false: only top and bottom) |
+| `virtual_frame_left` | left bar of the virtual group frame (true/false) |
+| `bus_frame_left` | left bar of the bus group frame (split: of the A buses; true/false) |
+| `bus_b_frame_left` | left bar of the separate B group frame (true/false) |
 | `font`                | font: "system" or "condensed" (narrow, bundled)                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `uppercase`           | fixed labels in capitals (true/false)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `route_arrow`         | triangle ▶ before the routing buttons A1 … B2 (true/false)                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -172,13 +178,48 @@ border = 0
 | `fader_travel_inset`  | distance of the outermost value marks (cap middle at maximum and minimum) from the ends of the track or well, in px: `"auto"` (default) = as before, the cap stays completely inside the track, so with a tall cap its middle stops short of the outermost marks; 0–60 = the cap's middle always sits on the value and may stick out over the ends of the track and well. The marks then move inwards by half the cap height, and the track/well ends this many px beyond them. Good for cap graphics and `fader_well`. |
 | `knob_size`           | diameter of the knobs GATE, COMP, LIM and DELAY in px, 20–48 (default 28). Arc, body, pointer and `[images]` pictures grow with it; the strips stay as wide, the faders get a little shorter.                                                                                                                                                                                                                                                                                                                           |
 | `fader_readout`       | dB value below the fader (true/false). `false` leaves the line empty, matching `fader_cap = "round"`, which shows the value in the knob                                                                                                                                                                                                                                                                                                                                                                                 |
-| `strip_width`         | width of an input channel (px, 100–200, default 120); the window adapts                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `bus_width`           | width of a bus (px, 100–200, default 120)                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `strip_width`         | width of an input channel (px, 60–200, default 120); the window adapts                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `bus_width`           | width of a bus (px, 60–200, default 120)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `tabs`                | settings tabs: "list" (list, default) or "blocks" (color blocks across the full width, colors `tab_block` and `tab_block_active`, text `text_on_color`)                                                                                                                                                                                                                                                                                                                                                                 |
 
 Sizes are only changed by the fields meant for it: `strip_width` and `bus_width` (the window gets
 wider or narrower accordingly when the theme is chosen, unless ↔ is off), `meter_width` and
 `fader_scale = false` (fader instead of scale). All other shapes change neither size nor layout.
+
+### Gaps between groups and channels
+
+Also under `[shape]`, in px from 0 to 60; 0 lets the channels touch:
+
+| Field                      | Gap                                             | Default |
+|----------------------------|-------------------------------------------------|---------|
+| `hardware_spacing`         | after the hardware channels                     | 16      |
+| `hardware_channel_spacing` | between hardware channels                       | 8       |
+| `virtual_spacing`          | after the virtual channels                      | 16      |
+| `virtual_channel_spacing`  | between virtual channels                        | 8       |
+| `bus_spacing`              | after the buses (right edge of the window)      | 16      |
+| `bus_a_spacing`            | between A buses                                 | 8       |
+| `bus_b_spacing`            | between B buses                                 | 8       |
+| `bus_ab_spacing`           | between the last A bus and the first B bus      | 8       |
+
+The window width follows them (unless ↔ is off).
+
+### Views: `[shape.compact]` and `[shape.ultra]`
+
+The two compact views (↓ in the title bar) can have their own shapes: every `[shape]` field written
+under `[shape.compact]` or `[shape.ultra]` applies only in that view, everything else comes from
+`[shape]`. Without `[shape.ultra]` the ultra compact view is narrow: channels 84 px, buses 94 px
+(meter, scale and fader; wider with a wide `fader_well`). Narrower than that cuts off the fader.
+
+```toml
+[shape]
+strip_width = 150
+[shape.compact]
+strip_width = 120
+[shape.ultra]
+strip_width = 84
+bus_width   = 94
+virtual_channel_spacing = 2
+```
 
 The colors of the level ranges are under `[colors]`: `meter_low` (up to −18 dB), `meter_mid` (up to
 −6 dB), `meter_high` (up to 0 dBFS) and `meter_clip` (clipping and clip indicator). They apply to
@@ -225,6 +266,22 @@ Notes on how shapes and colors work together:
   or vice versa).
 - **`tabs = "blocks"`:** the tabs use `tab_block`, the selected one `tab_block_active`; their text
   is drawn in `text_on_color`.
+- **`group_frame = "elbow"`:** a frame around each group of channels like the channels' elbow frame:
+  a top bar with the group name and its "+" buttons, a left and a bottom bar, in `frame_hardware`,
+  `frame_virtual`, `frame_bus_a` (all buses, or the A buses with `bus_frame_split = true`) and
+  `frame_bus_b`. `hardware_frame_left`, `virtual_frame_left`, `bus_frame_left` and
+  `bus_b_frame_left = false` drop a frame's left bar (only top and bottom). With
+  `bus_frame_split = true`, `bus_ab_spacing = 0` and `bus_b_frame_left = false` the B frame continues
+  the A frame seamlessly; with a left bar and a gap the two stand apart. The window gets 22 px
+  taller so the faders keep their length. Starship Console uses it.
+
+```toml
+[shape]
+group_frame      = "elbow"
+bus_frame_split  = true
+bus_ab_spacing   = 0
+bus_b_frame_left = false
+```
 
 ### Graphics: the `[images]` section
 
@@ -411,6 +468,13 @@ all roles with their current values.
 - `scrim` – dimming behind dialogs.
 - `frame_input`, `frame_bus`, `frame_dialog` – frame bars (`frame = "elbow"`) of input channels,
   buses and dialogs; text on them in `text_on_color`.
+- `frame_hardware`, `frame_virtual`, `frame_bus_a`, `frame_bus_b` – group frames
+  (`group_frame = "elbow"`) around the hardware channels, the virtual channels, the buses (with
+  `bus_frame_split`: the A buses) and the B buses; text on them in `text_on_color`. Not set in a
+  theme file: they follow `frame_input` and `frame_bus`.
+- `strip_frame_hardware`, `strip_frame_virtual`, `strip_frame_bus_a`, `strip_frame_bus_b` – the
+  elbow frame of each channel by kind (hardware, virtual, A bus, B bus); not set in a theme file:
+  `frame_input` and `frame_bus`.
 - `tab_block`, `tab_block_active` – settings tabs as color blocks (`tabs = "blocks"`), the
   selected one; text on them in `text_on_color`.
 

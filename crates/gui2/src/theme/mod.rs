@@ -17,11 +17,14 @@ use std::sync::RwLock;
 
 use iced::Theme;
 
-pub use shapes::{ButtonStyle, CapStyle, FontStyle, FrameStyle, HeaderStyle, KnobStyle, MeterPeak, MeterStyle, Shapes, TabStyle, SHAPES_DEFAULT};
+pub use shapes::{ButtonStyle, CapStyle, FontStyle, FrameStyle, GroupFrame, HeaderStyle, KnobStyle, MeterPeak, MeterStyle, Shapes, TabStyle, SHAPES_DEFAULT};
 pub use tokens::{alpha, mix, Tokens, DARK_AMBER};
 
 static CURRENT: RwLock<&'static Tokens> = RwLock::new(&DARK_AMBER);
-static CURRENT_SHAPES: RwLock<&'static Shapes> = RwLock::new(&SHAPES_DEFAULT);
+/// Formen je Ansicht (normal, kompakt, ultrakompakt; BUG-040), `s()` nimmt
+/// die von [`set_density`].
+static CURRENT_SHAPES: RwLock<[&'static Shapes; 3]> = RwLock::new([&SHAPES_DEFAULT; 3]);
+static DENSITY: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 static CURRENT_IMAGES: RwLock<&'static images::ThemeImages> = RwLock::new(&images::ThemeImages::NONE);
 static CURRENT_BUTTONS: RwLock<&'static buttons::Buttons> = RwLock::new(&buttons::NONE);
 /// Kennung des aktiven Themes (leer = Standard).
@@ -39,7 +42,21 @@ pub fn t() -> &'static Tokens {
 
 /// Der aktive Formsatz.
 pub fn s() -> &'static Shapes {
-    *CURRENT_SHAPES.read().unwrap_or_else(|e| e.into_inner())
+    shapes_for(DENSITY.load(std::sync::atomic::Ordering::Relaxed))
+}
+
+/// Formen einer Ansicht: 0 normal, 1 kompakt, 2 ultrakompakt.
+pub fn shapes_for(layer: usize) -> &'static Shapes {
+    CURRENT_SHAPES.read().unwrap_or_else(|e| e.into_inner())[layer.min(2)]
+}
+
+/// Aktuelle Ansicht (0 normal, 1 kompakt, 2 ultrakompakt): wählt, welche
+/// Formen `s()` liefert.
+pub fn set_density(layer: usize) {
+    let layer = layer.min(2);
+    if DENSITY.swap(layer, std::sync::atomic::Ordering::Relaxed) != layer {
+        GENERATION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
 }
 
 /// Die Grafiken des aktiven Themes (`[images]`; eingebaute: keine).
@@ -69,9 +86,17 @@ pub fn invalidate_caches() {
 
 /// Setzt Farb- und Formsatz (GUI-Thread).
 pub fn set(tokens: &'static Tokens, shapes: &'static Shapes) {
+    // Kompakt wie normal, ultrakompakt schmal (`shapes::ultra_layer`).
+    let ultra: &'static Shapes = Box::leak(Box::new(shapes::ultra_layer(shapes)));
+    set_layers(tokens, [shapes, shapes, ultra]);
+}
+
+/// Wie [`set`], mit eigenen Formen je Ansicht (`[shape.compact]`,
+/// `[shape.ultra]` eines eigenen Themes).
+pub fn set_layers(tokens: &'static Tokens, layers: [&'static Shapes; 3]) {
     GENERATION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     *CURRENT.write().unwrap_or_else(|e| e.into_inner()) = tokens;
-    *CURRENT_SHAPES.write().unwrap_or_else(|e| e.into_inner()) = shapes;
+    *CURRENT_SHAPES.write().unwrap_or_else(|e| e.into_inner()) = layers;
     *CURRENT_IMAGES.write().unwrap_or_else(|e| e.into_inner()) = &images::ThemeImages::NONE;
     *CURRENT_BUTTONS.write().unwrap_or_else(|e| e.into_inner()) = &buttons::NONE;
 }
@@ -97,9 +122,9 @@ pub fn select(id: &str) -> String {
         .unwrap_or_else(|e| e.into_inner())
         .iter()
         .find(|u| u.id == id)
-        .and_then(|u| u.tokens.map(|t| (t, u.shapes, u.images, u.buttons)));
-    if let Some((tokens, shapes, images, buttons)) = found {
-        set(tokens, shapes);
+        .and_then(|u| u.tokens.map(|t| (t, [u.shapes, u.layers[0], u.layers[1]], u.images, u.buttons)));
+    if let Some((tokens, layers, images, buttons)) = found {
+        set_layers(tokens, layers);
         set_images(images, buttons);
         set_id(id);
         return id.to_string();

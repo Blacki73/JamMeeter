@@ -131,7 +131,8 @@ fn startup_window_size() -> (iced::Size, iced::Size) {
         Some(p) => {
             let hw = p.strips.iter().filter(|s| s.kind == StripKind::Hardware).count();
             let virt = p.strips.len() - hw;
-            (strip_rack::window_size_for_counts(hw, virt, p.buses.len(), prefs.density()), p.buses.len())
+            let a = p.buses.iter().filter(|b| b.id.kind == lm_protocol::BusKind::A).count();
+            (strip_rack::window_size_for_counts(hw, virt, (a, p.buses.len() - a), prefs.density()), p.buses.len())
         }
         None => {
             let (strips, buses, _devices) = App::demo_data();
@@ -249,6 +250,7 @@ fn main() -> iced::Result {
         Err(e) => tracing::warn!("Plugin-Scan im eigenen Prozess, Programmpfad unbekannt: {e}"),
     }
     theme::apply_startup(&prefs.theme);
+    theme::set_density(prefs.density().layer());
     let (target, min_size) = startup_window_size();
     let _ = app::STARTUP_WINDOW.set(target);
 

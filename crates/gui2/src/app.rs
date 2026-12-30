@@ -1200,7 +1200,7 @@ impl App {
                         let name = tr!("{name} (own)", name = crate::theme::current_name());
                         let path = user::free_path(&dir, &name);
                         let res = std::fs::create_dir_all(&dir)
-                            .and_then(|_| std::fs::write(&path, user::export(&name, &base, crate::theme::t(), crate::theme::s(), crate::theme::images(), crate::theme::buttons())));
+                            .and_then(|_| std::fs::write(&path, user::export(&name, &base, crate::theme::t(), crate::theme::shapes_for(0), [crate::theme::shapes_for(1), crate::theme::shapes_for(2)], crate::theme::images(), crate::theme::buttons())));
                         self.theme_note = Some(match res {
                             Ok(()) => tr!("Saved: {path}", path = path.display()),
                             Err(e) => tr!("Export failed: {path}: {error}", path = path.display(), error = e),
@@ -2047,16 +2047,25 @@ impl App {
                 let to = from.next();
                 self.window_prefs.set_density(to);
                 self.top_bar.density = to;
+                // Formen der Ansicht (`[shape.compact]`/`[shape.ultra]`, BUG-040).
+                crate::theme::set_density(to.layer());
                 self.save_window_prefs();
                 let target = strip_rack::window_size(&self.view_strips, &self.view_buses, to);
                 self.window_target = Some(target);
                 let Some(id) = self.window_id else { return Task::none() };
                 // Höhe um den aus-/eingeblendeten Teil ändern; eine selbst
-                // gezogene Höhe bleibt so relativ erhalten, die Breite bleibt.
+                // gezogene Höhe bleibt so relativ erhalten. Die Breite folgt den
+                // Kanalbreiten der Ansicht, solange ↔ an ist (BUG-040).
                 let current = self.window_size.unwrap_or(target);
                 let delta = from.height_change(to, self.view_buses.len());
                 let min = strip_rack::min_window_size(to, self.view_buses.len());
-                let size = Size::new(current.width, (current.height + delta).max(min.height));
+                let width = if self.window_prefs.auto_width { target.width } else { current.width };
+                if self.window_prefs.auto_width {
+                    // Eigene Größenänderung: kein Ziehen, ↔ bleibt an.
+                    self.auto_width_expect = Some(width);
+                    self.auto_width_grace = Some(Instant::now() + AUTO_WIDTH_GRACE);
+                }
+                let size = Size::new(width, (current.height + delta).max(min.height));
                 tracing::info!("view {to:?}: resize to {size:?}");
                 Task::batch(vec![
                     iced::window::set_min_size::<Message>(id, Some(min)),

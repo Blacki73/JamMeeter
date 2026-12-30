@@ -324,7 +324,8 @@ pub fn view<'a>(
     };
 
     let body: Element<'a, BusStripMessage> = if crate::components::elbow::on() {
-        crate::components::elbow::strip(content, STRIP_PADDING, t().frame_bus, t().strip_bg)
+        let color = if bus.id.starts_with('B') { t().strip_frame_bus_b } else { t().strip_frame_bus_a };
+        crate::components::elbow::strip(content, STRIP_PADDING, color, t().strip_bg)
     } else {
         content.into()
     };

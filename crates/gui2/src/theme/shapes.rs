@@ -39,10 +39,31 @@ pub struct Shapes {
     pub strip_width: f32,
     /// Breite eines Busses in px.
     pub bus_width: f32,
+    /// Abstände im Kanalbereich in px (BUG-040; 0 = Kanäle schließen direkt
+    /// an): nach der Hardware-Gruppe, zwischen Hardware-Kanälen, nach der
+    /// virtuellen Gruppe, zwischen virtuellen Kanälen, nach den Bussen (rechter
+    /// Rand), zwischen A-Bussen, zwischen B-Bussen, zwischen A und B.
+    pub hardware_spacing: f32,
+    pub hardware_channel_spacing: f32,
+    pub virtual_spacing: f32,
+    pub virtual_channel_spacing: f32,
+    pub bus_spacing: f32,
+    pub bus_a_spacing: f32,
+    pub bus_b_spacing: f32,
+    pub bus_ab_spacing: f32,
     /// Titel der Dialoge.
     pub header: HeaderStyle,
     /// Rahmen von Kanälen, Bussen und Dialogen.
     pub frame: FrameStyle,
+    /// Rahmen um die Kanalgruppen (BUG-045): Hardware, virtuell, Busse
+    /// (`bus_frame_split`: A und B getrennt); je Gruppe mit oder ohne linken
+    /// Balken (ohne: nur oben und unten, schließt an die Gruppe davor an).
+    pub group_frame: GroupFrame,
+    pub bus_frame_split: bool,
+    pub hardware_frame_left: bool,
+    pub virtual_frame_left: bool,
+    pub bus_frame_left: bool,
+    pub bus_b_frame_left: bool,
     /// Schrift der Beschriftungen (Zahlen bleiben monospace).
     pub font: FontStyle,
     /// Feste Beschriftungen in Großbuchstaben (`theme::label`); Namen,
@@ -179,6 +200,16 @@ pub enum FrameStyle {
     Elbow,
 }
 
+/// Rahmen um die Kanalgruppen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GroupFrame {
+    /// Keiner (Gruppenname über den Kanälen).
+    None,
+    /// Farbbalken oben, links, unten wie `FrameStyle::Elbow`, der Gruppenname
+    /// mit „+“ im oberen Balken (`components/elbow.rs::group`).
+    Elbow,
+}
+
 /// Titel der Dialoge.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HeaderStyle {
@@ -216,8 +247,22 @@ pub const SHAPES_DEFAULT: Shapes = Shapes {
     meter_width: 10.0,
     strip_width: 120.0,
     bus_width: 120.0,
+    hardware_spacing: 16.0,
+    hardware_channel_spacing: 8.0,
+    virtual_spacing: 16.0,
+    virtual_channel_spacing: 8.0,
+    bus_spacing: 16.0,
+    bus_a_spacing: 8.0,
+    bus_b_spacing: 8.0,
+    bus_ab_spacing: 8.0,
     header: HeaderStyle::Line,
     frame: FrameStyle::Box,
+    group_frame: GroupFrame::None,
+    bus_frame_split: false,
+    hardware_frame_left: true,
+    virtual_frame_left: true,
+    bus_frame_left: true,
+    bus_b_frame_left: true,
     font: FontStyle::System,
     uppercase: false,
     route_arrow: false,
@@ -230,3 +275,34 @@ pub const SHAPES_DEFAULT: Shapes = Shapes {
     fader_travel_inset: -1.0,
     tabs: TabStyle::List,
 };
+
+/// Standard der ultrakompakten Ansicht (BUG-040): Kanäle und Busse nur so
+/// breit wie Rand, Pegelanzeige, Skala und Fader (die Knopfspalte fehlt dort),
+/// höchstens so breit wie in `base`. Ein Theme überschreibt das mit
+/// `[shape.ultra]`.
+pub fn ultra_layer(base: &Shapes) -> Shapes {
+    // Wie `fader::widget_width`: mit Mulde mindestens deren Breite und die
+    // Kappe, ohne Skala bekommt der Fader deren Breite (Summe gleich).
+    let fader = |w: f32| if base.fader_well { w.max(base.fader_well_width).max(base.fader_cap_width) } else { w };
+    // Rand 2·8, Pegel, Abstand 5, Skala 23 + 5, Fader; 1 px Reserve.
+    let natural = |fader_w: f32| (16.0 + base.meter_width + 5.0 + 28.0 + fader(fader_w) + 1.0).ceil();
+    Shapes { strip_width: base.strip_width.min(natural(24.0)), bus_width: base.bus_width.min(natural(34.0)), ..*base }
+}
+
+#[cfg(test)]
+mod ultra_tests {
+    use super::*;
+
+    #[test]
+    fn ultra_is_as_narrow_as_meter_scale_and_fader() {
+        let u = ultra_layer(&SHAPES_DEFAULT);
+        assert_eq!((u.strip_width, u.bus_width), (84.0, 94.0));
+        assert_eq!(Shapes { strip_width: 120.0, bus_width: 120.0, ..u }, SHAPES_DEFAULT);
+        // Breite Mulde: breiter; schmaler als die Basis nie mehr.
+        let well = Shapes { fader_well: true, fader_well_width: 40.0, ..SHAPES_DEFAULT };
+        assert_eq!(ultra_layer(&well).strip_width, 100.0);
+        let narrow = Shapes { strip_width: 70.0, ..SHAPES_DEFAULT };
+        assert_eq!(ultra_layer(&narrow).strip_width, 70.0);
+    }
+}
+

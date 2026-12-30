@@ -1337,7 +1337,7 @@
 
 ## BUG-040 - Kompaktmodi: schmalere Kanäle, Breiten und Abstände über das Theme
 
-- Status: Offen
+- Status: Umgesetzt (2026-12-30).
 - Priorität: Offen (nicht angegeben)
 - Beschreibung (Nutzer): „Im Kompaktmodus 2, also dort wo nur noch die fader und die meeter zu sehen
   sind sollen die channel schmaler werden.
@@ -1364,6 +1364,22 @@
   Kanalbreite bleibt `strip_width`/`bus_width` aus `[shape]`, für alle Modi gleich. Die Abstände
   sind fest in `components/strip_rack.rs`: `GROUP_GAP` 16 px zwischen den Gruppen, `STRIP_GAP` 8 px
   zwischen den Kanälen; A- und B-Busse bilden eine Gruppe.
+- Lösung: Formen je Ansicht: `[shape.compact]` und `[shape.ultra]` setzen beliebige `[shape]`-Felder
+  nur für diese Ansicht (statt eigener Abschnitte `[default]`/`[small]`/`[extrasmall]`, damit alles
+  Formbezogene unter `[shape]` bleibt). Ohne Angabe ist ultrakompakt schmal: Kanäle 84 px, Busse 94 px
+  (Rand + Pegel + Skala + Fader, mit breiter Mulde breiter; `shapes::ultra_layer`). `strip_width`/
+  `bus_width` jetzt 60–200. Abstände unter `[shape]` (0–60 px) wie vorgeschlagen:
+  `hardware_spacing`, `hardware_channel_spacing`, `virtual_spacing`, `virtual_channel_spacing`,
+  `bus_spacing` (nach den Bussen = rechter Rand), `bus_a_spacing`, `bus_b_spacing`, `bus_ab_spacing`;
+  Standard wie bisher (16 / 8). Die Busse stehen dafür als A- und B-Reihe. Die Fensterbreite folgt
+  Breiten und Abständen der Ansicht; beim Umschalten der Ansicht mit ↔ an auch die Breite.
+- Betroffene Komponenten: crates/gui2/src/theme/{shapes,presets,mod,user}.rs,
+  components/strip_rack.rs, app.rs, main.rs, Manual/themes/vintage-console-full.toml,
+  Manual/Themes.md, Manual/de/Themes.md, Manual/TitleBar.md, Manual/de/Titelleiste.md, CLAUDE.md.
+- Tests: `ultra_is_as_narrow_as_meter_scale_and_fader`, `density_layers_override_shape_fields`,
+  `width_follows_theme_spacing_and_the_ultra_layer`, Export-Rundlauf um die Ebenen erweitert;
+  Xvfb: Standard-Theme ultrakompakt (Kanäle 84, Busse 94, Fenster schmaler), Test-Theme mit
+  Abständen 0/20/30 und `[shape.ultra]`.
 
 ## BUG-041 - Pegelanzeige: RMS als Linie, Pegel als Balken, alle Farben über das Theme
 
@@ -1431,7 +1447,7 @@
 
 ## BUG-045 - Elbow-Rahmen um die Kanalgruppen (Starship Console), auch nur oben/unten
 
-- Status: Offen
+- Status: Umgesetzt (2026-12-30).
 - Priorität: Offen (nicht angegeben)
 - Beschreibung (Nutzer): „Für das Theme Star Ship Console benötigen wir noch eine Möglichkeit einen
   Rahmen um die hardware kanäle, virtuellen kanäle und busse darzustellen,
@@ -1448,6 +1464,26 @@
   mit der Gruppenbeschriftung („Hardware +“, „Virtual +“, „Buses A+ B+“) im oberen Balken; Bild 1
   mit allen Bussen in einem Rahmen, Bild 2 mit A- und B-Bussen in getrennten Rahmen („B+“ ohne
   linken Balken direkt an A anschließend).
+- Lösung: `[shape]` `group_frame = "elbow"` zeichnet um jede Kanalgruppe einen Ellbogen-Rahmen
+  (`elbow::group`, derselbe `StripFrame` wie bei den Kanälen): oberer Balken mit Gruppenname und
+  „+“, linker und unterer Balken. Farben: neue Rollen `frame_hardware`, `frame_virtual`,
+  `frame_bus_a`, `frame_bus_b` (in eigenen Themes ohne Angabe aus `frame_input`/`frame_bus`).
+  `bus_frame_split = true` trennt A- und B-Busse in zwei Rahmen („Buses +A“ / „+B“), Abstand
+  `bus_ab_spacing` (BUG-040). `hardware_frame_left`, `virtual_frame_left`, `bus_frame_left`,
+  `bus_b_frame_left = false` lassen den linken Balken weg (nur oben und unten, links ohne Rundung):
+  mit Abstand 0 setzt der B-Rahmen den A-Rahmen nahtlos fort (Skizze 2). Das Fenster wird 22 px
+  höher, damit die Fader ihre Länge behalten. Starship Console hat die Rahmen eingeschaltet, Farben
+  nach den Skizzen (Hardware #FF9900, Virtual #CC99CC, A #CC6666, B #FF9966), alle Busse in einem
+  Rahmen wie Skizze 1.
+- Nachtrag (Nutzer: „ok“): Die Kanalrahmen haben eigene Rollen nach Art, `strip_frame_hardware`,
+  `strip_frame_virtual`, `strip_frame_bus_a`, `strip_frame_bus_b` (Standard `frame_input` bzw.
+  `frame_bus`); Starship wie die Skizzen (virtuelle lila, A rot, B braun #C07A50).
+- Betroffene Komponenten: crates/gui2/src/components/{elbow,strip_rack}.rs,
+  crates/gui2/src/theme/{tokens,shapes,presets,mod,user}.rs, Manual/themes/starship-console.toml,
+  Manual/themes/vintage-console-full.toml, Manual/Themes.md, Manual/de/Themes.md, CLAUDE.md.
+- Tests: gui2-Tests grün (Kontrastregeln um die neuen Rollen erweitert, Starship-Kopie und
+  vollständige Vintage-Datei angepasst); Xvfb: Starship Console, getrennte Busrahmen mit Abstand,
+  nahtlos ohne linken Balken.
 
 ## BUG-046 - DYN-Fenster: letzter Regler links angeschnitten
 

@@ -70,6 +70,14 @@ accent           = "#FFB45E"  # main accent: active function, focus, main button
 frame_input      = "#FFB45E"  # elbow frame (frame = "elbow") of the input channels; text on it in text_on_color
 # frame_bus        = "#71B8FF"  # elbow frame of the buses
 frame_dialog     = "#FFB45E"  # elbow frame of the dialogs
+# frame_hardware   = "#FFB45E"  # group frame (group_frame = "elbow") of the hardware channels; text on it in text_on_color. Not set: follows frame_input
+# frame_virtual    = "#FFB45E"  # group frame of the virtual channels. Not set: follows frame_input
+# frame_bus_a      = "#71B8FF"  # group frame of the buses (with bus_frame_split: of the A buses). Not set: follows frame_bus
+# frame_bus_b      = "#71B8FF"  # group frame of the B buses (bus_frame_split). Not set: follows frame_bus
+# strip_frame_hardware = "#FFB45E"  # elbow frame of each hardware channel. Not set: follows frame_input
+# strip_frame_virtual  = "#FFB45E"  # elbow frame of each virtual channel. Not set: follows frame_input
+# strip_frame_bus_a    = "#71B8FF"  # elbow frame of each A bus. Not set: follows frame_bus
+# strip_frame_bus_b    = "#71B8FF"  # elbow frame of each B bus. Not set: follows frame_bus
 # tab_block        = "#FFB020"  # settings tabs as color blocks (tabs = "blocks"); text on them in text_on_color
 # tab_block_active = "#71B8FF"  # the selected tab block
 # meter_low        = "#2BD96A"  # meter zone: low level (green)
@@ -119,8 +127,34 @@ fader_well          = true  # sunken frame around the fader (true/false)
 knob_size           = 45  # diameter of the knobs GATE, COMP, LIM, DELAY (px, 20–48, default 28; graphics grow with it)
 # fader_readout       = true  # dB value below the fader (true/false; false goes with fader_cap = "round")
 # tabs                = "list"  # settings tabs: "list" or "blocks" (color blocks, colors tab_block/tab_block_active)
-# strip_width         = 120  # width of an input channel (px, 100–200)
-# bus_width           = 120  # width of a bus (px, 100–200)
+# strip_width         = 120  # width of an input channel (px, 60–200)
+# bus_width           = 120  # width of a bus (px, 60–200)
+# Frames around the channel groups (colors frame_hardware, frame_virtual, frame_bus_a, frame_bus_b):
+# group_frame         = "none"  # "none" or "elbow" (color bars, group name in the top bar)
+# bus_frame_split     = false   # A and B buses in separate frames (gap between: bus_ab_spacing)
+# hardware_frame_left = true    # left bar of the hardware frame (false: only top and bottom)
+# virtual_frame_left  = true    # left bar of the virtual frame
+# bus_frame_left      = true    # left bar of the bus frame (split: of the A buses)
+# bus_b_frame_left    = true    # left bar of the separate B frame (false + bus_ab_spacing = 0: joins A seamlessly)
+# Gaps in the channel area (px, 0–60; 0 = channels touch):
+# hardware_spacing         = 16  # after the hardware channels
+# hardware_channel_spacing = 8   # between hardware channels
+# virtual_spacing          = 16  # after the virtual channels
+# virtual_channel_spacing  = 8   # between virtual channels
+# bus_spacing              = 16  # after the buses (right edge)
+# bus_a_spacing            = 8   # between A buses
+# bus_b_spacing            = 8   # between B buses
+# bus_ab_spacing           = 8   # between the last A and the first B bus
+
+# The two compact views (title bar ↓) can change any [shape] field, only there.
+# Without [shape.ultra] the ultra compact view is narrow (channels 84 px, buses 94 px:
+# just meter, scale and fader).
+# [shape.compact]
+# strip_width = 110
+# [shape.ultra]
+# strip_width = 84
+# bus_width   = 94
+# hardware_channel_spacing = 2
 
 # Pictures (SVG, path relative to this file); they replace the drawn parts,
 # whatever [shape] says. Without an entry the shape from [shape] applies.

@@ -38,6 +38,9 @@ pub struct UserTheme {
     pub tokens: Option<&'static Tokens>,
     /// Formen (von `base`).
     pub shapes: &'static Shapes,
+    /// Formen der kompakten und der ultrakompakten Ansicht (`[shape.compact]`,
+    /// `[shape.ultra]`, BUG-040).
+    pub layers: [&'static Shapes; 2],
     /// Grafiken aus `[images]` (geladen relativ zur Datei).
     pub images: &'static super::images::ThemeImages,
     /// Knopfgruppen (`[buttons_target]` …, BUG-030).
@@ -52,6 +55,8 @@ pub struct Parsed {
     pub name: Option<String>,
     pub tokens: Option<Tokens>,
     pub shapes: Shapes,
+    /// Kompakt und ultrakompakt (Standard: wie `shapes`, ultrakompakt schmal).
+    pub layers: [Shapes; 2],
     /// `[images]`: (Feld, Dateiname), noch nicht geladen (`scan` lädt sie).
     pub images: Vec<(String, String)>,
     /// `[buttons_…]`, Grafiken noch nicht geladen.
@@ -545,6 +550,7 @@ pub fn scan(dir: &Path) -> Vec<UserTheme> {
                     name: None,
                     tokens: None,
                     shapes: SHAPES_DEFAULT,
+                    layers: [SHAPES_DEFAULT, super::shapes::ultra_layer(&SHAPES_DEFAULT)],
                     images: Vec::new(),
                     buttons: Default::default(),
                     errors: vec![e.to_string()],
@@ -583,6 +589,7 @@ pub fn scan(dir: &Path) -> Vec<UserTheme> {
                 // braucht `t()` keine Lebensdauer-Verwaltung.
                 tokens: parsed.tokens.map(|t| &*Box::leak(Box::new(t))),
                 shapes: Box::leak(Box::new(parsed.shapes)),
+                layers: parsed.layers.map(|l| &*Box::leak(Box::new(l))),
                 images: Box::leak(Box::new(images)),
                 buttons: Box::leak(Box::new(buttons)),
                 errors: parsed.errors,
@@ -604,6 +611,7 @@ pub fn parse(text: &str) -> Parsed {
                 name: None,
                 tokens: None,
                 shapes: SHAPES_DEFAULT,
+                layers: [SHAPES_DEFAULT, super::shapes::ultra_layer(&SHAPES_DEFAULT)],
                 images: Vec::new(),
                 buttons: Default::default(),
                 errors: vec![format!("{at}{}", e.message())],
@@ -723,10 +731,16 @@ pub fn parse(text: &str) -> Parsed {
         }
     }
 
+    // `[shape.compact]`/`[shape.ultra]` gelten über `[shape]` (BUG-040).
+    let mut layer_tables: Vec<(usize, &toml::Table)> = Vec::new();
     match table.get("shape") {
         None => {}
         Some(toml::Value::Table(fields)) => {
             for (field, value) in fields {
+                if let (Some(i), Some(t)) = (LAYERS.iter().position(|l| l == field), value.as_table()) {
+                    layer_tables.push((i, t));
+                    continue;
+                }
                 if let Err(e) = set_shape(&mut shapes, field, value) {
                     errors.push(format!("{}{e}", at(key_line(Some("shape"), field))));
                 }
@@ -769,10 +783,21 @@ pub fn parse(text: &str) -> Parsed {
         )),
     }
 
+    let mut layers = [shapes, super::shapes::ultra_layer(&shapes)];
+    for (i, fields) in layer_tables {
+        let section = format!("shape.{}", LAYERS[i]);
+        for (field, value) in fields {
+            if let Err(e) = set_shape(&mut layers[i], field, value) {
+                errors.push(format!("{}{e}", at(key_line(Some(&section), field))));
+            }
+        }
+    }
+
     Parsed {
         name,
         tokens: Some(tokens),
         shapes,
+        layers,
         images,
         buttons,
         errors,
@@ -792,6 +817,15 @@ fn derive_roles(t: &mut Tokens, set: impl Fn(&str) -> bool) {
         ("accent_text", "accent"),
         ("mute_text", "text_on_color"),
         ("solo_text", "text_on_color"),
+        // Gruppenrahmen (BUG-045) folgen den Kanalrahmen.
+        ("frame_hardware", "frame_input"),
+        ("frame_virtual", "frame_input"),
+        ("frame_bus_a", "frame_bus"),
+        ("frame_bus_b", "frame_bus"),
+        ("strip_frame_hardware", "frame_input"),
+        ("strip_frame_virtual", "frame_input"),
+        ("strip_frame_bus_a", "frame_bus"),
+        ("strip_frame_bus_b", "frame_bus"),
     ] {
         if !set(role) && set(from) {
             let c = t.get(from).unwrap_or(Color::BLACK);
@@ -854,9 +888,26 @@ pub const SHAPE_FIELDS: &[(&str, &str)] = &[
     ("knob_size", "Durchmesser der Drehregler GATE, COMP, LIM, DELAY (px, 20–48, Standard 28; Grafiken wachsen mit)"),
     ("fader_readout", "dB-Wert unter dem Fader (true/false; false passt zu fader_cap = \"round\")"),
     ("tabs", "Reiter der Einstellungen: \"list\" (Liste) oder \"blocks\" (Farbblöcke, Farben tab_block/tab_block_active)"),
-    ("strip_width", "Breite eines Eingangskanals (px, 100–200)"),
-    ("bus_width", "Breite eines Busses (px, 100–200)"),
+    ("strip_width", "Breite eines Eingangskanals (px, 60–200; ultrakompakt Standard 84)"),
+    ("bus_width", "Breite eines Busses (px, 60–200; ultrakompakt Standard 94)"),
+    ("hardware_spacing", "Abstand nach den Hardware-Kanälen (px, 0–60; 0 = direkt anschließend)"),
+    ("hardware_channel_spacing", "Abstand zwischen Hardware-Kanälen (px, 0–60)"),
+    ("virtual_spacing", "Abstand nach den virtuellen Kanälen (px, 0–60)"),
+    ("virtual_channel_spacing", "Abstand zwischen virtuellen Kanälen (px, 0–60)"),
+    ("bus_spacing", "Abstand nach den Bussen, rechter Rand (px, 0–60)"),
+    ("bus_a_spacing", "Abstand zwischen A-Bussen (px, 0–60)"),
+    ("bus_b_spacing", "Abstand zwischen B-Bussen (px, 0–60)"),
+    ("bus_ab_spacing", "Abstand zwischen dem letzten A- und dem ersten B-Bus (px, 0–60)"),
+    ("group_frame", "Rahmen um die Kanalgruppen: \"none\" oder \"elbow\" (Farbbalken, Gruppenname im oberen Balken; Farben frame_hardware, frame_virtual, frame_bus_a, frame_bus_b)"),
+    ("bus_frame_split", "A- und B-Busse in getrennten Gruppenrahmen (true/false; Abstand dazwischen bus_ab_spacing)"),
+    ("hardware_frame_left", "Gruppenrahmen der Hardware-Kanäle mit linkem Balken (true/false; false: nur oben und unten)"),
+    ("virtual_frame_left", "Gruppenrahmen der virtuellen Kanäle mit linkem Balken (true/false)"),
+    ("bus_frame_left", "Gruppenrahmen der Busse (getrennt: der A-Busse) mit linkem Balken (true/false)"),
+    ("bus_b_frame_left", "getrennter Gruppenrahmen der B-Busse mit linkem Balken (true/false; false und bus_ab_spacing = 0: schließt nahtlos an A an)"),
 ];
+
+/// Unterabschnitte von `[shape]` für die Ansichten (Index in `Parsed::layers`).
+pub const LAYERS: [&str; 2] = ["compact", "ultra"];
 
 /// Setzt ein Feld von `[shape]`; Fehlermeldung ohne Zeilennummer.
 fn set_shape(sh: &mut Shapes, field: &str, value: &toml::Value) -> Result<(), String> {
@@ -960,10 +1011,24 @@ fn set_shape(sh: &mut Shapes, field: &str, value: &toml::Value) -> Result<(), St
         "meter_peak_opacity" => sh.meter_peak_opacity = range(field, value, 0.05, 1.0)?,
         "meter_unlit_opacity" => sh.meter_unlit_opacity = range(field, value, 0.0, 1.0)?,
         "meter_width" => sh.meter_width = range(field, value, 6.0, 30.0)?,
-        "strip_width" => sh.strip_width = range(field, value, 100.0, 200.0)?,
-        "bus_width" => sh.bus_width = range(field, value, 100.0, 200.0)?,
+        "strip_width" => sh.strip_width = range(field, value, 60.0, 200.0)?,
+        "bus_width" => sh.bus_width = range(field, value, 60.0, 200.0)?,
+        "hardware_spacing" => sh.hardware_spacing = range(field, value, 0.0, 60.0)?,
+        "hardware_channel_spacing" => sh.hardware_channel_spacing = range(field, value, 0.0, 60.0)?,
+        "virtual_spacing" => sh.virtual_spacing = range(field, value, 0.0, 60.0)?,
+        "virtual_channel_spacing" => sh.virtual_channel_spacing = range(field, value, 0.0, 60.0)?,
+        "bus_spacing" => sh.bus_spacing = range(field, value, 0.0, 60.0)?,
+        "bus_a_spacing" => sh.bus_a_spacing = range(field, value, 0.0, 60.0)?,
+        "bus_b_spacing" => sh.bus_b_spacing = range(field, value, 0.0, 60.0)?,
+        "bus_ab_spacing" => sh.bus_ab_spacing = range(field, value, 0.0, 60.0)?,
         "header" => sh.header = choice(field, value, HEADERS)?,
         "frame" => sh.frame = choice(field, value, FRAMES)?,
+        "group_frame" => sh.group_frame = choice(field, value, GROUP_FRAMES)?,
+        "bus_frame_split" => sh.bus_frame_split = flag(field, value)?,
+        "hardware_frame_left" => sh.hardware_frame_left = flag(field, value)?,
+        "virtual_frame_left" => sh.virtual_frame_left = flag(field, value)?,
+        "bus_frame_left" => sh.bus_frame_left = flag(field, value)?,
+        "bus_b_frame_left" => sh.bus_b_frame_left = flag(field, value)?,
         "font" => sh.font = choice(field, value, FONTS)?,
         "uppercase" => sh.uppercase = flag(field, value)?,
         "route_arrow" => sh.route_arrow = flag(field, value)?,
@@ -1022,6 +1087,8 @@ const CAPS: &[(&str, CapStyle)] = &[
 ];
 const HEADERS: &[(&str, HeaderStyle)] = &[("line", HeaderStyle::Line), ("bar", HeaderStyle::Bar)];
 const FRAMES: &[(&str, FrameStyle)] = &[("box", FrameStyle::Box), ("elbow", FrameStyle::Elbow)];
+const GROUP_FRAMES: &[(&str, super::shapes::GroupFrame)] =
+    &[("none", super::shapes::GroupFrame::None), ("elbow", super::shapes::GroupFrame::Elbow)];
 const METERS: &[(&str, MeterStyle)] = &[
     ("bar", MeterStyle::Bar),
     ("led", MeterStyle::Led),
@@ -1077,8 +1144,22 @@ fn shape_value(sh: &Shapes, field: &str) -> String {
         "meter_width" => num(sh.meter_width),
         "strip_width" => num(sh.strip_width),
         "bus_width" => num(sh.bus_width),
+        "hardware_spacing" => num(sh.hardware_spacing),
+        "hardware_channel_spacing" => num(sh.hardware_channel_spacing),
+        "virtual_spacing" => num(sh.virtual_spacing),
+        "virtual_channel_spacing" => num(sh.virtual_channel_spacing),
+        "bus_spacing" => num(sh.bus_spacing),
+        "bus_a_spacing" => num(sh.bus_a_spacing),
+        "bus_b_spacing" => num(sh.bus_b_spacing),
+        "bus_ab_spacing" => num(sh.bus_ab_spacing),
         "header" => name(HEADERS, sh.header),
         "frame" => name(FRAMES, sh.frame),
+        "group_frame" => name(GROUP_FRAMES, sh.group_frame),
+        "bus_frame_split" => sh.bus_frame_split.to_string(),
+        "hardware_frame_left" => sh.hardware_frame_left.to_string(),
+        "virtual_frame_left" => sh.virtual_frame_left.to_string(),
+        "bus_frame_left" => sh.bus_frame_left.to_string(),
+        "bus_b_frame_left" => sh.bus_b_frame_left.to_string(),
         "font" => name(FONTS, sh.font),
         "uppercase" => sh.uppercase.to_string(),
         "route_arrow" => sh.route_arrow.to_string(),
@@ -1132,6 +1213,7 @@ pub fn export(
     base: &str,
     tokens: &Tokens,
     shapes: &Shapes,
+    layers: [&Shapes; 2],
     images: &super::images::ThemeImages,
     buttons: &super::buttons::Buttons,
 ) -> String {
@@ -1162,6 +1244,18 @@ pub fn export(
             "{field}{} = {value}  # {doc}\n",
             " ".repeat(width - field.len())
         ));
+    }
+    // Ansichten: nur, was von [shape] abweicht (ultrakompakt: vom schmalen Standard).
+    for (i, layer) in layers.iter().enumerate() {
+        let reference = if i == 1 { super::shapes::ultra_layer(shapes) } else { *shapes };
+        let what = if i == 0 { "kompakte Ansicht" } else { "ultrakompakte Ansicht (Standard: schmal)" };
+        out.push_str(&format!("\n# {what}: Felder wie [shape], gelten nur dort.\n[shape.{}]\n", LAYERS[i]));
+        for (field, _) in SHAPE_FIELDS {
+            let (have, want) = (shape_value(layer, field), shape_value(&reference, field));
+            if have != want {
+                out.push_str(&format!("{field} = {have}\n"));
+            }
+        }
     }
     out.push_str(
         "\n# Grafiken (SVG, Pfad relativ zu dieser Datei); ersetzen die gezeichneten Teile.\n\
@@ -1350,6 +1444,7 @@ mod tests {
                 "dark-amber",
                 b.tokens,
                 b.shapes,
+                [b.shapes, &super::super::shapes::ultra_layer(b.shapes)],
                 &crate::theme::images::ThemeImages::NONE,
                 &crate::theme::buttons::Buttons::NONE,
             );
@@ -1357,6 +1452,7 @@ mod tests {
             assert!(p.errors.is_empty(), "{}: {:?}", b.id, p.errors);
             assert_eq!(p.name.as_deref(), Some(b.name));
             assert_eq!(p.shapes, *b.shapes, "{}: shapes", b.id);
+            assert_eq!(p.layers, [*b.shapes, super::super::shapes::ultra_layer(b.shapes)], "{}: layers", b.id);
             let t = p.tokens.unwrap();
             for role in Tokens::NAMES {
                 let (x, y) = (t.get(role).unwrap(), b.tokens.get(role).unwrap());
@@ -1398,6 +1494,29 @@ mod tests {
         assert_eq!(p.shapes, SHAPES_DEFAULT, "invalid values keep the base");
     }
 
+    /// `[shape.compact]`/`[shape.ultra]` (BUG-040): Felder gelten nur in ihrer
+    /// Ansicht; ultrakompakt ist ohne Angabe schmal; Fehler nennen den
+    /// Unterabschnitt; EXPORT schreibt nur Abweichungen und liest sich zurück.
+    #[test]
+    fn density_layers_override_shape_fields() {
+        let p = parse(
+            "[shape]\nstrip_width = 150\nbus_ab_spacing = 0\n[shape.compact]\nstrip_width = 130\n[shape.ultra]\nbus_width = 70\nhardware_spacing = 2\nknob_size = 99\n",
+        );
+        assert_eq!(p.shapes.strip_width, 150.0);
+        assert_eq!(p.shapes.bus_ab_spacing, 0.0);
+        assert_eq!((p.layers[0].strip_width, p.layers[0].bus_ab_spacing), (130.0, 0.0));
+        // Ultra: schmaler Standard für die Kanäle, eigener Wert für Busse.
+        assert_eq!((p.layers[1].strip_width, p.layers[1].bus_width, p.layers[1].hardware_spacing), (84.0, 70.0, 2.0));
+        assert_eq!(p.errors.len(), 1, "{:?}", p.errors);
+        assert!(p.errors[0].contains("knob_size"), "{:?}", p.errors);
+        assert!(p.errors[0].starts_with("Line 9"), "{:?}", p.errors);
+        let text = export("x", "dark-amber", &DARK_AMBER, &p.shapes, [&p.layers[0], &p.layers[1]], &crate::theme::images::ThemeImages::NONE, &crate::theme::buttons::Buttons::NONE);
+        let q = parse(&text);
+        assert!(q.errors.is_empty(), "{:?}", q.errors);
+        assert_eq!((q.shapes, q.layers), (p.shapes, p.layers));
+        assert!(!text[text.find("[shape.ultra]").unwrap()..].lines().nth(1).unwrap().starts_with("strip_width"), "default ultra width is not written");
+    }
+
     #[test]
     fn every_shape_field_is_exported() {
         let text = export(
@@ -1405,6 +1524,7 @@ mod tests {
             "dark-amber",
             &DARK_AMBER,
             &SHAPES_DEFAULT,
+            [&SHAPES_DEFAULT, &super::super::shapes::ultra_layer(&SHAPES_DEFAULT)],
             &crate::theme::images::ThemeImages::NONE,
             &crate::theme::buttons::Buttons::NONE,
         );
@@ -1438,6 +1558,7 @@ mod tests {
             "dark-amber",
             vintage.tokens.unwrap(),
             vintage.shapes,
+            vintage.layers,
             vintage.images,
             vintage.buttons,
         );
@@ -1694,9 +1815,9 @@ mod tests {
             MeterStyle::Led
         );
         // Grenzen: Wert bleibt der von base, Meldung nennt den Bereich.
-        let p = parse("[shape]\nstrip_width = 90\nmeter_width = 40\n");
+        let p = parse("[shape]\nstrip_width = 50\nmeter_width = 40\n");
         let e = p.errors.join("\n");
-        assert!(e.contains("strip_width: 90 is not within 100–200"), "{e}");
+        assert!(e.contains("strip_width: 50 is not within 60–200"), "{e}");
         assert!(e.contains("meter_width: 40 is not within 6–30"), "{e}");
         assert_eq!((p.shapes.strip_width, p.shapes.meter_width), (120.0, 10.0));
     }

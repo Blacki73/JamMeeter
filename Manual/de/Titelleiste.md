@@ -94,9 +94,12 @@ Jeder Klick schaltet zur nächsten Ansicht: normal → kompakt → ultrakompakt 
   so lang wie vorher.
 - **⇊ leuchtet: ultrakompakt.** Nur Kanalname, Pegel und Fader bleiben: auch die Geräte-/
   Formatzeile im Kopf, die Knöpfe neben dem Fader (A1–B2, M/S, SYNC) und die dB-Anzeige fallen
-  weg. Das Fenster wird um weitere 58 Pixel niedriger, egal wie viele Busse es gibt.
+  weg. Das Fenster wird um weitere 58 Pixel niedriger, egal wie viele Busse es gibt. Kanäle und
+  Busse werden schmaler (84 bzw. 94 Pixel: nur Pegel, Skala und Fader; ein Theme kann andere
+  Breiten setzen, siehe [Themes](Themes.md#ansichten-shapecompact-und-shapeultra)).
 - Zurück auf normal wird das Fenster wieder um denselben Betrag höher.
-- Die Breite ändert sich nicht. Eine selbst gezogene Höhe bleibt relativ erhalten. Kompakt darf
+- Mit eingeschaltetem ↔ folgt die Breite den Kanalbreiten der Ansicht, sonst bleibt sie. Eine
+  selbst gezogene Höhe bleibt relativ erhalten. Kompakt darf
   das Fenster bis 330 Pixel niedrig werden, ultrakompakt bis 272 (normal: 600).
 - Offene Fenster (EQ, DYN, FX) bleiben offen. Öffnen lassen sie sich in den kompakten Ansichten
   nicht, weil ihre Knöpfe ausgeblendet sind.

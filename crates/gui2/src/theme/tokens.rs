@@ -171,6 +171,20 @@ tokens! {
     frame_input,
     frame_bus,
     frame_dialog,
+    /// Gruppenrahmen (`group_frame = "elbow"`, BUG-045) um die Hardware-
+    /// Kanäle, die virtuellen Kanäle, die A- und die B-Busse (ohne
+    /// `bus_frame_split`: alle Busse in `frame_bus_a`); Gruppenname und „+“
+    /// darauf in `text_on_color`.
+    frame_hardware,
+    frame_virtual,
+    frame_bus_a,
+    frame_bus_b,
+    /// Ellbogen-Rahmen der einzelnen Kanäle nach Art: Hardware, virtuell,
+    /// A-Bus, B-Bus (Standard: `frame_input` bzw. `frame_bus`).
+    strip_frame_hardware,
+    strip_frame_virtual,
+    strip_frame_bus_a,
+    strip_frame_bus_b,
     /// Reiter der Einstellungen als Farbblöcke (`TabStyle::Blocks`), der
     /// gewählte; Text darauf in `text_on_color`.
     tab_block,
@@ -264,6 +278,14 @@ pub const DARK_AMBER: Tokens = Tokens {
     frame_input: hex(0xFFB020),
     frame_bus: hex(0x71B8FF),
     frame_dialog: hex(0xFFB020),
+    frame_hardware: hex(0xFFB020),
+    frame_virtual: hex(0xFFB020),
+    frame_bus_a: hex(0x71B8FF),
+    frame_bus_b: hex(0x71B8FF),
+    strip_frame_hardware: hex(0xFFB020),
+    strip_frame_virtual: hex(0xFFB020),
+    strip_frame_bus_a: hex(0x71B8FF),
+    strip_frame_bus_b: hex(0x71B8FF),
     tab_block: hex(0xFFB020),
     tab_block_active: hex(0x71B8FF),
 

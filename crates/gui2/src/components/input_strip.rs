@@ -392,7 +392,7 @@ pub fn view<'a>(
     // gedämpft wie der Grund.
     let elbow = crate::components::elbow::on();
     let body: Element<'a, InputStripMessage> = if elbow {
-        let mut color = t().frame_input;
+        let mut color = if is_hardware { t().strip_frame_hardware } else { t().strip_frame_virtual };
         if drop_target {
             color = crate::theme::mix(color, t().ink, 0.35);
         }

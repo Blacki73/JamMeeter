@@ -26,6 +26,40 @@ pub struct Bands {
 pub const STRIP: Bands = Bands { left: 6.0, top: 26.0, bottom: 6.0 };
 /// Dialoge: dünn, alle im Innenabstand (≥ 12 px).
 pub const DIALOG: Bands = Bands { left: 6.0, top: 6.0, bottom: 6.0 };
+/// Gruppenrahmen (BUG-045): oberer Balken mit Gruppenname, links und unten
+/// schmaler; `GROUP_INNER` Luft zwischen Balken und Kanälen.
+pub const GROUP_TOP: f32 = 24.0;
+pub const GROUP_LEFT: f32 = 8.0;
+pub const GROUP_BOTTOM: f32 = 8.0;
+pub const GROUP_INNER: f32 = 8.0;
+
+/// Breite, die ein Gruppenrahmen links zu den Kanälen dazugibt.
+pub fn group_extra_width(left: bool) -> f32 {
+    if left { GROUP_LEFT + GROUP_INNER } else { 0.0 }
+}
+
+/// Höhe, die Gruppenrahmen gegenüber der Überschrift ohne Rahmen (18 px +
+/// 8 px Abstand) zusätzlich brauchen.
+pub const GROUP_EXTRA_HEIGHT: f32 = GROUP_TOP + GROUP_INNER + GROUP_INNER + GROUP_BOTTOM - 26.0;
+
+/// Kanalgruppe im Rahmen: `header` im oberen Balken (Text in
+/// `text_on_color`), darunter `strips`; ohne linken Balken (`left = false`)
+/// nur oben und unten, links ohne Rundung, damit eine Gruppe ohne Abstand
+/// nahtlos an die vorige anschließt.
+pub fn group<'a, M: 'a>(header: impl Into<Element<'a, M>>, strips: impl Into<Element<'a, M>>, color: Color, left: bool) -> Element<'a, M> {
+    let content = iced::widget::column![
+        container(header).height(GROUP_TOP).padding(Padding { left: 8.0, right: 8.0, ..Padding::ZERO }).align_y(iced::Alignment::Center),
+        container(strips).height(Length::Fill).padding(Padding {
+            top: GROUP_INNER,
+            bottom: GROUP_BOTTOM + GROUP_INNER,
+            left: group_extra_width(left),
+            right: 0.0,
+        }),
+    ]
+    .height(Length::Fill);
+    let bands = Bands { left: if left { GROUP_LEFT } else { 0.0 }, top: GROUP_TOP, bottom: GROUP_BOTTOM };
+    Element::new(StripFrame { content: content.into(), color, bg: t().rack_bg, bands })
+}
 
 /// Ist der Ellbogen-Rahmen im aktiven Theme an?
 pub fn on() -> bool {
@@ -180,7 +214,8 @@ impl<M> Widget<M, Theme, Renderer> for StripFrame<'_, M> {
     ) {
         let r = layout.bounds();
         let b = self.bands;
-        let (r_top, r_bot, r_in) = radii(r.height, b);
+        // Ohne linken Balken: gerade Kante, schließt an eine Gruppe davor an.
+        let (r_top, r_bot, r_in) = if b.left > 0.0 { radii(r.height, b) } else { (0.0, 0.0, 0.0) };
         // Außen in Rahmenfarbe (links oben/unten rund) …
         renderer.fill_quad(
             Quad {

@@ -685,8 +685,17 @@ manages the window) and sent with `.check()` (without the round trip it was some
   `radius_mid` 3 / `radius_large` 4 / `radius_dialog` 6, `border` 1; `SHAPES_DEFAULT` = the
   classic look plus LED meters everywhere (`meter: MeterStyle::Led`), every classic theme uses
   it). Shapes change no geometry (paddings, heights) except the declared size fields:
-  `strip_width`/`bus_width` (100–200 px, default 120; `strip_rack` sizes the window from them,
-  `App` resizes on theme select/reload), `meter_width` (stereo meter, default 10), `knob_size` (20–48, default 28: `knob.rs` scales
+  `strip_width`/`bus_width` (60–200 px, default 120; `strip_rack` sizes the window from them,
+  `App` resizes on theme select/reload), the channel-area gaps (BUG-040: `hardware_spacing`,
+  `hardware_channel_spacing`, `virtual_spacing`, `virtual_channel_spacing`, `bus_spacing` = right edge,
+  `bus_a_spacing`, `bus_b_spacing`, `bus_ab_spacing`; buses are an A row and a B row,
+  `strip_rack::bus_group_width`; `size_for_counts` takes `(a, b)` bus counts). Shapes come in three
+  layers per view (`theme::set_layers`, `CURRENT_SHAPES: [&Shapes; 3]`, `s()` = the layer of
+  `theme::set_density(Density::layer())`, `shapes_for(layer)` for sizing another view): normal =
+  `[shape]`, compact = `[shape]` + `[shape.compact]`, ultra = `shapes::ultra_layer` (strip/bus only
+  as wide as padding + meter + scale + fader: 84/94 by default) + `[shape.ultra]`
+  (`user::LAYERS`, `UserTheme.layers`; EXPORT writes only the differences). Switching the view with ↔
+  on resizes the width too, `meter_width` (stereo meter, default 10), `knob_size` (20–48, default 28: `knob.rs` scales
   radii and pointer by `knob_size / 28`, widget width ≥ 46, `knob::learn_split()`), `fader_well_width` and
   `fader_scale = false` (scale width goes to the fader inside the strip). Meters: background
   `meter_bg`; the area between RMS and peak is the zone color at `Shapes::meter_peak_opacity`
@@ -768,6 +777,15 @@ manages the window) and sent with `.check()` (without the round trip it was some
   (`elbow::dialog`, `frame_dialog`). The strip frame is `StripFrame`, a wrapper widget drawing two
   quads in the content's own layer (a `Stack` layer per strip made rendering miss the meter tick);
   the dialog frame is a `stack!` canvas layer. Neither changes a size.
+  Group frames (BUG-045, `Shapes::group_frame` = `GroupFrame::Elbow`, Starship Console):
+  `elbow::group(header, strips, color, left)` reuses `StripFrame` with `GROUP_TOP/LEFT/BOTTOM` bands
+  (no left band = straight left edge, so a B frame can continue the A frame), the group header in the
+  top bar in `text_on_color` (`strip_rack::plus_color`); roles `frame_hardware`, `frame_virtual`,
+  `frame_bus_a`, `frame_bus_b` (user themes derive them from `frame_input`/`frame_bus`);
+  `bus_frame_split` gives A and B their own frames ("Buses +A" / "+B"), `*_frame_left` drop the left
+  bar. They add `group_extra_width(left)` per group and `GROUP_EXTRA_HEIGHT` (22 px) to the window.
+  Each channel's own elbow frame takes `strip_frame_hardware`/`_virtual`/`_bus_a`/`_bus_b` (default
+  `frame_input`/`frame_bus`; `frame_input` itself is no longer drawn directly).
   Canvases that rarely change (scale, dialog frame, fader, knob) draw through
   `components::cached::Cached` (redraw only when their key, `theme::generation()` or the size
   changes); meters redraw every tick.

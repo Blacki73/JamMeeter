@@ -5995,3 +5995,54 @@ Commits: BUG-043/046, dann „Version 0.15.8“; annotierter Tag v0.15.8, nicht 
 Assets/example_star_ship_*.png bleiben unversioniert (Dateien des Nutzers).
 Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
 Tests: cargo test --workspace grün (gui2 159).
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-30
+Anlass: „ja ok“ (Schritt 2: BUG-040 Breiten je Ansicht und Abstände)
+Lösung: Theme-Formen in drei Ebenen (normal, kompakt, ultrakompakt): theme::set_layers,
+CURRENT_SHAPES als [&Shapes; 3], s() liefert die Ebene von theme::set_density (Start in main.rs,
+Umschalten in app.rs), shapes_for(layer) für die Größe einer anderen Ansicht. Eigene Themes:
+[shape.compact]/[shape.ultra] (user::LAYERS, UserTheme.layers, Fehler mit Zeilennummer des
+Unterabschnitts, EXPORT schreibt nur Abweichungen). Ultrakompakt standardmäßig schmal
+(shapes::ultra_layer: 84/94 px). Acht Abstandsfelder in Shapes (Standard 16/8 wie bisher); Busse
+als A- und B-Reihe; strip_rack::size_for_counts nimmt (A, B). strip_width/bus_width 60–200.
+Ansichtswechsel passt bei ↔ an auch die Breite an (mit Schonfrist, damit ↔ nicht ausgeht).
+Betroffene Komponenten: crates/gui2/src/theme/{shapes,presets,mod,user}.rs,
+crates/gui2/src/components/strip_rack.rs, crates/gui2/src/{app,main}.rs,
+Manual/themes/vintage-console-full.toml, Manual/Themes.md, Manual/de/Themes.md,
+Manual/TitleBar.md, Manual/de/Titelleiste.md, CLAUDE.md, BUGS.md.
+Tests: gui2 162 grün (neu: ultra_is_as_narrow_as_meter_scale_and_fader,
+density_layers_override_shape_fields, width_follows_theme_spacing_and_the_ultra_layer); Xvfb.
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-30
+Anlass: Schritt 2, BUG-045 (Elbow-Rahmen um die Kanalgruppen, Skizzen
+Assets/example_star_ship_1.png/_2.png)
+Lösung: Shapes: group_frame (GroupFrame None/Elbow), bus_frame_split, hardware_frame_left,
+virtual_frame_left, bus_frame_left, bus_b_frame_left. Tokens: frame_hardware, frame_virtual,
+frame_bus_a, frame_bus_b in allen eingebauten Themes (= frame_input/frame_bus, Starship nach den
+Skizzen), in eigenen Themes abgeleitet. elbow::group nutzt StripFrame mit Gruppenbalken, ohne linken
+Balken ohne Rundung; strip_rack baut Hardware-, Virtual- und Busgruppe (getrennt: zwei Rahmen) damit,
+die Gruppenköpfe in text_on_color; Fensterbreite/-höhe rechnen Rahmenränder ein (22 px höher).
+Starship Console schaltet die Rahmen ein; Manual/themes/starship-console.toml nachgezogen.
+Offen gemeldet: Kanalrahmen in Gruppenfarbe wie in den Skizzen.
+Betroffene Komponenten: crates/gui2/src/components/{elbow,strip_rack}.rs,
+crates/gui2/src/theme/{tokens,shapes,presets,mod,user}.rs, Manual/themes/starship-console.toml,
+Manual/themes/vintage-console-full.toml, Manual/Themes.md, Manual/de/Themes.md, CLAUDE.md, BUGS.md.
+Tests: gui2 162 grün; Xvfb-Screenshots (Starship, getrennt mit Abstand, nahtlos).
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-30
+Anlass: „ok“ (auf „Soll ich für die Kanäle noch vier Rollen in den Gruppenfarben ergänzen? Danach
+… als 0.15.9 committen und mit Schritt 3 weitermachen“)
+Lösung: Tokens strip_frame_hardware, strip_frame_virtual, strip_frame_bus_a, strip_frame_bus_b
+(eingebaut = frame_input/frame_bus, Starship nach den Skizzen: lila, rot, braun #C07A50; eigene
+Themes abgeleitet); input_strip/bus_strip nehmen sie für den Kanalrahmen. Kontrastregeln,
+Starship-Kopie, vintage-console-full und Handbücher ergänzt. Version 0.15.8 → 0.15.9 (v0.15.8 war
+noch nicht auf origin, aber 0.15.9 ist eine neue Version für neue Funktionen), Commits: BUG-040/045,
+dann „Version 0.15.9“, annotierter Tag v0.15.9, nicht gepusht.
+Betroffene Komponenten: crates/gui2/src/theme/{tokens,presets,user}.rs,
+crates/gui2/src/components/{input_strip,bus_strip}.rs, Manual/themes/starship-console.toml,
+Manual/themes/vintage-console-full.toml, Manual/Themes.md, Manual/de/Themes.md, CLAUDE.md, BUGS.md,
+Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
+Tests: gui2 162 grün; Xvfb (Starship mit getrennten Busrahmen: Kanäle in Gruppenfarben).

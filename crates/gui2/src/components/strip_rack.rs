@@ -47,6 +47,16 @@ impl Density {
         self == Density::Ultra
     }
 
+    /// Formen-Ebene des Themes (`theme::shapes_for`, `[shape.compact]`,
+    /// `[shape.ultra]`).
+    pub fn layer(self) -> usize {
+        match self {
+            Density::Normal => 0,
+            Density::Compact => 1,
+            Density::Ultra => 2,
+        }
+    }
+
     /// Nächste Stufe: normal → kompakt → ultrakompakt → normal.
     pub fn next(self) -> Density {
         match self {
@@ -75,9 +85,9 @@ impl Density {
         (self.hidden_height() - self.bus_height(bus_count)) - (to.hidden_height() - to.bus_height(bus_count))
     }
 }
+/// Rand links, oben und unten; rechts `Shapes::bus_spacing`. Die Abstände
+/// zwischen Gruppen und Kanälen kommen aus dem Theme (BUG-040).
 const RACK_PADDING: f32 = 16.0;
-const GROUP_GAP: f32 = 16.0;
-const STRIP_GAP: f32 = 8.0;
 
 
 const GROUP_LABEL_HEIGHT: f32 = 14.0;
@@ -149,25 +159,28 @@ pub fn desired_size(strips: &[Strip], buses: &[BusState], density: Density) -> R
         .filter(|strip| strip.kind == "virtual")
         .count();
 
-    size_for_counts(hardware_count, virtual_count, buses.len(), density)
+    let a = buses.iter().filter(|b| b.id.starts_with('A')).count();
+    size_for_counts(hardware_count, virtual_count, (a, buses.len() - a), density)
 }
 
-/// Rack-Größe allein aus den Kanalzahlen (Hardware-, virtuelle Strips, Busse).
-pub fn size_for_counts(hardware_count: usize, virtual_count: usize, bus_count: usize, density: Density) -> RackSize {
-    let group_widths = [
-        // Kanalbreiten aus dem Theme (`Shapes::strip_width`/`bus_width`).
-        group_width(hardware_count, crate::theme::s().strip_width),
-        group_width(virtual_count, crate::theme::s().strip_width),
-        group_width(bus_count, crate::theme::s().bus_width),
-    ];
-
-    // Entspricht dem horizontalen CSS-Layout:
-    // 16 px Padding links/rechts sowie 16 px zwischen Gruppen.
-    let width = RACK_PADDING * 2.0 + group_widths.iter().sum::<f32>() + GROUP_GAP * 2.0;
+/// Rack-Größe allein aus den Kanalzahlen (Hardware-, virtuelle Strips,
+/// A- und B-Busse), mit Breiten und Abständen der Ansicht `density`.
+pub fn size_for_counts(hardware_count: usize, virtual_count: usize, buses: (usize, usize), density: Density) -> RackSize {
+    let s = crate::theme::shapes_for(density.layer());
+    let width = RACK_PADDING
+        + input_group_width(hardware_count, s, s.hardware_channel_spacing, s.hardware_frame_left)
+        + s.hardware_spacing
+        + input_group_width(virtual_count, s, s.virtual_channel_spacing, s.virtual_frame_left)
+        + s.virtual_spacing
+        + bus_group_width(buses, s)
+        + s.bus_spacing;
+    let bus_count = buses.0 + buses.1;
+    // Gruppenrahmen kosten Höhe; das Fenster wächst, damit die Fader bleiben.
+    let frames = if is_framed(s) { crate::components::elbow::GROUP_EXTRA_HEIGHT } else { 0.0 };
 
     RackSize {
         width,
-        height: WINDOW_HEIGHT - density.hidden_height() + density.bus_height(bus_count),
+        height: WINDOW_HEIGHT - density.hidden_height() + density.bus_height(bus_count) + frames,
     }
 }
 
@@ -216,8 +229,8 @@ pub fn window_size(strips: &[Strip], buses: &[BusState], density: Density) -> ic
 }
 
 /// Fenstergröße aus den Kanalzahlen; Gegenstück zu [`window_size`].
-pub fn window_size_for_counts(hardware_count: usize, virtual_count: usize, bus_count: usize, density: Density) -> iced::Size {
-    let rack = size_for_counts(hardware_count, virtual_count, bus_count, density);
+pub fn window_size_for_counts(hardware_count: usize, virtual_count: usize, buses: (usize, usize), density: Density) -> iced::Size {
+    let rack = size_for_counts(hardware_count, virtual_count, buses, density);
     iced::Size::new(rack.width + WIDTH_ROUNDING_SLACK, rack.height + WINDOW_EXTRA_HEIGHT)
 }
 
@@ -227,8 +240,8 @@ mod size_tests {
 
     #[test]
     fn window_is_wider_than_the_rack_so_pixel_rounding_never_scrolls() {
-        let rack = size_for_counts(0, 3, 4, Density::Normal);
-        let win = window_size_for_counts(0, 3, 4, Density::Normal);
+        let rack = size_for_counts(0, 3, (4, 0), Density::Normal);
+        let win = window_size_for_counts(0, 3, (4, 0), Density::Normal);
         // Bei jedem üblichen Skalierungsfaktor bleibt nach dem Runden auf
         // Bildschirmpixel mindestens die Rack-Breite übrig.
         for scale in [1.0_f32, 1.1, 1.2, 1.25, 1.333, 1.4, 1.5, 1.667, 1.75, 2.0, 2.25, 2.5, 3.0] {
@@ -240,27 +253,27 @@ mod size_tests {
 
     #[test]
     fn window_starts_670_high_and_above_the_minimum() {
-        let s = window_size_for_counts(1, 3, 4, Density::Normal);
+        let s = window_size_for_counts(1, 3, (4, 0), Density::Normal);
         assert_eq!(s.height, 670.0);
         assert!(s.height >= MIN_WINDOW_SIZE.height);
     }
 
     #[test]
     fn compact_view_is_lower_by_the_hidden_part_and_keeps_the_width() {
-        let (full, compact) = (window_size_for_counts(1, 3, 4, Density::Normal), window_size_for_counts(1, 3, 4, Density::Compact));
+        let (full, compact) = (window_size_for_counts(1, 3, (4, 0), Density::Normal), window_size_for_counts(1, 3, (4, 0), Density::Compact));
         assert_eq!(compact.width, full.width);
         assert_eq!(full.height - compact.height, COMPACT_HIDDEN_HEIGHT);
         assert!(compact.height >= min_window_size(Density::Compact, 4).height);
         // Ultrakompakt: noch niedriger, unabhängig von der Buszahl.
-        let ultra = window_size_for_counts(1, 3, 4, Density::Ultra);
+        let ultra = window_size_for_counts(1, 3, (4, 0), Density::Ultra);
         assert_eq!(compact.height - ultra.height, ULTRA_EXTRA_HIDDEN_HEIGHT);
-        assert_eq!(window_size_for_counts(1, 3, 8, Density::Ultra).height, ultra.height);
+        assert_eq!(window_size_for_counts(1, 3, (8, 0), Density::Ultra).height, ultra.height);
         assert!(ultra.height >= min_window_size(Density::Ultra, 8).height);
         // Der Wechsel ändert die Höhe genau um den Unterschied.
         for (a, b) in [(Density::Normal, Density::Compact), (Density::Compact, Density::Ultra), (Density::Ultra, Density::Normal)] {
             assert_eq!(a.next(), b);
             for buses in [2, 4, 7] {
-                let (ha, hb) = (window_size_for_counts(1, 3, buses, a).height, window_size_for_counts(1, 3, buses, b).height);
+                let (ha, hb) = (window_size_for_counts(1, 3, (buses, 0), a).height, window_size_for_counts(1, 3, (buses, 0), b).height);
                 assert_eq!(hb - ha, a.height_change(b, buses), "{a:?} → {b:?}, {buses} buses");
             }
         }
@@ -271,22 +284,39 @@ mod size_tests {
     #[test]
     fn more_than_four_buses_add_one_route_button_each() {
         for compact in [Density::Normal, Density::Compact] {
-            let four = window_size_for_counts(1, 3, 4, compact);
-            let six = window_size_for_counts(1, 3, 6, compact);
+            let four = window_size_for_counts(1, 3, (4, 0), compact);
+            let six = window_size_for_counts(1, 3, (6, 0), compact);
             assert_eq!(six.height - four.height, 2.0 * ROUTE_BUTTON_PITCH);
             assert_eq!(min_window_size(compact, 6).height - min_window_size(compact, 4).height, 2.0 * ROUTE_BUTTON_PITCH);
             assert!(six.height >= min_window_size(compact, 6).height);
-            assert_eq!(window_size_for_counts(1, 3, 2, compact).height, four.height, "fewer buses: not lower");
+            assert_eq!(window_size_for_counts(1, 3, (2, 0), compact).height, four.height, "fewer buses: not lower");
         }
     }
 }
 
-fn group_width(count: usize, strip_width: f32) -> f32 {
+fn group_width(count: usize, strip_width: f32, gap: f32) -> f32 {
     if count == 0 {
         return EMPTY_GROUP_WIDTH;
     }
 
-    count as f32 * strip_width + count.saturating_sub(1) as f32 * STRIP_GAP
+    count as f32 * strip_width + count.saturating_sub(1) as f32 * gap
+}
+
+/// Breite der Busgruppe: A-Busse, Abstand A→B, B-Busse, samt Rahmen (wie
+/// `bus_group`).
+fn bus_group_width((a, b): (usize, usize), s: &crate::theme::Shapes) -> f32 {
+    use crate::components::elbow::group_extra_width;
+    let row = |n: usize, gap: f32| if n == 0 { 0.0 } else { n as f32 * s.bus_width + (n - 1) as f32 * gap };
+    if is_framed(s) && s.bus_frame_split {
+        let part = |n: usize, gap: f32, left: bool| if n == 0 { empty_group_width(s) } else { row(n, gap) + group_extra_width(left) };
+        return part(a, s.bus_a_spacing, s.bus_frame_left) + s.bus_ab_spacing + part(b, s.bus_b_spacing, s.bus_b_frame_left);
+    }
+    let w = row(a, s.bus_a_spacing) + row(b, s.bus_b_spacing) + if a > 0 && b > 0 { s.bus_ab_spacing } else { 0.0 };
+    if a + b == 0 {
+        empty_group_width(s)
+    } else {
+        w + if is_framed(s) { group_extra_width(s.bus_frame_left) } else { 0.0 }
+    }
 }
 
 /// Baut den horizontalen Mixer-Rack.
@@ -313,20 +343,27 @@ pub fn view<'a>(
         .filter(|strip| strip.kind == "virtual")
         .collect();
 
-    let hardware_group = input_group(tr!("Hardware"), "hardware", &hardware, devices, bus_ids, snapshots, pads, edit);
+    let sh = crate::theme::s();
+    let hardware_group = input_group(tr!("Hardware"), "hardware", &hardware, devices, bus_ids, snapshots, pads, edit, sh.hardware_channel_spacing, (t().frame_hardware, sh.hardware_frame_left));
 
-    let virtual_group = input_group(tr!("Virtual"), "virtual", &virtual_strips, devices, bus_ids, snapshots, pads, edit);
+    let virtual_group = input_group(tr!("Virtual"), "virtual", &virtual_strips, devices, bus_ids, snapshots, pads, edit, sh.virtual_channel_spacing, (t().frame_virtual, sh.virtual_frame_left));
 
     let bus_group = bus_group(buses, devices, snapshots, edit);
 
-    let content = row![hardware_group, virtual_group, bus_group,]
-        .spacing(GROUP_GAP)
-        .align_y(iced::Alignment::Start);
+    let s = crate::theme::s();
+    let content = row![
+        hardware_group,
+        iced::widget::space().width(s.hardware_spacing),
+        virtual_group,
+        iced::widget::space().width(s.virtual_spacing),
+        bus_group,
+    ]
+    .align_y(iced::Alignment::Start);
 
     container(content)
         .width(Length::Shrink)
         .height(Length::Fill)
-        .padding(Padding::from(RACK_PADDING as u16))
+        .padding(Padding { top: RACK_PADDING, bottom: RACK_PADDING, left: RACK_PADDING, right: s.bus_spacing })
         .style(|_theme: &Theme| container::Style {
             background: Some(Background::Color(t().rack_bg)),
             ..container::Style::default()
@@ -344,6 +381,8 @@ fn input_group<'a>(
     snapshots: &'a HashMap<String, meter::MeterSnapshot>,
     pads: &'a HashMap<String, color_pad::ColorPadState>,
     edit: StripEdit<'a>,
+    gap: f32,
+    frame: (iced::Color, bool),
 ) -> Element<'a, RackMessage> {
     let strip_elements = strips
         .iter()
@@ -379,21 +418,41 @@ fn input_group<'a>(
     let is_empty = strip_elements.is_empty();
 
     let strip_row = row(strip_elements)
-        .spacing(STRIP_GAP)
+        .spacing(gap)
         .align_y(iced::Alignment::Start);
 
+    let s = crate::theme::s();
+    let width = if is_empty { Length::Fixed(empty_group_width(s)) } else { Length::Shrink };
+    if is_framed(s) {
+        let framed = crate::components::elbow::group(group_header(label, kind, edit.enabled), strip_row, frame.0, frame.1);
+        return container(framed).width(width).height(Length::Fill).into();
+    }
     container(
         column![group_header(label, kind, edit.enabled), strip_row]
             .spacing(GROUP_LABEL_GAP)
             .align_x(iced::Alignment::Start),
     )
-    .width(if is_empty {
-        Length::Fixed(EMPTY_GROUP_WIDTH)
-    } else {
-        Length::Shrink
-    })
+    .width(width)
     .height(Length::Fill)
     .into()
+}
+
+/// Gruppenrahmen in den Formen `s` an (BUG-045)?
+fn is_framed(s: &crate::theme::Shapes) -> bool {
+    s.group_frame == crate::theme::GroupFrame::Elbow
+}
+
+/// Breite einer Gruppe ohne Kanäle (im Rahmen etwas breiter: Balkenränder).
+fn empty_group_width(s: &crate::theme::Shapes) -> f32 {
+    EMPTY_GROUP_WIDTH + if is_framed(s) { 16.0 } else { 0.0 }
+}
+
+/// Breite einer Eingangsgruppe mit `count` Kanälen samt Rahmen.
+fn input_group_width(count: usize, s: &crate::theme::Shapes, gap: f32, left: bool) -> f32 {
+    if count == 0 {
+        return empty_group_width(s);
+    }
+    group_width(count, s.strip_width, gap) + if is_framed(s) { crate::components::elbow::group_extra_width(left) } else { 0.0 }
 }
 
 fn bus_group<'a>(
@@ -406,25 +465,45 @@ fn bus_group<'a>(
     let can_remove = buses.len() > 1;
     // Eine NET-Zeile für alle Busse, sobald einer sie braucht (BUG-043).
     let net_row = buses.iter().any(|b| b.net.is_some());
-    let bus_elements = buses
-        .iter()
-        .map(|bus| {
+    let s = crate::theme::s();
+    let element = |bus: &'a BusState| -> Element<'a, RackMessage> {
             let snapshot = snapshots.get(&bus.id).cloned().unwrap_or_default();
 
             let latency = edit.latency_edit.filter(|(id, _)| *id == bus.id.as_str()).map(|(_, t)| t);
             let rename = edit.renaming.filter(|(id, _)| *id == bus.id.as_str()).map(|(_, v)| v);
             let remove = (edit.enabled && can_remove).then(|| edit.bus_remove_armed == Some(bus.id.as_str()));
             bus_strip::view(bus, devices, snapshot, latency, rename, remove, edit.density, edit.midi, net_row).map(RackMessage::BusStrip)
-        })
-        .collect::<Vec<_>>();
-
-    let strip_row = row(bus_elements)
-        .spacing(STRIP_GAP)
-        .align_y(iced::Alignment::Start);
+    };
+    // A- und B-Busse als zwei Reihen mit eigenen Abständen (BUG-040).
+    let (a, b): (Vec<&BusState>, Vec<&BusState>) = buses.iter().partition(|bus| bus.id.starts_with('A'));
+    let a_row = row(a.into_iter().map(element)).spacing(s.bus_a_spacing).align_y(iced::Alignment::Start);
+    let b_row = row(b.into_iter().map(element)).spacing(s.bus_b_spacing).align_y(iced::Alignment::Start);
+    let has_a = buses.iter().any(|bus| bus.id.starts_with('A'));
+    let has_b = buses.iter().any(|bus| !bus.id.starts_with('A'));
+    let add = edit.enabled && can_add;
+    if is_framed(s) && s.bus_frame_split {
+        // A und B in eigenen Rahmen, Abstand dazwischen `bus_ab_spacing`.
+        let part = |header, strips, color, left, filled: bool| {
+            let framed = crate::components::elbow::group(header, strips, color, left);
+            container(framed).width(if filled { Length::Shrink } else { Length::Fixed(empty_group_width(s)) }).height(Length::Fill)
+        };
+        return row![
+            part(bus_group_header(add, true, true, false), a_row, t().frame_bus_a, s.bus_frame_left, has_a),
+            part(bus_group_header(add, false, false, true), b_row, t().frame_bus_b, s.bus_b_frame_left, has_b),
+        ]
+        .spacing(s.bus_ab_spacing)
+        .height(Length::Fill)
+        .into();
+    }
+    let strip_row = row![a_row, b_row].spacing(if has_a && has_b { s.bus_ab_spacing } else { 0.0 }).align_y(iced::Alignment::Start);
+    if is_framed(s) {
+        let framed = crate::components::elbow::group(bus_group_header(add, true, true, true), strip_row, t().frame_bus_a, s.bus_frame_left);
+        return container(framed).width(Length::Shrink).height(Length::Fill).into();
+    }
 
     container(
         column![
-            bus_group_header(edit.enabled && can_add),
+            bus_group_header(add, true, true, true),
             strip_row
         ]
             .spacing(GROUP_LABEL_GAP)
@@ -435,10 +514,26 @@ fn bus_group<'a>(
     .into()
 }
 
+/// Gruppenrahmen an (`Shapes::group_frame`, BUG-045)?
+fn framed() -> bool {
+    crate::theme::s().group_frame == crate::theme::GroupFrame::Elbow
+}
+
+/// Farbe von „+“/„+A“/„+B“: auf dem Farbbalken `text_on_color`, sonst wie
+/// bisher; deaktiviert gedämpft.
+fn plus_color(enabled: bool) -> iced::Color {
+    match (framed(), enabled) {
+        (true, true) => t().text_on_color,
+        (true, false) => crate::theme::alpha(t().text_on_color, 0.45),
+        (false, true) => t().text_2,
+        (false, false) => t().text_disabled,
+    }
+}
+
 /// Gruppenüberschrift mit „+“ zum Hinzufügen eines Kanals. Deaktiviert, bis
 /// die Engine ihren ersten Zustand gemeldet hat.
 fn group_header(label: &'static str, kind: &'static str, enabled: bool) -> Element<'static, RackMessage> {
-    let plus_color = if enabled { t().text_2 } else { t().text_disabled };
+    let plus_color = plus_color(enabled);
     let plus = button(crate::theme::label("+").size(12).color(plus_color))
         .padding(Padding::from([0, 5]))
         .style(plus_button_style)
@@ -451,8 +546,8 @@ fn group_header(label: &'static str, kind: &'static str, enabled: bool) -> Eleme
 
 /// Überschrift „Buses“ mit „+A“ (Hardware-Ausgang) und „+B“ (virtuelles
 /// Mikrofon). Deaktiviert ohne Engine-Zustand und bei [`MAX_BUSES`].
-fn bus_group_header(enabled: bool) -> Element<'static, RackMessage> {
-    let color = if enabled { t().text_2 } else { t().text_disabled };
+fn bus_group_header(enabled: bool, label: bool, plus_a: bool, plus_b: bool) -> Element<'static, RackMessage> {
+    let color = plus_color(enabled);
     let add = |label: &'static str, kind: BusKind, tip: &'static str| -> Element<'static, RackMessage> {
         let b = button(text(label).size(11).color(color))
             .padding(Padding::from([0, 4]))
@@ -471,15 +566,17 @@ fn bus_group_header(enabled: bool) -> Element<'static, RackMessage> {
         )
         .into()
     };
-    container(
-        row![
-            group_label(tr!("Buses")),
-            add("+A", BusKind::A, tr!("Add hardware output (A)")),
-            add("+B", BusKind::B, tr!("Add virtual microphone (B)")),
-        ]
-        .spacing(4)
-        .align_y(iced::Alignment::Center),
-    )
+    let mut items = row![].spacing(4).align_y(iced::Alignment::Center);
+    if label {
+        items = items.push(group_label(tr!("Buses")));
+    }
+    if plus_a {
+        items = items.push(add("+A", BusKind::A, tr!("Add hardware output (A)")));
+    }
+    if plus_b {
+        items = items.push(add("+B", BusKind::B, tr!("Add virtual microphone (B)")));
+    }
+    container(items)
     .height(Length::Fixed(GROUP_HEADER_HEIGHT))
     .align_y(iced::Alignment::Center)
     .into()
@@ -504,7 +601,9 @@ fn plus_button_style(_theme: &Theme, status: button::Status) -> button::Style {
 }
 
 fn group_label(label: &'static str) -> Element<'static, RackMessage> {
-    container(text(label).size(11).color(t().text_2))
+    // Im Gruppenrahmen auf dem Farbbalken (BUG-045).
+    let color = if framed() { t().text_on_color } else { t().text_2 };
+    container(text(label).size(11).color(color))
     .padding(Padding {
         top: 0.0,
         right: 0.0,
@@ -528,13 +627,30 @@ mod tests {
         let (strips, buses, _) = App::demo_data();
         let hw = strips.iter().filter(|s| s.kind == "hardware").count();
         let virt = strips.iter().filter(|s| s.kind == "virtual").count();
+        let a = buses.iter().filter(|b| b.id.starts_with('A')).count();
         for compact in [Density::Normal, Density::Compact, Density::Ultra] {
-            assert_eq!(window_size(&strips, &buses, compact), window_size_for_counts(hw, virt, buses.len(), compact));
+            assert_eq!(window_size(&strips, &buses, compact), window_size_for_counts(hw, virt, (a, buses.len() - a), compact));
         }
     }
 
     #[test]
     fn a_fourth_strip_widens_the_window() {
-        assert!(window_size_for_counts(1, 3, 4, Density::Normal).width > window_size_for_counts(1, 2, 4, Density::Normal).width);
+        assert!(window_size_for_counts(1, 3, (2, 2), Density::Normal).width > window_size_for_counts(1, 2, (2, 2), Density::Normal).width);
+    }
+
+    /// Breite aus den Abständen und Breiten des Themes (BUG-040): Standard wie
+    /// bisher (16 px Rand und Gruppenabstand, 8 px zwischen Kanälen), ultrakompakt
+    /// schmalere Kanäle.
+    #[test]
+    fn width_follows_theme_spacing_and_the_ultra_layer() {
+        crate::theme::set(&crate::theme::DARK_AMBER, &crate::theme::SHAPES_DEFAULT);
+        // 1 Hardware, 3 virtuelle, 2 A + 2 B: 16 + 120 + 16 + (3·120 + 2·8) + 16 + (4·120 + 3·8) + 16.
+        let normal = size_for_counts(1, 3, (2, 2), Density::Normal).width;
+        assert_eq!(normal, 16.0 + 120.0 + 16.0 + 376.0 + 16.0 + 504.0 + 16.0);
+        let ultra = size_for_counts(1, 3, (2, 2), Density::Ultra).width;
+        assert_eq!(ultra, 16.0 + 84.0 + 16.0 + (3.0 * 84.0 + 16.0) + 16.0 + (4.0 * 94.0 + 24.0) + 16.0);
+        assert_eq!(bus_group_width((2, 0), &crate::theme::SHAPES_DEFAULT), 248.0);
+        let tight = crate::theme::Shapes { bus_ab_spacing: 0.0, bus_a_spacing: 0.0, bus_b_spacing: 0.0, ..crate::theme::SHAPES_DEFAULT };
+        assert_eq!(bus_group_width((2, 2), &tight), 480.0);
     }
 }

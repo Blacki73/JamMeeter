@@ -93,8 +93,11 @@ Each click switches to the next view: normal → compact → ultra compact → n
 - **⇊ lit: ultra compact.** Only the channel name, the level meter and the fader remain: the
   device/format line in the header, the buttons beside the fader (A1–B2, M/S, SYNC) and the dB
   readout are hidden too. The window gets another 58 pixels lower, however many buses there are.
+  Channels and buses get narrower (84 and 94 pixels: just meter, scale and fader; a theme can set
+  other widths, see [Themes](Themes.md#views-shapecompact-and-shapeultra)).
 - Back to normal, the window gets taller again by the same amount.
-- The width does not change. A height you dragged yourself is kept relative. The window may be as
+- With ↔ on the width follows the channel widths of the view, otherwise it stays. A height you
+  dragged yourself is kept relative. The window may be as
   low as 330 pixels in compact view and 272 in ultra compact view (normal: 600).
 - Open windows (EQ, DYN, FX) stay open. They cannot be opened in the compact views because their
   buttons are hidden.
