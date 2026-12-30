@@ -445,7 +445,11 @@ every strip. `MoveChainItem` (`plugins::move_in_chain`) reorders `plugins` too w
 `build_inserts` and `mixer_install_node`. The analyzer taps move with their effect (gate in/out,
 `Analyzer::dyn_cin`/`dyn_out` around the comp → `DynamicsFrame.comp_in_db`, EQ spectrum around the
 EQ). gui2: the FX panel's list shows the whole chain (`FxView.chain`, built-ins with ON/OFF, "built
-in", no ×, click = EQ/DYN window, ↑↓ = `MoveChainItem`, applied optimistically).
+in", no ×, click = EQ/DYN window, ↑↓ = `MoveChainItem`, applied optimistically). Drag and drop (BUG-042): the
+handle ⠿ sends `FxPanelMsg::DragStart`, rows report `DragOver`/`DragLeave` (`fxpanel::drag_row`, 2 px
+drop lines above/below each row replace the row spacing), `App::fx_drag` holds item + target; a
+global mouse release (`Message::FxDragReleased`, subscription only while dragging) turns it into the
+same `Move` as ↑↓; outside the list or Esc cancels.
 
 ### FX presets
 
@@ -611,6 +615,13 @@ process (id from `window.json` `wayland_session`, saved in the tick when it chan
 `restore_toplevel` under its creation title before the first commit; its handle is destroyed in
 `Window::drop` before the toplevel (KWin raises `name_in_use` while a handle with the name lives;
 a name already live is not registered).
+UI scale (BUG-048): `window.json` `ui_scale` (relative to the system's factor, 1.0 = as now;
+`WindowPrefs::scale` clamps), `iced::daemon(..).scale_factor(App::ui_scale)`; iced converts
+resize/min-size/`Resized` with system × app factor, but window *creation* only with the system's, so
+`open_window` multiplies size and min by it; a change stores the current size in `App::rescale_to`
+and sets it again in the next tick (after iced took the new factor); the system factor comes from
+`window::scale_factor(id)` on open (`Message::SystemScale`) and `Rescaled`; ⚙ "Oberfläche" picks
+75–200 % (`ui_settings::ScaleChoice`) and shows system and effective percent.
 The ⚙ page "Oberfläche" also has the autostart checkbox (`UiMsg::Autostart` → `autostart::set`,
 `App::autostart`; no title-bar button since BUG-032). The profile button is `top_bar::PROFILE_WIDTH`
 190 px, long names clipped.
@@ -700,7 +711,9 @@ manages the window) and sent with `.check()` (without the round trip it was some
   `fader_scale = false` (scale width goes to the fader inside the strip). Meters: background
   `meter_bg`; the area between RMS and peak is the zone color at `Shapes::meter_peak_opacity`
   (`MeterPeak::Opacity`) or the roles `meter_peak_low/mid/high/clip` (`MeterPeak::Colors`,
-  `meter.rs::palette`); unlit LEDs `meter_unlit_opacity`. A user theme that sets `panel_deep` or a
+  `meter.rs::palette`); unlit LEDs `meter_unlit_opacity`. `meter_mode` (BUG-041, `MeterMode`): `Rms`
+  (default, as before) or `Peak` (the peak is the bright part, RMS a 2 px line in `meter_rms_line`);
+  the held peak line is `meter_hold` (opaque: `ink` at 85 % on `meter_bg`, derived in user themes). A user theme that sets `panel_deep` or a
   zone color but not these roles derives them (`user::derive_roles`, likewise `control_text`/`accent_text`/`mute_text`/`solo_text` from `control`/`accent`/`text_on_color`). `fader_well` (Studio) draws a
   sunken frame (`fader::draw_well`) and the fader inside it, `WELL_INSET` shorter; `fader::travel`
   is the value ↔ y mapping shared by fader, click handling and `scale.rs`. With the well, `grip` or a

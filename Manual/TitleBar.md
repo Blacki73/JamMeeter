@@ -152,7 +152,7 @@ or **X** closes them.
 | Page | Contents |
 |---|---|
 | **Audio** | PipeWire's clock and buffer, see below |
-| **User interface** | Language, tray icon, window list, closing, see below |
+| **User interface** | Language, scale, tray icon, window list, closing, see below |
 | **Network (VBAN)** | Network audio, see [Network](Network.md) |
 | **MIDI** | MIDI controllers, see [MIDI control](Midi.md) |
 | **Plugins** | Which plugin formats (LV2, CLAP) are loaded, see below |
@@ -165,6 +165,7 @@ or **X** closes them.
 | Setting | Meaning |
 |---|---|
 | Language | **System language** (default; the list shows which one that is), **English**, **Deutsch**, **Français**, **Español**, **Italiano** or **Dansk**. The system language comes from `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` or `LANG`; without a translation for it, JAMMeeter is shown in English. Takes effect at once, also in the tray menu; stored in `window.json`. Messages that are already shown keep their language. |
+| Scale | Size of the whole window relative to the system setting: **100 %** (default) = as the system scales it, 75 % to 200 % smaller or larger. The line below shows the system's own scaling and the result (e.g. system 130 % × 125 % = 162 %). Takes effect at once; the window keeps its content and changes its size; stored in `window.json` (`ui_scale`). |
 | Start JAMMeeter when logging in (autostart) | JAMMeeter starts by itself when you log in to the desktop. For this it creates `~/.config/autostart/jammeeter.desktop` with the path of the currently running program; for the AppImage, the path of the `.AppImage` file. Unticked, the file is deleted. On automatic start (option `--minimized` in the entry), the window stays in the system tray if the tray icon is switched on; otherwise it opens minimized. If the program in the entry no longer exists (e.g. the AppImage was moved), JAMMeeter corrects the entry the next time you start it by hand. With several copies (package and AppImage), untick and tick it once in the copy that should start. |
 | Show tray icon | JAMMeeter icon in the panel's system tray. **Click** shows or hides the window, **right click** opens a menu with "Show window"/"Hide window", **Effect switcher** (see [Plugins → Effect switcher](Plugins.md#effect-switcher)) and **Quit**. |
 | Icon | Look of the icon: **Colored** (the instrument icon in orange), **Monochrome light (for dark panels)** or **Monochrome dark (for light panels)**. The monochrome variants show the same icon in one light or dark color, like the other icons in the tray. Takes effect at once. |

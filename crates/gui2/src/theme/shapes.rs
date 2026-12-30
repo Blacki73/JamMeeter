@@ -29,6 +29,9 @@ pub struct Shapes {
     /// Bereich zwischen RMS und Spitze: Zonenfarbe mit Deckkraft oder eigene
     /// Farben (`meter_peak_*`).
     pub meter_peak: MeterPeak,
+    /// Was die Pegelanzeige hell zeigt (BUG-041): RMS (Standard) oder den
+    /// Spitzenpegel, RMS dann als Linie in `meter_rms_line`.
+    pub meter_mode: MeterMode,
     /// Deckkraft dieses Bereichs bei `MeterPeak::Opacity` (0…1).
     pub meter_peak_opacity: f32,
     /// Deckkraft nicht leuchtender LEDs (Zonenfarbe, 0…1).
@@ -181,6 +184,15 @@ pub enum MeterStyle {
     Blocks,
 }
 
+/// Was eine Pegelanzeige als hellen Balken zeigt.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MeterMode {
+    /// RMS hell, bis zur Spitze gedimmt (`meter_peak`), Haltelinie.
+    Rms,
+    /// Spitzenpegel hell, RMS als 2-px-Linie (`meter_rms_line`), Haltelinie.
+    Peak,
+}
+
 /// Farbe des Bereichs zwischen RMS und Spitze einer Pegelanzeige.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MeterPeak {
@@ -242,6 +254,7 @@ pub const SHAPES_DEFAULT: Shapes = Shapes {
     // LED-Kette in allen Kanälen und Bussen (vorher nur Hardware-Eingänge).
     meter: MeterStyle::Led,
     meter_peak: MeterPeak::Opacity,
+    meter_mode: MeterMode::Rms,
     meter_peak_opacity: 0.35,
     meter_unlit_opacity: 0.16,
     meter_width: 10.0,

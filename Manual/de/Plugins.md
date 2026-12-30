@@ -63,6 +63,9 @@ dem EQ, die Pegelanzeige des Kanals zeigt also schon ihr Ergebnis.
   - **↑ ↓** ändern die Reihenfolge, auch die der eingebauten Effekte: z. B. ein Plugin zur
     Rauschunterdrückung vor das Gate oder den EQ vor den Kompressor. Die Reihenfolge wird im Profil
     gespeichert.
+  - **Ziehen:** Eine Zeile am Griff **⠿** links packen und nach oben oder unten ziehen; eine Linie
+    zeigt, wo sie landet. Verschoben wird erst beim Loslassen dort; Loslassen außerhalb der Liste
+    oder Esc bricht ab.
   - **×** entfernt das Plugin.
   - Ein Klick auf den Namen zeigt rechts seine Regler.
   - Der Lautstärkeregler kommt immer nach der ganzen Kette.

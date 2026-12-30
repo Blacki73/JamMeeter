@@ -25,7 +25,7 @@ pub const SEARCH_ID: &str = "fx-plugin-search";
 
 const PANEL_W: f32 = 760.0;
 const PANEL_H: f32 = 460.0;
-const CHAIN_W: f32 = 230.0;
+const CHAIN_W: f32 = 245.0;
 
 #[derive(Debug, Clone)]
 pub enum FxPanelMsg {
@@ -37,6 +37,12 @@ pub enum FxPanelMsg {
     Remove(u32),
     /// Glied der ganzen Kette (eingebaut oder Plugin) an Position.
     Move(ChainItem, usize),
+    /// Ziehen am Griff beginnt (BUG-042); verschoben wird erst beim
+    /// Loslassen (`Message::FxDragReleased` → `Move`).
+    DragStart(ChainItem),
+    /// Beim Ziehen über Zeile n bzw. aus ihr heraus.
+    DragOver(usize),
+    DragLeave(usize),
     /// Eingebauten Effekt ein-/ausschalten.
     ToggleBuiltIn(ChainItem),
     /// EQ- bzw. DYN-Fenster des eingebauten Effekts öffnen.
@@ -96,6 +102,8 @@ pub struct FxView<'a> {
     pub bypass: bool,
     pub catalog: &'a [PluginInfo],
     pub selected: Option<u32>,
+    /// Gezogenes Glied und die Zeile darunter (BUG-042).
+    pub drag: Option<(ChainItem, Option<usize>)>,
     pub browsing: bool,
     pub search: &'a str,
     /// Formatfilter der Auswahl (None = alle).
@@ -369,9 +377,47 @@ pub fn built_in_name(item: ChainItem) -> &'static str {
     }
 }
 
+/// Griff einer Zeile: hier beginnt das Ziehen (BUG-042).
+fn grip<'a>(item: ChainItem) -> Element<'a, FxPanelMsg> {
+    iced::widget::mouse_area(
+        container(text("⠿").size(12).color(t().panel_text_3)).width(Length::Fixed(12.0)).center_x(Length::Fixed(12.0)),
+    )
+    .on_press(FxPanelMsg::DragStart(item))
+    .interaction(iced::mouse::Interaction::Grab)
+    .into()
+}
+
+/// Zeile `i` der Kette mit den Ablagelinien darüber und darunter (je 2 px,
+/// ersetzen den Zeilenabstand). Beim Ziehen: die gezogene Zeile hervorgehoben,
+/// die Linie zeigt, wo das Glied beim Loslassen landet.
+fn drag_row<'a>(v: &FxView<'a>, i: usize, item: ChainItem, row: Element<'a, FxPanelMsg>) -> Element<'a, FxPanelMsg> {
+    let line = |on: bool| {
+        container(space().height(Length::Fixed(2.0))).width(Length::Fill).style(move |_t: &Theme| container::Style {
+            background: on.then(|| iced::Background::Color(t().accent)),
+            ..container::Style::default()
+        })
+    };
+    let Some((dragged, target)) = v.drag else {
+        return column![line(false), row, line(false)].into();
+    };
+    let from = v.chain.iter().position(|c| *c == dragged);
+    let show = target == Some(i) && dragged != item;
+    let (above, below) = (show && from.is_some_and(|f| i < f), show && from.is_some_and(|f| i > f));
+    let lifted = dragged == item;
+    let body = container(row).style(move |_t: &Theme| container::Style {
+        background: lifted.then(|| iced::Background::Color(crate::theme::alpha(t().accent, 0.12))),
+        ..container::Style::default()
+    });
+    iced::widget::mouse_area(column![line(above), body, line(below)])
+        .on_enter(FxPanelMsg::DragOver(i))
+        .on_exit(FxPanelMsg::DragLeave(i))
+        .interaction(iced::mouse::Interaction::Grabbing)
+        .into()
+}
+
 fn chain<'a>(v: &FxView<'a>) -> Element<'a, FxPanelMsg> {
     let n = v.chain.len();
-    let mut list = column![].spacing(4);
+    let mut list = column![];
     let small = |s: &'static str, msg: Option<FxPanelMsg>| {
         let b = button(text(s).size(10).center()).width(Length::Fixed(20.0)).padding(Padding::from([2, 0])).style(crate::theme::style::filled(enbtn(false)));
         match msg {
@@ -393,14 +439,15 @@ fn chain<'a>(v: &FxView<'a>) -> Element<'a, FxPanelMsg> {
             // Eingebaut: fest, ohne ×; Klick öffnet EQ bzw. DYN.
             let k = ChainItem::BUILT_IN.iter().position(|b| *b == item).unwrap_or(0);
             let on = v.built_in_on[k];
-            list = list.push(
+            list = list.push(drag_row(v, i, item, 
                 row![
+                    grip(item),
                     on_off(on, on, FxPanelMsg::ToggleBuiltIn(item)),
                     button(
                         row![
                             crate::theme::label(built_in_name(item)).size(11).color(t().panel_text_1),
                             space().width(Length::Fill),
-                            text(tr!("built in")).size(9).color(t().panel_text_3),
+                            text(tr!("built in")).size(9).color(t().panel_text_3).wrapping(iced::widget::text::Wrapping::None),
                         ]
                         .width(Length::Fill)
                         .align_y(Alignment::Center),
@@ -415,8 +462,9 @@ fn chain<'a>(v: &FxView<'a>) -> Element<'a, FxPanelMsg> {
                     space().width(Length::Fixed(20.0)),
                 ]
                 .spacing(3)
-                .align_y(Alignment::Center),
-            );
+                .align_y(Alignment::Center)
+                .into(),
+            ));
             continue;
         };
         let Some(slot) = v.slots.iter().find(|s| s.slot_id == id) else { continue };
@@ -434,8 +482,9 @@ fn chain<'a>(v: &FxView<'a>) -> Element<'a, FxPanelMsg> {
             None if slot.missing => tr!("{name} (missing)", name = slot.name),
             None => slot.name.clone(),
         };
-        list = list.push(
+        list = list.push(drag_row(v, i, item, 
             row![
+                grip(item),
                 on_off(slot.enabled, slot.enabled && !slot.missing, FxPanelMsg::Toggle(id)),
                 button(
                     container(text(label).size(11).color(name_color).wrapping(iced::widget::text::Wrapping::None))
@@ -460,8 +509,9 @@ fn chain<'a>(v: &FxView<'a>) -> Element<'a, FxPanelMsg> {
                 small("×", Some(FxPanelMsg::Remove(id))),
             ]
             .spacing(3)
-            .align_y(Alignment::Center),
-        );
+            .align_y(Alignment::Center)
+            .into(),
+        ));
     }
     let add_label = if v.browsing { tr!("Close selection") } else { "+ Plugin" };
     let add = button(text(add_label).size(11).center().width(Length::Fill))

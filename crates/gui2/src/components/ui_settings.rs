@@ -17,6 +17,31 @@ pub enum UiMsg {
     CloseToTray(bool),
     Icon(IconStyle),
     Language(LangChoice),
+    /// Skalierung in Prozent relativ zum System (BUG-048).
+    Scale(ScaleChoice),
+}
+
+/// Eintrag der Skalierungsauswahl: Prozent relativ zur Systemeinstellung.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ScaleChoice(pub u16);
+
+impl ScaleChoice {
+    pub const ALL: [ScaleChoice; 8] =
+        [ScaleChoice(75), ScaleChoice(90), ScaleChoice(100), ScaleChoice(110), ScaleChoice(125), ScaleChoice(150), ScaleChoice(175), ScaleChoice(200)];
+
+    pub fn from_factor(f: f32) -> ScaleChoice {
+        ScaleChoice((f * 100.0).round() as u16)
+    }
+
+    pub fn factor(self) -> f32 {
+        f32::from(self.0) / 100.0
+    }
+}
+
+impl std::fmt::Display for ScaleChoice {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{} %", self.0)
+    }
 }
 
 /// Eintrag der Sprachauswahl: der Systemsprache folgen oder eine feste Sprache.
@@ -67,6 +92,9 @@ pub struct UiView<'a> {
     /// Wayland-Sitzung, die App läuft aber nicht unter XWayland: die
     /// Fensterliste lässt sich erst nach einem Neustart verstecken.
     pub skip_needs_restart: bool,
+    pub scale: ScaleChoice,
+    /// Skalierung des Systems (Faktor des Fensters, z. B. 1.3).
+    pub system_scale: f32,
 }
 
 fn option<'a>(on: bool, caption: &'a str, enabled: bool, msg: fn(bool) -> UiMsg) -> Element<'a, UiMsg> {
@@ -115,10 +143,26 @@ pub fn view(v: UiView<'_>) -> Element<'_, UiMsg> {
     ]
     .spacing(8)
     .align_y(iced::Alignment::Center);
+    // Eigene Auswahl, wenn window.json einen Wert außerhalb der Liste hat.
+    let mut scales: Vec<ScaleChoice> = ScaleChoice::ALL.to_vec();
+    if !scales.contains(&v.scale) {
+        scales.push(v.scale);
+        scales.sort_by_key(|c| c.0);
+    }
+    let scale = row![
+        text(tr!("Scale:")).size(12).color(t().panel_text_2),
+        pick_list(scales, Some(v.scale), UiMsg::Scale).text_size(12).font(crate::theme::font_or_default()),
+    ]
+    .spacing(8)
+    .align_y(iced::Alignment::Center);
+    let system = (v.system_scale * 100.0).round();
+    let effective = (v.system_scale * v.scale.factor() * 100.0).round();
     column![
         label(tr!("USER INTERFACE")).size(12),
         language,
         note(tr!("Without a translation for the system language, JAMMeeter is shown in English."), t().panel_text_3),
+        scale,
+        note(tr!("100 % = the system setting (now {system} %); in effect: {effective} %.", system = system, effective = effective), t().panel_text_3),
         Space::new().height(6),
         option(v.autostart, tr!("Start JAMMeeter when logging in (autostart)"), true, UiMsg::Autostart),
         option(v.tray, tr!("Show tray icon"), true, UiMsg::Tray),

@@ -120,6 +120,21 @@ ranges and of the clip indicator (`meter_low`, `meter_mid`, `meter_high`, `meter
 background (`meter_bg`) and how strong the faint peak area is (its opacity or own colors, see
 [Themes](Themes.md#shapes-the-shape-section)). The boundaries −18 and −6 dBFS always stay the same.
 
+What is drawn bright can be switched with `meter_mode`:
+
+- **`"rms"`** (default): the bright bar is the average (RMS), the faint area above it reaches up to
+  the peak, the thin line is the held peak.
+- **`"peak"`:** the bright bar is the peak level, the average is a 2-pixel line (color
+  `meter_rms_line`), the held peak stays a thin line (color `meter_hold`).
+
+```toml
+[shape]
+meter_mode = "peak"
+[colors]
+meter_rms_line = "#00E0FF"
+meter_hold     = "#FFFFFF"
+```
+
 ## In practice
 
 - **Balancing channels:** set the faders so that the *bright* areas of the channels stand as high

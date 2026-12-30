@@ -208,6 +208,10 @@ tokens! {
     ink,
     /// Vergleichskurve (Spektrum vor dem EQ, Eingangs-Histogramm).
     graph_ref,
+    /// Pegelanzeige: Linie des gehaltenen Spitzenwerts (Peak-Hold) und die
+    /// RMS-Linie bei `meter_mode = "peak"` (BUG-041).
+    meter_hold,
+    meter_rms_line,
 
     // ---- iced-eigene Widgets (Auswahllisten, Scrollbalken, Toggler) ----
     base_bg,
@@ -300,6 +304,8 @@ pub const DARK_AMBER: Tokens = Tokens {
     meter_peak_clip: hex(0x601720),
     ink: hex(0xFFFFFF),
     graph_ref: hex(0x9EA6B2),
+    meter_hold: hex(0xDADADB),
+    meter_rms_line: hex(0xD0D0D0),
 
     base_bg: hex(0x2B2D31),
     base_text: Color { r: 0.90, g: 0.90, b: 0.90, a: 1.0 },

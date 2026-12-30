@@ -123,6 +123,21 @@ und wie kräftig der blasse Spitzenbereich ist (seine Deckkraft oder eigene Farb
 [Themes](Themes.md#formen-abschnitt-shape)) kann ein Theme ändern. Die Grenzen −18 und −6 dBFS
 bleiben immer gleich.
 
+Was hell gezeichnet wird, schaltet `meter_mode` um:
+
+- **`"rms"`** (Standard): Der helle Balken ist der Mittelwert (RMS), der blasse Bereich darüber
+  reicht bis zur Spitze, der dünne Strich ist die gehaltene Spitze.
+- **`"peak"`:** Der helle Balken ist der Spitzenpegel, der Mittelwert eine 2 Pixel hohe Linie (Farbe
+  `meter_rms_line`), die gehaltene Spitze bleibt ein dünner Strich (Farbe `meter_hold`).
+
+```toml
+[shape]
+meter_mode = "peak"
+[colors]
+meter_rms_line = "#00E0FF"
+meter_hold     = "#FFFFFF"
+```
+
 ## Praxis
 
 - **Kanäle angleichen:** Regler so stellen, dass die *leuchtenden* Bereiche der Kanäle so hoch

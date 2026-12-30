@@ -1383,7 +1383,7 @@
 
 ## BUG-041 - Pegelanzeige: RMS als Linie, Pegel als Balken, alle Farben über das Theme
 
-- Status: Offen
+- Status: Umgesetzt (2026-12-30).
 - Priorität: Offen (nicht angegeben)
 - Beschreibung (Nutzer): „Beim Meeter wird aktuell der rms wert als heller grüner balken
   dargestellt, der allgemeine audio level als etwas dunklere version und der
@@ -1397,16 +1397,34 @@
   gehaltene Peak (`hold`, 1,5 s) als Strich in `ink`. Darstellungsformen über `meter_style`; die
   Zuordnung „was ist Balken, was ist Linie“ lässt sich nicht wählen, die Farbe des Peak-Strichs ist
   keine eigene Rolle.
+- Lösung: `[shape]` `meter_mode = "rms"` (Standard, wie bisher) oder `"peak"`: Spitzenpegel als
+  heller Balken, RMS als 2-px-Linie, Haltelinie weiter als Strich; gilt für alle `meter_style`.
+  Farben: neue Rollen `meter_rms_line` (RMS-Linie) und `meter_hold` (Haltelinie, deckend: `ink` zu
+  85 % auf `meter_bg` wie bisher; in eigenen Themes abgeleitet). Zusammen mit den vorhandenen
+  `meter_low/mid/high/clip`, `meter_peak_*` und `meter_bg` sind alle Teile einstellbar.
+- Betroffene Komponenten: crates/gui2/src/components/meter.rs,
+  crates/gui2/src/theme/{tokens,shapes,presets,mod,user}.rs, Manual/themes/vintage-console-full.toml,
+  Manual/Meters.md, Manual/de/Pegelanzeige.md, Manual/Themes.md, Manual/de/Themes.md, CLAUDE.md.
+- Tests: gui2-Tests grün; Xvfb mit Testton (Sinus mit Spitzen) in „System“: `"rms"` und `"peak"`
+  nebeneinander (RMS-Linie cyan, Haltelinie weiß).
 
 ## BUG-042 - FX-Kette per Drag-and-drop sortieren
 
-- Status: Offen
+- Status: Umgesetzt (2026-12-30).
 - Priorität: Offen (nicht angegeben)
 - Beschreibung (Nutzer): „Die effekt kette im FX Popup soll sich auch per drag'n'drop sortieren
   lassen. Dabei wird der effekt erst beim ablegen an der neuen stelle
   aktiv.“
 - Stand heute: Die Kette im FX-Fenster wird mit ↑/↓ je Eintrag umgestellt (`MoveChainItem`, sofort
   wirksam); Ziehen gibt es nicht.
+- Lösung: Jede Zeile der Kette hat links einen Griff ⠿; ziehen zeigt die gezogene Zeile hervorgehoben
+  und eine Linie an der Ablagestelle; verschoben wird erst beim Loslassen über einer Zeile (derselbe
+  Weg wie ↑/↓, `MoveChainItem`), außerhalb der Liste oder mit Esc bricht es ab. Die Kettenspalte ist
+  15 px breiter (Griff).
+- Betroffene Komponenten: crates/gui2/src/components/fxpanel/mod.rs, crates/gui2/src/app.rs,
+  Manual/Plugins.md, Manual/de/Plugins.md, CLAUDE.md.
+- Tests: gui2-Tests grün; Xvfb mit xdotool: EQ am Griff auf GATE gezogen – während des Ziehens
+  Linie über GATE und Reihenfolge unverändert, nach dem Loslassen EQ, GATE, COMP.
 
 ## BUG-043 - NET-Knopf bleibt bei ausgeschaltetem VBAN; besser eine eigene Zeile
 
@@ -1515,7 +1533,7 @@
 
 ## BUG-048 - Skalierung der Oberfläche in den Einstellungen
 
-- Status: Offen
+- Status: Umgesetzt (2026-12-30).
 - Priorität: Offen (nicht angegeben)
 - Beschreibung (Nutzer): „ich möchte gerne noch eine Skalierungs möglichkeit haben ggf über dpi
   anpassung, die aktuelle darstellung entspricht dabei 130% welche in meinem
@@ -1523,3 +1541,15 @@
   die skalierung soll in den User Interface einstellungen anpassbar sein.“
 - Stand heute: gui2 übernimmt den Skalierungsfaktor des Systems; eine eigene Einstellung gibt es
   nicht (iced kennt `scale_factor` je Fenster).
+- Lösung: ⚙ → Oberfläche → Skalierung: 75–200 % relativ zur Systemeinstellung (100 % = wie bisher,
+  bei 130 % im System also die heutige Darstellung); die Seite zeigt Systemwert und Ergebnis
+  („now 130 %; in effect: 162 %“). Relativ statt absolut, weil der Faktor beim Öffnen des Fensters
+  feststehen muss, der des Systems aber erst danach bekannt ist. Umsetzung über iceds
+  `scale_factor`; gespeichert in `window.json` `ui_scale`; wirkt sofort, das Fenster behält seinen
+  Inhalt und ändert seine Größe.
+- Betroffene Komponenten: crates/gui2/src/{main,app}.rs, services/window_prefs.rs,
+  components/ui_settings.rs, lm-i18n-Sprachdateien, Manual/TitleBar.md, Manual/de/Titelleiste.md,
+  Manual/README.md, Manual/de/README.md, CLAUDE.md.
+- Tests: gui2- und lm-i18n-Tests grün; Xvfb: Start mit `ui_scale = 1.25` (Fenster 1286 × 838 =
+  1,25 × 1029 × 670, Inhalt passt), Umschalten auf 100 % im laufenden Programm (1029 × 670).
+

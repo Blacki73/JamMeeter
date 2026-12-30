@@ -834,6 +834,12 @@ fn derive_roles(t: &mut Tokens, set: impl Fn(&str) -> bool) {
             }
         }
     }
+    // Haltelinie wie bisher: `ink` zu 85 % auf dem Meter-Grund, wenn die
+    // Datei einen davon ändert.
+    if !set("meter_hold") && (set("ink") || set("meter_bg") || set("panel_deep")) {
+        let bg = if !set("meter_bg") && set("panel_deep") { t.panel_deep } else { t.meter_bg };
+        t.meter_hold = super::mix(bg, t.ink, 0.85);
+    }
     if !set("meter_bg") && set("panel_deep") {
         t.meter_bg = t.panel_deep;
     }
@@ -871,6 +877,7 @@ pub const SHAPE_FIELDS: &[(&str, &str)] = &[
     ("knob", "Regler: \"arc\" (Bogen), \"bar\" (Balken), \"ring\" (voller Ring mit Punkt) oder \"dome\" (plastische Kuppel mit Zeigerkerbe)"),
     ("fader_cap", "Fader: \"classic\", \"pill\", \"round\" (breite Bahn, runder Knopf mit dB-Wert) \"track\" (breite Bahn bis zum Wert gefüllt, Knopf = obere Rundung) oder \"grip\" (vertiefte Rinne, plastische Kappe mit Griffrillen)"),
     ("meter_style", "Pegelanzeige: \"bar\" (Balken), \"led\" (LED-Kette), \"led_framed\" (LEDs im Rahmen), \"led_round\" (runde LEDs), \"gradient\" (Farbverlauf), \"line\" (nur Linie), \"blocks\" (große Blöcke, Enden rund)"),
+    ("meter_mode", "was die Pegelanzeige hell zeigt: \"rms\" (RMS als Balken, bis zur Spitze gedimmt) oder \"peak\" (Spitzenpegel als Balken, RMS als Linie in meter_rms_line); Haltelinie in meter_hold"),
     ("meter_peak", "Pegelbereich zwischen RMS und Spitze: \"opacity\" (Zonenfarbe mit meter_peak_opacity) oder \"colors\" (Farben meter_peak_low/mid/high/clip)"),
     ("meter_peak_opacity", "Deckkraft dieses Bereichs bei meter_peak = \"opacity\" (0.05–1)"),
     ("meter_unlit_opacity", "Deckkraft nicht leuchtender LEDs (0–1)"),
@@ -1008,6 +1015,7 @@ fn set_shape(sh: &mut Shapes, field: &str, value: &toml::Value) -> Result<(), St
             }
         }
         "meter_peak" => sh.meter_peak = choice(field, value, PEAKS)?,
+        "meter_mode" => sh.meter_mode = choice(field, value, MODES)?,
         "meter_peak_opacity" => sh.meter_peak_opacity = range(field, value, 0.05, 1.0)?,
         "meter_unlit_opacity" => sh.meter_unlit_opacity = range(field, value, 0.0, 1.0)?,
         "meter_width" => sh.meter_width = range(field, value, 6.0, 30.0)?,
@@ -1098,6 +1106,7 @@ const METERS: &[(&str, MeterStyle)] = &[
     ("line", MeterStyle::Line),
     ("blocks", MeterStyle::Blocks),
 ];
+const MODES: &[(&str, super::shapes::MeterMode)] = &[("rms", super::shapes::MeterMode::Rms), ("peak", super::shapes::MeterMode::Peak)];
 const PEAKS: &[(&str, MeterPeak)] = &[
     ("opacity", MeterPeak::Opacity),
     ("colors", MeterPeak::Colors),
@@ -1139,6 +1148,7 @@ fn shape_value(sh: &Shapes, field: &str) -> String {
         "fader_cap" => name(CAPS, sh.fader_cap),
         "meter_style" => name(METERS, sh.meter),
         "meter_peak" => name(PEAKS, sh.meter_peak),
+        "meter_mode" => name(MODES, sh.meter_mode),
         "meter_peak_opacity" => num(sh.meter_peak_opacity),
         "meter_unlit_opacity" => num(sh.meter_unlit_opacity),
         "meter_width" => num(sh.meter_width),

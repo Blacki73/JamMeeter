@@ -156,7 +156,7 @@ schließt sie.
 | Seite | Inhalt |
 |---|---|
 | **Audio** | Takt und Puffer von PipeWire, siehe unten |
-| **Oberfläche** | Sprache, Symbol im Infobereich, Fensterliste, Schließen, siehe unten |
+| **Oberfläche** | Sprache, Skalierung, Symbol im Infobereich, Fensterliste, Schließen, siehe unten |
 | **Netzwerk (VBAN)** | Netzwerk-Audio, siehe [Netzwerk](Netzwerk.md) |
 | **MIDI** | MIDI-Controller, siehe [MIDI-Steuerung](Midi.md) |
 | **Plugins** | Welche Plugin-Formate (LV2, CLAP) geladen werden, siehe unten |
@@ -169,6 +169,7 @@ schließt sie.
 | Einstellung | Bedeutung |
 |---|---|
 | Sprache | **Systemsprache** (Standard; die Liste zeigt, welche das ist), **English**, **Deutsch**, **Français**, **Español**, **Italiano** oder **Dansk**. Die Systemsprache kommt aus `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` oder `LANG`; gibt es dafür keine Übersetzung, erscheint JAMMeeter auf Englisch. Wirkt sofort, auch im Menü des Symbols; gespeichert in `window.json`. Bereits angezeigte Meldungen behalten ihre Sprache. |
+| Skalierung | Größe des ganzen Fensters relativ zur Systemeinstellung: **100 %** (Standard) = so, wie das System skaliert, 75 % bis 200 % kleiner oder größer. Die Zeile darunter zeigt die Skalierung des Systems und das Ergebnis (z. B. System 130 % × 125 % = 162 %). Wirkt sofort; das Fenster behält seinen Inhalt und ändert seine Größe; gespeichert in `window.json` (`ui_scale`). |
 | JAMMeeter beim Anmelden starten (Autostart) | JAMMeeter startet bei der Anmeldung am Desktop von selbst. Dafür legt es `~/.config/autostart/jammeeter.desktop` an, mit dem Pfad des gerade laufenden Programms; beim AppImage mit dem Pfad der `.AppImage`-Datei. Ohne Häkchen wird die Datei gelöscht. Beim automatischen Start (Option `--minimized` im Eintrag) bleibt das Fenster im Infobereich, wenn dort das Symbol eingeschaltet ist; sonst öffnet es minimiert. Gibt es das Programm aus dem Eintrag nicht mehr (z. B. weil das AppImage verschoben wurde), berichtigt JAMMeeter den Eintrag beim nächsten Start von Hand. Bei mehreren Ausgaben (Paket und AppImage) das Häkchen in der Ausgabe, die starten soll, einmal entfernen und wieder setzen. |
 | Symbol im Infobereich (Tray) anzeigen | JAMMeeter-Symbol im Infobereich der Kontrollleiste. **Klick** zeigt oder versteckt das Fenster, **Rechtsklick** öffnet ein Menü mit „Fenster anzeigen/verstecken“, **Effekt-Umschalter** (siehe [Plugins → Effekt-Umschalter](Plugins.md#effekt-umschalter)) und **Beenden**. |
 | Symbol | Aussehen des Symbols: **Farbig** (das Instrument-Symbol in Orange), **Einfarbig hell (für dunkle Leisten)** oder **Einfarbig dunkel (für helle Leisten)**. Die einfarbigen Varianten zeigen dasselbe Symbol in einer hellen oder dunklen Farbe, wie die übrigen Symbole im Infobereich. Wirkt sofort. |

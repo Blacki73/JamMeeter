@@ -331,9 +331,13 @@ fn draw_meter(
     let (bar, step) = bar_geometry(channels, width - 2.0 * inset);
     for channel in 0..channels {
         let x = inset + channel as f32 * step;
-        let rms = clamp_db(snapshot.rms[channel]);
+        let rms_level = clamp_db(snapshot.rms[channel]);
         let peak = clamp_db(snapshot.peak[channel]);
         let hold = snapshot.hold[channel];
+        // `meter_mode = "peak"` (BUG-041): der Spitzenpegel ist der helle Teil,
+        // RMS kommt danach als Linie.
+        let peak_mode = crate::theme::s().meter_mode == crate::theme::MeterMode::Peak;
+        let rms = if peak_mode { peak } else { rms_level };
 
         match style {
             MeterStyle::Led => draw_leds(frame, x, bar, height, bar_top, rms, peak, Leds::PLAIN),
@@ -383,6 +387,11 @@ fn draw_meter(
             }
         }
 
+        if peak_mode && rms_level > BAR_MIN_DB {
+            let y = y_for(rms_level, height).round() - 1.0;
+            frame.fill(&Path::rectangle(Point::new(x, y), Size::new(bar, 2.0)), t().meter_rms_line);
+        }
+
         // Peak-Hold bleibt unabhängig von der RMS-Anzeige sichtbar.
         if hold.is_finite() && hold > -59.0 {
             let y = y_for(hold, height).round();
@@ -392,7 +401,7 @@ fn draw_meter(
                 Size::new(bar, 1.0),
             );
 
-            frame.fill(&marker, alpha(t().ink, 0.85));
+            frame.fill(&marker, t().meter_hold);
         }
     }
 

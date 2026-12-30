@@ -40,6 +40,9 @@ pub struct WindowPrefs {
     /// Lage und Größe, wir nur die ID.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub wayland_session: Option<String>,
+    /// Skalierung der Oberfläche relativ zur Systemeinstellung (BUG-048):
+    /// 1.0 = wie das System, 1.25 = ein Viertel größer.
+    pub ui_scale: f32,
 }
 
 impl WindowPrefs {
@@ -51,6 +54,12 @@ impl WindowPrefs {
             (true, false) => Density::Compact,
             (true, true) => Density::Ultra,
         }
+    }
+
+    /// Skalierung, auf einen sinnvollen Bereich begrenzt (Datei von Hand
+    /// bearbeitet oder kaputt).
+    pub fn scale(&self) -> f32 {
+        if self.ui_scale.is_finite() { self.ui_scale.clamp(0.5, 3.0) } else { 1.0 }
     }
 
     pub fn set_density(&mut self, d: crate::components::strip_rack::Density) {
@@ -74,6 +83,7 @@ impl Default for WindowPrefs {
             language: LANGUAGE_SYSTEM.to_string(),
             position: None,
             wayland_session: None,
+            ui_scale: 1.0,
         }
     }
 }

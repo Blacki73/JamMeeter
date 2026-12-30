@@ -329,6 +329,8 @@
 # Oberfläche: Sprachauswahl (ui_settings.rs)
 "System language ({language})" = "Systemsprog ({language})"
 "Language:" = "Sprog:"
+"Scale:" = "Skalering:"
+"100 % = the system setting (now {system} %); in effect: {effective} %." = "100 % = systemindstillingen (nu {system} %); virksom: {effective} %."
 "Without a translation for the system language, JAMMeeter is shown in English." = "Uden en oversættelse til systemsproget vises JAMMeeter på engelsk."
 
 # Audio-Seite (components/audio_settings.rs)

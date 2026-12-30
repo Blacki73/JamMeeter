@@ -264,6 +264,8 @@ fn main() -> iced::Result {
         .title(App::title)
         .font(theme::FONT_BYTES)
         .theme(|app: &App, _id| app.theme())
+        // Eigene Skalierung über der des Systems (BUG-048).
+        .scale_factor(|app: &App, _id| app.ui_scale())
         .subscription(App::subscription)
         .run();
 

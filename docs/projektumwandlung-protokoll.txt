@@ -6046,3 +6046,52 @@ crates/gui2/src/components/{input_strip,bus_strip}.rs, Manual/themes/starship-co
 Manual/themes/vintage-console-full.toml, Manual/Themes.md, Manual/de/Themes.md, CLAUDE.md, BUGS.md,
 Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
 Tests: gui2 162 grün; Xvfb (Starship mit getrennten Busrahmen: Kanäle in Gruppenfarben).
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-30
+Anlass: Schritt 3, BUG-041 (Pegelanzeige: RMS als Linie, Pegel als Balken, alle Farben im Theme)
+Lösung: Shapes::meter_mode (MeterMode Rms/Peak, TOML "rms"/"peak"); meter.rs zeichnet bei Peak den
+Spitzenpegel als hellen Teil (jeder Stil) und RMS als 2-px-Linie in meter_rms_line. Neue Rollen
+meter_hold (vorher fest alpha(ink, 0.85); jetzt deckend vorgemischt auf meter_bg, weil nur
+Überlagerungen durchscheinend sein dürfen) und meter_rms_line (hell auf dunklem, dunkel auf hellem
+Meter-Grund). Eigene Themes leiten meter_hold aus ink/meter_bg ab.
+Betroffene Komponenten: crates/gui2/src/components/meter.rs,
+crates/gui2/src/theme/{tokens,shapes,presets,mod,user}.rs, Manual/themes/vintage-console-full.toml,
+Manual/Meters.md, Manual/de/Pegelanzeige.md, Manual/Themes.md, Manual/de/Themes.md, CLAUDE.md, BUGS.md.
+Tests: gui2 162 grün; Xvfb mit Testton über pw-cat + pw-link in lm.strip.1.
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-30
+Anlass: Schritt 3, BUG-048 (Skalierung in den Oberflächen-Einstellungen)
+Lösung: window.json ui_scale (relativ zum Systemfaktor), iced::daemon(..).scale_factor; beim Öffnen
+werden Größe und Mindestgröße mit dem Faktor multipliziert (iced rechnet die Erzeugung nur mit dem
+Systemfaktor, Resize/Mindestgröße/Resized dagegen mit beiden); nach einer Änderung setzt der
+nächste Takt die bisherige Größe neu (App::rescale_to). Systemfaktor beim Öffnen erfragt
+(Message::SystemScale). ⚙ Oberfläche: Auswahl 75–200 % (ScaleChoice) und Hinweiszeile mit System-
+und Gesamtwert (neue Übersetzungen in allen fünf Sprachen).
+Hinweis: Ein Zwischenbau lief versehentlich ohne eigenes Zielverzeichnis und hat target/debug/gui2
+aus dem aktuellen Stand neu gebaut.
+Betroffene Komponenten: crates/gui2/src/{main,app}.rs, crates/gui2/src/services/window_prefs.rs,
+crates/gui2/src/components/ui_settings.rs, crates/lm-i18n/locales/*.toml, Manual/TitleBar.md,
+Manual/de/Titelleiste.md, Manual/README.md, Manual/de/README.md, CLAUDE.md, BUGS.md.
+Tests: gui2 162 und lm-i18n grün; Xvfb (Start mit 125 %, Umschalten auf 100 %).
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-30
+Anlass: Schritt 3, BUG-042 (FX-Kette per Drag-and-drop, erst beim Ablegen aktiv)
+Lösung: fxpanel: Griff ⠿ je Zeile (DragStart), Zeilen in mouse_area mit DragOver/DragLeave
+(drag_row; 2-px-Ablagelinien über/unter jeder Zeile statt 4 px Zeilenabstand, gezogene Zeile in
+accent 12 % hinterlegt). App::fx_drag (Glied, Zielzeile); Abo auf Loslassen nur während des
+Ziehens (Message::FxDragReleased) → FxPanelMsg::Move wie bei ↑/↓; ohne Zielzeile oder mit Esc
+Abbruch; Schließen des Fensters beendet das Ziehen. CHAIN_W 230 → 245, „built in“ einzeilig.
+Betroffene Komponenten: crates/gui2/src/components/fxpanel/mod.rs, crates/gui2/src/app.rs,
+Manual/Plugins.md, Manual/de/Plugins.md, CLAUDE.md, BUGS.md.
+Tests: gui2 162 grün; Xvfb + xdotool (Bildfolge während/nach dem Ziehen).
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-30
+Anlass: „ja ok“ (auf „Soll ich den jetzigen Stand als 0.16.0 committen …?“)
+Lösung: 0.15.9 → 0.16.0 in Cargo.toml (Workspace) und crates/gui2/Cargo.toml, Cargo.lock folgt.
+Commits: BUG-041/042/048, dann „Version 0.16.0“; annotierter Tag v0.16.0, nicht gepusht.
+Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
+Tests: cargo test --workspace grün (gui2 162).

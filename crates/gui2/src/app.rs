@@ -71,6 +71,8 @@ pub enum Message {
     /// Ziehen eines Programms: Maus bewegt / losgelassen (nur während des Ziehens abonniert).
     DragMoved(iced::Point),
     DragReleased,
+    /// Maus losgelassen, während ein Glied der FX-Kette gezogen wird.
+    FxDragReleased,
     TopBar(TopBarMessage),
     Rack(RackMessage),
     EqPanel(EqPanelMsg),
@@ -94,6 +96,8 @@ pub enum Message {
     WindowId(Option<Id>),
     /// Fenster ist (wieder) offen (`open_window`).
     WindowOpened(Id),
+    /// Skalierungsfaktor des Systems für das Fenster (beim Öffnen erfragt).
+    SystemScale(f32),
     /// Fenster-Events (Skala, Größe, Schließen-Anfrage).
     WindowEvent(Id, iced::window::Event),
     /// Effekt-Umschalter (eigenes Fenster, aus dem Menü des Infobereichs).
@@ -201,6 +205,9 @@ pub struct App {
     pub window_prefs_dirty: Option<Instant>,
     /// Skalierung des Fensters (für die gemerkte Position).
     window_scale: f32,
+    /// Skalierung geändert: diese Größe (App-Einheiten) im nächsten Takt
+    /// wieder setzen.
+    rescale_to: Option<Size>,
     /// Rückmeldung im Reiter Themes (EXPORT, RELOAD, OPEN FOLDER).
     pub theme_note: Option<String>,
     /// Rückmeldung der Lizenzseite (geöffnete Datei oder Fehler).
@@ -259,6 +266,9 @@ pub struct App {
     /// zwischen „Aus“ und ihr (Standard: Einfach). Nur für diese Sitzung.
     pub upmix_last: HashMap<BusId, lm_protocol::UpmixMethod>,
     pub fx_browsing: bool,
+    /// FX-Kette per Ziehen sortieren (BUG-042): gezogenes Glied und die Zeile,
+    /// über der es gerade ist (wird erst beim Loslassen verschoben).
+    pub fx_drag: Option<(lm_protocol::ChainItem, Option<usize>)>,
     pub fx_search: String,
     pub fx_param_search: String,
     /// Nach „Add“: beim nächsten State das letzte Plugin wählen.
@@ -338,6 +348,11 @@ pub fn window_settings(size: Size, min: Size, position: Option<iced::Point>) -> 
 }
 
 impl App {
+    /// Skalierung der Oberfläche relativ zum System (`window.json` `ui_scale`).
+    pub fn ui_scale(&self) -> f32 {
+        self.window_prefs.scale()
+    }
+
     /// Demo-Daten nur für die Startfenstergröße; echte Daten kommen von der Engine.
     pub fn demo_data() -> (Vec<Strip>, Vec<BusState>, Vec<Device>) {
         let devices = vec![
@@ -567,6 +582,7 @@ impl App {
             window_prefs: prefs,
             window_prefs_dirty: None,
             window_scale: 1.0,
+            rescale_to: None,
             theme_note: None,
             about_note: None,
             strips: Vec::new(),
@@ -631,6 +647,7 @@ impl App {
             fx_selected: None,
             upmix_last: HashMap::new(),
             fx_browsing: false,
+            fx_drag: None,
             fx_search: String::new(),
             fx_param_search: String::new(),
             fx_pending_select: false,
@@ -681,6 +698,10 @@ impl App {
         } else {
             strip_rack::min_window_size(self.window_prefs.density(), self.view_buses.len())
         };
+        // Beim Öffnen rechnet iced nur mit dem Systemfaktor; die eigene
+        // Skalierung (BUG-048) kommt hier dazu.
+        let k = self.window_prefs.scale();
+        let (size, min) = (Size::new(size.width * k, size.height * k), Size::new(min.width * k, min.height * k));
         // Gemerkte Position, falls noch sichtbar; sonst eine vergleichbare.
         let position = if crate::services::window_position::supported() {
             use crate::services::window_position as wp;
@@ -868,6 +889,13 @@ impl App {
                 self.window_prefs.tray_icon = style;
                 tray::set_style(style);
             }
+            ui_settings::UiMsg::Scale(choice) => {
+                // Gleicher Inhalt im neuen Maßstab: die Größe in App-Einheiten
+                // erst im nächsten Takt setzen, wenn iced den Faktor übernommen
+                // hat (BUG-048).
+                self.window_prefs.ui_scale = choice.factor();
+                self.rescale_to = self.window_size;
+            }
             ui_settings::UiMsg::Language(choice) => {
                 self.window_prefs.language = choice.setting().to_string();
                 lm_i18n::set(lm_i18n::resolve(&self.window_prefs.language));
@@ -962,6 +990,13 @@ impl App {
                 iced::event::Event::Mouse(iced::mouse::Event::ButtonReleased(iced::mouse::Button::Left)) => {
                     Some(Message::DragReleased)
                 }
+                _ => None,
+            }));
+        }
+        // FX-Kette: Loslassen irgendwo im Fenster legt ab oder bricht ab.
+        if self.fx_drag.is_some() {
+            subs.push(iced::event::listen_with(|event, _status, _id| match event {
+                iced::event::Event::Mouse(iced::mouse::Event::ButtonReleased(iced::mouse::Button::Left)) => Some(Message::FxDragReleased),
                 _ => None,
             }));
         }
@@ -1079,6 +1114,15 @@ impl App {
             Message::DragMoved(position) => {
                 if self.app_drag.is_some() {
                     self.drag_cursor = Some(position);
+                }
+                Task::none()
+            }
+
+            Message::FxDragReleased => {
+                // Erst jetzt wird verschoben (BUG-042); außerhalb der Liste
+                // oder an der alten Stelle: nichts.
+                if let Some((item, Some(to))) = self.fx_drag.take() {
+                    self.update_fx_panel(FxPanelMsg::Move(item, to));
                 }
                 Task::none()
             }
@@ -1320,6 +1364,9 @@ impl App {
             }
             Message::Escape => {
                 if self.profile_menu.take().is_some() {
+                    return Task::none();
+                }
+                if self.fx_drag.take().is_some() {
                     return Task::none();
                 }
                 if self.app_drag.take().is_some() {
@@ -1596,6 +1643,17 @@ impl App {
                     self.ingest_engine_frame(&frame);
                 }
                 self.meters.tick(now);
+                // Skalierung geändert (BUG-048): dieselbe Inhaltsgröße im neuen
+                // Maßstab, Mindestgröße neu (iced rechnet beides mit dem Faktor).
+                if let (Some(size), Some(id)) = (self.rescale_to.take(), self.window_id) {
+                    self.auto_width_grace = Some(Instant::now() + AUTO_WIDTH_GRACE);
+                    let min = strip_rack::min_window_size(self.window_prefs.density(), self.view_buses.len());
+                    return Task::batch(vec![
+                        iced::window::set_min_size::<Message>(id, Some(min)),
+                        iced::window::resize::<Message>(id, size),
+                        self.tray_tick(now),
+                    ]);
+                }
                 // Knopfspalten gleiten zu ihrem Ziel.
                 for s in self.button_scroll.values_mut() {
                     s.glide();
@@ -1609,7 +1667,7 @@ impl App {
                 self.auto_width_grace = Some(Instant::now() + AUTO_WIDTH_GRACE);
                 crate::services::tray::set_window_open(true);
                 self.skip_taskbar_resend = Some(Instant::now() + Duration::from_millis(800));
-                let mut tasks = vec![self.sync_skip_taskbar()];
+                let mut tasks = vec![self.sync_skip_taskbar(), iced::window::scale_factor(id).map(Message::SystemScale)];
                 if std::mem::take(&mut self.minimize_on_open) {
                     tasks.push(iced::window::minimize(id, true));
                 }
@@ -1625,6 +1683,14 @@ impl App {
                     TrayEvent::Switcher => self.open_switcher(),
                     TrayEvent::Quit => self.quit(),
                 }
+            }
+
+            Message::SystemScale(scale) => {
+                // `Rescaled` kommt erst bei einer Änderung (Anzeige im ⚙).
+                if scale.is_finite() && scale > 0.0 {
+                    self.window_scale = scale;
+                }
+                Task::none()
             }
 
             Message::Ui(msg) => self.update_ui_settings(msg),
@@ -1852,6 +1918,7 @@ impl App {
                             bypass: strip.fx_bypass,
                             catalog: &self.plugin_catalog,
                             selected: self.fx_selected,
+                            drag: self.fx_drag,
                             browsing: self.fx_browsing,
                             search: &self.fx_search,
                             filter: self.fx_filter,
@@ -1920,6 +1987,8 @@ impl App {
                         language: ui_settings::LangChoice::from_setting(&self.window_prefs.language),
                         status: &self.tray,
                         skip_needs_restart: std::env::var_os("WAYLAND_DISPLAY").is_some(),
+                        scale: ui_settings::ScaleChoice::from_factor(self.window_prefs.scale()),
+                        system_scale: self.window_scale,
                     })
                     .map(Message::Ui),
                     SettingsTab::Network => self.network_page(),
@@ -2920,7 +2989,23 @@ impl App {
         let id = strip.id;
         let ext_send = matches!(message, FxPanelMsg::ExtSend(..));
         match message {
-            FxPanelMsg::Close => self.panel = None,
+            FxPanelMsg::DragStart(item) => self.fx_drag = Some((item, None)),
+            FxPanelMsg::DragOver(i) => {
+                if let Some(d) = &mut self.fx_drag {
+                    d.1 = Some(i);
+                }
+            }
+            FxPanelMsg::DragLeave(i) => {
+                if let Some(d) = &mut self.fx_drag {
+                    if d.1 == Some(i) {
+                        d.1 = None;
+                    }
+                }
+            }
+            FxPanelMsg::Close => {
+                self.fx_drag = None;
+                self.panel = None
+            }
             FxPanelMsg::ToggleBypass => {
                 strip.fx_bypass = !strip.fx_bypass;
                 engine::send(EngineCommand::SetFxBypass { strip: id, bypass: strip.fx_bypass });

@@ -59,6 +59,9 @@ channel's level meter already shows their result.
   - **ON/OFF** switches a single plugin (smoothly crossfaded, without clicks).
   - **↑ ↓** change the order, for the built-in effects too: e.g. a noise suppression plugin
     before the gate, or the EQ before the compressor. The order is saved in the profile.
+  - **Drag and drop:** grab a row by its handle **⠿** on the left and drag it up or down; a line
+    shows where it will land. The effect moves only when you let go there; letting go outside the
+    list or pressing Esc cancels.
   - **×** removes the plugin.
   - A click on the name shows its controls on the right.
   - The fader always comes after the whole chain.
