@@ -206,6 +206,29 @@ Ebenfalls unter `[shape]`, in px von 0 bis 60; 0 lässt die Kanäle direkt anein
 
 Die Fensterbreite folgt ihnen (außer ↔ ist aus).
 
+### Reihenfolge der Teile eines Kanals
+
+`strip_sections` und `bus_sections` unter `[shape]` legen die Reihenfolge von oben nach unten fest:
+
+| Teil des Kanals | Name in `strip_sections` | Teil des Busses | Name in `bus_sections` |
+|---|---|---|---|
+| Name, Gerät und Format | `header` | Name, Gerät und Format | `header` |
+| Pegel, Fader, Knöpfe daneben, dB-Wert | `fader` | Pegel, Fader, dB-Wert | `fader` |
+| EQ, DYN, FX | `functions` | Latenzzeile, LIM, DELAY | `knobs` |
+| GATE, COMP | `knobs` | UPMIX, M, NET | `buttons` |
+| Farbfeld | `color` | | |
+| Programmliste | `apps` | | |
+
+Nicht genannte Teile folgen in dieser Reihenfolge, so geht kein Teil verloren. Der Fader-Teil nimmt
+die übrige Höhe; die Linie darunter wandert mit. Die kompakten Ansichten blenden dieselben Teile aus,
+wo immer sie stehen.
+
+```toml
+[shape]
+strip_sections = ["header", "color", "knobs", "functions", "fader"]
+bus_sections   = ["header", "buttons", "knobs", "fader"]
+```
+
 ### Ansichten: `[shape.compact]` und `[shape.ultra]`
 
 Die beiden kompakten Ansichten (↓ in der Titelleiste) können eigene Formen haben: Jedes Feld aus

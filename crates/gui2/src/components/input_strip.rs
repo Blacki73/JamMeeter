@@ -360,28 +360,43 @@ pub fn view<'a>(
     }
     let meter_fader = meter_fader.align_y(iced::Alignment::Start);
 
-    let mut content = column![
-        header,
-        container(meter_fader)
-            .padding(Padding {
-                top: 8.0,
-                right: 0.0,
-                bottom: 0.0,
-                left: 0.0,
-            })
-            .height(Length::Fill),
-    ];
-    if !density.ultra() {
-        content = content.push(readout_row(readout, sync_info(strip, can_sync)));
-    }
-    // Kompaktansicht: alles unter Fader und dB-Anzeige fällt weg.
-    if !density.compact() {
-        content = content
-            .push(separator())
-            .push(panel_buttons)
-            .push(knobs)
-            .push(color)
-            .push(apps_panel(strip, is_hardware));
+    // Sektionen in der Reihenfolge des Themes (BUG-044); die Kompaktansicht
+    // blendet EQ/DYN/FX, Regler, Farbfeld und Programmliste aus, wo immer sie
+    // stehen. Die Trennlinie folgt der Fader-Sektion, wenn danach noch etwas kommt.
+    let order = crate::theme::s().strip_sections;
+    let mut header = Some(header);
+    let mut fader_part = Some(meter_fader);
+    let mut readout = Some(readout);
+    let mut parts: [Option<Element<'a, InputStripMessage>>; 4] =
+        [Some(panel_buttons.into()), Some(knobs.into()), Some(color), Some(apps_panel(strip, is_hardware))];
+    let mut content = column![];
+    let shown = |i: u8| i <= 1 || !density.compact();
+    for (pos, &section) in order.iter().enumerate() {
+        match section {
+            0 => {
+                if let Some(h) = header.take() {
+                    content = content.push(h);
+                }
+            }
+            1 => {
+                if let Some(m) = fader_part.take() {
+                    content = content.push(container(m).padding(Padding { top: 8.0, ..Padding::ZERO }).height(Length::Fill));
+                }
+                if let Some(r) = readout.take().filter(|_| !density.ultra()) {
+                    content = content.push(readout_row(r, sync_info(strip, can_sync)));
+                }
+                if order[pos + 1..].iter().any(|s| *s >= 2 && shown(*s)) {
+                    content = content.push(separator());
+                }
+            }
+            n => {
+                if shown(n) {
+                    if let Some(e) = parts[usize::from(n - 2).min(3)].take() {
+                        content = content.push(e);
+                    }
+                }
+            }
+        }
     }
     let content = content
     .spacing(SECTION_GAP)

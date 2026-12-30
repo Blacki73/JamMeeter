@@ -1451,7 +1451,7 @@
 
 ## BUG-044 - Kanäle in sortierbare Sektionen aufteilen (Reihenfolge über das Theme)
 
-- Status: Offen
+- Status: Umgesetzt (2026-12-30).
 - Priorität: Offen (nicht angegeben)
 - Beschreibung (Nutzer): „können wir die kanal darstellung in sortierbare sektionen aufteilen?
   Also bei den Hardware und virtuellen Kanälen: meter, fader und buttons > sektion2, Knöpfe
@@ -1462,6 +1462,17 @@
   Und dann im theme die möglichkeit bieten die reihenfolge der sektionen umzustellen.“
 - Stand heute: Die Reihenfolge ist fest in `input_strip::view` und `bus_strip::view`; die
   Kompaktmodi blenden Teile davon aus (`strip_rack::Density`).
+- Lösung: `[shape]` `strip_sections` (Namen `header`, `fader`, `functions`, `knobs`, `color`, `apps`)
+  und `bus_sections` (`header`, `fader`, `knobs`, `buttons`) legen die Reihenfolge fest, wie
+  vorgeschlagen eingeteilt (Sektion 1 = Kopf mit Gerät/Kanal). Nicht genannte folgen in der üblichen
+  Reihenfolge; doppelte und unbekannte Namen sind Fehler. Die Kompaktansichten blenden dieselben
+  Sektionen aus, wo immer sie stehen; die Trennlinie im Eingangskanal folgt der Fader-Sektion, beim
+  Bus gehört sie wie bisher zu `knobs` (zwischen Latenzzeile und LIM/DELAY).
+- Betroffene Komponenten: crates/gui2/src/components/{input_strip,bus_strip}.rs,
+  crates/gui2/src/theme/{shapes,presets,user}.rs, lm-i18n-Sprachdateien,
+  Manual/themes/vintage-console-full.toml, Manual/Themes.md, Manual/de/Themes.md, CLAUDE.md.
+- Tests: `section_order_parses_and_completes`; gui2- und lm-i18n-Tests grün; Xvfb mit umgestellter
+  Reihenfolge (normal und kompakt).
 
 ## BUG-045 - Elbow-Rahmen um die Kanalgruppen (Starship Console), auch nur oben/unten
 

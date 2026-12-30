@@ -54,6 +54,11 @@ pub struct Shapes {
     pub bus_a_spacing: f32,
     pub bus_b_spacing: f32,
     pub bus_ab_spacing: f32,
+    /// Reihenfolge der Sektionen eines Eingangskanals und eines Busses
+    /// (BUG-044): Indizes in [`STRIP_SECTIONS`] bzw. [`BUS_SECTIONS`], eine
+    /// Permutation.
+    pub strip_sections: [u8; 6],
+    pub bus_sections: [u8; 4],
     /// Titel der Dialoge.
     pub header: HeaderStyle,
     /// Rahmen von Kanälen, Bussen und Dialogen.
@@ -268,6 +273,8 @@ pub const SHAPES_DEFAULT: Shapes = Shapes {
     bus_a_spacing: 8.0,
     bus_b_spacing: 8.0,
     bus_ab_spacing: 8.0,
+    strip_sections: [0, 1, 2, 3, 4, 5],
+    bus_sections: [0, 1, 2, 3],
     header: HeaderStyle::Line,
     frame: FrameStyle::Box,
     group_frame: GroupFrame::None,
@@ -302,6 +309,14 @@ pub fn ultra_layer(base: &Shapes) -> Shapes {
     Shapes { strip_width: base.strip_width.min(natural(24.0)), bus_width: base.bus_width.min(natural(34.0)), ..*base }
 }
 
+/// Sektionen eines Eingangskanals (BUG-044): Kopf (Gerät/Format), Pegel mit
+/// Fader und Knopfspalte samt dB-Zeile, EQ/DYN/FX, GATE/COMP, Farbfeld,
+/// Programmliste.
+pub const STRIP_SECTIONS: [&str; 6] = ["header", "fader", "functions", "knobs", "color", "apps"];
+/// Sektionen eines Busses: Kopf, Pegel mit Fader samt dB-Zeile, Latenzzeile
+/// mit LIM/DELAY, UPMIX/M/NET.
+pub const BUS_SECTIONS: [&str; 4] = ["header", "fader", "knobs", "buttons"];
+
 #[cfg(test)]
 mod ultra_tests {
     use super::*;
@@ -318,4 +333,3 @@ mod ultra_tests {
         assert_eq!(ultra_layer(&narrow).strip_width, 70.0);
     }
 }
-

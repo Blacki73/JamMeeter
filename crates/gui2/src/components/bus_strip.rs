@@ -296,32 +296,45 @@ pub fn view<'a>(
         None => buttons.into(),
     };
 
-    let mut content = column![header,].spacing(CONTENT_GAP);
-
-    if let Some(warning) = route_warning.filter(|_| !density.ultra()) {
-        content = content.push(warning);
+    // Sektionen in der Reihenfolge des Themes (BUG-044); kompakt fallen
+    // Regler und Knöpfe weg, wo immer sie stehen.
+    let mut header = Some(header);
+    let mut fader_part = Some((route_warning, meter_fader, readout));
+    let mut knobs = Some((limiter, delay));
+    let mut buttons = Some(mute_solo);
+    let mut content = column![].spacing(CONTENT_GAP);
+    for section in crate::theme::s().bus_sections {
+        match section {
+            0 => {
+                if let Some(h) = header.take() {
+                    content = content.push(h);
+                }
+            }
+            1 => {
+                if let Some((warning, meter_fader, readout)) = fader_part.take() {
+                    if let Some(warning) = warning.filter(|_| !density.ultra()) {
+                        content = content.push(warning);
+                    }
+                    content = content.push(container(meter_fader).padding(Padding { top: 8.0, ..Padding::ZERO }).height(Length::Fill));
+                    // Ultrakompakt: ohne dB-Zeile.
+                    if !density.ultra() {
+                        content = content.push(readout);
+                    }
+                }
+            }
+            2 if !density.compact() => {
+                if let Some((limiter, delay)) = knobs.take() {
+                    content = bus_knobs(content, bus, latency_edit, is_virtual, limiter, delay);
+                }
+            }
+            3 if !density.compact() => {
+                if let Some(b) = buttons.take() {
+                    content = content.push(b);
+                }
+            }
+            _ => {}
+        }
     }
-
-    content = content.push(
-        container(meter_fader)
-            .padding(Padding {
-                top: 8.0,
-                right: 0.0,
-                bottom: 0.0,
-                left: 0.0,
-            })
-            .height(Length::Fill),
-    );
-    // Ultrakompakt: ohne dB-Zeile.
-    if !density.ultra() {
-        content = content.push(readout);
-    }
-    // Kompaktansicht: alles unter Fader und dB-Anzeige fällt weg.
-    let content = if density.compact() {
-        content
-    } else {
-        bus_strip_lower(content, bus, latency_edit, is_virtual, limiter, delay, mute_solo)
-    };
 
     let body: Element<'a, BusStripMessage> = if crate::components::elbow::on() {
         let color = if bus.id.starts_with('B') { t().strip_frame_bus_b } else { t().strip_frame_bus_a };
@@ -347,16 +360,15 @@ pub fn view<'a>(
         .into()
 }
 
-/// Unterer Teil eines Bus-Strips (normale Ansicht): Latenzzeile, LIM/DELAY, M.
-#[allow(clippy::too_many_arguments)]
-fn bus_strip_lower<'a>(
+/// Sektion „knobs“ eines Bus-Strips (normale Ansicht): Latenzzeile,
+/// Trennlinie, LIM/DELAY.
+fn bus_knobs<'a>(
     content: iced::widget::Column<'a, BusStripMessage>,
     bus: &'a BusState,
     latency_edit: Option<&'a str>,
     is_virtual: bool,
     limiter: Element<'a, BusStripMessage>,
     delay: Option<Element<'a, BusStripMessage>>,
-    mute_solo: Element<'a, BusStripMessage>,
 ) -> iced::widget::Column<'a, BusStripMessage> {
     let mut content = content;
     // B-Busse bekommen eine gleich hohe Lücke, damit Meter und Fader aller
@@ -376,8 +388,7 @@ fn bus_strip_lower<'a>(
                 }
                 knobs.push(space().width(Length::Fill)).align_y(iced::Alignment::Center)
             },
-        )
-        .push(mute_solo);
+        );
     content
 }
 

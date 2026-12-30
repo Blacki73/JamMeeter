@@ -705,7 +705,11 @@ manages the window) and sent with `.check()` (without the round trip it was some
   `theme::set_density(Density::layer())`, `shapes_for(layer)` for sizing another view): normal =
   `[shape]`, compact = `[shape]` + `[shape.compact]`, ultra = `shapes::ultra_layer` (strip/bus only
   as wide as padding + meter + scale + fader: 84/94 by default) + `[shape.ultra]`
-  (`user::LAYERS`, `UserTheme.layers`; EXPORT writes only the differences). Switching the view with ↔
+  (`user::LAYERS`, `UserTheme.layers`; EXPORT writes only the differences). Section order (BUG-044):
+  `strip_sections: [u8; 6]` / `bus_sections: [u8; 4]` (permutations of `shapes::STRIP_SECTIONS` /
+  `BUS_SECTIONS`, TOML lists of names, missing ones appended); `input_strip::view` and
+  `bus_strip::view` push their parts in that order, compact views still drop sections 2+ (input:
+  functions/knobs/color/apps; bus: knobs/buttons), the input separator follows the fader section. Switching the view with ↔
   on resizes the width too, `meter_width` (stereo meter, default 10), `knob_size` (20–48, default 28: `knob.rs` scales
   radii and pointer by `knob_size / 28`, widget width ≥ 46, `knob::learn_split()`), `fader_well_width` and
   `fader_scale = false` (scale width goes to the fader inside the strip). Meters: background

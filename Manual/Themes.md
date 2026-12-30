@@ -204,6 +204,29 @@ Also under `[shape]`, in px from 0 to 60; 0 lets the channels touch:
 
 The window width follows them (unless ↔ is off).
 
+### Order of the parts of a channel
+
+`strip_sections` and `bus_sections` under `[shape]` set the order from top to bottom:
+
+| Channel part | `strip_sections` name | Bus part | `bus_sections` name |
+|---|---|---|---|
+| name, device and format | `header` | name, device and format | `header` |
+| meter, fader, buttons beside it, dB value | `fader` | meter, fader, dB value | `fader` |
+| EQ, DYN, FX | `functions` | latency line, LIM, DELAY | `knobs` |
+| GATE, COMP | `knobs` | UPMIX, M, NET | `buttons` |
+| color pad | `color` | | |
+| list of programs | `apps` | | |
+
+Parts not listed follow in this order, so a part cannot get lost. The fader part takes the
+remaining height; the line below it moves with it. The compact views hide the same parts wherever
+they stand.
+
+```toml
+[shape]
+strip_sections = ["header", "color", "knobs", "functions", "fader"]
+bus_sections   = ["header", "buttons", "knobs", "fader"]
+```
+
 ### Views: `[shape.compact]` and `[shape.ultra]`
 
 The two compact views (↓ in the title bar) can have their own shapes: every `[shape]` field written

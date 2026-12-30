@@ -6095,3 +6095,27 @@ Lösung: 0.15.9 → 0.16.0 in Cargo.toml (Workspace) und crates/gui2/Cargo.toml,
 Commits: BUG-041/042/048, dann „Version 0.16.0“; annotierter Tag v0.16.0, nicht gepusht.
 Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
 Tests: cargo test --workspace grün (gui2 162).
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-30
+Anlass: Schritt 4, BUG-044 (Kanäle in sortierbare Sektionen, Reihenfolge im Theme); nach einem
+Verbindungsabbruch: „mach weiter“
+Lösung: Shapes::strip_sections [u8; 6] und bus_sections [u8; 4] (Permutationen von
+shapes::STRIP_SECTIONS/BUS_SECTIONS), TOML als Namenslisten (user::sections, fehlende hinten,
+Fehler bei doppelten/unbekannten), EXPORT als Liste. input_strip::view und bus_strip::view setzen
+ihre Teile in dieser Reihenfolge zusammen; bus_strip_lower → bus_knobs (Latenzzeile, Trennlinie,
+LIM/DELAY), die Knopfreihe ist eigene Sektion. Kompaktansichten blenden weiterhin dieselben Teile aus.
+Betroffene Komponenten: crates/gui2/src/components/{input_strip,bus_strip}.rs,
+crates/gui2/src/theme/{shapes,presets,user}.rs, crates/lm-i18n/locales/*.toml,
+Manual/themes/vintage-console-full.toml, Manual/Themes.md, Manual/de/Themes.md, CLAUDE.md, BUGS.md.
+Tests: gui2 163 und lm-i18n grün (neu section_order_parses_and_completes); Xvfb (normal, kompakt).
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-30
+Anlass: „ja mit pegel ist die absenkung in db gemeint, ansonsten ok.“ (auf die Frage nach den
+Ducking-Reglern und „Soll ich Schritt 4 vorher als 0.16.1 committen?“)
+Lösung: 0.16.0 → 0.16.1 in Cargo.toml (Workspace) und crates/gui2/Cargo.toml, Cargo.lock folgt.
+Commits: BUG-044, dann „Version 0.16.1“; annotierter Tag v0.16.1, nicht gepusht. Für das Ducking
+(BUG-047) festgelegt: Regler Schwelle, Absenkung (dB), Attack, Release plus Auswahl der Spuren.
+Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
+Tests: cargo test --workspace grün (gui2 163).

@@ -568,6 +568,8 @@ pub const STARSHIP_SHAPES: Shapes = Shapes {
     bus_a_spacing: 8.0,
     bus_b_spacing: 8.0,
     bus_ab_spacing: 8.0,
+    strip_sections: [0, 1, 2, 3, 4, 5],
+    bus_sections: [0, 1, 2, 3],
     header: HeaderStyle::Bar,
     frame: FrameStyle::Elbow,
     // Rahmen um die Gruppen wie in den Skizzen (BUG-045).

@@ -230,6 +230,8 @@
 "color expected as \"#RRGGBB\" or \"#RRGGBBAA\"" = "couleur attendue au format \"#RRGGBB\" ou \"#RRGGBBAA\""
 "colors must be a table ([colors])" = "colors doit être une table ([colors])"
 "number expected ({min}–{max})" = "nombre attendu ({min}–{max})"
+"list of section names expected ({values})" = "liste de noms de sections attendue ({values})"
+"\"{name}\" appears twice" = "« {name} » apparaît deux fois"
 "{value} is not within {min}–{max}" = "{value} n’est pas compris entre {min} et {max}"
 "true or false expected" = "true ou false attendu"
 "\"auto\" or a number 0–60 expected" = "« auto » ou un nombre de 0 à 60 attendu"

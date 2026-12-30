@@ -905,6 +905,8 @@ pub const SHAPE_FIELDS: &[(&str, &str)] = &[
     ("bus_a_spacing", "Abstand zwischen A-Bussen (px, 0–60)"),
     ("bus_b_spacing", "Abstand zwischen B-Bussen (px, 0–60)"),
     ("bus_ab_spacing", "Abstand zwischen dem letzten A- und dem ersten B-Bus (px, 0–60)"),
+    ("strip_sections", "Reihenfolge der Sektionen eines Eingangskanals: Liste aus \"header\", \"fader\", \"functions\", \"knobs\", \"color\", \"apps\"; nicht genannte folgen in dieser Reihenfolge"),
+    ("bus_sections", "Reihenfolge der Sektionen eines Busses: Liste aus \"header\", \"fader\", \"knobs\", \"buttons\"; nicht genannte folgen in dieser Reihenfolge"),
     ("group_frame", "Rahmen um die Kanalgruppen: \"none\" oder \"elbow\" (Farbbalken, Gruppenname im oberen Balken; Farben frame_hardware, frame_virtual, frame_bus_a, frame_bus_b)"),
     ("bus_frame_split", "A- und B-Busse in getrennten Gruppenrahmen (true/false; Abstand dazwischen bus_ab_spacing)"),
     ("hardware_frame_left", "Gruppenrahmen der Hardware-Kanäle mit linkem Balken (true/false; false: nur oben und unten)"),
@@ -912,6 +914,37 @@ pub const SHAPE_FIELDS: &[(&str, &str)] = &[
     ("bus_frame_left", "Gruppenrahmen der Busse (getrennt: der A-Busse) mit linkem Balken (true/false)"),
     ("bus_b_frame_left", "getrennter Gruppenrahmen der B-Busse mit linkem Balken (true/false; false und bus_ab_spacing = 0: schließt nahtlos an A an)"),
 ];
+
+/// Liste von Sektionsnamen → Reihenfolge (BUG-044): jeder Name höchstens
+/// einmal, nicht genannte hinten in der üblichen Reihenfolge.
+fn sections<const N: usize>(field: &str, value: &toml::Value, names: &[&str; N]) -> Result<[u8; N], String> {
+    let allowed = names.join(", ");
+    let bad = || format!("{field}: {}", tr!("list of section names expected ({values})", values = allowed));
+    let list = value.as_array().ok_or_else(bad)?;
+    let mut order: Vec<u8> = Vec::with_capacity(N);
+    for v in list {
+        let name = v.as_str().ok_or_else(bad)?;
+        let i = names.iter().position(|n| *n == name).ok_or_else(bad)? as u8;
+        if order.contains(&i) {
+            return Err(format!("{field}: {}", tr!("\"{name}\" appears twice", name = name)));
+        }
+        order.push(i);
+    }
+    for i in 0..N as u8 {
+        if !order.contains(&i) {
+            order.push(i);
+        }
+    }
+    let mut out = [0u8; N];
+    out.copy_from_slice(&order);
+    Ok(out)
+}
+
+/// Reihenfolge als TOML-Liste der Namen.
+fn section_list<const N: usize>(order: &[u8; N], names: &[&str; N]) -> String {
+    let items: Vec<String> = order.iter().map(|i| format!("\"{}\"", names[usize::from(*i).min(N - 1)])).collect();
+    format!("[{}]", items.join(", "))
+}
 
 /// Unterabschnitte von `[shape]` für die Ansichten (Index in `Parsed::layers`).
 pub const LAYERS: [&str; 2] = ["compact", "ultra"];
@@ -1029,6 +1062,8 @@ fn set_shape(sh: &mut Shapes, field: &str, value: &toml::Value) -> Result<(), St
         "bus_a_spacing" => sh.bus_a_spacing = range(field, value, 0.0, 60.0)?,
         "bus_b_spacing" => sh.bus_b_spacing = range(field, value, 0.0, 60.0)?,
         "bus_ab_spacing" => sh.bus_ab_spacing = range(field, value, 0.0, 60.0)?,
+        "strip_sections" => sh.strip_sections = sections(field, value, &super::shapes::STRIP_SECTIONS)?,
+        "bus_sections" => sh.bus_sections = sections(field, value, &super::shapes::BUS_SECTIONS)?,
         "header" => sh.header = choice(field, value, HEADERS)?,
         "frame" => sh.frame = choice(field, value, FRAMES)?,
         "group_frame" => sh.group_frame = choice(field, value, GROUP_FRAMES)?,
@@ -1162,6 +1197,8 @@ fn shape_value(sh: &Shapes, field: &str) -> String {
         "bus_a_spacing" => num(sh.bus_a_spacing),
         "bus_b_spacing" => num(sh.bus_b_spacing),
         "bus_ab_spacing" => num(sh.bus_ab_spacing),
+        "strip_sections" => section_list(&sh.strip_sections, &super::shapes::STRIP_SECTIONS),
+        "bus_sections" => section_list(&sh.bus_sections, &super::shapes::BUS_SECTIONS),
         "header" => name(HEADERS, sh.header),
         "frame" => name(FRAMES, sh.frame),
         "group_frame" => name(GROUP_FRAMES, sh.group_frame),
@@ -1525,6 +1562,20 @@ mod tests {
         assert!(q.errors.is_empty(), "{:?}", q.errors);
         assert_eq!((q.shapes, q.layers), (p.shapes, p.layers));
         assert!(!text[text.find("[shape.ultra]").unwrap()..].lines().nth(1).unwrap().starts_with("strip_width"), "default ultra width is not written");
+    }
+
+    /// Reihenfolge der Sektionen (BUG-044): fehlende hinten, doppelte und
+    /// unbekannte Namen sind Fehler, EXPORT schreibt die Liste zurück.
+    #[test]
+    fn section_order_parses_and_completes() {
+        let p = parse("[shape]\nstrip_sections = [\"color\", \"header\"]\nbus_sections = [\"buttons\", \"fader\", \"header\", \"knobs\"]\n");
+        assert!(p.errors.is_empty(), "{:?}", p.errors);
+        assert_eq!(p.shapes.strip_sections, [4, 0, 1, 2, 3, 5]);
+        assert_eq!(p.shapes.bus_sections, [3, 1, 0, 2]);
+        assert_eq!(shape_value(&p.shapes, "strip_sections"), "[\"color\", \"header\", \"fader\", \"functions\", \"knobs\", \"apps\"]");
+        let bad = parse("[shape]\nstrip_sections = [\"fader\", \"fader\"]\nbus_sections = [\"mixer\"]\n");
+        assert_eq!(bad.errors.len(), 2, "{:?}", bad.errors);
+        assert_eq!(bad.shapes.strip_sections, SHAPES_DEFAULT.strip_sections);
     }
 
     #[test]

@@ -230,6 +230,8 @@
 "color expected as \"#RRGGBB\" or \"#RRGGBBAA\"" = "farve forventet som \"#RRGGBB\" eller \"#RRGGBBAA\""
 "colors must be a table ([colors])" = "colors skal være en tabel ([colors])"
 "number expected ({min}–{max})" = "tal forventet ({min}–{max})"
+"list of section names expected ({values})" = "liste over sektionsnavne forventet ({values})"
+"\"{name}\" appears twice" = "\"{name}\" forekommer to gange"
 "{value} is not within {min}–{max}" = "{value} ligger ikke inden for {min}–{max}"
 "true or false expected" = "true eller false forventet"
 "\"auto\" or a number 0–60 expected" = "\"auto\" eller et tal 0–60 forventet"

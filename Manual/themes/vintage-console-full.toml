@@ -139,6 +139,9 @@ knob_size           = 45  # diameter of the knobs GATE, COMP, LIM, DELAY (px, 20
 # virtual_frame_left  = true    # left bar of the virtual frame
 # bus_frame_left      = true    # left bar of the bus frame (split: of the A buses)
 # bus_b_frame_left    = true    # left bar of the separate B frame (false + bus_ab_spacing = 0: joins A seamlessly)
+# Order of the parts of a channel; names not listed follow in this order:
+# strip_sections = ["header", "fader", "functions", "knobs", "color", "apps"]  # input channel
+# bus_sections   = ["header", "fader", "knobs", "buttons"]  # bus
 # Gaps in the channel area (px, 0–60; 0 = channels touch):
 # hardware_spacing         = 16  # after the hardware channels
 # hardware_channel_spacing = 8   # between hardware channels
