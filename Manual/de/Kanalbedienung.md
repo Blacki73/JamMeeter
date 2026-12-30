@@ -555,7 +555,8 @@ frei wählbarer Reihenfolge, dazu FX-Presets. Es hat ein eigenes Kapitel:
 │ ───────────────────── │
 │   (◠)        (◠)      │
 │   LIM       DELAY     │ ◄ Begrenzer, Verzögerung (DELAY nur A-Busse)
-│ [UPMIX] [NET] [M    ] │ ◄ Upmix, Netzwerk (nur mit VBAN-Sender), Stumm
+│ [UPMIX]     [M    ]   │ ◄ Upmix, Stumm
+│ [NET              ]   │ ◄ Netzwerk (nur mit VBAN-Sender und eingeschaltetem Netzwerk-Audio)
 └───────────────────────┘
 ```
 
@@ -568,8 +569,9 @@ frei wählbarer Reihenfolge, dazu FX-Presets. Es hat ein eigenes Kapitel:
 - **Latenzzeile und DELAY** (A-Busse): links die Latenz des Geräts, rechts und am Regler DELAY
   eine zusätzliche Verzögerung des Ausgangs, siehe
   [Ausgänge synchronisieren (SYNC)](#ausgänge-synchronisieren-sync).
-- **NET** (nur Busse mit VBAN-Sender): Klick schaltet das Senden an/aus, Rechtsklick öffnet die
-  Netzwerkseite, siehe [Netzwerk](Netzwerk.md#net-knopf-im-bus).
+- **NET** (nur Busse mit VBAN-Sender bei eingeschaltetem Netzwerk-Audio; eigene Zeile unter
+  UPMIX/M): Klick schaltet das Senden an/aus, Rechtsklick öffnet die Netzwerkseite, siehe
+  [Netzwerk](Netzwerk.md#net-knopf-im-bus).
 - **M**: Ausgang stumm. Ausgänge haben kein Solo.
 - **UPMIX**: Klick schaltet den Upmix an/aus (leuchtet amber, wenn an), Rechtsklick öffnet das
   [Upmix-Fenster](#upmix-fenster). Wirkt nur, wenn der Ausgang ein Surround-Format hat.

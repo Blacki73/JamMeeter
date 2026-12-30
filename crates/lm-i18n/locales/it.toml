@@ -67,7 +67,6 @@
 "not sending" = "non invia"
 "off" = "disattivato"
 "Network (VBAN): {state}" = "Rete (VBAN): {state}"
-"Network audio is switched off in the settings (⚙)." = "L’audio di rete è disattivato nelle impostazioni (⚙)."
 "Click: sender on/off\nRight click: settings" = "Clic: trasmettitore on/off\nClic destro: impostazioni"
 "Latency the device reports.\nSYNC compensates it automatically." = "Latenza dichiarata dal dispositivo.\nSYNC la compensa automaticamente."
 "Additional delay of this output\nfor channels with SYNC, takes effect at once.\nIf this device is early: increase the value." = "Ritardo aggiuntivo di questa uscita\nper i canali con SYNC, effetto immediato.\nSe questo dispositivo è in anticipo: aumentare il valore."

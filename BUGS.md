@@ -1334,3 +1334,156 @@
 - Betroffene Komponenten: crates/gui2/src/components/fader.rs, color_pad.rs, eqpanel/mod.rs.
 - Tests: gui2-Tests grün; Xvfb mit xdotool: Fader gegriffen, rechts daneben nach oben (+10,6 dB),
   links aus dem Kanal heraus nach unten (−50,5 dB), nach dem Loslassen keine Änderung mehr.
+
+## BUG-040 - Kompaktmodi: schmalere Kanäle, Breiten und Abstände über das Theme
+
+- Status: Offen
+- Priorität: Offen (nicht angegeben)
+- Beschreibung (Nutzer): „Im Kompaktmodus 2, also dort wo nur noch die fader und die meeter zu sehen
+  sind sollen die channel schmaler werden.
+  der button bereich wird dort ja nicht mehr benötigt.
+  Außerdem sollte sich entsprechend über das Theme einstellen lassen wie breit die einzelnen
+  Bereiche in jedem dieser Kompatmodis ist.
+  Vielleicht sollten wir dafür theme bereiche einführen so was wie [default], [small], [extrasmall]
+  Außerdem sollten sich die abstände zwischen hardware kanälen, virtuellen kanälen, A Bussen und B
+  Bussen über das theme einstellen lassen.
+  Außerdem sollten sich die abstände zwischen den einzelnen kanälen einstellen lassen.
+  Beispiel:
+      hardware_spacing = 10 # abstand nach hardwäre kanälen.
+      hardware_channel_spacing = 5 # abstand zwischen den einzelnen hardware kanälen, sofern mehr
+      als einer.
+      virtual_spacing = 10 # abstand nach virtuellen kanälen
+      virtual_channel_spacing = 5 # abstand zwischen den den einzelnen virtuellen kanälen, sofern
+      mehr als einer.
+      bus_spacing = 10 # abstand nach bussen
+      bus_a_spacing = 5 # abstand zwischen allen A Kanälen, sofern mehr als einer
+      bus_b_spacing = 5 # abstand zwischen allen B Kanälen, sofern mehr als einer
+      bus_ab_spacing = 5 #abstand zwischen A und B Kanälen
+  dabei soll der wert 0 dafür sorgen dass alle kanäle ohne abstand direkt aneinander anschließen.“
+- Stand heute: Ultra (Kompaktmodus 2) blendet Knopfspalte, dB-Anzeige und Gerätezeile aus, die
+  Kanalbreite bleibt `strip_width`/`bus_width` aus `[shape]`, für alle Modi gleich. Die Abstände
+  sind fest in `components/strip_rack.rs`: `GROUP_GAP` 16 px zwischen den Gruppen, `STRIP_GAP` 8 px
+  zwischen den Kanälen; A- und B-Busse bilden eine Gruppe.
+
+## BUG-041 - Pegelanzeige: RMS als Linie, Pegel als Balken, alle Farben über das Theme
+
+- Status: Offen
+- Priorität: Offen (nicht angegeben)
+- Beschreibung (Nutzer): „Beim Meeter wird aktuell der rms wert als heller grüner balken
+  dargestellt, der allgemeine audio level als etwas dunklere version und der
+  peak als kleiner weißer punkt.
+  Ich möchte gerne weitere varianten über das theme anpassbar haben.
+  rms als linie ähnlich wie peak, der allgemeine audio level als normal heller pegel und der peak
+  weiter als weiße linie.
+  Allgemein sollen dabei die farben aller elemente über das theme anpassbar sein.“
+- Stand heute: `components/meter.rs`: RMS als voller Balken in der Zonenfarbe, der Bereich bis zum
+  Peak in der Zonenfarbe mit `meter_peak_opacity` (oder `meter_peak_low/mid/high/clip`), der
+  gehaltene Peak (`hold`, 1,5 s) als Strich in `ink`. Darstellungsformen über `meter_style`; die
+  Zuordnung „was ist Balken, was ist Linie“ lässt sich nicht wählen, die Farbe des Peak-Strichs ist
+  keine eigene Rolle.
+
+## BUG-042 - FX-Kette per Drag-and-drop sortieren
+
+- Status: Offen
+- Priorität: Offen (nicht angegeben)
+- Beschreibung (Nutzer): „Die effekt kette im FX Popup soll sich auch per drag'n'drop sortieren
+  lassen. Dabei wird der effekt erst beim ablegen an der neuen stelle
+  aktiv.“
+- Stand heute: Die Kette im FX-Fenster wird mit ↑/↓ je Eintrag umgestellt (`MoveChainItem`, sofort
+  wirksam); Ziehen gibt es nicht.
+
+## BUG-043 - NET-Knopf bleibt bei ausgeschaltetem VBAN; besser eine eigene Zeile
+
+- Status: Umgesetzt (2026-12-30).
+- Priorität: Offen (nicht angegeben)
+- Beschreibung (Nutzer): „Wenn ich VBAN ausschalte verschwindet der NET Button nicht mehr solange
+  noch ein Sender Konfiguriert ist. Außerdem sollte der Net Button sich
+  nicht zusätzlich den platz mit upmix und mute teilen sondern lieber
+  darunter stehen.“
+- Stand heute: Der NET-Knopf erscheint, sobald ein Bus einen Sender hat (`App::bus_net_view`), auch
+  bei ausgeschaltetem Netzwerk-Hauptschalter; dann sagt nur der Tooltip „Network audio is switched
+  off in the settings“ (`master_off`). Er steht in einer Reihe mit UPMIX und M
+  (`components/bus_strip.rs`).
+- Lösung: `App::net_badge` liefert keinen Knopf, solange der Netzwerk-Hauptschalter aus ist (der
+  Tooltip-Hinweis darauf und seine Übersetzungen entfallen). NET steht in einer eigenen Zeile über
+  die ganze Breite unter UPMIX/M; zeigt irgendein Bus NET, halten die anderen die Zeile frei
+  (`net_row` aus `strip_rack`), damit Meter, Fader und Knöpfe aller Busse auf einer Höhe bleiben.
+  Die Fader der Busse werden dann um diese Zeile kürzer.
+- Betroffene Komponenten: crates/gui2/src/app.rs, state/mixer.rs, components/bus_strip.rs,
+  components/strip_rack.rs, lm-i18n-Sprachdateien, Manual/Network.md, Manual/de/Netzwerk.md,
+  Manual/Channels.md, Manual/de/Kanalbedienung.md, CLAUDE.md.
+- Tests: gui2- und lm-i18n-Tests grün; Xvfb mit einem Sender auf A1 im Profil: Netzwerk an → NET in
+  eigener Zeile unter UPMIX/M, andere Busse bündig; Netzwerk aus → kein NET, keine Zeile.
+
+## BUG-044 - Kanäle in sortierbare Sektionen aufteilen (Reihenfolge über das Theme)
+
+- Status: Offen
+- Priorität: Offen (nicht angegeben)
+- Beschreibung (Nutzer): „können wir die kanal darstellung in sortierbare sektionen aufteilen?
+  Also bei den Hardware und virtuellen Kanälen: meter, fader und buttons > sektion2, Knöpfe
+  eq,dyn,fx > sektion 3, regler gate, comp > sektion 4 color pad > sektion 5, app liste > sektion 6.
+  Bei Bussen: meter, fader > sektion 2, regler lim, delay > sektion 3, buttons upmix, mute, net... >
+  sektion 4.
+  sektion 1 ist dabei dann die Geräte und Channel Auswahl.
+  Und dann im theme die möglichkeit bieten die reihenfolge der sektionen umzustellen.“
+- Stand heute: Die Reihenfolge ist fest in `input_strip::view` und `bus_strip::view`; die
+  Kompaktmodi blenden Teile davon aus (`strip_rack::Density`).
+
+## BUG-045 - Elbow-Rahmen um die Kanalgruppen (Starship Console), auch nur oben/unten
+
+- Status: Offen
+- Priorität: Offen (nicht angegeben)
+- Beschreibung (Nutzer): „Für das Theme Star Ship Console benötigen wir noch eine Möglichkeit einen
+  Rahmen um die hardware kanäle, virtuellen kanäle und busse darzustellen,
+  ich glaube die es war frame="elbow"
+  am besten gibt es auch für den äußeren rahmen die möglichkeit nicht nur einen rahmen oben links
+  und unten anzuzeigen sondern auch nur oben und unten, dann könnten die busse A und B auch seperat
+  dargestellt werden in dem man sie entweder mit rahmen links und spacing nach A anzeigt oder ohne
+  rahmen links und mit spacing 0 nach A.
+  Ich habe mal in den Bildern Assets/example_star_ship_1.png und Assets/example_star_ship_2.png
+  versucht zu skitzieren was ich meine.“
+- Stand heute: `frame = "elbow"` (`components/elbow.rs`) zeichnet die Winkelbalken oben/links/unten
+  nur um jeden einzelnen Kanal (`frame_input`, `frame_bus`) und um Dialoge, nicht um die Gruppen.
+  Skizzen (Assets/example_star_ship_1.png, _2.png): ein äußerer Rahmen je Gruppe in eigener Farbe
+  mit der Gruppenbeschriftung („Hardware +“, „Virtual +“, „Buses A+ B+“) im oberen Balken; Bild 1
+  mit allen Bussen in einem Rahmen, Bild 2 mit A- und B-Bussen in getrennten Rahmen („B+“ ohne
+  linken Balken direkt an A anschließend).
+
+## BUG-046 - DYN-Fenster: letzter Regler links angeschnitten
+
+- Status: Umgesetzt (2026-12-30).
+- Priorität: Offen (nicht angegeben)
+- Beschreibung (Nutzer): „auf dem Dynamics popup wird die grafik des letzten reglers links
+  angeschnitten.“
+- Stand heute: Noch nicht nachgestellt (Ursache unbestätigt).
+- Ursache: Das DYN-Fenster rechnete mit festen 46 px je Reglerspalte. Mit größerem `knob_size`
+  (LED-Theme: 45) ist ein Regler 49 px breit (Durchmesser + 4 px); die Reihe wurde zu eng und iced
+  drückte den letzten Regler (MAKEUP, HOLD) zusammen: LED-Ring links und Beschriftung angeschnitten.
+- Lösung: Die Fensterbreite rechnet mit der wirklichen Reglerbreite
+  (`dynpanel::panel_w`, `knob::widget_width`); beim Standard (28 px) bleibt sie wie bisher. Das
+  UPMIX-Fenster hat genug Reserve (430 px für sechs Regler).
+- Betroffene Komponenten: crates/gui2/src/components/dynpanel/mod.rs, components/knob.rs.
+- Tests: gui2-Tests grün; Xvfb-Screenshot des DYN-Fensters mit dem LED-Theme vorher (MAKEUP/HOLD
+  angeschnitten) und nachher (alle fünf Regler vollständig).
+
+## BUG-047 - Ducking je Kanal im DYN-Fenster
+
+- Status: Offen
+- Priorität: Offen (nicht angegeben)
+- Beschreibung (Nutzer): „auf der dynamics seite hätte ich gerne die möglichkeit pro kanal ein
+  ducking zu konfigurieren. Dabei soll er andere Spuren automatisch
+  absenken. die abzusenkenden spuren sollen dabei auswählbar sein und die
+  absenkung soll einstellbar sein über regler pegel, attack und release.“
+- Stand heute: Es gibt kein Ducking; Gate und Kompressor arbeiten nur auf dem eigenen Kanal (kein
+  Sidechain zwischen Kanälen in `mixer/dsp.rs`). Braucht Engine, Protokoll, Profil und GUI.
+
+## BUG-048 - Skalierung der Oberfläche in den Einstellungen
+
+- Status: Offen
+- Priorität: Offen (nicht angegeben)
+- Beschreibung (Nutzer): „ich möchte gerne noch eine Skalierungs möglichkeit haben ggf über dpi
+  anpassung, die aktuelle darstellung entspricht dabei 130% welche in meinem
+  system momentan eingestellt ist.
+  die skalierung soll in den User Interface einstellungen anpassbar sein.“
+- Stand heute: gui2 übernimmt den Skalierungsfaktor des Systems; eine eigene Einstellung gibt es
+  nicht (iced kennt `scale_factor` je Fenster).

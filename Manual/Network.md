@@ -65,15 +65,17 @@ The state is shown on the right:
 
 ### NET button on a bus
 
-A bus with a sender shows the button **NET** at the bottom, between **UPMIX** and **M**:
+While network audio is switched on, a bus with a sender shows the button **NET** in its own line
+at the bottom, below **UPMIX** and **M** (the other buses keep that line free, so all faders stay
+level):
 
 - **Amber:** the bus is sending right now.
-- **Gray:** the senders are off, an address is missing, or network audio is switched off.
+- **Gray:** the senders are off or an address is missing.
 - **Click:** all senders of this bus on or off.
 - **Right click:** opens the settings.
 - The tooltip shows the destinations (stream name → address:port).
 
-Buses without a sender have no NET button.
+Buses without a sender have no NET button; with network audio switched off no bus shows one.
 
 ## Receiving
 

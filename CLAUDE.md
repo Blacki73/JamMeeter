@@ -577,7 +577,8 @@ Audio | Ui | Network | Midi | Plugins | Themes | About | Licenses ("Lizenzen": `
 rerun after every Cargo.lock change, tests check the list against Cargo.lock and GPL-3 compatibility), the page scrolls on the right; pages draw only their content); the network page is
 `components/network_settings.rs` (text
 fields are drafts until Enter, `Drafts`; notes stay in the widget tree so focus does not jump), a
-NET button between UPMIX and M on buses with senders (click toggles them, right click opens ⚙),
+NET button on buses with senders while the main switch is on, in its own row below UPMIX/M (other
+buses keep the row free when any bus shows it, `net_row`, BUG-043; click toggles them, right click opens ⚙),
 a "⇄ VBAN" badge in the title bar left of ↕ while the main switch is on (`App::vban_badge` →
 `top_bar::VbanBadge`; styled like an active toggle (`control`) while something runs, tooltip lists senders/receivers/incoming streams,
 click = `TopBarMessage::OpenNetwork`),

@@ -65,15 +65,17 @@ Rechts steht der Zustand:
 
 ### NET-Knopf im Bus
 
-Ein Bus mit Sender zeigt unten zwischen **UPMIX** und **M** den Knopf **NET**:
+Solange Netzwerk-Audio eingeschaltet ist, zeigt ein Bus mit Sender unten in einer eigenen Zeile
+unter **UPMIX** und **M** den Knopf **NET** (die anderen Busse halten diese Zeile frei, damit alle
+Fader auf einer Höhe bleiben):
 
 - **Amber:** Der Bus sendet gerade.
-- **Grau:** Die Sender sind aus, es fehlt eine Adresse, oder Netzwerk-Audio ist ausgeschaltet.
+- **Grau:** Die Sender sind aus, oder es fehlt eine Adresse.
 - **Klick:** Alle Sender dieses Busses an oder aus.
 - **Rechtsklick:** öffnet die Einstellungen.
 - Der Tooltip zeigt die Ziele (Streamname → Adresse:Port).
 
-Busse ohne Sender haben keinen NET-Knopf.
+Busse ohne Sender haben keinen NET-Knopf; bei ausgeschaltetem Netzwerk-Audio zeigt ihn kein Bus.
 
 ## Empfangen
 

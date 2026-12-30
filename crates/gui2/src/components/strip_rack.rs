@@ -404,6 +404,8 @@ fn bus_group<'a>(
 ) -> Element<'a, RackMessage> {
     let can_add = buses.len() < MAX_BUSES;
     let can_remove = buses.len() > 1;
+    // Eine NET-Zeile für alle Busse, sobald einer sie braucht (BUG-043).
+    let net_row = buses.iter().any(|b| b.net.is_some());
     let bus_elements = buses
         .iter()
         .map(|bus| {
@@ -412,7 +414,7 @@ fn bus_group<'a>(
             let latency = edit.latency_edit.filter(|(id, _)| *id == bus.id.as_str()).map(|(_, t)| t);
             let rename = edit.renaming.filter(|(id, _)| *id == bus.id.as_str()).map(|(_, v)| v);
             let remove = (edit.enabled && can_remove).then(|| edit.bus_remove_armed == Some(bus.id.as_str()));
-            bus_strip::view(bus, devices, snapshot, latency, rename, remove, edit.density, edit.midi).map(RackMessage::BusStrip)
+            bus_strip::view(bus, devices, snapshot, latency, rename, remove, edit.density, edit.midi, net_row).map(RackMessage::BusStrip)
         })
         .collect::<Vec<_>>();
 

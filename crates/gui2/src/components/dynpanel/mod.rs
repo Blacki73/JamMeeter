@@ -128,8 +128,13 @@ pub struct DynLevels {
 /// Parameter (THRESH, ATTACK, RELEASE) stehen bündig untereinander.
 const KNOB_COLUMNS: f32 = 46.0;
 const KNOB_SPACING: f32 = 6.0;
-/// Kennlinie + Abstand + fünf Reglerspalten + Innenabstand.
-const PANEL_W: f32 = CW + 16.0 + 5.0 * KNOB_COLUMNS + 4.0 * KNOB_SPACING + 24.0;
+/// Kennlinie + Abstand + fünf Reglerspalten + Innenabstand. Die Spalten sind
+/// so breit wie ein Regler: bei großem `knob_size` (Theme) breiter als 46 px,
+/// sonst drückte die Reihe den letzten Regler zusammen (BUG-046).
+fn panel_w() -> f32 {
+    let column = KNOB_COLUMNS.max(crate::components::knob::widget_width());
+    CW + 16.0 + 5.0 * column + 4.0 * KNOB_SPACING + 24.0
+}
 
 /// Erstellt das Panel für einen Strip. `history`: älteste zuerst.
 pub fn view<'a>(
@@ -243,7 +248,7 @@ pub fn view<'a>(
         ]
         .spacing(10)
         .padding(12)
-        .width(Length::Fixed(PANEL_W)),
+        .width(Length::Fixed(panel_w())),
     ))
     .style(panel_style)
     .into()

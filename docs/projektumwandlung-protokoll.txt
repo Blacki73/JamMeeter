@@ -5957,3 +5957,41 @@ Betroffene Komponenten: crates/gui2/src/theme/user.rs, Manual/themes/led/UFL-1.0
 packaging/stage.sh, Manual/Themes.md, Manual/de/Themes.md, CLAUDE.md.
 Tests: gui2 159 grün; bundled_themes_are_installed_once_and_never_overwrite um user:led erweitert
 (Schrift Byte für Byte abgelegt, LED findet sie, Grafiken geladen); bash -n stage.sh.
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-30
+Anlass: Neue Wünsche/Fehler des Nutzers (eingefügte Liste: Kompaktmodi und Abstände, Pegelanzeige,
+FX-Drag-and-drop, NET-Knopf, sortierbare Sektionen, Elbow-Rahmen um Gruppen, DYN-Regler
+angeschnitten, Ducking, Skalierung).
+Lösung: In BUGS.md als BUG-040 bis BUG-048 aufgenommen, je mit dem Wortlaut des Nutzers, Status
+Offen und dem heutigen Stand laut Code (Abstände fest GROUP_GAP 16/STRIP_GAP 8 in strip_rack.rs,
+NET-Knopf auch bei ausgeschaltetem Netzwerk, Elbow nur je Kanal, kein Ducking, keine eigene
+Skalierung). Skizzen Assets/example_star_ship_1.png/_2.png beschrieben (noch nicht in Git).
+Noch nichts umgesetzt.
+Betroffene Komponenten: BUGS.md.
+Tests: keine (nur Dokumentation).
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-30
+Anlass: „ja“ (auf „Soll ich mit Schritt 1 anfangen?“ – BUG-046 und BUG-043)
+Lösung: BUG-046: DYN-Fenster rechnet seine Breite mit der wirklichen Reglerbreite
+(`dynpanel::panel_w` statt der Konstante PANEL_W, `knob::widget_width` jetzt pub(crate)); mit
+knob_size 45 (LED-Theme) war die Reihe 15 px zu eng und der letzte Regler wurde zusammengedrückt.
+BUG-043: NET nur bei eingeschaltetem Netzwerk-Audio (`net_badge`; `NetBadge.master_off` und der
+Tooltip-Hinweis samt Übersetzungen entfernt); NET in eigener Zeile unter UPMIX/M, andere Busse
+halten die Zeile frei (`net_row`).
+Betroffene Komponenten: crates/gui2/src/components/{dynpanel/mod,knob,bus_strip,strip_rack}.rs,
+crates/gui2/src/{app,state/mixer}.rs, crates/lm-i18n/locales/*.toml, Manual/Network.md,
+Manual/de/Netzwerk.md, Manual/Channels.md, Manual/de/Kanalbedienung.md, CLAUDE.md, BUGS.md.
+Tests: gui2 159 und lm-i18n grün; Xvfb-Screenshots (DYN mit LED-Theme vorher/nachher; Bus-Zeile mit
+Sender bei Netzwerk an/aus).
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-30
+Anlass: „ja ok“ (auf „Soll ich das als 0.15.7 committen …?“)
+Lösung: 0.15.7 war schon vergeben (Version im Repository, Tag v0.15.7 auf origin, Commit 5c05db2),
+daher 0.15.7 → 0.15.8 in Cargo.toml (Workspace) und crates/gui2/Cargo.toml, Cargo.lock folgt.
+Commits: BUG-043/046, dann „Version 0.15.8“; annotierter Tag v0.15.8, nicht gepusht. Die Skizzen
+Assets/example_star_ship_*.png bleiben unversioniert (Dateien des Nutzers).
+Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
+Tests: cargo test --workspace grün (gui2 159).

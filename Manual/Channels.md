@@ -543,7 +543,8 @@ choose, plus FX presets. It has its own chapter: [Plugins and the effect chain](
 │ ───────────────────── │
 │   (◠)        (◠)      │
 │   LIM       DELAY     │ ◄ limiter, delay (DELAY on A buses only)
-│ [UPMIX] [NET] [M    ] │ ◄ upmix, network (only with a VBAN sender), mute
+│ [UPMIX]     [M    ]   │ ◄ upmix, mute
+│ [NET              ]   │ ◄ network (only with a VBAN sender and network audio on)
 └───────────────────────┘
 ```
 
@@ -555,8 +556,9 @@ choose, plus FX presets. It has its own chapter: [Plugins and the effect chain](
   −1 dB. Mouse over the knob shows the value, a click on the label LIM switches the limiter on/off.
 - **Latency line and DELAY** (A buses): on the left the device's latency, on the right and on the
   DELAY knob an additional delay of the output, see [Syncing outputs (SYNC)](#syncing-outputs-sync).
-- **NET** (only buses with a VBAN sender): a click switches sending on/off, a right click opens the
-  network page, see [Network](Network.md#net-button-on-a-bus).
+- **NET** (only buses with a VBAN sender, while network audio is on; own line below UPMIX/M): a
+  click switches sending on/off, a right click opens the network page, see
+  [Network](Network.md#net-button-on-a-bus).
 - **M**: mute the output. Outputs have no solo.
 - **UPMIX**: a click switches the upmix on/off (lit amber when on), a right click opens the
   [Upmix window](#upmix-window). It only has an effect when the output has a surround format.

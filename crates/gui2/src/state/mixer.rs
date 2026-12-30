@@ -218,8 +218,6 @@ pub struct NetBadge {
     pub active: bool,
     /// Ziele, eines pro Zeile ("JAM-A1 → 192.168.1.20:6980").
     pub targets: Vec<String>,
-    /// Netzwerk-Audio ist im Einstellungsdialog ausgeschaltet.
-    pub master_off: bool,
 }
 
 #[cfg(test)]

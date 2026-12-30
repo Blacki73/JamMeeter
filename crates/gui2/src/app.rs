@@ -3510,10 +3510,11 @@ impl App {
         Some(top_bar::VbanBadge { active: !st.active_sends.is_empty() || !st.active_receivers.is_empty(), lines })
     }
 
-    /// NET-Knopf eines Busses: nur, wenn er Netzwerk-Sender hat.
+    /// NET-Knopf eines Busses: nur, wenn er Netzwerk-Sender hat und
+    /// Netzwerk-Audio eingeschaltet ist (BUG-043).
     fn net_badge(&self, bus: BusId) -> Option<crate::state::mixer::NetBadge> {
         let sends: Vec<_> = self.network.sends.iter().filter(|s| s.bus == bus).collect();
-        if sends.is_empty() {
+        if sends.is_empty() || !self.network_enabled {
             return None;
         }
         Some(crate::state::mixer::NetBadge {
@@ -3527,7 +3528,6 @@ impl App {
                     format!("{} → {to}{off}", s.stream_name)
                 })
                 .collect(),
-            master_off: !self.network_enabled,
         })
     }
 

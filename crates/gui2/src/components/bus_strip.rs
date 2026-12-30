@@ -80,6 +80,7 @@ pub fn view<'a>(
     remove: Option<bool>,
     density: crate::components::strip_rack::Density,
     learn: Option<midi_learn::Learn<'_>>,
+    net_row: bool,
 ) -> Element<'a, BusStripMessage> {
     let is_virtual = bus.target_hw_key.is_none();
     // MIDI-Lernmodus: Ziele dieses Busses (`midi_learn::wrap`).
@@ -258,7 +259,8 @@ pub fn view<'a>(
     } else {
         tr!("Click: upmix on/off (stereo to all speakers)\nRight click: upmix settings\nOnly takes effect with a surround format (button at the top).")
     };
-    // NET zwischen UPMIX und M, nur wenn der Bus ins Netzwerk sendet.
+    // NET in eigener Zeile unter UPMIX und M, nur wenn der Bus ins Netzwerk
+    // sendet (BUG-043).
     let net = bus.net.as_ref().map(|n| {
         let lit = n.active;
         let button = mouse_area(
@@ -277,19 +279,22 @@ pub fn view<'a>(
             tip.push('\n');
             tip.push_str(t);
         }
-        if n.master_off {
-            tip.push('\n');
-            tip.push_str(tr!("Network audio is switched off in the settings (⚙)."));
-        }
         tip.push('\n');
         tip.push_str(tr!("Click: sender on/off\nRight click: settings"));
         (button, tip)
     });
-    let mut buttons = row![hint(look::place(Group::Control, upmix.into()), upmix_tip)].spacing(look::spacing(Group::Control, 4.0));
-    if let Some((button, tip)) = net {
-        buttons = buttons.push(hint_owned(look::place(Group::Control, button.into()), tip));
-    }
-    let mute_solo: Element<'a, BusStripMessage> = buttons.push(mute_solo).into();
+    let gap = look::spacing(Group::Control, 4.0);
+    let buttons = row![hint(look::place(Group::Control, upmix.into()), upmix_tip), mute_solo].spacing(gap);
+    // Zeigt irgendein Bus NET, halten die anderen die Zeile frei: Meter und
+    // Fader aller Busse bleiben auf einer Höhe.
+    let mute_solo: Element<'a, BusStripMessage> = match net {
+        Some((button, tip)) => column![buttons, hint_owned(look::place(Group::Control, button.into()), tip)].spacing(gap).into(),
+        None if net_row => {
+            let h = look::height_at(Group::Control, 22.0, crate::theme::s().bus_width - 2.0 * STRIP_PADDING);
+            column![buttons, space().height(h)].spacing(gap).into()
+        }
+        None => buttons.into(),
+    };
 
     let mut content = column![header,].spacing(CONTENT_GAP);
 

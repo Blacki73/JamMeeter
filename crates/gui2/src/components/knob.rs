@@ -26,7 +26,7 @@ fn arc_radius() -> f32 {
 }
 /// Breite des Widgets: mindestens `WIDGET_WIDTH` (Wertanzeige), bei großen
 /// Reglern der Regler plus Rand.
-fn widget_width() -> f32 {
+pub(crate) fn widget_width() -> f32 {
     WIDGET_WIDTH.max(knob_size() + 4.0)
 }
 const START_ANGLE: f32 = -135.0;

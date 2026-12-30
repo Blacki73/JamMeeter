@@ -67,7 +67,6 @@
 "not sending" = "sender ikke"
 "off" = "fra"
 "Network (VBAN): {state}" = "Netværk (VBAN): {state}"
-"Network audio is switched off in the settings (⚙)." = "Netværkslyd er slået fra i indstillingerne (⚙)."
 "Click: sender on/off\nRight click: settings" = "Klik: sender til/fra\nHøjreklik: indstillinger"
 "Latency the device reports.\nSYNC compensates it automatically." = "Latens, som enheden oplyser.\nSYNC kompenserer automatisk for den."
 "Additional delay of this output\nfor channels with SYNC, takes effect at once.\nIf this device is early: increase the value." = "Ekstra forsinkelse på denne udgang\nfor kanaler med SYNC, virker straks.\nHvis denne enhed er for tidlig: øg værdien."
