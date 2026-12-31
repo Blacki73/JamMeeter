@@ -6146,3 +6146,57 @@ Lösung: 0.16.1 → 0.17.0 in Cargo.toml (Workspace) und crates/gui2/Cargo.toml,
 Commits: BUG-047 (Ducking), dann „Version 0.17.0“; annotierter Tag v0.17.0, nicht gepusht.
 Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
 Tests: cargo test --workspace grün; make test-audio 45/45 grün (vor dem Versionswechsel).
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-31
+Anlass: „trage die notwendigen optionen in allen led themes als kommantare ein“
+Lösung: In Manual/themes/led.toml, led-light.toml, led2.toml und led3.toml alle seit ihrer Vorlage
+hinzugekommenen Optionen auskommentiert ergänzt, an den Stellen wie in vintage-console-full.toml:
+Farben frame_hardware, frame_virtual, frame_bus_a, frame_bus_b, strip_frame_* (Werte = das jeweils
+geltende frame_input/frame_bus), meter_hold und meter_rms_line (aus ink/meter_bg; led-light mit den
+Werten der Basis light, weil ink/meter_bg/frame_bus dort nicht gesetzt sind); [shape] meter_mode,
+Gruppenrahmen, strip_sections/bus_sections, die acht Abstände, Beispielblock [shape.compact]/
+[shape.ultra]; Knöpfe text_area (alle Gruppen), width/position (function). Bereichsangabe
+strip_width/bus_width in den Kommentaren 100–200 → 60–200. Aktive Werte unverändert.
+Betroffene Komponenten: Manual/themes/{led,led-light,led2,led3}.toml.
+Tests: Ladeprüfung per user::scan: alle vier ohne Meldung.
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-31
+Anlass: „können wir mit all den neuen theme optionen das voicemeeter style theme nun etwas näher an
+das original theme bringen?“; Bildschirmfotos des Nutzers: Assets/example-voicemeeter-potato1.jpg,
+Assets/example-voicemeter-potato2.png
+Lösung: Manual/themes/voicemeeter-style.toml: strip_sections = header, color, knobs, functions, apps,
+fader (Farbfeld und Regler oben, Programmliste über dem Fader, Pegel/Fader/Knöpfe unten),
+bus_sections = header, knobs, buttons, fader (wie die Master Section), alle Kanalabstände 0,
+Gruppenabstände 4, radius_large 0 (eckige, aneinanderstoßende Kanäle), [buttons_control.replace]
+S = "solo", M = "Mute". Farben unverändert (stimmten schon). Kopfkommentar und Handbuch (EN/DE)
+angepasst: der Satz „ein Theme ändert nicht die Anordnung“ war überholt. Nicht nachbildbar: die
+waagerechte Busreihe des Originals; Logo/Schriftzug/Grafiken werden nicht übernommen.
+Betroffene Komponenten: Manual/themes/voicemeeter-style.toml, Manual/Themes.md, Manual/de/Themes.md.
+Tests: gui2 163 grün (mitgelieferte Themes lesen sich fehlerfrei); Xvfb-Screenshot mit Testton.
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-31
+Anlass: „sind diese einstellungen alle dokumentiert im manual? und kannst du beim led theme den
+meter noch so einstellen dass er durchgängig hell ist mit rms und peak linie?“
+Analyse: Alle 17 Meter-Optionen (meter_style, meter_mode, meter_width, meter_peak,
+meter_peak_opacity, meter_unlit_opacity, meter_low/mid/high/clip, meter_bg, meter_peak_low/mid/
+high/clip, meter_hold, meter_rms_line) stehen in Manual/Themes.md und Manual/de/Themes.md; das
+Pegel-Handbuch beschreibt Stil, Modus, Breite und Farben und verweist für den blassen Bereich auf
+das Theme-Handbuch.
+Lösung: Manual/themes/led.toml: meter_mode = "peak" (LEDs hell bis zur Spitze), meter_rms_line =
+#00B0F4 (Akzentblau des Themes), meter_hold = #FFFFFF (weiße Haltelinie). led-light/led2/led3
+unverändert.
+Betroffene Komponenten: Manual/themes/led.toml.
+Tests: Xvfb-Screenshot mit Testton (helle LEDs bis zur Spitze, blaue RMS-Linie, weiße Haltelinie).
+
+----------------------------------------------------------------------------------------------
+Datum: 2026-12-31
+Anlass: „die screenshots bleiben draußen“ (auf den Vorschlag, die offenen Änderungen als 0.17.1 zu
+committen und zu taggen)
+Lösung: 0.17.0 → 0.17.1 in Cargo.toml (Workspace) und crates/gui2/Cargo.toml, Cargo.lock folgt.
+Commits: Theme-Änderungen (LED-Themes, Voicemeeter Style, Handbücher), dann „Version 0.17.1“;
+annotierter Tag v0.17.1, nicht gepusht. Die Bildschirmfotos unter Assets/ bleiben unversioniert.
+Betroffene Komponenten: Cargo.toml, crates/gui2/Cargo.toml, Cargo.lock.
+Tests: cargo test --workspace grün.

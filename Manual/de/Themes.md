@@ -73,8 +73,10 @@ Die Dateien werden außerdem beim Start und beim Öffnen des Reiters gelesen.
 Theme in der Farbstimmung von Voicemeeter Banana: Schieferblau, Knöpfe mit Rand (aktiv mintgrün,
 inaktiv grau), mintgrüne Fader-Bahn mit rundem Knopf, Reglerringe, segmentierte grüne Meter, Akzent cyan. Es
 nutzt `[colors]` für alle Rollen und `[shape]` für runde Fader-Knöpfe, Ring-Regler, Dreiecke vor
-A1 … B2, LEDs im Rahmen, breitere Meter und Kanäle und gerundete Ecken. Die Anordnung bleibt die von JAMMeeter: Ein Theme ändert Farben und Formen, nicht das
-Layout.
+A1 … B2, LEDs im Rahmen, breitere Meter und Kanäle und eckige Kanten. Die Anordnung folgt Voicemeeter
+Potato: Farbfeld und Regler oben, Pegel, Fader und Knöpfe unten (`strip_sections`, `bus_sections`),
+Kanäle ohne Abstand (`*_spacing = 0`) und die Beschriftungen „Mute“ und „solo“
+(`[buttons_control.replace]`).
 
 [`themes/starship-console.toml`](../themes/starship-console.toml) ist das eingebaute Theme
 Starship Console als vollständige eigene Datei („Starship Console (eigen)“), mit allen Farben

@@ -73,8 +73,10 @@ The files are also read at start and when the tab is opened.
 color mood of Voicemeeter Banana: slate blue, buttons with borders (active mint green, inactive
 gray), mint green fader track with a round knob, knob rings, segmented green meters, cyan accent.
 It uses `[colors]` for all roles and `[shape]` for round fader knobs, ring knobs, triangles before
-A1 … B2, LEDs in a frame, wider meters and channels and rounded corners. The layout stays that of
-JAMMeeter: a theme changes colors and shapes, not the layout.
+A1 … B2, LEDs in a frame, wider meters and channels and square corners. The arrangement follows
+Voicemeeter Potato: color pad and knobs at the top, meter, fader and buttons at the bottom
+(`strip_sections`, `bus_sections`), channels without gaps (`*_spacing = 0`) and the captions
+"Mute" and "solo" (`[buttons_control.replace]`).
 
 [`themes/starship-console.toml`](themes/starship-console.toml) is the built-in theme Starship
 Console as a complete user file ("Starship Console (eigen)", own), with all colors and shapes, every

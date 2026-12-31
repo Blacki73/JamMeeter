@@ -1,7 +1,9 @@
 # JAMMeeter-Theme in der Farbstimmung von Voicemeeter Banana. Farben aus den
 # Produktbildern auf vb-audio.com gemessen: Schieferblau, Knöpfe mit Rand
 # (aktiv mintgrün, inaktiv grau), mintgrüne Fader-Bahn mit rundem Knopf und Reglerringe,
-# segmentierte grüne Meter, cyan als Akzent, Pad dunkles Navy.
+# segmentierte grüne Meter, cyan als Akzent, Pad dunkles Navy. Anordnung nach
+# Bildschirmfotos von Voicemeeter Potato: Farbfeld und Regler oben, Pegel, Fader und
+# Knopfspalte unten; Kanäle ohne Abstand nebeneinander.
 # Beispiel für ein eigenes Theme (Manual/Themes.md): JAMMeeter legt es beim
 # ersten Start in ~/.config/jammeeter/themes/ ab.
 # Voicemeeter ist eine Marke von VB-Audio; dieses Theme übernimmt nur die
@@ -79,7 +81,7 @@ base_danger    = "#C0392B"
 [shape]
 radius_small    = 6        # Knöpfe deutlich gerundet wie im Original (keine Pillen)
 radius_mid      = 3
-radius_large    = 2
+radius_large    = 0        # eckige Kanäle, sie stoßen aneinander
 meter_style     = "led_framed"  # LEDs in dunklem, gerundetem Rahmen wie im Original
 meter_width     = 16       # breitere Pegelanzeige
 strip_width     = 130      # Eingangskanäle etwas breiter
@@ -88,3 +90,21 @@ knob            = "ring"   # Regler als Ring mit Punkt
 route_arrow     = true     # ▶ vor A1 … B2
 fader_readout   = false    # dB-Wert steht im Fader-Knopf, nicht darunter
 fader_scale     = false    # keine Skala, dafür breiterer Fader
+# Reihenfolge wie im Original: oben Farbfeld (Intellipan) und Regler, unten Pegel,
+# Fader und Knöpfe; die Programmliste der virtuellen Kanäle über dem Fader.
+strip_sections  = ["header", "color", "knobs", "functions", "apps", "fader"]
+# Busse wie die Master Section: oben Regler und Knöpfe, unten Pegel und Fader.
+bus_sections    = ["header", "knobs", "buttons", "fader"]
+# Kanäle ohne Abstand, nur ihr Rand trennt sie; zwischen den Gruppen wenig Luft.
+hardware_channel_spacing = 0
+virtual_channel_spacing  = 0
+bus_a_spacing   = 0
+bus_b_spacing   = 0
+bus_ab_spacing  = 0
+hardware_spacing = 4
+virtual_spacing  = 4
+
+# Beschriftungen wie im Original: „solo“ und „Mute“ statt S und M.
+[buttons_control.replace]
+S = "solo"
+M = "Mute"

@@ -70,6 +70,14 @@ accent           = "#00b0f4"  # main accent: active function, focus, main button
 frame_input      = "#00b0f4"  # elbow frame (frame = "elbow") of the input channels; text on it in text_on_color
 # frame_bus        = "#71B8FF"  # elbow frame of the buses
 frame_dialog     = "#00b0f4"  # elbow frame of the dialogs
+# frame_hardware   = "#00b0f4"  # group frame (group_frame = "elbow") of the hardware channels; text on it in text_on_color. Not set: follows frame_input
+# frame_virtual    = "#00b0f4"  # group frame of the virtual channels. Not set: follows frame_input
+# frame_bus_a      = "#71B8FF"  # group frame of the buses (with bus_frame_split: of the A buses). Not set: follows frame_bus
+# frame_bus_b      = "#71B8FF"  # group frame of the B buses (bus_frame_split). Not set: follows frame_bus
+# strip_frame_hardware = "#00b0f4"  # elbow frame of each hardware channel. Not set: follows frame_input
+# strip_frame_virtual  = "#00b0f4"  # elbow frame of each virtual channel. Not set: follows frame_input
+# strip_frame_bus_a    = "#71B8FF"  # elbow frame of each A bus. Not set: follows frame_bus
+# strip_frame_bus_b    = "#71B8FF"  # elbow frame of each B bus. Not set: follows frame_bus
 # tab_block        = "#ff2020"  # settings tabs as color blocks (tabs = "blocks"); text on them in text_on_color
 # tab_block_active = "#71B8FF"  # the selected tab block
 # meter_low        = "#2BD96A"  # meter zone: low level (green)
@@ -83,6 +91,8 @@ frame_dialog     = "#00b0f4"  # elbow frame of the dialogs
 # meter_peak_clip  = "#601720"  # ... clip zone
 # ink              = "#FFFFFF"  # base color for grids, ticks, axes, peak hold (used with alpha): white in dark themes, black in light ones
 # graph_ref        = "#9EA6B2"  # comparison curve (spectrum before the EQ, input histogram)
+# meter_hold       = "#DADADB"  # level meter: line of the held peak. Not set: ink at 85 % on meter_bg
+# meter_rms_line   = "#D0D0D0"  # level meter: RMS line with meter_mode = "peak"
 # base_bg          = "#2B2D31"  # iced palette: background (scroll bars, standard widgets)
 # base_text        = "#E6E6E6"  # iced palette: text
 # base_success     = "#12664F"  # iced palette: success
@@ -102,6 +112,7 @@ radius_large        = 4  # channel and bus box, profile menu (px, 0–40)
 # knob                = "arc"  # knobs: "arc", "bar", "ring" (full ring with dot) or "dome" (raised dome with pointer notch)
 # fader_cap           = "classic"  # fader: "classic", "pill", "round" (wide track, round knob with dB value), "track" (wide track filled up to the value) or "grip" (sunken groove, raised cap with grip lines)
 meter_style         = "led_framed"  # level meter: "bar", "led", "led_framed", "led_round", "gradient", "line" or "blocks"
+# meter_mode          = "rms"  # what the meter shows bright: "rms" (RMS bar, dimmed up to the peak) or "peak" (peak bar, RMS as a line in meter_rms_line); held peak in meter_hold
 # meter_peak          = "opacity"  # area between RMS and peak: "opacity" (zone color at meter_peak_opacity) or "colors" (meter_peak_low/mid/high/clip)
 # meter_peak_opacity  = 0.35  # opacity of that area with meter_peak = "opacity" (0.05–1)
 # meter_unlit_opacity = 0.16  # opacity of unlit LEDs (0–1)
@@ -119,8 +130,37 @@ fader_travel_inset  = 60  # distance of the outermost value mark (cap middle at 
 knob_size           = 45  # diameter of the knobs GATE, COMP, LIM, DELAY (px, 20–48, default 28; graphics grow with it)
 # fader_readout       = true  # dB value below the fader (true/false; false goes with fader_cap = "round")
 # tabs                = "list"  # settings tabs: "list" or "blocks" (color blocks, colors tab_block/tab_block_active)
-strip_width         = 160  # width of an input channel (px, 100–200)
-bus_width           = 130  # width of a bus (px, 100–200)
+strip_width         = 160  # width of an input channel (px, 60–200)
+bus_width           = 130  # width of a bus (px, 60–200)
+# Frames around the channel groups (colors frame_hardware, frame_virtual, frame_bus_a, frame_bus_b):
+# group_frame         = "none"  # "none" or "elbow" (color bars, group name in the top bar)
+# bus_frame_split     = false   # A and B buses in separate frames (gap between: bus_ab_spacing)
+# hardware_frame_left = true    # left bar of the hardware frame (false: only top and bottom)
+# virtual_frame_left  = true    # left bar of the virtual frame
+# bus_frame_left      = true    # left bar of the bus frame (split: of the A buses)
+# bus_b_frame_left    = true    # left bar of the separate B frame (false + bus_ab_spacing = 0: joins A seamlessly)
+# Order of the parts of a channel; names not listed follow in this order:
+# strip_sections = ["header", "fader", "functions", "knobs", "color", "apps"]  # input channel
+# bus_sections   = ["header", "fader", "knobs", "buttons"]  # bus
+# Gaps in the channel area (px, 0–60; 0 = channels touch):
+# hardware_spacing         = 16  # after the hardware channels
+# hardware_channel_spacing = 8   # between hardware channels
+# virtual_spacing          = 16  # after the virtual channels
+# virtual_channel_spacing  = 8   # between virtual channels
+# bus_spacing              = 16  # after the buses (right edge)
+# bus_a_spacing            = 8   # between A buses
+# bus_b_spacing            = 8   # between B buses
+# bus_ab_spacing           = 8   # between the last A and the first B bus
+
+# The two compact views (title bar ↓) can change any [shape] field, only there.
+# Without [shape.ultra] the ultra compact view is narrow (channels 84 px, buses 94 px:
+# just meter, scale and fader).
+# [shape.compact]
+# strip_width = 110
+# [shape.ultra]
+# strip_width = 84
+# bus_width   = 94
+# hardware_channel_spacing = 2
 
 # Pictures (SVG, path relative to this file); they replace the drawn parts,
 # whatever [shape] says. Without an entry the shape from [shape] applies.
@@ -144,6 +184,7 @@ image_active   = "led3/target-active.svg"  # picture when on (SVG, stretched to 
 image_inactive = "led3/target-inactive.svg"  # picture when off
 # image_hover    = "led3/target-active.svg"  # picture when off and under the mouse (missing: image_inactive)
 spacing        = 1
+# text_area      = [4, 2, 32, 16]  # where the text sits: [x, y, width, height] in the picture's coordinates (viewBox)
 width    = 64        # Knopfbreite in px (10–200)
 position = "right"    # Lage im Platz: "left", "center" (Standard), "right"
 
@@ -167,6 +208,7 @@ image_active   = "led3/control-active.svg"  # picture when on (SVG, stretched to
 image_inactive = "led3/control-inactive.svg"  # picture when off
 # image_hover    = "vintage-console/control-hover.svg"  # picture when off and under the mouse (missing: image_inactive)
 spacing        = 1
+# text_area      = [4, 2, 32, 16]  # where the text sits: [x, y, width, height] in the picture's coordinates (viewBox)
 width    = 64        # Knopfbreite in px (10–200)
 position = "right"    # Lage im Platz: "left", "center" (Standard), "right"
 
@@ -187,5 +229,8 @@ height         = "auto"
 image_active   = "led3/green-active.svg"  # picture when on (SVG, stretched to the button, text on top)
 image_inactive = "led3/green-inactive.svg"  # picture when off
 spacing        = 0
+# text_area      = [4, 2, 32, 16]  # where the text sits: [x, y, width, height] in the picture's coordinates (viewBox)
+# width          = 40  # button width in px (10–200; narrower when the room is missing); without: full width
+# position       = "center"  # where a narrower button sits in its room: "left", "center", "right"
 # image_hover    = "vintage-console/function-hover.svg"  # picture when off and under the mouse (missing: image_inactive)
 
